@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "vector-skills",
   "displayName": "Vector Skills",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Production-grade agent skills for Expo/React Native app building, App Store & Google Play submission, NestJS backends, and senior engineering workflows.",
   "author": {
     "name": "Myat Min Lu",
@@ -21,7 +21,8 @@
     "google-play",
     "code-review",
     "refactoring",
-    "debugging"
+    "debugging",
+    "decision-making"
   ],
   "skills": [
     "./skills/app-store-play-store-submission",
@@ -29,6 +30,7 @@
     "./skills/code-implementation",
     "./skills/code-quality-check",
     "./skills/codebase-audit",
+    "./skills/decision-making",
     "./skills/nestjs-dev-guidelines",
     "./skills/project-structure-refactoring",
     "./skills/react-native-expo-app-builder"

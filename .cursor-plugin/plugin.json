@@ -1,7 +1,7 @@
 {
   "name": "vector-skills",
   "displayName": "Vector Skills",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Production-grade agent skills for Expo/React Native app building, App Store & Google Play submission, NestJS backends, and senior engineering workflows.",
   "author": {
     "name": "Myat Min Lu",
@@ -20,7 +20,8 @@
     "google-play",
     "code-review",
     "refactoring",
-    "debugging"
+    "debugging",
+    "decision-making"
   ],
   "skills": "skills"
 }
