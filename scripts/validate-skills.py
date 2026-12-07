@@ -249,7 +249,8 @@ def validate_manifests(errors: list[str]) -> None:
             errors.append(f"invalid JSON in {mp.relative_to(ROOT)}: {exc}")
             continue
 
-        rel = str(mp.relative_to(ROOT))
+        # The same on Windows, where a path has backslashes.
+        rel = mp.relative_to(ROOT).as_posix()
         if rel == ".claude-plugin/marketplace.json":
             plugins = data.get("plugins", [])
             if not plugins or "version" not in plugins[0]:
