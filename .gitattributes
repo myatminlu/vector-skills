@@ -1,0 +1,12 @@
+# Keep LF line endings on every OS (including Windows checkouts with core.autocrlf=true),
+# so starter templates copied by create-app.mjs stay byte-identical across platforms.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
