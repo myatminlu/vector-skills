@@ -2,6 +2,11 @@
 
 All notable changes to `vector-skills` will be documented in this file.
 
+## [1.1.0] - 2026-12-07
+
+### Added
+- `decision-making` skill: a twelve-step protocol for deciding on someone's behalf (thinking, skills, accountability and reflection), a bias and pressure checklist for agents, a council with a blind second opinion and a doubter that checks claims without seeing the answer, escalation rules for what is never decided without the human, and reflection with tripwires, calibration and lessons. With 5 evals.
+
 ## [1.0.0] - 2026-11-24
 
 ### Added
