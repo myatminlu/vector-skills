@@ -2,7 +2,7 @@
 """Repository-wide validation & shared-asset sync for vector-skills.
 
 Usage:
-    python3 scripts/validate-skills.py          # validate all skills, evals, manifests, and shared-file parity
+    python3 scripts/validate-skills.py          # validate all skills, evals, manifests, shared-file parity, and release hygiene
     python3 scripts/validate-skills.py --sync   # sync canonical shared scripts/assets, then validate
 """
 from __future__ import annotations
@@ -228,6 +228,116 @@ def self_test_grade_py(errors: list[str]) -> None:
             errors.append(f"grade.py self-test must_match_regex case failed: {bad_rx.stdout}")
 
 
+# Everything git tracks ships to users: skills.sh copies the skill folders, plugin installs clone the
+# repository and `npx github:` packs it. So backups, run output, local data and secrets must never be
+# tracked. .gitignore keeps them out of `git add`; this check catches what gets past it (`git add -f`).
+MAX_TRACKED_BYTES = 1024 * 1024
+# Checked against every part of the path, so a backup folder is caught as well as a backup file:
+# `name.backup-20260425-011316/`, `name-old/`, `name copy/`, `rules-old.md`, `notes.md.bak`,
+# but not `backup-strategy.md` or `migrating-from-old-api.md`.
+NOT_FOR_RELEASE_NAMES = [
+    (re.compile(r"^(\.DS_Store|Thumbs\.db|desktop\.ini)$"), "OS leftover"),
+    (re.compile(r"(\.(bak|backup|orig|rej|tmp|swp|swo)|~)$", re.IGNORECASE), "backup or editor leftover"),
+    (re.compile(r"[._ -](backup|bak|old|orig)([._ -]?\d[\d._-]*)?(\.[A-Za-z0-9]+)*$", re.IGNORECASE), "backup copy"),
+    (re.compile(r"( copy( \d+)?| \(\d+\))(\.[A-Za-z0-9]+)*$", re.IGNORECASE), "duplicate copy"),
+]
+NOT_FOR_RELEASE_PATHS = [
+    (re.compile(r"^\.(claude|conductor)/"), "local agent settings"),
+    (re.compile(r"(^|/)\.env(\.(?!example$)[^/]+)?$"), "local env file (only .env.example is tracked)"),
+    (re.compile(r"\.(pem|key|p8|p12|pfx|jks|keystore|mobileprovision)$", re.IGNORECASE), "key or certificate"),
+    (re.compile(r"(^|/)(id_rsa|id_ecdsa|id_ed25519)(\.pub)?$"), "SSH key"),
+    (re.compile(r"(^|/)(google-services\.json|GoogleService-Info\.plist)$"), "app keys file"),
+    (re.compile(r"(^|/)(node_modules|__pycache__|coverage|benchmarks|\.context|\.idea|\.vscode)/"), "local or generated folder"),
+    (re.compile(r"(^|/)[^/]+-workspace/"), "skill run workspace"),
+    (re.compile(r"(^|/)evals/responses[^/]*\.json$|^responses[^/]*\.json$"), "recorded eval run"),
+    (re.compile(r"\.(log|pyc|zip|tgz|tar|gz|7z|rar|skill)$", re.IGNORECASE), "log, cache or archive"),
+]
+NOT_FOR_RELEASE_CONTENT = [
+    (re.compile(r"(/Users/|/home/)(?!(you|me|user|username|runner|node|ubuntu|ec2-user|app|<[^>/]*>|\$\w+)/)[A-Za-z0-9._-]+/"), "personal machine path"),
+    (re.compile(r"[A-Za-z]:\\{1,2}Users\\{1,2}(?!(you|user|username|Public|<[^>\\]*>)\\)[A-Za-z0-9._-]+\\"), "personal machine path"),
+    (re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY"), "private key"),
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b|\bgithub_pat_[A-Za-z0-9_]{40,}"), "GitHub token"),
+    (re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}"), "API secret key"),
+    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "AWS access key"),
+    (re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"), "Slack token"),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"), "Google API key"),
+]
+
+
+def release_problems(rel: str, data: bytes) -> list[str]:
+    """Why a tracked file must not ship, or [] when it may. `rel` is the repo-relative POSIX path."""
+    found = [why for part in rel.split("/") for rx, why in NOT_FOR_RELEASE_NAMES if rx.search(part)]
+    found += [why for rx, why in NOT_FOR_RELEASE_PATHS if rx.search(rel)]
+    if len(data) > MAX_TRACKED_BYTES:
+        found.append(f"larger than {MAX_TRACKED_BYTES // 1024} KB")
+    elif b"\0" not in data:  # text only; binary assets are covered by name and size
+        text = data.decode("utf-8", errors="replace")
+        found += [why for rx, why in NOT_FOR_RELEASE_CONTENT if rx.search(text)]
+    return found
+
+
+def validate_release_hygiene(errors: list[str]) -> int:
+    try:
+        listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        errors.append(f"release hygiene: cannot list tracked files with git ({exc})")
+        return 0
+    tracked = [rel for rel in listed.decode("utf-8").split("\0") if rel]
+    for rel in tracked:
+        path = ROOT / rel
+        if not path.is_file():
+            continue  # deleted in the working tree; `git status` shows it
+        problems = list(dict.fromkeys(release_problems(rel, path.read_bytes())))
+        if problems:
+            errors.append(f"not for release: {rel} ({', '.join(problems)}); untrack it with `git rm --cached` and keep it outside the repository")
+    return len(tracked)
+
+
+def self_test_release_hygiene(errors: list[str]) -> None:
+    # Fake secrets and paths are split so this file never matches its own content patterns.
+    must_block = {
+        "notes.md.bak": b"x",
+        "skills/a/SKILL copy.md": b"x",
+        "skills/a/references/rules-old.md": b"x",
+        "skills/nestjs-dev-guidelines.backup-20260425-011316/SKILL.md": b"x",
+        "skills/foo-old/SKILL.md": b"x",
+        "skills/foo copy/SKILL.md": b"x",
+        "skills/foo copy 2/SKILL.md": b"x",
+        "skills/foo (1)/SKILL.md": b"x",
+        "skills/foo.bak/references/a.md": b"x",
+        ".claude/settings.local.json": b"{}",
+        ".conductor/settings.local.toml": b"x",
+        ".env.local": b"x",
+        "skills/a/assets/upload.keystore": b"x",
+        "benchmarks/run.json": b"x",
+        "skills/a/evals/responses.json": b"[]",
+        "a-workspace/trigger-evals.json": b"{}",
+        "docs/path.md": ("see /Us" + "ers/alice/project").encode(),
+        "docs/win.md": ("C:" + "\\Users\\alice\\project").encode(),
+        "docs/token.md": ("gh" + "p_" + "a" * 36).encode(),
+        "docs/key.md": ("-----BEGIN " + "PRIVATE KEY-----").encode(),
+        "big.json": b"x" * (MAX_TRACKED_BYTES + 1),
+    }
+    must_pass = {
+        "skills/a/SKILL.md": b"Install to /Users/you/skills or /home/<user>/skills.",
+        "skills/a/assets/starter/core/.env.example": b"EXPO_PUBLIC_API_URL=http://localhost:4010",
+        "skills/a/references/backup-strategy.md": b"Back up the database nightly.",
+        "skills/a/references/database-backup-and-restore.md": b"x",
+        "skills/a/references/migrating-from-old-api.md": b"x",
+        "skills/a/assets/starter/core/.maestro/flows/login.yaml": b"x",
+        "skills/a/evals/evals.json": b"{}",
+        "skills/a/assets/mock/responses.json": b"[]",
+        "skills/a/assets/icon.png": b"\x89PNG\0" + b"/Us" b"ers/alice/",
+    }
+    for rel, data in must_block.items():
+        if not release_problems(rel, data):
+            errors.append(f"release hygiene self-test: {rel} should be blocked")
+    for rel, data in must_pass.items():
+        found = release_problems(rel, data)
+        if found:
+            errors.append(f"release hygiene self-test: {rel} should pass, got {found}")
+
+
 def validate_manifests(errors: list[str]) -> None:
     manifest_paths = [
         ROOT / "package.json",
@@ -289,13 +399,15 @@ def main() -> int:
     validate_shared_parity(errors)
     self_test_grade_py(errors)
     validate_manifests(errors)
+    self_test_release_hygiene(errors)
+    tracked = validate_release_hygiene(errors)
 
     if errors:
         for err in errors:
             print(f"ERROR: {err}", file=sys.stderr)
         return 1
 
-    print(f"OK: {len(sdirs)} skills, {total_evals} evals, 5 manifests, grade.py self-tests, and shared-asset parity passed.")
+    print(f"OK: {len(sdirs)} skills, {total_evals} evals, 5 manifests, grade.py self-tests, shared-asset parity, and release hygiene ({tracked} tracked files) passed.")
     return 0
 
 

@@ -1,12 +1,70 @@
+# Everything git tracks ships to users (skills.sh, plugin installs, `npx github:`).
+# scripts/validate-skills.py fails CI if any of these get tracked anyway (e.g. with `git add -f`).
+
+# OS and editor leftovers
 .DS_Store
+Thumbs.db
+desktop.ini
 *.swp
 *.swo
+*~
 .idea/
 .vscode/
+
+# Backups, duplicates and merge leftovers, as files or folders: keep backups outside the repository.
+# Matches name.backup-20260425-011316/, name-old/, name copy/, rules-old.md, notes.md.bak;
+# not backup-strategy.md or migrating-from-old-api.md.
+*[._-]bak
+*[._-]bak.*
+*[._-]bak[._-][0-9]*
+*[._-]backup
+*[._-]backup.*
+*[._-]backup[._-][0-9]*
+*[._-]old
+*[._-]old.*
+*[._-]old[._-][0-9]*
+*[._-]orig
+*.rej
+*.tmp
+* copy
+* copy.*
+* copy [0-9]*
+* ([0-9]*)
+
+# Local agent settings and commands, per machine
+/.claude/
+/.conductor/
+
+# No dependencies, so no lockfile (npm pack and npm install create one). Track it once dependencies are added.
+/package-lock.json
+
+# Dependencies, caches, logs and archives
 node_modules/
 __pycache__/
 *.pyc
+coverage/
+*.log
+*.zip
+*.tgz
 *.skill
 
+# Local secrets and signing keys: only .env.example is tracked
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+
+# Local runs and agent notes
 # local benchmark runs (reference private client repos)
 benchmarks/
+*-workspace/
+/responses*.json
+evals/responses*.json
+.context/

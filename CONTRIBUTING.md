@@ -20,7 +20,8 @@ Thank you for contributing! Whether you are fixing an Expo SDK compatibility qui
    python3 scripts/validate-skills.py --sync
    ```
 
-4. **Adding a starter language module:** Copy `skills/react-native-expo-app-builder/assets/starter/modules/lang-my/` to `lang-<code>/` and set `"language": { "code": "<code>", "exportName": "<export>", "stringsExport": "<export>" }` in `module.json`. Both `create-app.mjs` and `add-module.mjs` discover and wire it automatically.
+4. **Release hygiene:** Every tracked file ships to users (skills.sh, plugin installs, `npx github:`). Never commit backups, as files or folders (`*.bak`, `* copy`, `-old`, `.backup-<date>`), local agent settings (`.claude/`, `.conductor/`), eval run output (`evals/responses*.json`), skill-creator workspaces (`*-workspace/`), benchmark runs, logs, archives, `.env` files (only `.env.example`), signing keys, personal machine paths, or tokens. Keep backups outside the repository. `.gitignore` blocks them and `scripts/validate-skills.py` fails CI if one is tracked anyway.
+5. **Adding a starter language module:** Copy `skills/react-native-expo-app-builder/assets/starter/modules/lang-my/` to `lang-<code>/` and set `"language": { "code": "<code>", "exportName": "<export>", "stringsExport": "<export>" }` in `module.json`. Both `create-app.mjs` and `add-module.mjs` discover and wire it automatically.
 
 ## Before opening a PR
 
