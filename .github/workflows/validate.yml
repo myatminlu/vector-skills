@@ -1,5 +1,6 @@
 # Validates skill frontmatter, relative paths, eval schemas, grade.py self-tests, shared-asset parity,
-# plugin manifests, and starter script tests across Linux, macOS, and Windows.
+# plugin manifests, release hygiene (no backups, run output, local data or secrets tracked), and starter
+# script tests across Linux, macOS, and Windows.
 name: Validate skills and scripts
 
 on:

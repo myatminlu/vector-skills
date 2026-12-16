@@ -2,6 +2,15 @@
 
 All notable changes to `vector-skills` will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Release hygiene check in `scripts/validate-skills.py` (runs in CI and `npm run check`): fails when a tracked file is a backup or duplicate copy (also inside a backup folder such as `name.backup-<date>/`), local agent settings (`.claude/`, `.conductor/`), eval run output, skill-creator workspace, benchmark run, log, archive, `.env` file, signing key, larger than 1 MB, or contains a personal machine path, private key, or API token. With self-tests.
+- `.gitignore` rules for the same files and folders (plus `package-lock.json`, since there are no dependencies), `files` in `package.json` so `npx github:` installs only `skills/`, and `export-ignore` so GitHub source archives leave out `.github/`, `tests/`, `scripts/`, and `CONTRIBUTING.md`.
+
+### Removed
+- `skills/nestjs-dev-guidelines/evals/responses.json`, a recorded eval run that shipped inside the skill.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added
