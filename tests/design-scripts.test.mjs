@@ -100,6 +100,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(read('shop/out/report.md'), /- \[ \] On a slow line tap `Pay` three times/);
     assert.match(read('shop/out/report.md'), /Fig\. 1: /);
     assert.equal(fs.readFileSync(path.join(tmp, 'shop/out/report.pdf')).subarray(0, 5).toString(), '%PDF-');
+    assert.match(await run(path.join(audit, 'scripts/page-audit.mjs'), ['shop/out/report.html', '--out', 'shop/own', '--widths', '390,1280', '--no-focus']), /report: 0 signals to check/, 'the report passes its own audit');
 
     const { measure, prepare } = await import(pathToFileURL(path.join(audit, 'scripts/lib/measure.mjs')));
     const place = JSON.parse(read(`shop/${image}.boxes.json`)).find((box) => box.text === 'Su Su Hlaing');

@@ -64,12 +64,12 @@ body{margin:0;color:var(--ink);background:#fff;font:1rem/1.5 var(--body)}
 html:is(:lang(my),:lang(km),:lang(th),:lang(lo)){font-size:15.5px}html:is(:lang(my),:lang(km),:lang(th),:lang(lo)) body{line-height:1.85}
 main{max-width:62rem;margin:0 auto;padding:4rem 2rem 6rem}
 h1,h2,h3,h4,b,th{font-weight:600}h1,h2,h3,h4,p{margin:0}
-.title{display:flex;justify-content:space-between;align-items:start;gap:2rem;margin-bottom:2rem}.title img{max-width:11rem;max-height:3.6rem;flex:none}h1{font-size:2.3rem;line-height:1.15;letter-spacing:-.015em;text-wrap:balance}h2{font-size:1.4rem;line-height:1.3;margin-bottom:1.1rem}h3{font-size:1.18rem;line-height:1.35;text-wrap:pretty}h4{font-size:1rem}
-html:is(:lang(my),:lang(km),:lang(th),:lang(lo)) :is(h1,h2,h3){line-height:1.65;letter-spacing:0}html:is(:lang(my),:lang(km)) h1{font-size:1.9rem}
+.title{display:flex;justify-content:space-between;align-items:start;gap:2rem;margin-bottom:2rem}.title img{max-width:11rem;max-height:3.6rem;flex:none}h1{font-size:2.3rem;line-height:1.15;letter-spacing:-.015em;text-wrap:balance}h2{font-size:1.4rem;line-height:1.3;margin-bottom:1.1rem}h3{font-size:1.18rem;line-height:1.35;text-wrap:pretty}h4,.k{font-size:1rem;font-weight:600;line-height:inherit}
+html:is(:lang(my),:lang(km),:lang(th),:lang(lo)) :is(h1,h2,h3:not(.k)){line-height:1.65;letter-spacing:0}html:is(:lang(my),:lang(km)) h1{font-size:1.9rem}
 section{margin-top:3.5rem;padding-top:.8rem;border-top:2px solid}.end+.end{margin-top:1.3rem;border-top:1px solid var(--line)}.end h2{font-size:1rem;line-height:inherit;margin:0}
 ul,ol{margin:0;padding:0;list-style:none}li{position:relative;padding-inline-start:1.15rem}li+li{margin-top:.3rem}ul>li::before{content:"–";position:absolute;inset-inline-start:0}ol{counter-reset:n}ol>li{counter-increment:n;padding-inline-start:1.4rem}ol>li::before{content:counter(n) ".";position:absolute;inset-inline-start:0}
 .done>li{padding-inline-start:1.6rem}.done>li::before{content:"";inset-inline-start:0;top:.42em;width:.78em;height:.78em;border:1px solid}
-a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}td a,.refs a{text-decoration-color:var(--line)}
+a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}td a,.refs a{display:inline-block;min-width:1.6rem;padding:.15rem 0}td:has(a+a){min-width:5.6rem}.no+td a{margin:-.15rem 0}.done a{padding:.25rem 0}td a,.refs a,.done a{text-decoration-color:var(--line)}
 w-p{display:inline-block;max-width:100%;text-decoration:inherit}
 code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 small,.soft,figcaption,th{color:var(--soft)}small,.meta,figcaption,table,.note{font-size:.9rem}th{font-size:.85rem}
@@ -88,9 +88,10 @@ article{border-top:1px solid var(--ink);padding-top:.9rem;margin-top:3rem}articl
 figure{margin:0;flex:calc(1/var(--shape)) 1 0;min-width:0;max-width:min(var(--own)*1.1px,var(--high)/var(--shape))}figure.wide{flex:0 0 100%}figure img{display:block;width:100%;height:auto;border:1px solid #b5b5b5}figcaption{margin-top:.45rem}figcaption b{color:var(--ink);margin-inline-end:.6rem}
 .beside{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--gap)}.beside figure{width:17rem;max-width:calc(var(--own)*1.1px)}.beside figure.tall{width:14.5rem}
 @media(max-width:46rem){main{padding:2rem 1.15rem 4rem}h1{font-size:1.8rem}.row,.beside,.by{grid-template-columns:minmax(0,1fr)}.facts .row>:first-child{color:var(--soft);font-size:.9rem;font-weight:400}.figures{margin-inline-start:0}.figures figure{min-width:min(100%,9.5rem)}.beside figure{margin-top:.9rem}
- table,tbody,tr,td,.group th{display:block;width:auto}thead{display:none}tr{padding:.7rem 0;border-bottom:1px solid var(--line)}td{border:0;padding:.1rem 0}.team:has(i){display:none}td[data-head]:not(:empty)::before{content:attr(data-head) ": ";color:var(--soft)}td:empty{display:none}.group{padding:0}.no{display:inline;font-weight:600}.no+td{display:inline}}
+ table,tbody,tr,td,.group th{display:block;width:auto}thead{display:none}tr{padding:.7rem 0;border-bottom:1px solid var(--line)}td{border:0;padding:.1rem 0}.team:has(i){display:none}td[data-head]:not(:empty)::before{content:attr(data-head) ": ";color:var(--soft)}td:empty{display:none}.group{padding:0}.no{font-weight:600}tr:has(>td.no){display:grid;grid-template-columns:minmax(1.1rem,auto) minmax(0,1fr);column-gap:.5rem}tr:has(>td.no)>:not(.no){grid-column:2}}
+@media(pointer:coarse){td a,.refs a{min-width:2.6rem;padding:.65rem 0}.no+td a{margin:-.65rem 0}.done a{padding:.6rem 0}.done>li+li{margin-top:1.15rem}}
 @media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}:root{--label:30mm;--gap:6mm}html{font-size:10.4pt}html:is(:lang(my),:lang(km),:lang(th),:lang(lo)){font-size:9.2pt}
- main{max-width:none;padding:0}a{text-decoration:none}section{margin-top:11mm}.end+.end{margin-top:4mm}article{margin-top:9mm}.row>:last-child{max-width:none}
+ main{max-width:none;padding:0}a{text-decoration:none}td a,.refs a{min-width:1.7em;padding:0}.no+td a{margin:0}section{margin-top:11mm}.end+.end{margin-top:4mm}article{margin-top:9mm}.row>:last-child{max-width:none}
  h1,h2,.head,thead,.group{break-after:avoid}h1,h2,.head,tr,figure,li,.row,.by,.beside,.start,.whole{break-inside:avoid}.long,.long>*,.row:has(.by+.by){break-inside:auto}thead{display:table-header-group}
  .by{grid-template-columns:20mm minmax(0,1fr);column-gap:4mm}.figures{--high:62mm;gap:4mm 5mm}.figures:has(.tall){--high:84mm}.beside figure{width:56mm}.beside figure.tall{width:44mm}}
 `;
@@ -103,15 +104,17 @@ export function page(data, t, { fonts = '', family, logo } = {}) {
   const language = data.language ?? 'en';
   const word = (f) => `<span class="${f.priority}">${escape(t[f.priority])}</span>`;
   const link = (id) => `<a href="#f-${escape(id)}">${escape(id)}</a>`;
-  const links = (ids) => ids.map(link).join(', ');
-  const row = (label, body, extra = '') => `<div class="row${extra}"><h4>${label}</h4><div>${body}</div></div>`;
+  const links = (ids) => ids.map(link).join(' ');
+  const linked = (f) => `<a href="#f-${escape(f.id)}">${inline(f.title)}</a>`;
+  // "level": 4 inside a finding, 3 right under the title of a section, none for the facts under the title of the report.
+  const row = (label, body, { extra = '', level = 4 } = {}) => `<div class="row${extra}"><${level ? `h${level}` : 'p'} class="k">${label}</${level ? `h${level}` : 'p'}><div>${body}</div></div>`;
   const section = (title, body) => (body ? `<section><h2>${inline(title)}</h2>${body}</section>` : '');
   const remarks = (items) => {
     const entries = list(items);
     if (!entries.length) return '';
     const split = entries.map(labelled);
-    if (split.every(Boolean)) return split.map(([title, text]) => row(inline(title), `<p>${inline(text)}</p>`)).join('');
-    return row('', bullets(entries.map((item, i) => split[i]?.join(': ') ?? item)));
+    if (split.every(Boolean)) return split.map(([title, text]) => row(inline(title), `<p>${inline(text)}</p>`, { level: 3 })).join('');
+    return `<div class="row"><div></div>${bullets(entries.map((item, i) => split[i]?.join(': ') ?? item))}</div>`;
   };
   // The short lists at the end hang on their titles, so that they do not take a page each.
   const closing = (title, items) => (list(items).length ? `<section class="end"><div class="row"><h2>${inline(title)}</h2><div>${bullets(list(items).map((item) => labelled(item)?.join(': ') ?? (typeof item === 'string' ? item : [item.quote && `“${item.quote}”`, item.time && `(${item.time})`, item.text ?? item.why].filter(Boolean).join(' '))))}</div></div></section>` : '');
@@ -146,10 +149,10 @@ ${row(escape(t.accept), `<ul class="done">${list(f.accept).map((item) => `<li>${
   const columns = 2 + (sizes ? 1 : 0) + teams.length;
   const all = `<table><thead><tr><th class="no"></th><th>${escape(t.finding)}</th>${sizes ? `<th>${escape(t.size)}</th>` : ''}${teams.map((team) => `<th class="team">${escape(team)}</th>`).join('')}</tr></thead><tbody>${PRIORITIES.map((name) => {
     const group = data.findings.filter((f) => f.priority === name);
-    return group.length ? `<tr class="group"><th colspan="${columns}"><b class="${name}">${escape(t[name])}</b>${inline(t[`${name}Means`])}</th></tr>${group.map((f) => `<tr><td class="no">${link(f.id)}</td><td>${inline(f.title)}<br><small>${[inline(f.where), f.time && escape(f.time)].filter(Boolean).join(' · ')}</small></td>${sizes ? `<td data-head="${escape(t.size)}">${escape(f.size ?? '')}</td>` : ''}${teams.map((team) => `<td class="team">${f.fix[team] ? `<i role="img" aria-label="${escape(team)}"></i>` : ''}</td>`).join('')}</tr>`).join('')}` : '';
+    return group.length ? `<tr class="group"><th colspan="${columns}"><b class="${name}">${escape(t[name])}</b>${inline(t[`${name}Means`])}</th></tr>${group.map((f) => `<tr><td class="no">${escape(f.id)}</td><td>${linked(f)}<br><small>${[inline(f.where), f.time && escape(f.time)].filter(Boolean).join(' · ')}</small></td>${sizes ? `<td data-head="${escape(t.size)}">${escape(f.size ?? '')}</td>` : ''}${teams.map((team) => `<td class="team">${f.fix[team] ? `<i role="img" aria-label="${escape(team)}"></i>` : ''}</td>`).join('')}</tr>`).join('')}` : '';
   }).join('')}</tbody></table>${sizes ? `<p class="note">${escape(t.size)}: ${['S', 'M', 'L'].map((name) => `${name} = ${inline(t[name])}`).join(', ')}</p>` : ''}`;
-  const decisions = list(data.decisions).map((d) => `<div class="row"><h4>${escape(d.id)}</h4><div><b>${inline(d.question)}</b><ol>${list(d.options).map((option) => `<li>${inline(option)}</li>`).join('')}</ol>${list(d.findings).length ? `<p class="meta refs">${escape(t.affects)}: ${links(d.findings)}</p>` : ''}</div></div>${gallery(d.evidence)}`).join('');
-  const checklists = data.checklists && teams.filter((team) => data.findings.some((f) => f.fix[team])).map((team) => row(escape(team), `<ul class="done">${data.findings.filter((f) => f.fix[team]).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)).map((f) => `<li>${link(f.id)} ${inline(f.title)} ${word(f)}${data.checklists === 'full' ? bullets(f.fix[team]) : ''}</li>`).join('')}</ul>`, ' long')).join('');
+  const decisions = list(data.decisions).map((d) => `<div class="row"><h3 class="k">${escape(d.id)}</h3><div><b>${inline(d.question)}</b><ol>${list(d.options).map((option) => `<li>${inline(option)}</li>`).join('')}</ol>${list(d.findings).length ? `<p class="meta refs">${escape(t.affects)}: ${links(d.findings)}</p>` : ''}</div></div>${gallery(d.evidence)}`).join('');
+  const checklists = data.checklists && teams.filter((team) => data.findings.some((f) => f.fix[team])).map((team) => row(escape(team), `<ul class="done">${data.findings.filter((f) => f.fix[team]).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)).map((f) => `<li>${escape(f.id)} ${linked(f)} ${word(f)}${data.checklists === 'full' ? bullets(f.fix[team]) : ''}</li>`).join('')}</ul>`, { extra: ' long', level: 3 })).join('');
   const small = list(data.small).length && `<table><thead><tr><th>${escape(t.where)}</th><th>${escape(t.now)}</th><th>${escape(t.fix)}</th></tr></thead><tbody>${data.small.map((item) => { const [where, text] = typeof item === 'string' ? labelled(item) ?? ['', item] : [item.where ?? '', item.text ?? '']; return `<tr><td>${inline(where)}</td><td${item.fix ? '' : ' colspan="2"'}>${inline(text)}</td>${item.fix ? `<td data-head="${escape(t.fix)}">${inline(item.fix)}</td>` : ''}</tr>`; }).join('')}</tbody></table>`;
   const count = `${data.findings.length} (${PRIORITIES.map((name) => [name, data.findings.filter((f) => f.priority === name).length]).filter(([, n]) => n).map(([name, n]) => `${n} <span class="${name}">${escape(t[name])}</span>`).join(', ')})`;
 
@@ -161,7 +164,7 @@ ${row(escape(t.accept), `<ul class="done">${list(f.accept).map((item) => `<li>${
   return `<!doctype html><html lang="${escape(language)}"${/^(ar|fa|he|ur|ps)\b/.test(language) ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(String(data.title).replace(/[`*]/g, ''))}</title><style>${fonts}${CSS}${sheet}${family ? `:root{--body:"${family}",Arial,sans-serif}` : ''}</style></head><body><main>
 <div class="title"><h1>${inline(data.title)}</h1>${logo ? `<img src="${logo}" alt="">` : ''}</div>
 ${data.summary ? `<div class="row lead"><div></div><div>${list(data.summary).map((line) => `<p>${inline(line)}</p>`).join('')}</div></div>` : ''}
-<div class="facts">${row(escape(t.findings), count)}${list(data.about).map(([term, value]) => row(inline(term), inline(value))).join('')}</div>
+<div class="facts">${row(escape(t.findings), count, { level: 0 })}${list(data.about).map(([term, value]) => row(inline(term), inline(value), { level: 0 })).join('')}</div>
 ${section(t.order, steps)}
 ${section(t.decisions, decisions)}
 ${section(t.rules, remarks(data.rules))}
