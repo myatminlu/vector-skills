@@ -90,7 +90,27 @@ magick -size 1x1 "xc:#5b1a3a" -profile sRGB.icc -intent Relative -black-point-co
 ```
 
 Then round and clean: drop inks under 5%, and look for a mix with fewer inks for small type. `-colorspace CMYK` is no conversion,
-it ignores the profile. Without a profile write values from experience, call them a start, and ask for a proof.
+it ignores the profile. If the printer sends none: FOGRA39 (coated) and FOGRA47 (uncoated) lie in Ubuntu's package `colord-data`,
+newer ones at eci.org.
+
+**Converters on the web know no paper.** They take the black from the brightest of the three screen values, so that a clear green
+gets 38% black and prints as a dull #2b8169. If a client says "the print is so dirty", look at K first. Starting values, calculated
+with the two profiles above and rounded; call them a start, and ask for a proof:
+
+| On the screen | A converter says | Coated paper | Uncoated paper |
+| --- | --- | --- | --- |
+| Red #d7261e | C0 M82 Y86 K16 | C0 M95 Y95 K5 | C0 M95 Y100 K0 |
+| Orange #f28c00 | C0 M42 Y100 K5 | C0 M50 Y95 K0 | C0 M45 Y100 K0 |
+| Yellow #ffd400 | C0 M17 Y100 K0 | C0 M15 Y95 K0 | C0 M10 Y95 K0 |
+| Green #2e9e4b | C71 M0 Y53 K38 | C80 M0 Y90 K5 | C75 M0 Y95 K5 |
+| Teal #008c95 | C100 M6 Y0 K42 | C80 M15 Y35 K15 | C85 M0 Y30 K20 |
+| Blue #1d5fb8 | C84 M48 Y0 K28 | C90 M60 Y0 K0 | C95 M65 Y0 K0 |
+| Navy #14284b | C73 M47 Y0 K71 | C100 M80 Y30 K50 | C100 M70 Y20 K60 |
+| Violet #6b3fa0 | C33 M61 Y0 K37 | C70 M85 Y0 K0 | C75 M95 Y0 K0 |
+| Pink #e0457b | C0 M69 Y45 K12 | C0 M85 Y20 K5 | C0 M95 Y15 K5 |
+
+On uncoated paper red, blue and violet stay duller whatever one writes: this red becomes about #e53d41, this violet #6a478a, and
+K100 a dark grey. The same values on both papers are two different colours, so ask for the paper before you write any.
 
 ## Small type, lines, pictures
 
@@ -122,6 +142,13 @@ people walking past. `render.mjs` prints how far every size carries. For officia
 
 - **Three panels are not equal.** The one that folds in is narrower, or it buckles: on A4 about 100, 100 and 97 mm*, on Letter
   3.6875, 3.6875 and 3.625 in*. On the back the order is reversed. In a zigzag fold all panels are equal.
+- **Stapled through the fold:** a sheet is four pages, so the number of pages is a multiple of four, cover included. Extra pages go
+  in by twos before the back cover: then everything that faces each other stays together. Say what both ways cost, four pages more
+  or two fewer. The middle sheets stick out and lose a little at the outer edge when they are cut, so keep page numbers further in
+  and ask how much.
+- **Glued at the back:** the book does not open flat, so the inner margin is the widest. The width of the back comes from the
+  printer, it hangs on paper and pages.
+- Books and folders go out as single pages in reading order, not as pairs. The printer arranges them.
 - No word and no face across a fold. Heavier paper must be scored before it is folded (US printers say from 80 lb text, about
   120 g*; ask), and dark areas crack along the fold.
 - Glue areas, windows, holes and lips stay empty. Cut and fold lines lie on their own layer as spot colours, named as the shop
@@ -137,9 +164,33 @@ people walking past. `render.mjs` prints how far every size carries. For officia
 | Flyer | Front: one reason. Back: what, when, where, how. It is read in the hand, at 40 cm |
 | Poster | Three distances: from across the street one thing, from 3 m what and when, from 1 m the rest. `render.mjs` judges A3 from 1 m: for a window run it again with `--distance 3`, and what it then calls too small must be only the rest |
 | Menu | The dish names lead, prices stand in one quiet column (figures of equal width), in short groups under clear headings. Prices change: put them on an insert or a separate layer. Ask who names allergens |
-| Label | What the law demands comes first: get the list and the smallest letter sizes from the client. For food in the EU the x-height is at least 1.2 mm, 0.9 on packs under 80 cm²*; in the US 1/16 in on the lowercase o*. The bar code comes from the owner of the number |
+| Label | See below: the law comes before the layout |
 | Roll-up | The lowest strip disappears in the foot: ask how much. People stand in front of it, so name and line go to the top and nothing that matters below the knee |
 | Shop sign | The name and one word what it is. Test at the real distance with a printed strip |
+| Door sign, plate, cut film | See below: another machine, other files |
+
+**Labels.** Get the list of what must stand on it from the client, and do not take it for complete: ask who checked it. Forgotten most
+often are origin, allergens, the way to keep it, the batch, the recycling mark.
+
+- For food in the EU the letters are measured by the height of the small x: at least 1.2 mm, 0.9 on packs whose largest side is under
+  80 cm²*. In points that depends on the font: 1.2 mm are 6.2 pt in Inter, 6.3 in Noto Sans, 7.5 in Zilla Slab, 8 in Newsreader. The
+  millimetres win over the 6 pt in the table above. In the US it is 1/16 in on the lowercase o*.
+- Name and weight must be seen together without turning the pack (EU)*. The figures of the weight have a height of their own by law, which
+  grows with the content: ask for the number.
+- The bar code comes from the owner of the number. EAN-13 at its smallest (80%) is 29.83 mm wide with the empty strips at both sides
+  and 18.28 mm high*. Dark bars on light, never red ones: the red light of the reader does not see them.
+- What to do if it does not fit: a fold-out label, a second one at the back, or fewer languages for each country. Not smaller letters.
+
+**Signs, engraved plates, cut film.**
+
+- **Exit, fire, first aid and warning signs are not design work.** Their form comes from a standard (ISO 7010) or the law of the country,
+  and they are bought. Do not redraw, recolour or restyle them, and hang nothing in front of them. What you design stands beside them.
+- **The arrow is checked on the spot:** stand in front of the wall with the sheet in your hand, for every single door.
+- A machine follows outlines: text to outlines, shapes closed and united, no lines with a width, no effects, one colour for each film or
+  depth, in an SVG or PDF at 1:1. Ask for the thinnest line and the smallest letter of that machine. For the inside of a window the file
+  is mirrored: write into the name which side it is for.
+- Raised letters and Braille on doors follow the rules of the country. Ask the building's owner, and have the Braille read.
+- Metal and film cannot be corrected: print it at 100%, tape it to the door, read it from where people come, and have it approved there.
 
 **QR codes.** Dark on light, never reversed; four modules of empty space on all sides; level H if a logo covers the middle, and
 then at most 30% of the width. Gold on white and white on black were not read in our test. At least 2 cm wide in the hand, and

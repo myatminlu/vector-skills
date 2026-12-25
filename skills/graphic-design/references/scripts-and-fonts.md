@@ -34,9 +34,20 @@ them. Those for reading are our working values.
 | **Arabic** | 1.0 to 1.2, Amiri 1.4 | 1.6 to 1.8 | At spaces, never inside a word | Cairo, Tajawal, Noto Kufi Arabic, Lalezar loud; Noto Naskh Arabic, Amiri to read |
 | **Hindi** | 1.2 to 1.45 | 1.6 | At spaces | Baloo 2, Mukta, Hind, Rozha One, Noto Sans Devanagari |
 
-**Right to left** turns the whole layout, not only the text: `<html lang="ar" dir="rtl">`, `text-align: start`, the eye begins at
-the upper right, a carousel is swiped the other way, arrows turn round. Logos, clocks and numbers do not turn. Wrap a telephone
-number in `<bdi dir="ltr">`, otherwise its groups change places.
+### Right to left
+
+It turns the whole layout, not only the text: `<html lang="ar" dir="rtl">`, `text-align: start`, the eye begins at the upper
+right, a carousel is swiped the other way. Logos, clocks and the digits of a number do not turn.
+
+- **Arrows:** "next" and "back" turn round. An arrow that points to a real place, a door or an exit, keeps its direction: the door
+  does not change sides with the language. On a sign in two languages one arrow serves both.
+- **Telephone numbers** run from left to right here too: `<bdi dir="ltr">022 555 01 44</bdi>`. Without it the groups change places
+  (44 01 555 022).
+- **Ranges** run with the language: the start of opening hours, dates or prices stands at the right. In Chrome a long dash does that
+  by itself (08:00–16:30); with a hyphen and no Arabic word before it the hours stand the wrong way round, and with a `bdi` like the
+  one above always. Words are safest, on plates and signs above all: من 08:00 إلى 16:30.
+- **To check it without reading Arabic:** the letters of a word are joined. If they stand apart, or if there are more groups of
+  joined letters than in the client's text, the program cannot set Arabic. Engraving and cutting programs often cannot: send outlines.
 
 ## Burmese in detail
 

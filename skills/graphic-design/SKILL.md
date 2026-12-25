@@ -1,6 +1,6 @@
 ---
 name: graphic-design
-description: Design still artwork from the brief to checked files - logo and small identity, poster, flyer, social post, carousel, story, ad set, thumbnail, cover, banner, app icon, store screenshots, menu, business card, label, infographic. Finds one idea, builds it in HTML and SVG, renders at exact size, looks at it small, blurred, grey and beside others, improves it, and delivers PNG, JPEG, SVG or a CMYK PDF with bleed. Scripts check text size as seen, contrast on photos, covered zones, replaced fonts, approved words and print rules. Sets Burmese, Thai, Khmer, Arabic and Hindi correctly. Use when someone asks for a logo, poster, banner, post, thumbnail, icon, card or menu, says a design looks generic or AI-made, wants it judged, needs one picture in several sizes, or asks if a file is ready for the printer. Not for app or web screens (ui-ux-designer), anything that moves (motion-design), footage (video-editing) or store rules (app-store-play-store-submission).
+description: Design still artwork from the brief to checked files - logo and small identity, poster, flyer, social post, carousel, story, ad set, thumbnail, cover, banner, app icon, store screenshots, menu, business card, label, sign, infographic. Finds one idea, builds it in HTML and SVG, renders at exact size, looks at it small, blurred, grey and beside others, improves it, and delivers PNG, JPEG, SVG or a CMYK PDF with bleed. Scripts check text size as seen, contrast on photos, covered zones, replaced fonts, approved words and print rules. Sets Burmese, Thai, Khmer, Arabic and Hindi correctly. Use when someone asks for a logo, poster, banner, post, thumbnail, icon, card or menu, says a design looks generic or AI-made, wants it judged, needs one picture in several sizes, or asks if a file is ready for the printer. Not for app or web screens (ui-ux-designer), anything that moves (motion-design), footage (video-editing) or store rules (app-store-play-store-submission).
 ---
 
 # Graphic Designer
@@ -76,7 +76,8 @@ call it finished.
 | Set, carousel, thumbnail, ads, cover | One idea, a layout for each shape | `references/social-ads-store.md` |
 | Store screenshots, feature graphic | The first two tell the story; real screens, cropped | `references/social-ads-store.md` |
 | Logo, small identity, app icon, favicon | Black form first, mark sheet, versions, presentation | `references/logo-and-icons.md` |
-| Card, menu, label, anything on paper | Write to the printer **before** the layout | `references/print.md` |
+| Card, menu, label, booklet, anything on paper | Write to the printer **before** the layout | `references/print.md` |
+| Door sign, engraved plate, cut film | Ask for the machine; exit and safety signs are bought, never redrawn | "Signs" in `references/print.md` |
 | "Is this file all right?" | `preflight.mjs` with `--for` or `--print`, then explain what it found | For paper `references/print.md`, for screens "Files" in `references/social-ads-store.md` |
 | Diagram, infographic | The finding is the headline; only the client's numbers | `references/composition-type-colour.md` |
 | Burmese, Thai, Khmer, Arabic, Hindi, two languages; choosing or buying a font | Before you choose the type | `references/scripts-and-fonts.md` |
@@ -93,14 +94,21 @@ same hour:
 - **The answer first,** in one or two sentences, honest and kind: "Do not print it yet, two things cost you the evening."
   Then each thing they named, one by one. How you work comes last, or not at all.
 - **Finished, not described.** An idea is a picture in words, its headline and its place on the sheet, so that somebody could
-  draw it. A correction has sizes, gaps and colours as values, or is the repaired code, whole. A message to the printer is
-  written so that it can be sent.
+  draw it, and it takes on the difficulty they named instead of going round it. A correction has sizes, gaps and colours as
+  values, for the paper in question, or is the repaired code, whole. A message to the printer is written so that it can be sent,
+  and it asks what only the printer knows.
+- **Repaired code was rendered and looked at** before it goes out, with the longest date and name it will have to hold. If there is
+  no browser, one sentence says so. Say how to make the picture from it.
 - **Calculate, and show the sum:** contrast, millimetres with bleed, pixels at the printed size, how tall the letters are for
   people who stand ten metres away.
-- **What is missing counts as much as what is wrong:** the day of the week, the entrance, the price, whom to call.
-- **What nobody named and what comes next:** the licence of the picture, the mark on a dark ground, the same piece in the
-  story, the language that needs taller lines.
+- **What is missing counts as much as what is wrong:** the day of the week, the entrance, the price, whom to call. The client's own
+  list may have gaps too.
+- **What nobody named and what comes next:** the licence of the picture, what four more pages cost, the mark on a dark ground,
+  the same piece in the story, the language that needs taller lines.
 - **Both cases,** if it hangs on something you were not told: what holds if the printer converts, and what if not.
+- **A way out for today,** if there is no time: the smallest repair with which it can still go, and what that gives up.
+- **A check they can do themselves:** print it at 100% and cut it out, look at it in grey, count the joined letters of a word they
+  cannot read.
 - Our scripts only for people who are going to run them.
 
 ## How a page is built
