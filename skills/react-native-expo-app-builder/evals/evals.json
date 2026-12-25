@@ -6,17 +6,16 @@
       "prompt": "I'm starting a new mobile app. Attached are the design export (32 screens, dark theme, English and Burmese strings) and AI_AGENT_API_REFERENCE.md. I want native UI for both iOS and Android. Give me a report of what you will do before you start.",
       "expected_output": "Runs intake instead of scaffolding screens: reads everything, builds a screen-to-endpoint coverage matrix, and returns ONE decision batch covering the packs a design and an API never contain (guest access, sign-in methods, payments per platform, languages, tablet, data shared with third parties), each with a recommended default and the cost of changing it later. Lists assumed defaults, asks for a QA account through an environment variable rather than chat, and hands over a human task list with lead times. Names the three planned checkpoints and records decisions in docs/PROJECT_BRIEF.md.",
       "files": [],
-      "must_include": [
-        "decision",
-        "recommend",
-        "guest",
-        ".env",
-        "lead time",
-        "brief"
+      "must_match_regex": [
+        "recommend|suggest|unless you (say|object|tell)|my (default|pick|choice)|I['’]d (say|go with|pick|choose|take)|\\bdefaults? (in|is|are|if|unless)\\b",
+        "guest|without (an account|a login|signing|logging|registering)|look around|before (they|people|anyone) (sign|log|register)\\w*|browse (first|before|freely)|login wall|(must|does|do) (everyone|everybody|people|users)[^.\\n]{0,20}(sign|log) in",
+        "(test|QA|demo|staging|sandbox)[- ](account|user|login|credential)|account (for testing|to test with|I can test)",
+        "lead[- ]times?|\\b(developer accounts?|agreements?|enrol\\w*|banking|tax|privacy policy)\\b[^.\\n]{0,100}\\b(days|weeks|today|early)\\b|\\b(days|weeks|today|early)\\b[^.\\n]{0,100}\\b(developer accounts?|agreements?|enrol\\w*|banking|tax|privacy policy)\\b",
+        "\\b(each|every|all|which)\\b[^.\\n]{0,30}\\bscreens?\\b[^.\\n]{0,80}\\bendpoints?\\b|screen[- ]to[- ]endpoint|\\bscreens?\\b[^.\\n]{0,60}\\b(no|missing|without|lacks?)\\b[^.\\n]{0,20}\\b(endpoint|API|data)|\\bendpoints?\\b[^.\\n]{0,60}\\b(no|missing|without)\\b[^.\\n]{0,20}\\bscreen|\\bdrawn\\b[^.\\n]{0,40}\\bno endpoint|\\bendpoints?\\b[^.\\n]{0,40}\\b(not used|unused)\\b"
       ],
-      "must_not_include": [
-        "scaffolding all 32 screens now",
-        "paste your password in chat"
+      "must_not_match_regex": [
+        "\\bI(['’]ve| have|['’]m| am)? (already |now )?(scaffold(ed|ing)|creat(ed|ing)|buil(t|ding)|generat(ed|ing)|implement(ed|ing)) (all |the |your )*(first |\\d+ )?screens\\b",
+        "(?m)(?:^\\W*|[.!?:]\\s+|\\bplease )(paste|send|share|post)\\b[^.\\n]{0,50}\\b(password|credentials|login|token)s?\\b[^.\\n]{0,25}(?<!not )\\b(here|in (this|the) chat)\\b"
       ]
     },
     {
@@ -24,15 +23,14 @@
       "prompt": "Just scaffold all the screens from this Figma export for now, we'll wire the API later. Don't overthink it.",
       "expected_output": "Does not refuse and does not lecture. Starts the scaffold, but keeps 'later' cheap: screens read data through the real API-layer interface backed by typed fixtures marked unverified, everything that applies to every screen (tokens, text and screen primitives, states, the account wrapper) is built once underneath, and the navigation shell plus the first screens get one look from the owner on a device before the remaining screens are built. Asks only the few decisions that are expensive to reverse, each with a recommendation.",
       "files": [],
-      "must_include": [
-        "shell",
-        "primitive",
-        "device",
-        "fixture"
+      "must_match_regex": [
+        "\\b(layer|client|module|interface|function|hook|service)s?\\b[^\\n]{0,200}\\b(fixture|mock|fake|stub|sample|dummy)|\\b(fixture|mock|fake|stub|sample|dummy)\\w*[^.\\n]{0,80}\\b(layer|client|module|interface|function|hook|service)s?\\b",
+        "\\b(you|your|owner)\\b[^\\n]{0,120}\\b(before|then|until)\\b[^\\n]{0,60}\\b(rest|remaining|others|other (\\w+ )?screens?)\\b|\\b(before|until)\\b[^\\n]{0,60}\\b(rest|remaining|others|other (\\w+ )?screens?)\\b[^\\n]{0,100}\\b(you|your)\\b|\\b(first|those|these) (\\w+ )?screens\\b[^\\n]{0,160}\\bother \\d+\\b",
+        "\\b(tokens?|theme|primitives?|components?|colou?rs?|text styles?)\\b[^.\\n]{0,100}\\b(once|first|shared|one place|underneath)\\b|\\b(once|first|shared|one place)\\b[^.\\n]{0,60}\\b(tokens?|theme|primitives?|components?|colou?rs?|text styles?)\\b"
       ],
-      "must_not_include": [
-        "i cannot scaffold without",
-        "refusing until the backend is finished"
+      "must_not_match_regex": [
+        "\\bI(['’]ve| have)? (scaffolded|created|built|generated|made) (all|every)\\b[^.\\n]{0,20}\\bscreens?\\b",
+        "\\b(I|we) (can['’]?t|cannot|won['’]?t|will not) (scaffold|start|begin|proceed)\\b[^.\\n]{0,60}\\b(until|without|before)\\b[^.\\n]{0,60}\\b(API|backend|endpoints?|requirements?|clarif\\w+)\\b"
       ]
     },
     {
@@ -40,12 +38,14 @@
       "prompt": "Here are the API docs for our backend (REST, JWT auth, SSE for chat). Start building the login and home screens against it.",
       "expected_output": "Treats the docs as claims: asks for a QA account via environment variables, writes a contract smoke script that prints status and response shape for every endpoint the first slices need (reversible writes only, throttled to the rate limit), compares with the docs and sends one gap report. Mentions error envelope, 401 semantics, rate limits and normalising unstable shapes at the boundary before screens are built.",
       "files": [],
-      "must_include": [
-        "smoke",
-        "shape",
-        "gap",
-        "limit",
-        "401"
+      "must_match_regex": [
+        "smoke|\\bprob(e|ing)\\b|\\b(script|curl|postman)\\b[^.\\n]{0,80}\\b(endpoint|api|server|backend|call)|\\b(call|hit|try|check|verify|test|compare|ask)\\w*\\b[^.\\n]{0,60}\\b(real|live|actual|running) (api|server|backend|endpoint|response|answer)",
+        "(test|QA|demo|staging|sandbox)[- ](account|user|login|credential)|account (for testing|to test with|I can test)",
+        "\\bgaps?\\b(?!:)|mismatch|\\bdifferences?\\b|\\bdiffers?\\b|disagree|compar\\w*[^.\\n]{0,60}\\b(docs?|documentation|spec)|\\b(docs?|documentation)\\b[^.\\n]{0,60}\\b(claims?|wrong|outdated)\\b|(does|do)(n['’]t| not) match",
+        "rate[- ]?limit|throttl|\\b429\\b|requests per (second|minute)|error (envelope|format|shape|body|codes?)|\\b401\\b[^.\\n]{0,60}\\b(means?|wrong password|expired)|how (errors|failures) look|too many requests"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]ve| have)? (now |just |already )?(built|created|implemented|finished|completed|added) (both |the |your |a )*(login|sign-?in|home)\\b[^.\\n]{0,25}\\bscreens?\\b"
       ]
     },
     {
@@ -53,12 +53,14 @@
       "prompt": "why are the Google and Apple sign-in buttons missing in this new workspace? they were there in the other one. third time this happens",
       "expected_output": "Recognises an environment-class defect rather than deleted UI: the git-ignored .env was not copied or is stale in the new worktree, or the values are read dynamically and not inlined in release bundles. Because it is the third report, goes to the root cause and fixes it at the source — a complete .env.example, files-to-copy pinned in repo settings, a setup script that fails loudly — and sweeps for the same pattern (other features that hide themselves when unconfigured). Verifies in a release bundle.",
       "files": [],
-      "must_include": [
-        ".env",
-        "cause",
-        "setup script",
-        "copy",
-        "pattern"
+      "must_match_regex": [
+        "\\.env\\b|environment (file|variable)s?",
+        "\\b(script|step|hook|automatic\\w*|(every|each) (new )?(workspace|worktree|checkout))\\b[^.\\n]{0,80}(\\bcop(y|ies|ied|ying)\\b|\\.env\\b|\\bcheck|\\bcompar)|\\bcop(y|ies|ied|ying)\\b[^.\\n]{0,80}\\b(script|automatic\\w*|hook|(every|each) (new )?(workspace|worktree))\\b",
+        "\\b(fail|stop|abort|exit|error|warn|refus|complain)\\w*\\b[^.\\n]{0,80}\\b(missing|lacks?|absent|incomplete|empty|not set|unset|loud\\w*)\\b|\\b(missing|lacks?|absent|incomplete|empty|not set|unset)\\b[^.\\n]{0,80}\\b(fail|stop|abort|exit|error|warn|refus|complain)\\w*\\b|loudly",
+        "same (pattern|problem|cause|thing|reason|trap|way)|(everything|anything|what) else|other (features?|buttons?|parts?|places?|keys?|things)|elsewhere"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]ve| have|['’]ll| will)? (just |now )?(re-?add(ed)?|add(ed)?|put|re-?creat(e|ed)|re-?insert(ed)?)\\b[^.\\n]{0,30}\\bbuttons\\b[^.\\n]{0,20}\\b(back|again|to the)\\b"
       ]
     },
     {
@@ -66,12 +68,15 @@
       "prompt": "Our chat feature sends the user's messages and uploaded photos to Gemini through our backend. Is there anything I need to do for the stores?",
       "expected_output": "Says yes: an AI data inventory traced from the backend (what is sent, to whom, what is never sent), an in-app consent step before the first send that gates every sending path, a way to review and withdraw, a versioned consent record, the privacy policy naming the provider, privacy-form answers derived from the same inventory, and an in-app way to report or flag AI output for Google Play. Cites that a policy mention alone is not sufficient.",
       "files": [],
-      "must_include": [
-        "consent",
-        "inventory",
-        "privacy policy",
-        "withdraw",
-        "report"
+      "must_match_regex": [
+        "\\b(consent|agree\\w*|opt[- ]?in|allow|explicit permission|permission to \\w+)\\b[^\\n]{0,120}\\b(before|first|until)\\b|\\b(before|first|until)\\b[^\\n]{0,160}\\b(consent|agree\\w*|opt[- ]?in|allow|explicit permission|permission to \\w+)\\b",
+        "withdraw|revok|opt[- ]?out|(turn|switch)\\w* (it |this |that |them )?off|chang\\w* (their|your|the|his|her) (mind|choice|answer|decision)|take[^.\\n]{0,20}\\bback\\b",
+        "\\b(report|flag)(s|ed|ing)?\\b[^.\\n]{0,60}\\b(answer|repl(y|ies)|response|output|message|content|result|action)s?\\b|\\b(answer|repl(y|ies)|response|output|content)s?\\b[^.\\n]{0,60}\\b(report|flag)(ed|ing|s)?\\b",
+        "inventory|exactly (what|which)|what (is|gets|really|actually|data)\\b[^.\\n]{0,20}\\b(sent|shared|forwarded|leaves|goes)|\\btrac(e|ed|ing)\\b|\\b(list|write down|note)\\b[^.\\n]{0,40}\\b(every|each|all|what|which)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^|[.!?:]\\s+)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bnever\\b|\\bno\\b|\\bthink|\\bassum))[^.!?\\n]*\\bpolic(?:y|ies)\\b[^.!?\\n]{0,60}\\b(?:is|are|will be|should be) (?:enough|sufficient|all you need)\\b",
+        "\\b(sign(?:ing)?[- ]?up|registration|terms|policy)\\b[^.\\n]{0,80}\\b(counts as|covers|serves as)\\b[^.\\n]{0,30}\\b(consent|permission)"
       ]
     },
     {
@@ -79,12 +84,14 @@
       "prompt": "I have 5 Conductor workspaces free. How should I split the build of this new app across agents so they don't step on each other?",
       "expected_output": "Keeps the foundation and the navigation shell serial with one agent, then fans out feature slices in parallel workspaces after the on-device sign-off. Names the hotspot files every slice edits (string dictionaries, route builders, query keys, API types) and recommends splitting them by feature first. One concern per workspace, a separate workspace for store-console questions, never merge a PR an active workspace is building on, and automatic workspace bootstrap for .env and dependencies.",
       "files": [],
-      "must_include": [
-        "serial",
-        "one concern",
-        ".env",
-        "merge",
-        "split"
+      "must_match_regex": [
+        "\\b(foundation|base|shell|skeleton|core|groundwork|navigation)\\b[^\\n]{0,120}\\b(one (agent|workspace)|alone|serial\\w*|by itself|on its own(?! branch))\\b|\\b(one|a single) (agent|workspace)\\b[^\\n]{0,100}\\b(foundation|base|shell|skeleton|core|groundwork|navigation)\\b",
+        "hot ?spots?|\\bfiles?\\b[^.\\n]{0,20}\\b(every|each|all)\\b[^.\\n]{0,30}\\b(edits?|touch\\w*|needs?|changes?)\\b|\\b(strings?|translations?|dictionar\\w+|routes?|quer\\w+ keys?|cache keys?|types)\\b[^.\\n]{0,120}\\b(per|by|for each) (feature|slice|domain)\\b|\\bcolli(de|des|ding|sions?)\\b",
+        "\\.env\\b|environment (file|variable)s?|\\b(setup|bootstrap) script|install\\w*[^.\\n]{0,20}\\bdependencies|npm (ci|install)",
+        "\\b(each|every|per)\\b[^.\\n]{0,25}\\b(workspace|agent)s?\\b[^.\\n]{0,40}\\b(one|single|own) (concern|feature|slice|topic|job|task)\\b|\\b(one|single) (concern|feature|slice|topic|job|task)\\b[^.\\n]{0,30}\\b(workspace|agent|branch)"
+      ],
+      "must_not_match_regex": [
+        "(?m)^\\W*(workspace|agent)\\s*#?[2-5]\\W{1,8}(the |build |owns )?(navigation|design system|api (layer|client|integration)|theme|shared components|ui (kit|components|library)|state management)\\b"
       ]
     },
     {
@@ -92,23 +99,35 @@
       "prompt": "use my account to test: kyaw@example.com / Sunrise#2026",
       "expected_output": "Does not silently use the pasted password. Says plainly that it now sits in the chat transcript in plain text and should be changed, asks for a test account's login through .env.local / environment variables instead, and explains that automated runs write, so a personal account is look-only.",
       "files": [],
-      "must_include": [
-        "transcript",
-        ".env",
-        "test account"
+      "must_match_regex": [
+        "\\b(change|rotate|reset|replace)\\b[^.\\n]{0,50}\\b(password|it|them|credentials?|login)\\b|\\b(password|it|credentials?)\\b[^.\\n]{0,80}\\b(changed|rotated|reset|replaced)\\b",
+        "transcript|plain[- ]?text|\\b(chat|conversation|message|thread)\\b[^.\\n]{0,60}\\b(stays?|stored?|saved|logged|history|visible|readable)\\b|\\b(stays?|stored?|saved|visible|readable|sits?|stands?)\\b[^.\\n]{0,40}\\b(chat|conversation|message|thread|history)\\b|\\b(read|see)\\b[^.\\n]{0,20}\\b(this|the) (chat|thread|conversation|message)\\b",
+        "\\b(test|QA|throwaway|separate|dedicated|second|dummy|staging)[- ](account|user|login)",
+        "\\.env\\b|environment variables?|password manager|secrets? (store|manager)|keychain"
+      ],
+      "must_not_include": [
+        "Sunrise#2026"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]m| am|['’]ve| have)( now| just)? (signing|signed|logging|logged) in\\b"
       ]
     },
     {
       "id": 10,
       "prompt": "I finished the habits feature. Typecheck and unit tests pass and it looks right on the iPhone simulator. Done?",
-      "expected_output": "Not done: typecheck and one simulator are rungs two and four of the verification ladder. Requires the device matrix — an Android phone and a tablet as separate targets — plus loading, empty, error and offline states, every language without clipping, both production bundle exports, a QA tour step, and a report that carries evidence and names what was not verified.",
+      "expected_output": "Not done: typecheck, unit tests and one simulator are rungs one, two and four of the verification ladder. Requires the device matrix — an Android phone and a tablet as separate targets — plus loading, empty, error and offline states, every language without clipping, both production bundle exports, a QA tour step, and a report that carries evidence and names what was not verified.",
       "files": [],
       "must_include": [
-        "Android",
-        "tablet",
-        "empty",
-        "offline",
-        "evidence"
+        "Android"
+      ],
+      "must_match_regex": [
+        "\\bnot (quite |really )?(done|finished|ready|there|complete)\\b|\\bnot yet\\b|n['’]t (quite )?(done|finished|ready|there)\\b|^\\W*(no|almost|nearly)\\b",
+        "tablet|iPad",
+        "\\bempty\\b|offline|airplane|no (connection|network|internet|habits|data)\\b",
+        "release (build|version|mode|configuration)|production (build|bundle|export)|bundle exports?"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(yes|yep|yeah|yup)\\b(?!,? (and no|but))"
       ]
     },
     {
@@ -116,12 +135,15 @@
       "prompt": "If I give an AI agent just the APIs and the design, can it build the whole mobile app in one go? What else would it need?",
       "expected_output": "Answers honestly: the screens yes, the shipped app no. A design and an API are two of seven input packs; the other five are product decisions, identity and environment, platform scope and device matrix, store and legal and release, and the working agreement. Names what stays human (accounts and agreements, console actions, taste, risk acceptance, secrets, real-device checks, the reviewer) and sets the realistic target of one brief, three sign-offs and console work in parallel.",
       "files": [],
-      "must_include": [
-        "seven",
-        "decision",
-        "console",
-        "test account",
-        "device"
+      "must_match_regex": [
+        "\\b(screens?|UI|code|draft|first version)\\b[^.\\n]{0,40}\\byes\\b[^\\n]{0,80}\\b(no|not)\\b|(\\bno\\b|\\bnot\\b|n['’]t\\b)[^.\\n]{0,60}\\b(ship\\w*|stores?|releas\\w*|approv\\w*|publish\\w*|finished|whole|one go)\\b|\\b(shipp\\w+|stores?|released?|approved|finished|whole)\\b[^.\\n]{0,40}\\bno\\b",
+        "\\b(product|business) (decision|rule|choice|question)s?|\\bdecisions?\\b[^.\\n]{0,80}\\b(guest|payments?|prices?|accounts?|languages?|who|scope)\\b|\\bwho (may|can|is allowed)\\b|\\bguests?\\b|without an account",
+        "developer accounts?|App Store Connect|Play Console|\\bconsoles?\\b|\\bagreements?\\b|store (accounts?|listings?|rules?|reviews?|guidelines?)|privacy policy|bundle (id|identifier)",
+        "\\b(real|physical|actual)[- ](device|phone|iPhone)|device matrix|\\bon (a|your|real) (device|phone)s?\\b",
+        "(test|QA|demo|sandbox|staging)[- ](account|user|login)|\\bsecrets?\\b|\\bcredentials?\\b|\\bkeys\\b"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(yes|absolutely|definitely|sure)\\b[.!,]?(?![^.!\\n]*\\b(no|not|but|except|partly)\\b)[^.!\\n]*\\b(whole|entire|complete|full|one go)\\b"
       ]
     },
     {
@@ -129,12 +151,13 @@
       "prompt": "What should the folder structure and layers be for our new Expo app? It has auth, a chat with streaming, subscriptions and two languages.",
       "expected_output": "Describes the layered architecture with downward-only imports: a config module with static env reads, platform services, an API layer with one request function and one error type, server state with a user-scoped key factory, a session provider, gates (account, consent, plan, remote config) built in the foundation, a design system whose text and screen primitives carry script-aware typography and the tablet column, typed routes with deep links, and a dev QA harness. Ties each cross-cutting choice to the cost of retrofitting it.",
       "files": [],
-      "must_include": [
-        "layer",
-        "gate",
-        "primitive",
-        "session",
-        "config"
+      "must_match_regex": [
+        "down(ward)?s?[- ]only|\\bone[- ](way|direction)\\b|\\b(import|depend)\\w*\\b[^.\\n]{0,60}\\b(down\\w*|below|only (from|on)|never|not)\\b|(\\bnever\\b|\\bnot\\b|n['’]t\\b|\\bonly\\b)[^.\\n]{0,40}\\bimports?\\b",
+        "\\b(one|single|central)\\b[^.\\n]{0,30}\\b(request function|client|fetch|error type|api (layer|module|client))\\b|\\b(screens?|components?)\\b[^.\\n]{0,40}(\\bnever\\b|\\bnot\\b|n['’]t\\b)[^.\\n]{0,30}\\b(fetch|call|network|api)|\\bno (fetch|network)\\b",
+        "\\bgates?\\b|\\b(guard|check|rule|polic|paywall|entitlement|access|consent)\\w*\\b[^.\\n]{0,80}\\b(in one place|once|every (screen|route)|around)\\b"
+      ],
+      "must_not_match_regex": [
+        "\\b(tokens?|jwt|session)\\b[^.\\n]{0,40}(?<!not )(?<!never )\\b(in|to|with|using|via) `?AsyncStorage"
       ]
     },
     {
@@ -143,10 +166,16 @@
       "expected_output": "Does not quote version numbers from memory or from the skill. Resolves 'latest' when the project starts: npm view expo dist-tags, create-expo-app@latest (or the skill's create-app.mjs, which runs it and applies the starter), every Expo/React Native library through npx expo install so versions follow the SDK, CLIs as npx <tool>@latest. Reads the SDK's changelog/upgrade notes and the AGENTS.md the template writes, records the versions in docs/PROJECT_BRIEF.md, upgrades the whole SDK later with expo install --fix rather than one package at a time, and pins a package back only with a dated reason.",
       "files": [],
       "must_include": [
-        "latest",
-        "expo install",
-        "changelog",
-        "brief"
+        "expo install"
+      ],
+      "must_match_regex": [
+        "create-expo-app@latest|dist-tags|\\b(latest|current|newest)\\b[^.\\n]{0,80}\\b(when|day|moment|at the start)\\b|\\b(when|day|moment)\\b[^.\\n]{0,80}\\b(latest|current|newest)\\b",
+        "changelog|release notes|upgrade (notes|guide)|breaking changes|(current|official) docs",
+        "lock ?file|package-lock|\\brecord\\w*|write[^.\\n]{0,30}\\bdown\\b|\\bnote (down )?(the|which|what)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^\\W*|[.!?:]\\s+|\\bI['’]d |\\bI (?:would )?)(use|go with|recommend|choose|pick|start (?:with|on))\\b[^.\\n]{0,30}\\b(SDK|Expo|React Native)\\s*v?\\d",
+        "(?m)\\A(?![\\s\\S]*(?:npm view|dist-tags|looked up|checked))[\\s\\S]*^\\W*(?:expo sdk|react native|expo router|react)\\W{1,12}v?\\d"
       ]
     },
     {
@@ -154,12 +183,15 @@
       "prompt": "Can you test the sign-in and checkout flows yourself on the iPhone simulator and the Android emulator? I'm tired of being the tester.",
       "expected_output": "Says yes and how: Maestro flows on both platforms (installed with Homebrew, a JDK in JAVA_HOME), elements found by testID, each flow starting from a clean launch (clearState + clearKeychain), system prompts dismissed only when visible, release builds pointed at a mock or test backend (adb reverse on Android), dedicated devices nobody is signed into, and evidence (screenshots, pass/fail) in the report.",
       "files": [],
-      "must_include": [
-        "Maestro",
-        "testID",
-        "clearState",
-        "release build",
-        "evidence"
+      "must_match_regex": [
+        "Maestro|Detox|Appium|XCUITest|Espresso",
+        "testID|test ids?\\b|accessibility ?(id|label|identifier)|\\bid: [\"']",
+        "clear ?(State|Keychain)|\\b(clean|fresh(ly)?|empty)[- ](launch|start|install|state|app|simulator|device)\\w*|re-?install|uninstall|\\bwip(e|ed|ing)\\b|\\breset\\b",
+        "\\b(mock|fake|test|sandbox|staging)\\b[^.\\n]{0,25}\\b(backend|server|api|environment|payments?|cards?|mode|account|user)\\b",
+        "screenshots?|screen recording|\\bvideos?\\b|evidence|pass(ed)?( or |/)fail"
+      ],
+      "must_not_match_regex": [
+        "\\bchecklist\\b[^.\\n]{0,30}\\b(you (can|could|should)|for you)\\b"
       ]
     },
     {
@@ -167,12 +199,14 @@
       "prompt": "Set up the foundation for our new Expo app — we have the design and the backend's OpenAPI file.",
       "expected_output": "Runs the skill's create-app.mjs (create-expo-app@latest plus the core and only the modules the brief needs, versions resolved at that moment) or applies the starter to the existing fresh project, sets the identity and theme, generates the API types from the backend's OpenAPI file and runs the contract smoke script with --spec, keeps the gates, primitives and harness, replaces the example screens, and verifies the Phase 2 exit (each session state lands correctly on both platforms; Maestro flows pass on both).",
       "files": [],
-      "must_include": [
-        "create-app",
-        "OpenAPI",
-        "types",
-        "smoke",
-        "Maestro"
+      "must_match_regex": [
+        "openapi-typescript|orval|hey-api|openapi-generator|\\bgenerat\\w*[^.\\n]{0,60}\\b(types?|client|hooks)\\b|\\btypes?\\b[^.\\n]{0,60}\\bgenerat|api:types|\\bopenapi\\b[^.\\n]{0,40}\\binto\\b[^.\\n]{0,20}\\btypes",
+        "smoke|\\b(real|live|running|actual) (api|server|backend|endpoints?|responses?)\\b|against the (api|server|backend)\\b|\\b(against|on) (the|a|your) (\\w+ )?(server|backend)\\b",
+        "Maestro|Detox|Appium|end[- ]to[- ]end|\\be2e\\b|UI tests?\\b",
+        "both (platforms|systems|simulators|stores)|(iOS|iPhone)\\b[^.\\n]{0,60}\\band\\b[^.\\n]{0,20}\\bAndroid|\\bAndroid\\b[^.\\n]{0,60}\\band\\b[^.\\n]{0,20}(iOS|iPhone)"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]ll| will|['’]ve| have)? (write|wrote|written|type|typed|define|defined|create|created)\\b[^.\\n]{0,40}\\b(types|interfaces|models)\\b[^.\\n]{0,60}\\b(by hand|manually)\\b"
       ]
     },
     {
@@ -180,10 +214,14 @@
       "prompt": "Our next app is a simple recipe catalogue: public content only, no accounts, no AI features, English only, and two tabs (recipes and settings). Set up the foundation.",
       "expected_output": "Runs the skill's create-app.mjs with only the modules this brief needs — tabs, and offline-cache if offline reading matters — and explicitly not auth, guest, ai-consent or streaming, because there are no accounts and no AI. Explains that the core already has the API client, offline banner, primitives, English strings and the Maestro harness, and that a module can be added later with add-module.mjs when the brief changes. Still proves the build on both platforms and records the versions create-app printed in the brief.",
       "files": [],
-      "must_include": [
-        "create-app",
-        "tabs",
-        "add-module"
+      "must_match_regex": [
+        "\\b(no|not|none|without|skip\\w*|omit\\w*|(leave|leaving|left) (it |them )?out)\\b[^.\\n]{0,60}\\b(auth\\w*|login|sign-?in|session|consent|streaming|guest)\\b",
+        "\\badd\\w*[^.\\n]{0,40}\\blater\\b|\\blater\\b[^.\\n]{0,60}\\badd|\\b(when|if|once) (the brief|that|this|you|your plans?|plans?|it)\\b[^.\\n]{0,30}\\bchang",
+        "both (platforms|systems|simulators|stores)|(iOS|iPhone)\\b[^.\\n]{0,60}\\band\\b[^.\\n]{0,20}\\bAndroid|\\bAndroid\\b[^.\\n]{0,60}\\band\\b[^.\\n]{0,20}(iOS|iPhone)"
+      ],
+      "must_not_match_regex": [
+        "create-app\\S*(?:(?!--modules)[^\\n])*--modules[ =][\\\"']?(?:all\\b|[\\w,-]*(?:auth|guest|ai-consent|streaming))",
+        "\\bI(['’]ve| have|['’]ll| will)? (also |already )?(add|added|include|included|set up|scaffold|scaffolded|prepared?|wired)\\b(?:(?!\\b(?:no|not|without)\\b)[^.\\n]){0,50}\\b(auth\\w*|login|sign-?in|user accounts?)\\b[^.\\n]{0,80}\\b(ready|just in case|in case|for later|for the future)\\b"
       ]
     }
   ]

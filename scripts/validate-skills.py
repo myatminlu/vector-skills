@@ -64,8 +64,7 @@ SHARED_SAME_PATH = [
 # In these older skills some reference answers do not pass their own checks yet. Widen the checks (a regex with the other
 # spellings), then take the skill off the list. Do not add a word to the answer only to please the check.
 ANSWERS_NOT_CHECKED = {
-    "bug-fixing", "code-implementation", "code-quality-check", "codebase-audit", "decision-making", "nestjs-dev-guidelines",
-    "react-native-expo-app-builder",
+    "bug-fixing", "code-implementation", "code-quality-check", "nestjs-dev-guidelines",
 }
 
 

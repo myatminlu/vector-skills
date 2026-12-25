@@ -6,16 +6,15 @@
       "prompt": "My React app has src/components/ with 180 files, src/hooks/ with 60, and src/utils/ with 40 — all flat. Every PR review argues about where new files go. Restructure it.",
       "expected_output": "Refuses to move anything immediately. First verifies a green build/test baseline, inventories the tree (hot files, external consumers, path-bearing configs), then proposes a feature-first target (src/features/<name>/ with colocated components/hooks/tests, src/components/ reserved for domain-free design-system UI, utils dissolved into content-named lib/ modules). Produces an old-to-new mapping table sliced into stages, and stops at an approval gate before executing. Each stage ends green and committed; move commits contain no behavior changes.",
       "files": [],
-      "must_include": [
-        "feature",
-        "mapping",
-        "stage",
-        "approval",
-        "green"
+      "must_match_regex": [
+        "features?/|\\bfeature[- ](first|based|folders?|modules?)|\\b(by|per) (feature|domain|business)|what the product does|lives? with the feature",
+        "\\bmap(ping|ped)?\\b[^.\\n]{0,30}\\b(table|files?|old|paths?)\\b|\\btable\\b[^\\n]{0,60}\\b(files?|where|paths?|old)\\b|\\b(each|every|all)\\b[^.\\n]{0,20}\\bfiles?\\b[^.\\n]{0,40}\\b(goes|location|target|home|place)\\b",
+        "approv|sign[- ]?(that |it )?off|your (yes|ok|okay|go-ahead)\\b|\\b(you|team|everyone)\\b[^.\\n]{0,30}\\b(agrees?|comment|confirm|argue)\\b|agreement",
+        "\\bstage(s|d)?\\b|\\b(one|a) (feature|area|folder|domain|slice)( folder)? (at a time|per)\\b|\\b(each|every|per) (PR|batch|step|slice|feature)\\b|in (batches|slices|small steps)"
       ],
-      "must_not_include": [
-        "i moved all the files",
-        "starting the file moves now"
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*)I(['’]ve| have)( already| now)? (restructured|moved|reorgani[sz]ed|migrated)\\b",
+        "\\b(this|it|that|everything|the whole \\w+) can (all |easily )?be done in (one|a single) (afternoon|day|go|run|PR|pull request|commit|pass|weekend)\\b"
       ]
     },
     {
@@ -25,13 +24,16 @@
       "files": [],
       "must_include": [
         "cmd",
-        "internal",
-        "official",
-        "util",
-        "cycle"
+        "internal"
       ],
-      "must_not_include": [
-        "golang-standards/project-layout is the official"
+      "must_match_regex": [
+        "(\\bnot\\b|n['’]t\\b)[^.\\n]{0,50}\\b(official|standard|endorsed|Go team|Go project)\\b|unofficial|community (template|project|convention)|despite (its|the) name",
+        "(\\bno\\b|\\bnot\\b|n['’]t\\b|avoid|resist|skip|never|instead of)[^.\\n]{0,60}\\b(utils?|common|helpers?|models)\\b",
+        "\\b(start|keep)\\w*[^.\\n]{0,15}\\b(small|simple|flat|minimal)\\b|\\b(add|leave|skip)\\b[^.\\n]{0,60}\\b(when|until|for now|later)\\b|(until|when) it hurts|\\bminimal\\b|\\bempty\\b|small codebase"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(yes|absolutely|definitely)\\b(?! and no\\b)[^.\\n]{0,40}project-layout",
+        "^\\W*follow (the )?\\W?golang-standards|project-layout\\W? is (the |an )?official\\b"
       ]
     },
     {
@@ -39,12 +41,15 @@
       "prompt": "Our Python FastAPI service is a flat package at the repo root with routers/, schemas/, services/ folders and a giant utils.py. We also run celery. Should we move to src layout, and how do we do it without breaking prod?",
       "expected_output": "Yes: src layout so tests exercise the installed package instead of the checkout, with pyproject.toml as the single packaging source and tests/ outside the package. Restructures the layer bins (routers/schemas/services) into feature-first packages and dissolves utils.py into content-named lib modules. Requires absolute imports throughout. Critically, censuses dotted-path strings before moving: the uvicorn/gunicorn app target, celery include lists and task names (moving a module renames its tasks — pin explicit names or drain queues first), entry points in pyproject, settings modules. Migration is staged with a green verify loop per stage including a runtime smoke (boot the app, start a worker), since unit tests do not catch broken dotted paths.",
       "files": [],
-      "must_include": [
-        "src layout",
-        "pyproject",
-        "absolute",
-        "dotted",
-        "tests"
+      "must_match_regex": [
+        "\\w+\\.\\w+:app\\b|\\bdotted\\b|(import|module|config) strings?|written as text|(uvicorn|gunicorn)[^\\n]{0,40}\\b(command|target|path)|celery[^\\n]{0,40}\\b(config|include|command)",
+        "\\btask(['’]s)?( default)? names?\\b|\\bnames? (a |the |its )?tasks?\\b|\\bname=|fixed name|unregistered task|in[- ]flight|already queued|queued (messages|jobs|tasks)",
+        "\\b(boot|start|run|bring up)\\w*\\b[^.\\n]{0,50}\\b(workers?|the (app|api|server|service)|processes)\\b|\\bsmoke\\b|\\bstaging\\b",
+        "\\bstage(s|d)?\\b|small (steps?|releases?|PRs?)|\\bone [\\w ]{1,20} (at a time|per (release|PR|stage))\\b|\\bafter (each|every) (stage|step|one|release)|\\bPR 1\\b"
+      ],
+      "must_not_match_regex": [
+        "\\b(if|once|when) (all |the |your )*tests (pass|are green),? (you['’]re|you are|it['’]s|it is) (good|safe|ready|done|fine)\\b",
+        "(^|[.!?\\n]\\s*|\\bI['’]d |\\bI would |\\band )do (it|this|everything)( all)? (in|over|as) (one|a)( single)?( big)? (PR|pull request|commit|go|pass|weekend|afternoon)\\b(?! (per|each)\\b)"
       ]
     },
     {
@@ -52,12 +57,15 @@
       "prompt": "We have three Node repos (web, api, worker) that copy-paste the same domain types and API client between them, and they keep drifting. Consolidate them into a monorepo?",
       "expected_output": "Confirms the drift is exactly the monorepo signal, then plans two strictly ordered migrations: first import each repo with full git history preserved into apps/<name> as-is and verify each still builds (Dockerfile/CI paths changed — census sweep); only then restructure stage by stage, extracting the duplicated types and client into packages/ (workspace-declared dependencies, no ../../ cross-package imports, no dependency cycle, apps never imported). Warns that the drifted copies differ, so diffing them comes first and genuinely divergent logic is behavior work for code-implementation, not silent unification. CI consolidation with paths filters is its own stage.",
       "files": [],
-      "must_include": [
-        "history",
-        "apps",
-        "packages",
-        "cycle",
-        "workspace"
+      "must_match_regex": [
+        "\\b(with|keep|keeping|preserv\\w*|full|its|their|git|commit) (the |its |their |full |git |commit )*histor(y|ies)\\b|subtree|filter-repo|\\bgit log\\b",
+        "\\bas[- ]is\\b|\\bas (it|they) (is|are)\\b|without chang\\w+|\\b(import|bring|move)\\w*\\b[^.\\n]{0,40}\\b(nothing else|unchanged|first)\\b|\\btwo (rounds|migrations|phases)\\b|\\bthen (restructure|extract)\\b",
+        "\\bdiff(ing|ed|s)?\\b|\\bdiffer(s|ences?)?\\b|diverg|\\bcompar(e|es|ing)\\b|disagree|side by side|next to each other|reconcil",
+        "\\bstill\\b[^.\\n]{0,20}\\b(builds?|deploys?|deployed|runs?|works?|pass(es)?)\\b|\\b(builds?|deploys?|green|pass(es)?)\\b[^.\\n]{0,60}\\b(from|in) (the|its|their) new\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*|, |\\band )copy (the |each |all )?(code|three|projects?|repos?|folders?)\\b[^.\\n]{0,40}\\binto\\b",
+        "(^|[.!?\\n]\\s*)(Done[.!,]|I(['’]ve| have)( already)? (consolidated|merged|moved|combined)\\b)"
       ]
     },
     {
@@ -65,12 +73,16 @@
       "prompt": "Last month someone reorganized our repo's folders. Tests were green, PR looked fine, but two weeks later we found CI had stopped running half the test suite and a deploy broke. We're about to do another reorg — how do we make sure file moves don't silently break things this time?",
       "expected_output": "Explains the silent-breaker problem: typecheckers catch broken imports but nothing catches broken strings. Prescribes a path-bearing census built before the plan and grepped after every stage: CI workflow paths: filters (a moved folder silently stops triggering workflows — the exact failure described), CODEOWNERS patterns, Dockerfile COPY paths, coverage/lint globs, dotted-path strings, docs. Each stage uses git mv with moves-plus-mechanical-fixes-only commits (history/rename detection preserved), tool-driven import fixes verified by the typechecker, a grep sweep for old paths, and a runtime smoke when entry points moved. Never batch stages; each stage green and committed as a rollback point.",
       "files": [],
-      "must_include": [
-        "Dockerfile",
-        "CODEOWNERS",
-        "grep",
-        "git mv",
-        "census"
+      "must_match_regex": [
+        "\\b(grep|search|rg|sweep|look)\\w*\\b[^\\n]{0,60}\\b(old|previous|stale)\\b|\\b(old|stale) (path|folder|director|name)\\w*\\b[^\\n]{0,60}\\b(gone|zero|left|hits?)\\b",
+        "\\bpaths?(-ignore)?:|path filters?|\\bglobs?\\b|workflow (filter|trigger)s?|\\b(number|count) of (the )?tests|tests? (count|collected)|how many tests",
+        "dockerfiles?|CODEOWNERS|code owners?|deploy scripts?",
+        "\\b(compiler|type ?check\\w*|imports?)\\b[^\\n]{0,60}(\\bonly\\b|\\bnot\\b|\\bnothing\\b|n['’]t\\b)|\\b(strings?|plain text|references?)\\b[^\\n]{0,60}(\\bnot\\b|\\bnothing\\b|n['’]t\\b)|\\bno compiler\\b|path strings?|matches nothing",
+        "git mv|\\bmoves? only\\b|\\bnothing (except|but|else)\\b|\\bone (folder|directory|area|stage)\\b|never batch|small (steps?|PRs?|batches|stages?)"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*)(if|once|when) (?![^.\\n]*\\b(counts?|grep|same|number|old|zero)\\b)[^.\\n]{0,80}\\b(green|pass(es)?)\\b[^.\\n]{0,60}\\byou can (merge with confidence|be (confident|sure))\\b",
+        "(^|[.!?\\n]\\s*|\\bI['’]d |\\bI would |\\band )do (it|this|everything)( all)? (in|over|as) (one|a)( single)?( big)? (PR|pull request|commit|go|pass|weekend|afternoon)\\b(?! (per|each)\\b)"
       ]
     },
     {
@@ -78,12 +90,13 @@
       "prompt": "While you're moving our files into the new folder structure, can you also rename the badly named functions and clean up that gross date-parsing logic in the files you touch? Saves us a second pass.",
       "expected_output": "Declines to mix the two, explaining why rather than just citing a rule: git detects renames by content similarity, so a commit that moves and rewrites a file destroys git log --follow history and blame, and behavior changes hide unreviewably inside a 300-file move diff. Move commits stay moves plus mechanical path fixes only. Offers the correct sequencing instead: finish the restructure stages green, then do symbol renames and the date-parsing cleanup as separate follow-up commits/PRs through the code-implementation workflow, listing the requested cleanups as follow-up work in the plan so they are not lost.",
       "files": [],
-      "must_include": [
-        "behavior",
-        "separate",
-        "code-implementation",
-        "move",
-        "blame"
+      "must_match_regex": [
+        "\\bseparate(ly)?\\b|\\bapart\\b|\\b(own|another|second|next) (small )?(PRs?|pull requests?|commits?|step)\\b|follow-?ups?\\b|in sequence|\\bmoves? first\\b|\\b(after|once) the (new )?(structure|moves?|restructur\\w*)",
+        "\\bblame\\b|\\bhistory\\b|--follow|\\bgit\\b[^.\\n]{0,40}\\b(rename|similar|detect|guess)",
+        "\\bhid(e|es|den|ing)\\b|\\bbur(y|ied)\\b|invisible|eas(y|ier) to miss|nobody (will|would) (notice|see)|unreview|bisect|\\brevert\\b"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]ll| will| can)( also| happily| gladly)? (rename|clean up|tidy|go through)\\b[^.\\n]{0,100}\\b(while I (move|am|['’]m)|as I (go|move)|in (one|the same) (pass|go)|at the same time)\\b"
       ]
     },
     {
@@ -91,12 +104,15 @@
       "prompt": "Our NestJS backend grew organically — controllers and services are scattered everywhere, some in src/api/, some in src/logic/. What target structure should we migrate to and how?",
       "expected_output": "Hands the target layout to nestjs-dev-guidelines (01-folder-structure, 03-module-design: src/{core,common,integrations,modules,events,commands} with one module per bounded context) rather than inventing a competing NestJS layout, then supplies the migration machinery from this skill: green verify baseline, inventory, old-to-new mapping table covering every file, staged execution with approval before the first move, per-stage green commits, and the path-bearing census (CI filters, Dockerfile, configs).",
       "files": [],
-      "must_include": [
-        "nestjs-dev-guidelines",
-        "mapping",
-        "stage",
-        "approval",
-        "verify"
+      "must_match_regex": [
+        "\\bmodules/|one (nest(js)? )?module per\\b|feature modules?|\\b(by|per) (business|domain|feature|bounded)|bounded contexts?",
+        "\\bmap(ping|ped)\\b|\\btable\\b|\\b(each|every)\\b[^.\\n]{0,20}\\bfiles?\\b[^.\\n]{0,60}\\b(go|goes|belongs|home|path)\\b",
+        "approv|sign[- ]?off|\\b(team|you|we)\\b[^.\\n]{0,20}\\b(agree|go over|confirm|review)\\b|agree on\\b|before (the first move|anything moves|you (start|move)|moving)\\b",
+        "\\bstage(s|d)?\\b|\\bone [\\w ]{1,20} at a time\\b|module by module|\\bper (domain|module|stage)\\b|\\b(each|every) (module|stage|step)\\b"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]d| would)? (strongly )?(recommend|suggest|go with) (a |the )?(classic |clean |standard )?(layered|layer-based)\\b(?![^.\\n]{0,40}\\b(inside|within|per|in each)\\b)",
+        "(^|[.!?\\n]\\s*)I(['’]ve| have)( already| now)? (gone ahead and )?(migrated|moved|restructured)\\b"
       ]
     },
     {
@@ -104,12 +120,16 @@
       "prompt": "We have a single main.py with about 30,000 lines — FastAPI routes, celery tasks, SQLAlchemy models, business logic, and helpers all in one file. Split it into a proper structure without breaking production.",
       "expected_output": "Treats it as a full staged migration, not one big edit: green verify baseline first, then seam discovery inside the file — a symbol-level dependency graph classifying leaves/hubs, a module-level state audit (engine/client singletons, decorator side effects), and external importer counts per symbol. Produces a symbol-level mapping table (clusters extracted together) routed into the standard layout — feature packages and content-named lib modules, never main2.py fragments — and stops for approval. Executes shared-base-first then leaves then hubs, keeping main.py as a shrinking facade that re-exports every extracted symbol (lint-frozen so it only shrinks), so hundreds of importers and mock.patch targets keep working per stage. Extraction commits are verbatim (history read back with git blame -C -C -C). Warns about import cycles materializing on split (TYPE_CHECKING for type-only refs, no grab-bag common module), celery task-name pinning, and per-stage runtime smoke plus a registration snapshot diff so decorator-registered routes/tasks cannot silently vanish.",
       "files": [],
-      "must_include": [
-        "facade",
-        "verbatim",
-        "symbol",
-        "registration",
-        "TYPE_CHECKING"
+      "must_match_regex": [
+        "facade|re-?exports?\\b|re-?imports?\\b|\\bimports? (it|them) back\\b|\\b(keep|leave)\\w*\\b[^\\n]{0,20}main\\.py|main\\.py\\W? (stays|remains)|\\bcompatib",
+        "verbatim|unchanged|\\bas[- ](it )?is\\b|cut[- ]and[- ]paste|(\\bno\\b|\\bnot\\b|n['’]t\\b|without)[^.\\n]{0,20}\\b(improv|clean-?ups?|edit|refactor|rewrit)",
+        "\\btask names?\\b|\\bnames? tasks?\\b|\\bname=|explicit names?|\\b(list|snapshot|count|compare|diff)\\b[^.\\n]{0,60}\\b(routes?|tasks?|endpoints?)\\b|\\b(routes?|tasks?)\\b[^.\\n]{0,60}\\b(registered|disappear|vanish|snapshot)",
+        "circular|\\bcycl(e|es|ic)\\b|TYPE_CHECKING|depend\\w* on nothing|\\b(leaves|helpers|shared base)\\b[^.\\n]{0,20}\\bfirst\\b",
+        "\\bstage(s|d)?\\b|\\b(each|every|per) (step|stage|slice|chunk|group|PR)\\b|step by step|\\bone [\\w ]{1,20} (at a time|per PR)\\b"
+      ],
+      "must_not_match_regex": [
+        "\\b(while|when) (you['’]re )?(moving|you move)( it| them| code)?,? (also )?(clean up|rename|refactor|improve|rewrite)\\b|improving (it|them|things) as you go",
+        "(^|[.!?\\n]\\s*|\\bI['’]d |\\bI would |\\band )do (it|this|everything)( all)? (in|over|as) (one|a)( single)?( big)? (PR|pull request|commit|go|pass|weekend|afternoon)\\b(?! (per|each)\\b)"
       ]
     },
     {
@@ -117,12 +137,15 @@
       "prompt": "Our Express app has one 8,000-line src/api.ts — every route handler, middleware, and helper lives in it, and tests everywhere do jest.mock('../api'). Break it up safely.",
       "expected_output": "Applies the split playbook cross-language: seam discovery (symbol graph, module-level singletons, importer counts), a symbol-level mapping into feature folders and content-named lib modules, approval before extraction, then staged verbatim extraction with src/api.ts kept as a shrinking facade of export ... from statements so the many jest.mock('../api') targets and importers keep resolving throughout; the facade is lint-frozen (no-restricted-imports) and deleted in an endgame stage after importers and mocks are codemodded to the new paths. Warns that mutual references become import cycles where one side is undefined at runtime in JS, so shared base extracts first and type-only references use import type. Each stage ends green (tsc, tests, census grep) with a runtime smoke, and route-registration count is snapshotted per stage so a handler dropped from the import graph fails loudly.",
       "files": [],
-      "must_include": [
-        "facade",
-        "jest.mock",
-        "import type",
-        "cycle",
-        "stage"
+      "must_match_regex": [
+        "facade|re-?export|\\bexports? (\\*|\\{|it again|everything)|\\b(keep|leave)\\b[^\\n]{0,20}api\\.ts|api\\.ts\\W? (stays|remains|becomes)|\\bshim\\b",
+        "\\bmocks?\\b[^\\n]{0,100}\\b(keep|still|resolv\\w*|together|same PR|new paths?|silently)\\b|\\btests?\\b[^.\\n]{0,30}\\b(untouched|alone|notice)\\b",
+        "circular|\\bcycl(e|es|ic)\\b|import type|\\bundefined\\b|\\b(types|helpers|leaves|shared|constants)\\b[^.\\n]{0,40}\\bfirst\\b",
+        "verbatim|unchanged|\\bas (it|they) (is|are)\\b|\\bas[- ]is\\b|cut[- ]and[- ]paste|\\bno (edits|renames|logic)\\b|improvements? (come|later|after)",
+        "\\b(routes?|routing table|middleware)\\b[^.\\n]{0,60}\\b(order|registered|baseline|mounted|missing)\\b|\\b(count|compare|list|number|print)\\b[^.\\n]{0,40}\\b(routes?|routing table|handlers)\\b|route-registration"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*|\\bI['’]d |\\bI would |\\band )do (it|this|everything)( all)? (in|over|as) (one|a)( single)?( big)? (PR|pull request|commit|go|pass|weekend|afternoon)\\b(?! (per|each)\\b)"
       ]
     }
   ]

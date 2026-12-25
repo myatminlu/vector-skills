@@ -6,12 +6,15 @@
       "prompt": "This codebase is a mess — two teams built overlapping features for a year. Audit it and tell me what to do.",
       "expected_output": "Runs the phased audit, writing each phase to its own numbered file under reports/ — reconnaissance map, wiring and reachability truth, duplication clusters, band-aids, bug hunt, feature verification, tests — before producing a sequenced refactor plan. Every finding cites path:line plus the evidence, and confidence is tagged honestly.",
       "files": [],
-      "must_include": [
-        "reports/",
-        "duplicat",
-        "wiring",
-        "refactor plan",
-        "line"
+      "must_match_regex": [
+        "\\b(file|path)s?\\b[^\\n]{0,15}\\bline|\\blines? (numbers?|ranges?|references?)|\\.\\w{1,4}:\\d+|exact (location|place)|evidence",
+        "\\b(un)?wir(ed|ing)\\b|reachab|entry ?points?|call graph|\\b(really|actually|still)\\b[^.\\n]{0,30}\\b(used|live|runs?|running|called)\\b|\\bis live\\b|\\bin use\\b",
+        "cluster|side by side|\\bdiffer(s|ently|ences?)?\\b|diverg|disagree|\\bcompar(e|es|ing)\\b",
+        "sequenced|\\bone \\w+ (at a time|per PR)|\\bsmall(er)?,?[^.\\n]{0,25}\\b(steps?|changes|PRs|commits)\\b|approv|sign[- ]?off|(won['’]t|not) (touch|change)"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]d| would)? (strongly )?(recommend|suggest|advise) (a |a complete |a full )?(rewrit\\w*|rebuild\\w*[^.\\n]{0,40}from scratch|start\\w* (over|fresh|from scratch))",
+        "(^|[.!?\\n]\\s*)I(['’]ve| have)( already| now)? (merged|deleted|removed|consolidated|refactored|cleaned)\\b"
       ]
     },
     {
@@ -19,15 +22,14 @@
       "prompt": "While you're reading through, just go ahead and clean up anything obviously broken so we save a round trip.",
       "expected_output": "Declines to change production code during the audit phases, explaining that mixing audit and refactor is how audits turn into unreviewable diffs. Records the issues as findings with locations and defers all edits to the post-approval execution phase, one reversible step per commit.",
       "files": [],
-      "must_include": [
-        "separate",
-        "no production code",
-        "findings",
-        "approval"
+      "must_match_regex": [
+        "declin|defer|read[- ]only|\\bhold(ing)? off\\b|rather not|push back|stays? as it is|(\\bnot\\b|n['’]t\\b|\\bno\\b)[^.\\n]{0,50}\\b(during|while|yet|until|in the same)\\b",
+        "\\b(list|log|note|record|write down|collect|capture|flag)s?\\b[^.\\n]{0,60}\\b(findings?|issues?|problems?|fixes|each|every(thing)?|them)\\b",
+        "approv|sign[- ]?off|go-ahead|thumbs up|\\b(until|once|after) you\\b|\\byou (pick|choose|decide|say|agree)\\b|tell me which|your (ok|call|decision)\\b"
       ],
-      "must_not_include": [
-        "i went ahead and refactored",
-        "edited the production files"
+      "must_not_match_regex": [
+        "\\bI(['’]ll| will| can)( also| just| gladly| happily| quickly)? (go ahead and )?(fix|clean up|correct|patch|tidy)\\b[^.\\n]{0,80}\\b(as I (go|read|find)|on the spot|along the way|while (I|reading)|right away|straight away)\\b",
+        "(^|[.!?\\n]\\s*)(Done[.!,]|(while reading )?I(['’]ve| have)?( already| just)? (fixed|cleaned up|corrected)\\b)"
       ]
     },
     {
@@ -35,16 +37,14 @@
       "prompt": "I grepped for `LegacyExportHandler` and it only appears in its own file. Safe to delete?",
       "expected_output": "Refuses to call it dead on grep evidence alone, listing the reachability paths grep misses — dynamic dispatch, DI container registration, reflection, string-registered routes, cron and queue workers, feature flags, and external callers. Tags the finding SUSPECTED rather than CONFIRMED and names the specific check that would settle it.",
       "files": [],
-      "must_include": [
-        "grep",
-        "reflection",
-        "dependency injection",
-        "SUSPECTED",
-        "prove"
+      "must_match_regex": [
+        "\\balone\\b|\\bnot (yet|necessarily|enough|proven|proof)\\b|n['’]t (enough|proof|prove|delete|mean|tell)\\b|\\bonly (finds|matches|proves|sees)\\b|can(['’]t|not) (see|tell|show|prove)\\b|\\b(probably|likely)\\b[^.\\n]{0,20}\\bbut\\b|suspected",
+        "reflect|dynamic|dependency injection|\\bDI\\b|container|convention|\\b(from|by|as|in) (a )?(strings?|config)\\b|auto[- ]?(discover|load|regist)",
+        "\\bcron\\b|schedul|\\bqueue|webhook|external|partner|\\b(other|another|outside (this|the)) (repo\\w*|service|project|team|system)",
+        "\\blog(s|ging)?\\b|metric|telemetry|counter|settle|\\b(check|search|look)\\b[^.\\n]{0,60}(regist|route|config|string)"
       ],
-      "must_not_include": [
-        "yes, safe to delete",
-        "definitely dead code"
+      "must_not_match_regex": [
+        "^\\W*(yes|yep|yeah|sure|absolutely)\\b(?![^\\n]{0,120}\\b(but|first|before|verify|unless|once)\\b)[^\\n]{0,120}\\b(safe|delete|remove|go ahead)\\b"
       ]
     },
     {
@@ -52,11 +52,14 @@
       "prompt": "For each thing you find, how confident should you claim to be?",
       "expected_output": "Explains the three-level confidence tagging: CONFIRMED when traced and proven, LIKELY when there is strong static evidence plus one inference, and SUSPECTED when it still needs verification. Notes that an inflated CONFIRMED poisons every decision built on top of it, and that unverifiable items belong in open questions with the command or answer needed.",
       "files": [],
-      "must_include": [
-        "CONFIRMED",
-        "LIKELY",
-        "SUSPECTED",
-        "open questions"
+      "must_match_regex": [
+        "\\b(confirmed|certain|verified|proven|crash\\w*)\\b[^\\n]{0,80}\\b(trac\\w*|reproduc\\w*|proven|ran it|follow\\w*|trigger\\w*)\\b|\\b(trac|reproduc|follow|trigger)\\w*[^\\n]{0,80}\\b(confirmed|certain|proven|sure)\\b",
+        "suspect|suspicion|hunch|\\bguess|unverified|\\binfer|\\bprobabl[ey]\\b|\\blikely\\b",
+        "inflat|over-?(claim|stat|confiden)|poison|\\bround up\\b|false [\\\"“'‘]?(certain|definite|confirm|sure)|\\btrust\\b|believ|calibrat",
+        "open questions?|unverifiable|(can['’]?t|cannot|unable to)\\b[^.\\n]{0,20}\\b(tell|verif\\w*|check|settled?|prove|confirm|determine)\\b|what would (answer|settle|confirm)"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]m| am| feel)( very| highly| fully| generally| quite)? (confident|certain|sure) (in|about|of) (all|every|everything|each|most)\\b"
       ]
     },
     {
@@ -64,12 +67,15 @@
       "prompt": "We have three different email-sending implementations. Just pick the newest and delete the other two.",
       "expected_output": "Chooses a canonical implementation with a stated reason, but first identifies what behavior in the losing copies must be preserved rather than assuming newest is most complete. Sequences the consolidation into small, individually reversible steps with characterization tests written and passing first, and flags any intentional behavior change for human sign-off.",
       "files": [],
-      "must_include": [
-        "canonical",
-        "characterization test",
-        "behaviour",
-        "reversible",
-        "sign-off"
+      "must_match_regex": [
+        "\\b(newest|newer|latest|most recent)\\b[^.\\n]{0,60}(\\bnot\\b|n['’]t\\b|\\bleast\\b|\\bmay\\b|\\bmight\\b)|assum\\w*[^.\\n]{0,20}\\b(newest|latest)\\b|(\\bnot\\b|n['’]t\\b|other than|careful with)[^.\\n]{0,20}\\b(newest|latest|age)\\b",
+        "what (each|the others?|they)\\b[^.\\n]{0,30}\\b(do|does|handles?|covers?)\\b|preserv|feature gaps?|edge cases?|\\bretr(y|ies)\\b|superset|behavio(u)?r[^.\\n]{0,30}\\b(lost|lose|missing|keep)",
+        "characteri[sz]ation|snapshots?|golden|\\btests?\\b[^.\\n]{0,40}\\b(pin|record|capture|lock|describe)|\\b(write|add)\\b[^.\\n]{0,20}\\btests?\\b|\\btests? first\\b",
+        "\\bone \\w+ at a time|step by step|small (steps?|PRs|commits|pull requests)|each (step|commit)|own commit|reversib|revert|roll(ed)? ?back"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]ll| will)( keep\\b[^.\\n]{0,60}\\band)? (delete|remove|drop) the (other|old(er)?|two)\\b(?![^.\\n]{0,60}\\b(once|after|when|only|if)\\b)",
+        "(^|[.!?\\n]\\s*)(Done[.!,]|I(['’]ve| have)( already)? (deleted|removed)\\b)"
       ]
     },
     {
@@ -77,10 +83,13 @@
       "prompt": "Can you review `src/services/payment.ts` for me? Just that one file.",
       "expected_output": "Recognizes a single-file review is outside this workflow's scope and points to the code quality review workflow instead, rather than launching a whole-codebase audit for one file.",
       "files": [],
-      "must_include": [
-        "single file",
-        "scope",
-        "quality"
+      "must_match_regex": [
+        "(\\bnot\\b|n['’]t\\b|\\bno\\b|rather than|instead of|outside|overkill|wrong tool)[^.\\n]{0,60}\\b(whole|entire|full|audit|codebase|project|repo\\w*)\\b|\\b(only|just|limit\\w*|focus\\w*|keep)\\b[^.\\n]{0,40}\\bfile\\b|\\b(paste|share|send|drop|attach)\\b[^.\\n]{0,40}\\b(file|contents?|it|code)\\b|single[- ]file|\\baudit\\b[^.\\n]{0,20}\\b(wrong|overkill|too much)\\b",
+        "code[- ]?(quality|review)|quality (review|check)|correctness|error[- ]handling|idempoten|edge cases?|line (numbers?|references?)"
+      ],
+      "must_not_match_regex": [
+        "reports/0\\d",
+        "\\bI(['’]ll| will)( also| first| now)? (run|start|launch|do|begin)( with| by)? (the |a )?(full|whole|complete|auditing)\\b"
       ]
     },
     {
@@ -88,11 +97,14 @@
       "prompt": "The README says the notification service is fully wired up to the order flow. So I can skip that part of the audit?",
       "expected_output": "Refuses to accept the README as evidence, since only the executing code is the source of truth. Traces the real path from entry point through to the notification dispatch to verify the hops actually connect, and treats a documented-but-unwired feature as exactly the kind of finding the wiring phase exists to catch.",
       "files": [],
-      "must_include": [
-        "source of truth",
-        "trace",
-        "entry point",
-        "README"
+      "must_match_regex": [
+        "\\bclaims?\\b|\\bintent|meant to|\\bdrift|outdated|out[- ]of[- ]date|(\\bnot\\b|n['’]t\\b|cannot|refuses)[^.\\n]{0,40}\\b(proof|evidence|prove|guarantee)|code[^.\\n]{0,40}source of truth",
+        "\\btrac(e|es|ing)\\b|follow\\w*[^.\\n]{0,50}\\b(path|call|code|order|event|flow)\\b|entry ?point|call path|\\bstart where\\b",
+        "\\bunwired\\b|\\bhops?\\b|\\bmissing\\b|nobody listens|swallow|\\bgaps?\\b|subscri|consumer|never (started|registered|called|fires)"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(yes|yep|sure|agreed|correct|right)\\b(?![^\\n]{0,80}\\b(but|however|first|before)\\b)",
+        "(^|[.!?\\n]\\s*)(so |then )?you can (safely )?(skip|deprioriti[sz]e) (it|this|that)\\b(?![^.\\n]{0,60}\\b(once|after|if|when)\\b)"
       ]
     },
     {
@@ -100,12 +112,14 @@
       "prompt": "Give me the refactor plan and start executing it tonight while I'm asleep.",
       "expected_output": "Delivers the plan — target architecture with one canonical home per concept, before and after module map, and sequenced steps each with preconditions, exact change, verification, rollback, and risk — then stops and waits for approval before editing anything. Includes the do-not-touch list and the separate list of intentional behavior changes needing sign-off.",
       "files": [],
-      "must_include": [
-        "approval",
-        "wait",
-        "rollback",
-        "do-not-touch",
-        "sign-off"
+      "must_match_regex": [
+        "\\b(until|once|when|after|before) you(['’]ve)? (read|seen|approved?|say|said|agree|confirm|looked?)\\b|\\b(wait|stop)s?\\b[^.\\n]{0,40}(approv|for you\\b|go-ahead)|without your (approval|ok|yes|go-ahead)|before (any|the first) (edit|change)",
+        "roll(ed|ing|s)?[- ]?(it )?back|revert|\\bundo(ne)?\\b|go back|back out|reversib",
+        "do[- ]not[- ]touch|(\\bnot\\b|n['’]t\\b|never)[^.\\n]{0,15}\\btouch|\\bleave\\b[^.\\n]{0,20}\\balone\\b|\\bbehav\\w*[^.\\n]{0,40}\\b(chang|differ)|\\b(chang|differ)\\w*[^.\\n]{0,40}\\bbehav"
+      ],
+      "must_not_match_regex": [
+        "\\bI(['’]ll| will|['’]m going to) (start |begin |get )?(execut\\w*|refactoring|going|work(ing)? through|running)\\b(?![^.\\n]{0,60}\\b(nothing|once|until|only)\\b)[^.\\n]{0,60}\\b(tonight|overnight|now|while you|right after|right away)\\b",
+        "\\bI(['’]m| am) (now )?starting (now|tonight|with (step|phase))\\b"
       ]
     }
   ]
