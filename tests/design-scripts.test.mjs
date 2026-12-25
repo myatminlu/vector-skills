@@ -10,7 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 import { findBrowser, launch } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
-import { contrast, parseColor, toHex } from '../skills/ui-ux-audit/scripts/lib/color.mjs';
+import { contrast, parseColor, toHex, toOklch } from '../skills/ui-ux-audit/scripts/lib/color.mjs';
+import { prepare, textContrast } from '../skills/ui-ux-audit/scripts/lib/measure.mjs';
 import { readTranscript } from '../skills/ui-ux-audit/scripts/lib/media.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,6 +79,32 @@ async function openGuide(browser, file, query = '', view = {}) {
     async tap(phone, selector) { const [left, top, right, bottom] = await this.box(phone, selector); await page.click((left + right) / 2, (top + bottom) / 2); },
   };
 }
+
+/**
+ * A new prototype whose screens are `html`, open in a browser. `ask` gets look(route, read, …args), which shows a route such as
+ * "pay?state=sheet&platform=ios&theme=dark" and reads something from the page there, and the page and the browser themselves.
+ */
+async function drawn(folder, html, ask, { on = '', head = '', script = '' } = {}) {
+  await run(path.join(designer, 'scripts/prototype.mjs'), ['new', `${folder}/prototype`, '--platform', 'ios,android,web']);
+  const index = `${folder}/prototype/index.html`;
+  write(index, read(index).replace('<html lang="en">', `<html lang="en" ${on}>`).replace(/"flows": \[[\s\S]*?\n  \]/, '"flows": []').replace('</head>', `${head}</head>`)
+    .replace(/<section [\s\S]*<\/section>/, () => html).replace('<script src="shell.js">', () => `<script>${script}</script>\n<script src="shell.js">`));
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({ width: 402, height: 874, reducedMotion: true }); // nothing is caught halfway
+    let times = 0;
+    await ask(async (route, look, ...args) => {
+      times += 1; // another address each time, or the browser only moves within the page that is open
+      await page.goto(`${pathToFileURL(path.join(tmp, index))}?raw&${times}#/${route}`, { settle: 150 });
+      return page.evaluate(look, ...args);
+    }, page, browser);
+  } finally {
+    await browser.close();
+  }
+}
+
+/** A dark red brand, stronger than the tokens of both themes. */
+const redBrand = '<style>:root:root:root { --color-accent: #8b1a2b; --color-on-accent: #fff; --color-accent-text: light-dark(#8b1a2b, #f2a6ad); }</style>';
 
 describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
   test('every script of the UI/UX skills explains itself and refuses an unknown option', async () => {
@@ -791,6 +818,262 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     } finally {
       await browser.close();
     }
+  });
+
+  test('with large text a value goes under its name, and nothing leaves its row, its bar or its sheet', { skip: needs.browser }, async () => {
+    const answers = '<button class="button second">Keep them</button><button class="button">Return 3</button>';
+    const long = 'Kontobezeichnungsangabe@example.com'; // may be broken, but must not push its box out of the page
+    const html = `<section data-screen="pay" data-title="Pay" data-states="ready, sheet">
+      <header class="top"><h1>Payment</h1></header>
+      <main class="stack">
+        <ul class="list grouped">
+          <li><div class="line"><span class="grow">Reservations</span><span class="value">£1,111,119.00</span></div></li>
+          <li><a href="#/pay"><i data-icon="mail"></i><span class="grow">Ticket</span><span class="value">anna.example@example.com</span><i data-icon="chevron-right"></i></a></li>
+        </ul>
+        <div class="row"><span class="grow">Everything together</span><strong>£1,119.00</strong></div>
+        <div class="notice careful"><i data-icon="clock"></i><p>Something is wrong with the connection.</p><button class="button quiet">Try again</button></div>
+        <div class="field"><label for="to">${long}</label><p class="hint">${long}</p><input id="to"></div>
+      </main>
+      <div class="bar"><p class="grow"><span>Row F, seats 5 and 6</span><strong>£119.00</strong></p><button class="button">Continue</button></div>
+      <dialog data-when="sheet" aria-labelledby="sheet-title"><header class="top"><button class="icon-button" aria-label="Close"><i data-icon="x"></i></button><h2 id="sheet-title">Return tickets</h2></header>
+        <ul class="list grouped"><li><div class="line"><span class="grow">Reservations</span><span class="value">£1,111,119.00</span></div></li></ul></dialog>
+    </section>
+    <section data-screen="two" data-title="Two"><header class="top"><h1>Two</h1></header><main class="stack"><div class="empty"><h2>${long}</h2><p>${long}</p></div><label class="choice"><input type="checkbox"><span>${long}</span></label></main><div class="bar">${answers}</div></section>`;
+    /** Words that are torn in two lines or stand outside of what holds them, after the text has been set to `size`. */
+    const look = (size) => {
+      document.documentElement.style.fontSize = size;
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const screen = document.querySelector('dialog[open]') ?? document.querySelector('[data-screen]:not([hidden])');
+      const texts = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
+      const wrong = [];
+      while (texts.nextNode()) {
+        const { currentNode: node } = texts;
+        if (!node.data.trim() || !node.parentElement.checkVisibility()) continue;
+        const room = node.parentElement.closest('.button, li > *, .bar, .top, .row, .notice, .field, .empty, main, dialog').getBoundingClientRect();
+        for (const { 0: word, index } of node.data.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, index);
+          range.setEnd(node, index + word.length);
+          const rects = [...range.getClientRects()];
+          if (rects.some((rect) => rect.left < room.left - 1 || rect.right > room.right + 1)) wrong.push(`${word} stands outside`);
+          else if (!word.includes('@') && new Set(rects.map((rect) => Math.round(rect.top))).size > 1) wrong.push(`${word} is torn`);
+        }
+      }
+      const under = (name, value) => box(value).top >= box(name).bottom - 1;
+      const [first, second] = [...screen.querySelectorAll('.bar .button')].map((button) => button.getBoundingClientRect());
+      return {
+        wrong,
+        under: screen.querySelector('.value') && under(`${screen.localName} .grow`, `${screen.localName} .value`),
+        answers: second && { beside: Math.abs(first.top - second.top) < 1 && first.right < second.left, alike: Math.abs(first.width - second.width) < 1.5, mainAbove: second.bottom <= first.top },
+      };
+    };
+    await drawn('room', html, async (show) => {
+      for (const platform of ['ios', 'android', 'web']) {
+        for (const state of ['ready', 'sheet']) {
+          const route = `pay?state=${state}&platform=${platform}`;
+          assert.deepEqual(await show(route, look, '100%'), { wrong: [], under: false }, `${platform} ${state}`);
+          assert.deepEqual(await show(route, look, '200%'), { wrong: [], under: true }, `${platform} ${state}, text at 200 %`);
+        }
+        const usual = await show(`two?platform=${platform}`, look, '100%');
+        assert.deepEqual([usual.wrong, usual.answers.beside, usual.answers.alike], [[], true, true], `${platform}: two answers share the line`);
+        const large = await show(`two?platform=${platform}`, look, '200%');
+        assert.deepEqual([large.wrong, large.answers.mainAbove], [[], true], `${platform}: the main answer stands above the other`);
+      }
+    });
+  });
+
+  test('the examples for counting and paying in components-and-states.md do what stands there', { skip: needs.browser }, async () => {
+    const reference = fs.readFileSync(path.join(designer, 'references/components-and-states.md'), 'utf8');
+    const [counter, paying] = [...reference.matchAll(/```html\n([\s\S]*?)```/g)].map((match) => match[1]);
+    const [counting] = [...reference.matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]);
+    const html = `<section data-screen="pay" data-title="Pay" data-states="ready, wallet, card, refused, unknown"><header class="top"><h1>Payment</h1></header>
+      <main><form data-go="#/ticket"><ul class="list grouped"><li><div class="line"><span class="grow">Adults</span>${counter}</div></li></ul></form></main>${paying}</section>
+      <section data-screen="ticket" data-title="Ticket"><main><h1>Ticket</h1></main></section>`;
+    await drawn('pay', html, async (show, page) => {
+      const parts = () => {
+        const box = (el) => { const { x, y, width, height } = el.getBoundingClientRect(); return { x, y, width, height }; };
+        const [less, number, more] = document.querySelector('.stepper').children;
+        const [wallet, ...others] = [...document.querySelectorAll('.bar .button')].filter((button) => button.checkVisibility()).map((button) => ({ ...box(button), words: button.textContent, ground: getComputedStyle(button).backgroundColor }));
+        return { less: box(less), number: box(number), more: box(more), wallet, others };
+      };
+      for (const [platform, touch, words, ground] of [['ios', 44, 'Buy with Apple Pay', '#000'], ['android', 48, 'Buy with Google Pay', '#1f1f1f']]) {
+        const { less, number, more, wallet, others } = await show(`pay?platform=${platform}`, parts);
+        for (const button of [less, more]) assert.ok(button.width >= touch && button.height >= touch, `${platform}: ${button.width} × ${button.height}`);
+        assert.ok(platform === 'ios' ? number.x + number.width <= less.x : less.x < number.x && number.x < more.x, `${platform}: where the number stands`);
+        assert.deepEqual([wallet.words, others.length, contrast(parseColor(wallet.ground), parseColor(ground)).toFixed(2)], [words, 1, '1.00'], platform);
+        assert.ok(wallet.y < others[0].y && wallet.width === others[0].width && wallet.height >= others[0].height && wallet.height >= touch, `${platform}: as large as the other way to pay, and above it`);
+      }
+      // Pressed past both ends: the number stops, the focus stays, the form is not sent.
+      const pressed = await page.evaluate(() => {
+        const [less, number, more] = document.querySelector('.stepper').children;
+        const press = (button, times) => { button.focus(); for (let i = 0; i < times; i += 1) button.click(); return [number.textContent, less.ariaDisabled, more.ariaDisabled, document.activeElement === button, location.hash.includes('pay')]; };
+        return [press(less, 3), press(more, 12), press(less, 1)];
+      });
+      assert.deepEqual(pressed, [['1', 'true', 'false', true, true], ['10', 'false', 'true', true, true], ['9', 'false', 'false', true, true]]);
+      const { nodes } = await page.call('Accessibility.getFullAXTree');
+      const heard = nodes.filter((node) => !node.ignored && ['group', 'button', 'status'].includes(node.role?.value)).map((node) => `${node.role.value} ${node.name?.value}${node.properties?.some(({ name, value }) => name === 'live' && value.value === 'polite') ? 'speaks' : ''}`);
+      for (const said of ['group Adults', 'button One adult less', 'status speaks', 'button One adult more']) assert.ok(heard.includes(said), `${said}: ${heard}`);
+      // What stands for the phone's own sheet does not wear the brand.
+      const colours = () => { const sheet = document.querySelector('dialog[open]'); return [sheet, ...sheet.querySelectorAll('li, .button.second')].map((el) => getComputedStyle(el).backgroundColor); };
+      for (const ground of await show('pay?state=wallet&platform=android', colours)) assert.ok(toOklch(parseColor(ground)).c < 0.004, ground);
+    }, { head: redBrand, script: counting });
+  });
+
+  test('sheets, quiet red buttons and grey blocks can be seen and read on every ground, light and dark', { skip: needs.browser }, async () => {
+    const words = '<p>Your seats are kept until 16:20.</p><p class="muted">After that they are free again.</p>';
+    const danger = '<button class="button second danger"><i data-icon="trash-2"></i>Return tickets</button><button class="button danger">Delete</button>';
+    const html = `<section data-screen="night" data-title="Night" data-states="ready, sheet, alert"><main class="stack" style="min-height: 100vh; background: repeating-linear-gradient(#0a0a0a 0 60px, #26201c 60px 90px)"><p style="color: #fff">A dark picture</p></main>
+      <dialog data-when="sheet" aria-labelledby="s"><h2 class="text-headline" id="s">Hold the seats</h2>${words}<span class="skeleton" style="height: 64px"></span></dialog>
+      <dialog class="alert" data-when="alert" aria-labelledby="a"><h2 id="a">Return 3 tickets?</h2><p>You get £19.00 back.</p><div class="answers"><button class="button second">Keep</button><button class="button danger">Return</button></div></dialog></section>
+      <section data-screen="plain" data-title="Plain"><main class="stack">${words}<div class="row">${danger}</div><span class="skeleton" style="height: 64px"></span></main></section>
+      <section data-screen="grouped" data-title="Grouped"><main class="stack"><ul class="list grouped"><li><div class="line">A row</div></li></ul><div class="row">${danger}</div><span class="skeleton" style="height: 64px"></span></main></section>`;
+    await drawn('ground', html, async (show, page, browser) => {
+      const lens = await browser.newPage({ width: 100, height: 100 });
+      /** The colour in the middle of the grey block, and the one just below it. */
+      const block = async () => {
+        const { x, y, end } = await page.evaluate(() => { const box = document.querySelector('dialog[open] .skeleton, [data-screen]:not([hidden]) main .skeleton').getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y, end: box.bottom }; });
+        const image = (await page.screenshot({})).toString('base64');
+        return lens.evaluate(async (data, points) => {
+          const picture = new Image();
+          picture.src = `data:image/png;base64,${data}`;
+          await picture.decode();
+          const canvas = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+          canvas.drawImage(picture, 0, 0);
+          return points.map(([left, top]) => `rgb(${[...canvas.getImageData(left, top, 1, 1).data].slice(0, 3).join(' ')})`);
+        }, image, [[x, y + 32], [x, end + 4]]);
+      };
+      for (const platform of ['ios', 'android']) {
+        for (const theme of ['light', 'dark']) {
+          for (const route of ['night?state=sheet', 'night?state=alert', 'plain', 'grouped']) {
+            const where = `${route}${route.includes('?') ? '&' : '?'}platform=${platform}&theme=${theme}`;
+            await show(where, () => {});
+            await prepare(page);
+            const read = (await textContrast(page, lens)).filter((run) => run.contrast && run.text !== 'A dark picture');
+            assert.ok(read.length >= 3, where);
+            for (const { text, need, contrast: { worst } } of read) assert.ok(worst >= need, `${where}: "${text}" has ${worst.toFixed(2)} : 1`);
+            if (route.includes('alert')) continue;
+            const [grey, ground] = await block();
+            assert.ok(contrast(parseColor(grey), parseColor(ground)) > 1.12, `${where}: the grey block is ${grey} on ${ground}`);
+          }
+        }
+      }
+    }, { head: redBrand });
+  });
+
+  test('beside a red brand the greys of Android stay grey when asked, and the brand stays on its button', { skip: needs.browser }, async () => {
+    const html = `<section data-screen="home" data-title="Home" data-states="ready, ask"><header class="top"><h1>Home</h1></header>
+      <main class="stack"><button class="button">Book</button><button class="button second">Later</button><div class="field"><label for="n">Name</label><input id="n"></div></main>
+      <dialog class="alert" data-when="ask" aria-labelledby="q"><h2 id="q">Return 3 tickets?</h2><div class="answers"><button class="button second">Keep</button><button class="button danger">Return</button></div></dialog></section>`;
+    const colours = () => Object.fromEntries(Object.entries({ page: '[data-screen]', main: 'main .button:not(.second)', second: 'main .second', field: 'input' }).map(([name, selector]) => [name, getComputedStyle(document.querySelector(selector)).backgroundColor]));
+    const answers = () => [...document.querySelectorAll('.answers .button')].map((button) => getComputedStyle(button).color);
+    const chroma = (colour) => toOklch(parseColor(colour)).c;
+    await drawn('tinted', html, async (show) => {
+      const { page, main, second, field } = await show('home?platform=android', colours);
+      for (const colour of [page, second, field]) assert.ok(chroma(colour) > 0.005, `without the attribute the brand tints everything: ${colour}`);
+      assert.ok(chroma(main) > 0.1);
+    }, { head: redBrand });
+    await drawn('neutral', html, async (show) => {
+      for (const theme of ['light', 'dark']) {
+        const { page, main, second, field } = await show(`home?platform=android&theme=${theme}`, colours);
+        for (const colour of [page, second, field]) assert.ok(chroma(colour) < 0.004, `${theme}: ${colour}`);
+        assert.ok(chroma(main) > 0.1, `${theme}: the main button keeps the brand, ${main}`);
+        const [keep, back] = await show(`home?state=ask&platform=android&theme=${theme}`, answers);
+        assert.ok(chroma(keep) < 0.004 && chroma(back) > 0.05, `${theme}: one red answer, ${keep} and ${back}`);
+      }
+    }, { head: redBrand, on: 'data-neutral="grey"' });
+  });
+
+  test('the bars of the phones: title, Close, edge, and a tall bar that becomes low', { skip: needs.browser }, async () => {
+    const top = (title) => `<header class="top"><button class="icon-button" aria-label="Close"><i data-icon="x"></i></button><h2 id="t-${title}">${title}</h2></header><p>Some words of it</p>`;
+    const html = `<section data-screen="home" data-title="Home" data-states="ready, half, full"><header class="top large"><h1>Home</h1></header>
+      <main class="stack"><ul class="list grouped"><li><div class="line">A row</div></li></ul><p style="height: 1500px">Long</p></main><nav class="tabs" aria-label="Main"><a href="#/home" aria-current="page"><i data-icon="house"></i><span>Home</span></a><a href="#/home"><i data-icon="film"></i><span>Films</span></a></nav>
+      <dialog data-when="half" aria-labelledby="t-Seats">${top('Seats')}</dialog><dialog class="full" data-when="full" aria-labelledby="t-Card">${top('Card')}</dialog></section>`;
+    /** Where the heading, Close and the words of the open sheet stand in it. */
+    const sheet = () => {
+      const [dialog, close, title, words] = ['dialog[open]', 'dialog[open] .icon-button', 'dialog[open] h2', 'dialog[open] p'].map((selector) => document.querySelector(selector).getBoundingClientRect());
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector('dialog[open] h2'));
+      const letters = range.getBoundingClientRect();
+      return { middle: letters.x + letters.width / 2 - (dialog.x + dialog.width / 2), start: letters.x - words.x, closeAfter: close.x > title.x + title.width / 2 };
+    };
+    /** How low the ground of the bar reaches, at the top of the page and further down. */
+    const bar = async () => {
+      const low = () => { const box = document.querySelector('.top.large').getBoundingClientRect(); return Math.round(box.height - Number.parseFloat(getComputedStyle(document.querySelector('.top.large'), '::after').bottom)); };
+      const still = low();
+      scrollTo(0, 400);
+      await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 100))); });
+      const { boxShadow } = getComputedStyle(document.querySelector('.tabs'));
+      return { still, low: low(), title: getComputedStyle(document.querySelector('.top.large > h1')).fontSize, edge: boxShadow !== 'none' };
+    };
+    await drawn('bars', html, async (show) => {
+      const [half, full] = [await show('home?state=half&platform=ios', sheet), await show('home?state=full&platform=ios', sheet)];
+      for (const { middle, closeAfter } of [half, full]) assert.ok(Math.abs(middle) < 1 && !closeAfter, 'iPhone: the title in the middle, Close at the start');
+      const { start, closeAfter } = await show('home?state=half&platform=android', sheet);
+      assert.ok(Math.abs(start) < 1 && closeAfter, 'Android: the title begins where the words begin, Close at the end');
+      assert.equal((await show('home?state=full&platform=android', sheet)).closeAfter, false, 'Android: over the whole screen Close stands at the start');
+      assert.deepEqual(await show('home?platform=android', bar), { still: 112, low: 64, title: '28px', edge: true });
+    });
+    await drawn('expo', html, async (show) => {
+      assert.deepEqual(await show('home?platform=android', bar), { still: 64, low: 64, title: '22px', edge: true }, 'Expo has no large title on Android');
+      assert.equal((await show('home?platform=ios', bar)).title, '34px', 'and has one on iPhone');
+    }, { on: 'data-framework="expo"' });
+  });
+
+  test('every icon stands over the middle of its word when it is a tab', { skip: needs.browser }, async () => {
+    const tabs = () => {
+      const tab = (name, now) => `<a href="#/home" ${now}><i data-icon="${name}"></i><span>Word</span></a>`;
+      for (const name of Object.keys(window.ICONS)) document.querySelector('[data-screen]').insertAdjacentHTML('beforeend', `<nav class="tabs" aria-label="${name}">${tab(name, 'aria-current="page"')}${tab(name, '')}</nav>`);
+    };
+    /** How far the middle of what is drawn lies from the middle of the word, chosen and not. */
+    const middles = () => [...document.querySelectorAll('.tabs a')].map((tab) => {
+      const sides = [...tab.querySelectorAll('svg *')].filter((shape) => shape.checkVisibility()).flatMap((shape) => {
+        const { x, width } = shape.getBBox();
+        const { a, e } = shape.getScreenCTM();
+        return [x * a + e, (x + width) * a + e];
+      });
+      const word = tab.querySelector('span').getBoundingClientRect();
+      return { name: tab.parentElement.ariaLabel, off: (Math.min(...sides) + Math.max(...sides)) / 2 - (word.x + word.width / 2) };
+    });
+    await drawn('icons', '<section data-screen="home" data-title="Home"><main><h1>Home</h1></main></section>', async (show) => {
+      const sets = await show('home?platform=web', () => [window.ICONS, window.ICONS_IOS, window.ICONS_ANDROID].map(Object.keys));
+      for (const name of ['ticket', 'film', 'seat', 'wheelchair', 'wallet', 'credit-card', 'receipt', 'clock-arrow', 'undo']) assert.ok(sets.every((set) => set.includes(name)), `${name} is missing in one of the three sets`);
+      for (const set of sets.slice(1)) assert.deepEqual(set.filter((name) => name !== 'view' && !sets[0].includes(name)), [], 'icons.js knows every name');
+      // These lean to one side in Google's own drawing, and Google leaves them so.
+      const leaning = { ios: [], android: ['share', 'share-2', 'play', 'shopping-cart', 'wallet'] };
+      for (const platform of ['ios', 'android']) {
+        const off = (await show(`home?platform=${platform}`, middles)).filter((tab) => Math.abs(tab.off) > 0.5 && !leaning[platform].includes(tab.name));
+        assert.deepEqual(off, [], platform);
+      }
+    }, { script: `(${tabs})()` });
+  });
+
+  test('base.css names every class it takes, and a later rule of the product wins over it', { skip: needs.browser }, async () => {
+    const sheets = ['base.css', 'ios.css', 'android.css'].map((name) => fs.readFileSync(path.join(designer, 'assets/prototype', name), 'utf8'));
+    const named = new Set(sheets[0].slice(0, sheets[0].indexOf('*/')).match(/[a-z][a-z-]+/g));
+    const taken = sheets.flatMap((css) => [...css.replace(/\/\*[\s\S]*?\*\/|url\("[^"]*"\)/g, '').matchAll(/\.([a-z][\w-]*)/g)].map((match) => match[1]));
+    // .fill stands inside an icon only, and the styles of text are named together.
+    assert.deepEqual([...new Set(taken)].filter((name) => !named.has(name) && name !== 'fill' && !name.startsWith('text-')), []);
+    const html = `<section data-screen="hall" data-title="Hall" data-states="ready, none"><main class="stack"><h1>Hall</h1>
+      <span class="seat empty" style="display: inline-block; width: 24px; height: 24px"></span>
+      <div class="empty" data-when="none"><h2>No seats left</h2><p>Look at another day.</p></div>
+      <button class="button second time" disabled>18:15</button>
+      <ul class="list grouped"><li><div class="line"><span class="grow">Adults</span><span class="value amount">2</span></div></li>
+        <li><div class="line past"><span class="grow">Monday<br>Two bottles</span><span class="value">£18.00<br>paid</span></div></li></ul>
+      <div class="field"><label for="word">Password</label><input id="word" class="word" type="password" aria-invalid="true"><button type="button" class="icon-button" aria-label="Show password"><i data-icon="eye"></i></button><p class="error">Too short</p></div>
+      </main><div class="bar order"><button class="button">Go on</button><button class="button second">Back</button></div></section>`;
+    const own = '<style>.time:disabled { color: rgb(1, 2, 3); } .amount { min-width: 60px; } .bar.order { padding-top: 21px; } .past > .grow { flex: 1 1 96px; }</style>';
+    await drawn('hall', html, async (show) => {
+      for (const platform of ['ios', 'android', 'web']) {
+        const seen = await show(`hall?state=none&platform=${platform}`, () => {
+          const [box, style] = [(query) => document.querySelector(query).getBoundingClientRect(), (query) => getComputedStyle(document.querySelector(query))];
+          const [field, eye, row, paid] = [box('.word'), box('.field .icon-button'), box('.past'), box('.past > .value')];
+          return { seat: [box('.seat').width, box('.seat').height, style('div.empty').textAlign], time: style('.time').color, amount: style('.amount').minWidth, bar: style('.bar.order').paddingTop,
+            paid: [Math.round(row.right - parseFloat(style('.past').paddingRight) - paid.right), paid.width < 70, style('.past > .value').textAlign], // two lines, at the end of the row
+            eye: eye.right <= field.right + 1 && eye.top >= field.top - 1 && eye.bottom <= field.bottom + 1, within: field.right <= innerWidth };
+        });
+        assert.deepEqual(seen, { seat: [24, 24, 'center'], time: 'rgb(1, 2, 3)', amount: '60px', bar: '21px', paid: [0, true, 'end'], eye: true, within: true }, platform);
+      }
+    }, { head: own });
   });
 
   test('every part of native-parts.md has a name in every framework and a selector the browser reads', { skip: needs.browser }, async () => {

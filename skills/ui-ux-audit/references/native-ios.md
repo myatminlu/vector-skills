@@ -58,7 +58,8 @@ Points on an iPhone of 402 × 874 (17, 17 Pro, 18 Pro), upright, default text si
 | Small title | 17 semibold in the middle, on the line of the buttons; at the start on iPad in browsers and editors, and since iOS 27.2 where an app asks for it |
 | Large title | 34 bold at the left margin, in the page, below the buttons; its letters begin at 133 |
 | Tab bar | capsule 62 high, 21 from the left, the right and the bottom; the current tab lies on a capsule of 54, 4 inside |
-| Tab | filled sign in a box of 28, word 10 medium: the only place where the system goes below 11 |
+| Tab | filled sign in a box of 28, drawn 21 to 24 large, its middle over the middle of the word; word 10 medium, the only place where the system goes below 11, and it does not grow |
+| Number on a tab | 20 high and at least as wide, digits 13 regular; it begins 7 after the middle of the sign, its own middle lies 5 to 6 above it |
 | Tab that stands apart | circle of 62, 8 beside the bar |
 | Strip above the tab bar | capsule as wide as the bar, about 50 high, 8 above it |
 | End of the page | 83 free, so that the last row can be scrolled out from under the bar |
@@ -70,8 +71,9 @@ Points on an iPhone of 402 × 874 (17, 17 Pro, 18 Pro), upright, default text si
 | Switch | 63 × 28, oval knob 37 × 24 |
 | Segmented control | 32 high (50 in the large size), white capsule of 28, words 14 medium that do not grow |
 | Slider | line of 6, white oval knob 37 × 24, glass only while it is held |
+| Stepper | 94 × 32: minus and plus are its two halves, with 44 for the finger. Measured in Apple's picture, which still shows the look before iOS 26: check it on a phone |
 | Search field | capsule, 44 high |
-| Sheet, half | 8 from the sides and the bottom, radius 38 above, concentric with the phone below, bar 57 × 4 when it has two heights |
+| Sheet, half | 8 from the sides and the bottom, radius 38 above, concentric with the phone below, bar 57 × 4 when it has two heights. Nearly solid: about 90 % of #F2F2F7 with white rows on it, and a bright line at its edge |
 | Sheet, full | solid, touches both sides, begins at 67, radius 38 above only |
 | Alert | 320 wide, radius 34, title 17 semibold and text 15, both from the left and 30 inside, two capsules of 48 side by side if both words fit on one line |
 | Menu | 250 wide and more, radius 32 to 33, rows 42 to 45; a line only between groups, 24 short of both sides |
@@ -146,13 +148,17 @@ beside them cancels. The rest of the page stays usable meanwhile, so what must b
 red, behind a line. The first commands of a long press are the ones of the swipe on that row.
 
 **List.** Titles of groups as written, not in capitals. An arrow only where a new page opens. A switch only in a row.
-The whole row can be pressed.
+The whole row can be pressed. A value that has no room beside its name goes under it; the system's rows do that by
+themselves.
 
 **Buttons.** Capsules. The main one differs by its fill, not by its size. Where two stand side by side they are equally
 large.
 
 **Slider.** For a value that is felt, not known: volume, brightness, size. The number, if it matters, stands beside it.
 It moves only by its knob, a tap on the line does nothing; so give people who cannot drag another way.
+
+**Stepper.** For a small number that goes up and down by a few. It does not show the number: that stands in front of it.
+Where people may want to go far, there is a field to type in as well.
 
 **Text fields.** Name to the left in the row or above the group, example as a hint, keyboard and autofill chosen for
 what is typed. A mistake is said in words under the field.
@@ -245,12 +251,15 @@ the system also adds "Ask Siri" to menus by itself.
 | For | Write |
 |---|---|
 | Large title that shrinks | `<header class="top large">` with `h1`; buttons first |
-| Signs that share a capsule | `<div class="group">` around the `.icon-button`s; the main one outside, with `.main` |
+| Signs that share a capsule | `<div class="group">` around the `.icon-button`s; the main one outside, with `.main`; what stands at the end, if it is more than one thing, in `<div class="end">` |
 | Tab that stands apart | class `alone` on the link in `.tabs` |
 | Grouped list, form | `.list.grouped`, with `.field` in the rows; second line of a row `<small>`; title `.list-title`, explanation `.list-note` |
 | Strip above the tab bar | `.strip`, between `main` and `.tabs` |
 | Slider | `<input type="range">` |
+| Stepper | `.stepper`, the number in an `<output>` |
 | Sheet, full sheet, alert, menu, choices | `dialog`, and `.full`, `.alert`, `.menu`, `.actions` |
+| Apple Pay | `.button.wallet` with the words, no logo: it stands for Apple's own button |
+| A page that the phone or somebody else draws | `dialog` with `data-only-model` |
 | An own part | `data-own="name"`: the check leaves it alone, `parts` lists what it owes |
 
 `check` names what is not the way of the system ("glass in the content", "7 tabs", "Done stands alone"), and the grey

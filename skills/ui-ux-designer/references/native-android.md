@@ -39,12 +39,33 @@ Colours are roles, made out of one seed colour, and always used in pairs: what s
 
 - **From where?** Colours of the wallpaper (from Android 12) where personal feeling counts, the brand's seed where the
   brand counts. Decide it once; a brand colour that must not shift stays outside of the wallpaper colours.
+- **Grey neutrals.** The greys come out of the seed as well, so a red, pink or orange brand tints page, bars, fields and
+  second buttons: the whole app turns pink. Where nobody meant that, or a client wants little of the brand, the greys
+  stay grey and the brand stands only at `primary` and its container. How to build it stands below the table of greys.
 - **Contrast:** the roles are readable in pairs, and people can ask for more (Android 14). But `outlineVariant` reaches
   only 1.6 : 1 on the page and the pill of the navigation bar 1.1 : 1 on the bar. Neither may be the only sign: the
   filled picture of the current tab and the words in a chip have to say it as well.
 - **Dark** is a set of its own, not the light one turned round: lighter accents, and the higher a surface the lighter it
   is. In Compose an expressive theme without its own colour scheme stays light in dark mode. An app without a dark set
   can be turned dark by the system (Android 16 QPR2 and later), and the brand colours come out wrong.
+
+| Grey role | Light | Dark | | Grey role | Light | Dark |
+|---|---|---|---|---|---|---|
+| `surface`, `background` | #F9F9F9 | #131313 | | `onSurface`, `onBackground` | #1B1B1B | #E2E2E2 |
+| `surfaceContainerLowest` | #FFFFFF | #0E0E0E | | `onSurfaceVariant` | #474747 | #C6C6C6 |
+| `surfaceContainerLow` | #F3F3F3 | #1B1B1B | | `outline` | #777777 | #919191 |
+| `surfaceContainer` | #EEEEEE | #1F1F1F | | `outlineVariant` | #C6C6C6 | #474747 |
+| `surfaceContainerHigh` | #E8E8E8 | #2A2A2A | | `secondary` | #5E5E5E | #C6C6C6 |
+| `surfaceContainerHighest` | #E2E2E2 | #353535 | | `secondaryContainer` | #E2E2E2 | #474747 |
+| `inverseSurface` | #303030 | #E2E2E2 | | `onSecondaryContainer` | #474747 | #E2E2E2 |
+| `inverseOnSurface` | #F1F1F1 | #303030 | | | | |
+
+These are what Google's colour library makes of greys without any colour. A grey seed does not do it: the usual scheme
+turns it turquoise. In Compose write them into `lightColorScheme()` and `darkColorScheme()` one by one, because a role
+that is left out is Google's violet grey, and do not take the wallpaper's scheme. In Expo they go into `colorOverrides`
+of every `Host` from `@expo/ui/jetpack-compose`, which otherwise takes the wallpaper's colours, and into
+`backgroundColor`, `indicatorColor`, `iconColor` and `labelStyle` of `NativeTabs`. Views of React Native take them from
+your own tokens.
 
 ## 3. Sizes
 
@@ -68,6 +89,7 @@ Colours are roles, made out of one seed colour, and always used in pairs: what s
 | Chip | 32 | 8 | line; chosen: secondary container |
 | Switch | 52 × 32, knob 16 off, 24 on, 28 pressed | full | |
 | Slider | line of 16, upright handle 4 × 44 (2 wide while held) with a gap of 6 on both sides, dot of 4 at the end | full | primary, the rest secondary container |
+| Minus, number, plus | no part of the system: two tonal buttons of 40, 48 to touch, and the number between them | full | secondary container |
 | Checkbox, radio | 18 (Compose draws 20), 20 | 2, full | |
 | Sheet from below | as high as its content, at most 640 wide; handle 32 × 4 with 22 above and below | 28 above | low container |
 | Dialog | 280 to 560 wide, inside 24, title 24/32 | 28 | high container |
@@ -90,9 +112,10 @@ Every style has an emphasised twin, one step bolder, for the thing that matters 
 200 %; line heights must be `sp` too, or lines run into each other. Roboto is the typeface of plain Android; other
 makers bring their own, so do not count letters. Apple's San Francisco may not be used here, not even in a mock-up.
 
-Tall scripts, Burmese among them, get more line height from the system since Android 16 and need the room in rows of
-fixed height, which is a reason not to have any. Google's own faces have no Burmese: the system falls back to Noto Sans
-Myanmar in regular, medium and bold, so a brand face needs a named partner for it, and a look at both together.
+Tall scripts, Burmese among them, have their letters and lines at full height by default in apps with target 35, and
+with target 36 nobody can switch that off (`elegantTextHeight`). Rows of a fixed height cut them, which is a reason not
+to have any. Google's own faces have no Burmese: the system falls back to Noto Sans Myanmar in regular, medium and bold,
+so a brand face needs a named partner for it, and a look at both together.
 
 ## 5. Part by part
 
@@ -111,7 +134,8 @@ need none.
 Words with a capital letter only at the start.
 
 **Sheet from below.** For choices and small tasks next to the page. Back closes it, and so does pulling. It has a
-handle, no title bar. A long form is a page of its own.
+handle, no title bar: a heading begins where the text begins, and a Close, if there is one, stands at the end of its
+line. A long form is a page of its own.
 
 **Dialog.** For a decision that cannot wait. Title as a question, one or two answers as verbs, no sign of a cross.
 
@@ -209,14 +233,18 @@ them into the block at the top of `android.css`, or leave them to the wallpaper.
 
 | For | Write |
 |---|---|
-| Top bar with a large title | `<header class="top large">` |
+| Top bar with a large title | `<header class="top large">`; if Expo builds the app see "A large title on Android" in `native-parts.md` |
+| Greys without the brand's colour (2) | `data-neutral="grey"` on `<html>` |
 | Floating button | `<a class="fab">`, with `data-only="android"` if iPhone has it in the bar |
 | Buttons in one row | `.segments` |
 | Slider | `<input type="range">` |
+| Minus, number, plus | `.stepper`, the number in an `<output>` |
 | Strip for what plays or runs | `.strip`, between `main` and `.tabs` |
 | Group of rows, form | `.list.grouped`, `.field` in the rows; second line of a row `<small>` |
 | Sheet, page over the page, dialog, menu | `dialog`, and `.full`, `.alert`, `.menu`; `.actions` becomes a sheet with rows |
 | Message that goes by itself | `.toast`, with one button |
+| Google Pay | `.button.wallet` with the words, no logo: it stands for Google's own button |
+| A page that the phone or somebody else draws | `dialog` with `data-only-model` |
 | Rail | comes by itself from 600 wide |
 
 `check` names what is not Android's way ("glass", "arrows at the end of the rows", "two floating buttons") and targets

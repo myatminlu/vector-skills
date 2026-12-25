@@ -51,6 +51,8 @@ export async function lookAt(page, lens, { view, screen, state, picture, longPic
   const add = (kind, what, detail = '') => signals.push({ kind, place: `${screen.name} ${state}`, what, detail, where: view.where });
   const asks = (name) => view.measures.includes(name);
   const result = { signals };
+  // The place before this one may have been measured without the clock and the home line. The picture shows them.
+  await page.evaluate(() => document.documentElement.removeAttribute('data-unframed'));
   await prepare(page);
   await drawn(page);
   await sleep(30);
@@ -89,7 +91,7 @@ export async function lookAt(page, lens, { view, screen, state, picture, longPic
   }
 
   // The clock and the line at the lower edge belong to the phone: no text has to be read through them.
-  await page.evaluate((hide) => { document.documentElement.toggleAttribute('data-unframed', hide); }, asks('contrast'));
+  if (asks('contrast')) await page.evaluate(() => document.documentElement.setAttribute('data-unframed', ''));
   for (const run of asks('contrast') ? await textContrast(page, lens) : await measure(page, 'texts')) {
     const words = `"${run.text.slice(0, 40)}"`;
     if (run.over) add('text-over-text', words, `over "${run.over.text.slice(0, 40)}"`);

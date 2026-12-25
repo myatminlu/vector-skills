@@ -5,7 +5,8 @@ How the parts of a screen work. Read the parts your flow uses. Sizes for each pl
 `references/work-tools.md`.
 
 Contents: 1 Buttons · 2 Fields and forms · 3 Lists, cards, tables · 4 Page, sheet, dialog · 5 Feedback · 6 Search and
-filter · 7 Numbers and charts · 8 Width · 9 Words · 10 Specification of a component
+filter · 7 Numbers and charts · 8 Width · 9 Words · 10 Specification of a component · 11 Paying, and other pages that
+are not yours · 12 An icon that is missing
 
 ## 1. Buttons
 
@@ -19,6 +20,10 @@ filter · 7 Numbers and charts · 8 Width · 9 Words · 10 Specification of a co
 - On phones the main button sits where the thumb is and stays above the keyboard. Nothing important in the top corner
   only.
 - A link goes somewhere, a button does something. Also in the code.
+- **Whatever a finger presses is 44 px high, 48 on Android,** the small things too: language switch, filter, "show
+  password". `.segments`, `.chip`, `.icon-button` and `.button.quiet` are; a bare link is not.
+- With a red or orange brand the button that destroys is the quieter `.button.second.danger`, with a sign and the thing
+  named ("Return 3 tickets"), and the gentle answer beside it is grey. Two reds that differ only in shade say nothing.
 
 ## 2. Fields and forms
 
@@ -34,6 +39,7 @@ filter · 7 Numbers and charts · 8 Width · 9 Words · 10 Specification of a co
 | Birthday | three number fields, `autocomplete="bday-day"` and so on | month as a word or number; no calendar, no jumping to the next field |
 | Date close by | calendar, "today", "tomorrow" | also typed; no past dates if they make no sense |
 | Few choices (2 to 5) | visible options | nothing chosen in advance if it costs or commits |
+| How many, up to about ten | minus, number, plus (below); a field to type in for more | begins at the usual number |
 | Many choices | search in the list, recent first | "not in the list" |
 | Yes or no, at once | switch | takes effect immediately, no Save |
 | Address | one search field, then edit | works without a street number |
@@ -45,6 +51,39 @@ filter · 7 Numbers and charts · 8 Width · 9 Words · 10 Specification of a co
 - **When to check:** not before the first try is finished; after a mistake while typing, so that the message goes away
   at once; everything on submit. A summary on top for long forms, focus on the first mistake.
 - More than about seven questions: steps with one topic each, and a page at the end to check and change.
+- A button in a field (show the password, clear, scan) is written after the control and stands at its end:
+  `<button class="icon-button" type="button" aria-label="Show password" aria-pressed="false">` with the icon `eye`. The
+  name stays, only `aria-pressed` changes.
+
+**Counting.** In a row of a list the counter stands at the end, and goes under the name when both do not fit:
+
+```html
+<div class="stepper" role="group" aria-label="Adults" data-min="1" data-max="10">
+  <button class="icon-button" type="button" aria-label="One adult less"><i data-icon="minus"></i></button>
+  <output>2</output>
+  <button class="icon-button" type="button" aria-label="One adult more"><i data-icon="plus"></i></button>
+</div>
+```
+
+A screen reader says "Adults, group", then "One adult less, button", and after a press the new number, because an
+`<output>` announces itself. So the buttons are never called "minus" and "plus". At an end the button has
+`aria-disabled="true"`, which keeps the focus where `disabled` would throw it away; if nobody can know why it ends, the
+reason stands beside it ("Ten for each order"). To make it count, put this into a file of your own before `shell.js`:
+
+```js
+document.addEventListener('click', ({ target }) => {
+  const pressed = target.closest('.stepper .icon-button');
+  if (!pressed || pressed.ariaDisabled === 'true') return;
+  const { min = 0, max = 99 } = pressed.parentElement.dataset;
+  const [less, number, more] = pressed.parentElement.children;
+  number.value = Number(number.value) + (pressed === more ? 1 : -1);
+  less.ariaDisabled = String(Number(number.value) <= min);
+  more.ariaDisabled = String(Number(number.value) >= max);
+});
+```
+
+In the app iPhone has a part for it, the `Stepper`: give it name and number as its label. Android has none: two buttons
+with a `contentDescription` each, and the number as a live region (`liveRegion = LiveRegionMode.Polite`).
 
 ## 3. Lists, cards, tables
 
@@ -53,6 +92,9 @@ filter · 7 Numbers and charts · 8 Width · 9 Words · 10 Specification of a co
 - An item carries what the choice needs, in fixed places: name, the one or two facts that tell it from its neighbours,
   state, price. The whole item opens it; at most one more action is visible, the rest behind "more".
 - Decide for each text: wrap or cut, after how many lines, and where the full text is.
+- Name and value stand side by side as long as both fit. With large text or a long address the value goes under the
+  name: no price is cut and no name torn into letters. `.value` in a row does it by itself, and so does iPhone's list;
+  in Compose put the value into `supportingContent` when the text is large.
 - Tables: header stays, numbers right, sort shown, first column stays while scrolling sideways, 44 px rows for touch. On
   a phone each row becomes a small card with the two or three columns that matter.
 - Long lists: load more with a number ("40 of 312"), keep the place after Back. Endless scrolling only for browsing
@@ -145,3 +187,52 @@ Keyboard     radio group: arrows move, Space chooses
 Spoken       "Sunday 14:00, 25,000 kyat, 2 of 9, chosen"
 Tokens       surface, control-border, accent, on-accent, text-faint
 ```
+
+## 11. Paying, and other pages that are not yours
+
+The sheet of the wallet, the question of the bank, the calendar, the share sheet: the phone or somebody else draws them.
+The prototype shows when they come and what each of their answers leads to, not how they look.
+
+```html
+<div class="bar">
+  <button class="button wide wallet" data-only="ios" data-go="#/pay?state=wallet">Buy with Apple Pay</button>
+  <button class="button wide wallet" data-only="android" data-go="#/pay?state=wallet">Buy with Google Pay</button>
+  <button class="button second wide" data-go="#/pay?state=card">Pay by card</button>
+</div>
+
+<dialog data-when="wallet" data-back="#/pay" data-only-model aria-labelledby="wallet-title">
+  <header class="top">
+    <button class="icon-button" data-go="#/pay" aria-label="Close"><i data-icon="close"></i></button>
+    <h2 id="wallet-title">Payment sheet</h2>
+  </header>
+  <div class="stack">
+    <p class="muted">Only stands for the phone’s own, which looks different. The buttons try out its answers.</p>
+    <ul class="list grouped">
+      <li><div class="line"><span class="grow">Example Cinema</span><strong>£19.00</strong></div></li>
+      <li><div class="line"><span class="grow">Goes to</span><span class="value">anna@example.com</span></div></li>
+    </ul>
+    <button class="button wide" data-go="#/ticket">Paid</button>
+    <button class="button second wide" data-go="#/pay?state=refused">Card refused</button>
+    <button class="button second wide" data-go="#/pay?state=unknown">No answer</button>
+  </div>
+</dialog>
+```
+
+- `.wallet` keeps the place, the size and the words in black or white, without a logo; for the web leave `data-only`
+  out. In the product the button comes from the system or its library (`references/native-parts.md`) and is never drawn.
+  It is as large as the other ways to pay beside it, and stands where nobody has to scroll for it.
+- `data-only-model` takes the colours of the brand off the dialog and tells the scripts that the product will not have
+  it: `tests` leaves it out.
+- The page of a bank is the same with `class="full"`, "Page of the bank" as its title, and the answers "It is me",
+  "Refused" and "Back without an answer". If nobody should have to press, a line with
+  `data-after="2500 #/ticket"` goes on by itself.
+- Play each way to pay to its end, "No answer" too. What the wallet hands over (name, address, e-mail) is not asked
+  again. The button that pays does not lie where "Continue" lay on the page before: a double press would pay.
+
+## 12. An icon that is missing
+
+Take it from the set that each file names in its head: Lucide for `icons.js`, Framework7 Icons for `icons-ios.js`,
+Material Symbols for `icons-android.js`; their licences allow it. Write it into all three files under one name, or the
+outline of `icons.js` shows on that phone too. What none of them has you draw on the same ground with the same line
+(24 × 24 and 1.75; 56 × 56 and 3.8; 960 × 960 and 60). Then look at it large, between two of its neighbours: equally
+heavy, and in the middle.
