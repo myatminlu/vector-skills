@@ -154,7 +154,9 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
   and then exactly what is stored.
   *Check:* save, reload, compare every field, also those you did not touch.
 - **P44 · Failure in everyday words:** what happened, what is kept, what to do next, a retry. Raw server texts belong in
-  the log.
+  the log. If an order or a payment went out and no answer came back, nobody knows yet whether it worked: say that, look
+  it up, and let sending it again never make a second one.
+  *Check:* cut the connection right after sending, send again, count what is stored.
 - **P45 · Never lose what someone typed.** Own content saves itself and can be undone. Settings, money and rights use
   Save and Discard. Never both on one page. Leaving with unsaved work asks; after a crash or refresh the work is offered
   again.

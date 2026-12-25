@@ -39,7 +39,7 @@ Tickets that touch money, rights or existing data carry **Risk** as well, whatev
 - **Change:** 1. … 2. … · **Stays as it is:** …
 - **Data and rights:** <fields, endpoints, who may; checked on the server>
 - **States and texts:** <all states; texts in every language, or the keys>
-- **Risk:** <two people at once, double tap, old records, someone else's id>
+- **Risk:** <two people at once, double tap, answer lost, old records, someone else's id>
 - **Done when:** <tests that fail today; for a whole flow the file in `tests/`>
 - **Not in it:** …
 
@@ -48,6 +48,7 @@ Tickets that touch money, rights or existing data carry **Risk** as well, whatev
 | Thing | What the screens need to know about it | A rule that holds whatever happens | Who keeps it |
 |---|---|---|---|
 | <booking> | <person, service, start, end, state> | <no two for one stylist at the same time> | <database> |
+| <payment> | <amount, state: open, paid, refused, not known yet> | <sent twice is one payment: each further try carries the key of the first> | <server> |
 
 ## New or changed components
 

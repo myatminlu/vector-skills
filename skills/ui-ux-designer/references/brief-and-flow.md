@@ -95,6 +95,7 @@ Fewer screens is not the goal: six easy steps beat two hard ones, and the "three
 | A phone call, the screen locks, the app is closed | the same place and the same input, today and tomorrow |
 | Wrong input, a refusal from the server | nothing is lost, the place is marked, the way on is said |
 | No connection | what is true now is said; what can be done later is kept |
+| The answer to an order or a payment gets lost | it says that it is finding out, and finds out; sending again never makes a second one |
 | Somebody else took it meanwhile | the nearest other choice, and not the beginning |
 | They come in through a link or a message | straight to the thing, with a way up from there |
 | They cannot use a mouse, or not see the screen | the same way with keyboard and screen reader |
