@@ -7,11 +7,13 @@
  *   node export-edit.mjs edit/edit.json --to edl             cuts of one picture track, nothing more: when the others fail
  *
  * Options
+ *   --to                     several at once: --to premiere-xml,fcpxml
  *   --out folder             default: handover/ beside edit.json
  *   --media "E:/Shoot 12"    where the recordings lie on the other computer; default: where they are on this one
  *
- * Writes the project, notes.txt (what did not travel, with the numbers to set by hand) and media/ with everything that is
- * drawn: titles and cards as PNG, moving ones as ProRes 4444 with transparency. The recordings are not copied.
+ * Writes the project, notes.txt (what did not travel, with the numbers to set by hand), the .srt of the captions, and media/
+ * with everything that is drawn: titles and cards as PNG, moving ones as ProRes 4444 with transparency. From clip-1.json the
+ * files are called clip-1.xml, clip-1-notes.txt and so on. The recordings are not copied.
  * CapCut opens none of these; hand over a film without captions and the .srt. Needs ffmpeg, and Chrome, Edge or another
  * Chromium when the film has titles. It cannot open the project itself: ask the person to compare the first import with the
  * preview at the beginning, in the middle and at the end.
@@ -22,7 +24,7 @@ import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
 import { drawPage, drawStill } from './lib/draw.mjs';
-import { boxOf, cutsOf, planEdit, run, show, usualRate } from './lib/edit.mjs';
+import { boxOf, cutsOf, madeFor, planEdit, readJson, resultOf, run, show, usualRate, workFolder } from './lib/edit.mjs';
 import { countTimecode, edl, exact, fcpxml, otio, premiereXml } from './lib/exchange.mjs';
 import { clock, ffmpeg, hasEncoder, probe } from './lib/media.mjs';
 import { mixSound } from './lib/mix.mjs';
@@ -30,23 +32,24 @@ import { snapshot } from './lib/picture.mjs';
 
 const FORMATS = {
   fcpxml: { write: fcpxml, ending: 'fcpxml', open: 'Final Cut Pro: File > Import > XML. DaVinci Resolve: File > Import > Timeline' },
-  'premiere-xml': { write: premiereXml, ending: 'xml', open: 'Premiere: File > Import' },
-  otio: { write: otio, ending: 'otio', open: 'Resolve: File > Import > Timeline. Premiere: File > Import' },
+  'premiere-xml': { write: premiereXml, ending: 'xml', open: 'Premiere Pro: File > Import' },
+  otio: { write: otio, ending: 'otio', open: 'DaVinci Resolve: File > Import > Timeline. Premiere Pro: File > Import' },
   edl: { write: edl, ending: 'edl', open: 'File > Import, as EDL; then point the program to the folder of the recordings' },
 };
 
 await run(async () => {
   let options;
   try {
-    options = parseArgs({ allowPositionals: true, options: { to: { type: 'string' }, out: { type: 'string' }, media: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+    options = parseArgs({ allowPositionals: true, options: { to: { type: 'string', multiple: true }, out: { type: 'string' }, media: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   } catch (error) { throw new UserError(`${error.message}. See --help.`); }
   const { values, positionals } = options;
   if (values.help || !positionals.length) {
     console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim());
     return values.help ? 0 : 2;
   }
-  const format = FORMATS[values.to];
-  if (!format) throw new UserError(`${values.to ? `--to ${values.to} is unknown` : 'Say for which program with --to'}: ${Object.keys(FORMATS).join(', ')}.${/capcut/i.test(values.to ?? '') ? ' CapCut opens no project of another program: give it a film without captions (render-edit.mjs --no-captions) and the .srt.' : ''}`);
+  const wanted = [...new Set((values.to ?? []).flatMap((text) => text.split(/[\s,]+/)).filter(Boolean))];
+  const unknown = wanted.find((name) => !FORMATS[name]);
+  if (unknown || !wanted.length) throw new UserError(`${unknown ? `--to ${unknown} is unknown` : 'Say for which program with --to'}: ${Object.keys(FORMATS).join(', ')}.${/capcut/i.test(unknown ?? '') ? ' CapCut opens no project of another program: give it a film without captions (render-edit.mjs --no-captions) and the .srt.' : ''}`);
   const film = await planEdit(positionals[0]);
   const { fps } = film;
   const folder = path.resolve(values.out ?? path.join(film.folder, 'handover'));
@@ -68,14 +71,15 @@ await run(async () => {
   const assetOf = (media) => {
     const { video, audio, kind, duration, timecode } = media;
     // Phones and screen recorders write rates like 29.98 or change it all the time; programs take the ordinary one beside it.
-    const rate = kind !== 'film' ? fps : video.uneven || Math.abs(usualRate(video.fps.value).value - video.fps.value) < 0.05 ? usualRate(video.uneven ? video.average.value : video.fps.value) : video.fps;
+    const rate = kind !== 'film' ? fps : video.uneven ? madeFor(video) : Math.abs(usualRate(video.fps.value).value - video.fps.value) < 0.05 ? usualRate(video.fps.value) : video.fps;
     return enter(media.file, { kind, rate, seconds: duration, width: video?.width, height: video?.height, space: video?.hdr ?? video?.matrix, audio: audio[0] ? { rate: audio[0].rate, channels: audio.reduce((sum, track) => sum + track.channels, 0) } : null,
       frames: Math.floor((video?.duration ?? duration) * rate.value + 0.01), first: kind === 'film' && timecode ? countTimecode(timecode, rate) : 0, drop: /[;.]/.test(timecode ?? '') });
   };
 
   // ---- everything that is drawn becomes a file
   const own = path.join(folder, 'media');
-  const drawn = async (item, name, lead, tail) => {
+  const drawn = async (item, place, lead, tail) => {
+    const name = resultOf(film, place);
     fs.mkdirSync(own, { recursive: true });
     const size = [film.width, film.height];
     const file = path.join(own, `${name}.png`);
@@ -90,7 +94,7 @@ await run(async () => {
       const { width, height } = await drawStill(browser ??= await launch(), item.media.file, file);
       return still(width, height);
     }
-    const work = fs.mkdtempSync(path.join(own, '.draw-'));
+    const work = workFolder(own, '.draw-');
     try {
       const { count, notes } = await drawPage(browser ??= await launch(), { html: item.html, words: item.words, width: w, height: h, frames: item.frames, rate: fps.value, folder: work });
       for (const note of notes) console.log(`  ${name}: ${note}`);
@@ -112,7 +116,8 @@ await run(async () => {
   };
 
   // ---- the cut
-  const named = (item) => (item.id === undefined ? item.place : `piece ${item.id}`);
+  /** "piece 16 at 00:39.5", "classroom.mp4 at 01:38.5": what somebody finds in a timeline. */
+  const named = (item) => `${item.id === undefined ? item.media?.name ?? (item.html ? path.basename(item.html) : 'the plain card') : `piece ${item.id}`} at ${clock(film.time(item.start), true).slice(0, -2)}`;
   const second = (value) => exact(Math.round(Math.max(0, value) * 48000), 48000);
   const [changed, blurred] = [[], []];
   const faded = (name, lengths) => project.lost.add(`the fades of ${name}: ${lengths.map((length, i) => length && `${Number(length.toFixed(2))} s ${['in', 'out'][i]}`).filter(Boolean).join(', ')}`);
@@ -124,7 +129,8 @@ await run(async () => {
     if (item.media) {
       const { lut, ...colour } = item.color;
       if (Object.values(colour).some(Boolean) || lut) changed.push(`${named(item)}${lut ? ` (${path.basename(lut)})` : ''}`);
-      if (item.focus[0].join() !== item.focus[1].join() || item.zoom[0] !== item.zoom[1]) project.lost.add(`the move inside the picture of ${named(item)} (${item.zoom.join(' → ')}): it stands at its first position`);
+      const moves = [item.zoom[0] !== item.zoom[1] && `zoom ${item.zoom.join(' → ')}`, item.focus[0].join() !== item.focus[1].join() && `focus ${item.focus.map((point) => point.join('/')).join(' → ')}`].filter(Boolean);
+      if (moves.length) project.lost.add(`the move inside the picture of ${named(item)} (${moves.join(', ')}): it stands at its first position`);
       if (item.fit === 'blur') blurred.push(named(item));
     }
     if (item.fade?.some(Boolean) && item.kind !== 'html') faded(named(item), item.fade.map(film.time));
@@ -188,29 +194,43 @@ await run(async () => {
       if (clip.asset.kind !== 'film') return;
       const from = clip.from[0] / clip.from[1];
       const next = project.line[i + 1];
-      const short = (mix, frames, room) => { const need = film.time(frames ?? 0) * clip.speed; if (mix && need > room + 0.02) project.lost.add(`a part of the transition at ${mix}: ${clip.asset.name} has ${Math.max(0, room).toFixed(2)} s beyond the cut, ${need.toFixed(2)} s are needed`); };
+      const short = (mix, frames, room) => { const need = film.time(frames ?? 0) * clip.speed; if (mix && need > room + 0.02) project.lost.add(`a part of the transition into ${mix}: ${clip.asset.name} has ${Math.max(0, room).toFixed(2)} s beyond the cut, ${need.toFixed(2)} s are needed`); };
       short(clip.label, (clip.crossfade ?? clip.black)?.before, from);
       short(next?.label, (next?.crossfade ?? next?.black)?.after, clip.asset.frames / clip.asset.rate.value - from - film.time(clip.frames) * clip.speed);
     });
 
-    const file = path.join(folder, `${film.name}.${format.ending}`);
-    fs.writeFileSync(file, format.write(project));
     if (blurred.length) project.lost.add(`the blurred ground behind ${blurred.join(', ')}`);
     if (changed.length) project.lost.add(`colour: ${changed.slice(0, 12).join(', ')}${changed.length > 12 ? ` and ${changed.length - 12} more` : ''}`);
-    if (film.edit.captions) project.lost.add('captions: import the .srt beside them');
+    if (film.captions) {
+      // The lines as text beside the project: every program can import them, and they stay editable.
+      const layer = fs.existsSync(film.captions) && /\.json$/i.test(film.captions) ? readJson(film.captions) : {};
+      const lines = layer.print === film.print ? (layer.lines ?? []).map((name) => path.join(path.dirname(film.captions), name)).filter((name) => fs.existsSync(name)) : [];
+      for (const name of lines) fs.copyFileSync(name, path.join(folder, path.basename(name)));
+      project.lost.add(lines.length ? `the captions: import ${lines.map((name) => path.basename(name)).join(' and ')} (copied beside the project)` : 'the captions, which belong to an earlier cut: make them again with captions.mjs and import the .srt');
+    }
     project.lost.add(`the loudness of the whole film (it was mixed to ${loudness} LUFS)`);
     const strange = project.assets.filter((asset) => asset.kind === 'film' && Math.abs(asset.rate.value - fps.value) > 0.001).map((asset) => `${asset.name} (${Number(asset.rate.value.toFixed(3))})`);
 
     const total = project.layers.flat().length;
     const facts = [
-      `${film.title}: ${project.line.length} clips on the main track${total ? `, ${total} on ${project.layers.length} above` : ''}, ${project.speech.length + project.sounds.flat().length} sound clips, ${cutsOf(film)} cuts, ${clock(film.duration, true)} (${film.frames} frames), ${film.width} × ${film.height}, ${Number(fps.value.toFixed(3))} frames a second`,
+      `${film.title}: ${project.line.length} clips on the main track${total ? `, ${total} on ${project.layers.length === 1 ? 'one track' : `${project.layers.length} tracks`} above it` : ''}, ${project.speech.length + project.sounds.flat().length} sound clips, ${cutsOf(film)} cuts, ${clock(film.duration, true)} (${film.frames} frames), ${film.width} × ${film.height}, ${Number(fps.value.toFixed(3))} frames a second`,
       ...(strange.length ? [`Another frame rate than the film: ${strange.join(', ')}. Compare the first cut of each with the preview`] : []),
       `Does not travel:\n${[...project.lost].map((text) => `  - ${text}`).join('\n')}`,
     ];
+    const projects = wanted.map((name) => {
+      const { write, ending, open } = FORMATS[name];
+      const [file, lost] = [path.join(folder, `${film.name}.${ending}`), new Set()];
+      fs.writeFileSync(file, write({ ...project, lost }));
+      return { file, text: `${path.basename(file)}: ${open}${lost.size ? `\n${[...lost].map((item) => `  - not in it: ${item}`).join('\n')}` : ''}` };
+    });
     const licences = film.sounds.concat(film.over).filter((item) => item.licence).map((item) => `  - ${item.media?.name ?? item.place}: ${item.licence}`);
-    fs.writeFileSync(path.join(folder, 'notes.txt'), `${[...facts, `Open it: ${format.open}`, ...(licences.length ? [`Licences:\n${[...new Set(licences)].join('\n')}`] : [])].join('\n\n')}\n`);
-    console.log(`Wrote ${show(file)} and ${show(path.join(folder, 'notes.txt'))}${fs.existsSync(own) ? `, drawn pictures in ${show(own)}` : ''}\n${facts.join('\n')}`);
-    console.log(`\nOpen it: ${format.open}. ${values.media ? `The recordings${fs.existsSync(own) ? ' and the files in media/' : ''} are expected in ${values.media}. ` : ''}Send the preview along and compare the two at the beginning, in the middle and at the end.`);
+    facts.push(...projects.map(({ text }) => text));
+    const notes = path.join(folder, resultOf(film, 'notes.txt'));
+    const drew = project.assets.some((asset) => asset.drawn);
+    facts.push(values.media ? `The recordings${drew ? ' and the files in media/' : ''} are expected in ${values.media}` : 'The recordings are named where they lie on this computer. On another one the program asks for them: point it to their folder, or export again with --media "E:/Shoot 12"');
+    fs.writeFileSync(notes, `${[...facts, ...(licences.length ? [`Licences:\n${[...new Set(licences)].join('\n')}`] : [])].join('\n\n')}\n`);
+    console.log(`Wrote ${[...projects.map(({ file }) => file), notes].map(show).join(', ')}${drew ? `, drawn pictures in ${show(own)}` : ''}\n${facts.join('\n')}`);
+    console.log(`\nSend the preview along and compare the two at the beginning, in the middle and at the end.`);
     return 0;
   } finally {
     await browser?.close();

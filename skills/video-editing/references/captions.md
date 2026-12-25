@@ -72,8 +72,8 @@ repeat what was said.** Leaving out "um" and a false start is fine; better gramm
 ## Making captions
 
 ```bash
-node <this skill>/scripts/captions.mjs edit/edit.json                       # cut and moved along with the film
-node <this skill>/scripts/captions.mjs edit/edit.json --words 4 --mark      # fast vertical film, spoken word in colour
+node <this skill>/scripts/captions.mjs edit/edit.json                       # cut and moved along with the film: edit/captions/en.srt
+node <this skill>/scripts/captions.mjs edit/clip-1.json                     # a vertical clip: edit/captions/clip-1-en.srt
 ```
 
 The script breaks at the ends of phrases, closes gaps of a few frames, keeps clear of what the app covers, measures every
@@ -95,13 +95,23 @@ on light, for a brand). For your own colours copy `assets/captions.css` beside e
 capitals or letter-spacing for Burmese, Thai, Khmer, Arabic or Hindi: they break the script. The room for signs above and
 below is set by itself.
 
+**Quiet captions look more expensive than loud ones.** One typeface, one size, one place, white. `--words 4` (a few words at
+a time) and `--mark` (the spoken word in colour) are for fast talk in front of a young audience, or when the person asks for
+them; beside a calm speaker they pull the eye away from the face. No emoji, no bouncing words.
+
+**The caption never lies on the mouth.** In a vertical film it stands a little below the middle, because the app covers
+everything under it. When the sheet shows it on the chin, the crop is wrong, not the caption: move the face up
+(`references/picture.md`, "Another shape").
+
 **Captions belong to exactly one cut.** After a change of the cut the final render refuses the old ones and prints the
 command that makes them again. So make them last.
 
 ## Another language
 
 1. Finish the cut and the captions of the spoken language. Its `.srt` now has the times of the film.
-2. Copy it (`en.srt` → `my.srt`) and translate the text. Leave numbers and time lines as they are.
+2. Copy it (`en.srt` → `my.srt`) and translate it. In a vertical film one sentence runs over three or four short captions:
+   make them one entry first, from the first start to the last end. The script divides it again where the phrases of the
+   *translation* end.
 3. `captions.mjs edit/captions/my.srt --edit edit/edit.json --font Padauk.ttf` draws it and says what is too long.
 
 - Several films out of one recording: translate its transcript instead, with the times left alone, and pass it to each cut
@@ -111,8 +121,21 @@ command that makes them again. So make them last.
 - Shorter than the original: reading is slower than hearing, and it happens beside a picture.
 - Names of buttons stay as they are on the screen, with the meaning behind them if needed. Money and measures stay what they
   were, unless the client wants them converted.
+- **Read the line breaks as well.** The rules for them are fullest for English. Burmese, Thai, Lao, Khmer, Chinese and
+  Japanese are divided between words. In most other languages the script goes by punctuation, pauses and very short words,
+  so a line can end inside a phrase without a note. Two entries instead of one in the `.srt` put the break where you want it.
 - Somebody who speaks the language reads it before it goes out. If nobody is there to do it, say so with the file.
-- One language in the picture, the others as files. Two languages at once cover half of a phone.
+
+**One language in the picture, the others as files**, is the rule. Vertical films cannot switch captions on, so there the
+choice is: one film for each language (easier to read, and right when each language has its own channel), or both in one
+picture (one channel for people who read either). Ask when it is not clear which was meant. Both together:
+
+```bash
+node <this skill>/scripts/captions.mjs edit/clip-1.json --with edit/captions/clip-1-my.srt --font NotoSansMyanmar-Bold.ttf
+```
+
+The spoken language stands on top in one line, the second below it, smaller. That is up to three lines, so the face has to
+stand higher than for one language. Take the font of the second language as bold as the first.
 
 ## Burned in, or as a file?
 
@@ -136,7 +159,7 @@ places of the law.
 
 - [ ] A person who speaks the language has read every line, or the delivery says that nobody has.
 - [ ] Names, numbers and every *not* were compared with the sound.
-- [ ] `sheet.jpg` was looked at: no single word alone in a line, nothing under the pink zones, no box over a name or a
-  mouth.
+- [ ] `sheet.jpg` was looked at: no single word alone in a line, nothing in the dark zones that the app covers, no caption
+  over a name or a mouth.
 - [ ] Captions stand in the first second when the film starts with speech.
 - [ ] `deliver-check.mjs … --captions` finds no speech without a line.

@@ -67,14 +67,16 @@ result, surround sound. These scripts do none of that.
 | CapCut | Nothing: it opens no project of another program | The clean film and the `.srt` (desktop and web only). For single clips render them with `--from` and `--to` |
 
 ```bash
-node <this skill>/scripts/export-edit.mjs edit/edit.json --to premiere-xml --media "E:/Shoot 12"
+node <this skill>/scripts/export-edit.mjs edit/edit.json --to premiere-xml,fcpxml --media "E:/Shoot 12"
 ```
 
 - `--media` is the folder on the other computer in which all files lie: the recordings, and what stands in
   `handover/media/`. Without it the project looks for them where they lie on this one.
-- `notes.txt` lists what did not travel, with the values to set by hand: noise reduction, colour, ducking and fades of the
-  music, slow moves inside a picture, captions, loudness. It also lists the licences. Send it along, together with the
-  preview.
+- `notes.txt` lists what did not travel, for each program, with the values to set by hand: noise reduction, colour, ducking
+  and fades of the music, slow moves inside a picture, loudness, and in Premiere the positions of enlarged pictures. It also
+  lists the licences. Send it along, together with the preview.
+- Captions go along as `.srt` when they were made from this cut: File > Import in Premiere, File > Import > Captions in Final
+  Cut Pro. They stay text there, so the editor can still correct and style them.
 - **Two kinds of recordings need a copy first.** Make it, name it in `sources` in place of the original, and export again;
   all times stay as they are. An uneven frame rate drifts in an editing program (the command stands in
   `references/picture.md`). And the free Resolve on Linux reads neither H.264 nor HEVC nor AAC sound:
@@ -91,7 +93,7 @@ artist" are not permissions.
 
 | It comes from | You may | Watch out |
 |---|---|---|
-| The library inside an app | use it inside that app, added there | Leave it out of the file. On TikTok a company may use only the Commercial Music Library; Meta's Sound Collection is for Facebook, Instagram and Threads only |
+| The library inside an app | use it inside that app, added there | Leave it out of the file. On TikTok a company may use only the Commercial Music Library; Meta's Sound Collection is for Facebook, Instagram and Threads only. In a Short of three minutes most songs run for 90 s, some for 30 or 60 (December 2026) |
 | A music library with a licence | do what the text says: which channels, advertisement or not, own channel or a client's, until when | "Royalty-free" means no fee for every play. It does not mean free, and a subscription can end |
 | Somebody who wrote it for the film | do what the contract says | Get it in writing, for composition and recording |
 | A known song | nothing, until both permissions are there | Offer something similar from a library. A cover version needs permission as well |

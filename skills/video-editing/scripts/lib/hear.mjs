@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { damageIn } from './edit.mjs';
 import { ffmpeg } from './media.mjs';
 
 export const STEP = 0.01; // seconds in one level
@@ -22,9 +23,10 @@ export function percentile(values, share) {
 }
 
 /**
- * Levels of one sound track: { levels (all channels together), sides: [left, right], peak, clipped, alike }.
+ * Levels of one sound track: { levels (all channels together), sides: [left, right], peak, clipped, flat, alike }.
  * Rumble below 100 Hz is taken out for `levels`, or an air conditioner would count as speech. `clipped` = seconds with
- * flattened peaks; `alike` = how much left and right are the same, from -1 (opposite) to 1.
+ * samples at the very top; `flat` = the loud parts have cut-off tops although they are not loud any more: overdriven first and
+ * turned down later. `alike` = how much left and right are the same, from -1 (opposite) to 1.
  */
 export async function listen(file, { track = 1, channels = 2, from = 0, length } = {}) {
   const rate = 16_000;
@@ -33,6 +35,8 @@ export async function listen(file, { track = 1, channels = 2, from = 0, length }
   const [levels, sides] = [[], [[], []]];
   let [peak, clipped, cross, power, filled, rest] = [0, 0, 0, [0, 0], 0, Buffer.alloc(0)];
   let [sum, low, flat, both] = [[0, 0], [0, 0], [0, 0], 0];
+  const hold = [new Float32Array(block), new Float32Array(block)];
+  const tops = [];
   const onData = (chunk) => {
     const data = rest.length ? Buffer.concat([rest, chunk]) : chunk;
     const whole = data.length - (data.length % (4 * many));
@@ -43,6 +47,7 @@ export async function listen(file, { track = 1, channels = 2, from = 0, length }
         sum[c] += value * value;
         both += (value - low[c]) ** 2;
         const size = Math.abs(value);
+        hold[c][filled] = size;
         if (size > peak) peak = size;
         flat[c] = size > 0.985 ? flat[c] + 1 : 0;
         if (flat[c] === 3) clipped += 1;
@@ -51,13 +56,21 @@ export async function listen(file, { track = 1, channels = 2, from = 0, length }
       filled += 1;
       if (filled < block) continue;
       levels.push(decibels(both / block / many));
+      const high = hold.map((part) => part.reduce((most, size) => Math.max(most, size), 0));
+      const c = high[1] > high[0] ? 1 : 0;
+      tops.push([high[c], hold[c].reduce((count, size) => count + (size > high[c] * 0.9 ? 1 : 0), 0) / block]);
       for (let c = 0; c < many; c += 1) { sides[c].push(decibels(sum[c] / block)); power[c] += sum[c]; }
       [sum, both, filled] = [[0, 0], 0, 0];
     }
     rest = data.subarray(whole);
   };
-  await ffmpeg(['-v', 'error', ...(from ? ['-ss', from.toFixed(3)] : []), ...(length ? ['-t', length.toFixed(3)] : []), '-i', file, '-map', `0:a:${track - 1}`, '-af', `aresample=${rate}:async=1:first_pts=0`, '-ac', String(many), '-f', 'f32le', '-'], { onData });
-  return { levels, sides: sides.slice(0, many), peak: 20 * Math.log10(peak || 1e-6), clipped: clipped * 0.01, alike: many === 2 && power[0] && power[1] ? cross / Math.sqrt(power[0] * power[1]) : 1 };
+  const { stderr } = await ffmpeg(['-v', 'error', ...(from ? ['-ss', from.toFixed(3)] : []), ...(length ? ['-t', length.toFixed(3)] : []), '-i', file, '-map', `0:a:${track - 1}`, '-af', `aresample=${rate}:async=1:first_pts=0`, '-ac', String(many), '-f', 'f32le', '-'], { onData });
+  // In ordinary speech and music 2 to 7 of 100 samples lie near the top of their 10 ms, with heavy compression 11; cut-off tops have 20 and more.
+  const loud = levels.map((level, i) => [level, ...tops[i]]).sort((a, b) => b[0] - a[0]).slice(0, levels.length >> 2);
+  const cut = loud.length > 50 && percentile(loud.map(([, , share]) => share), 0.5) > 0.15 && percentile(loud.map(([, high]) => high), 0.2) > 0.8 * percentile(loud.map(([, high]) => high), 0.95);
+  const damage = damageIn(stderr);
+  // One or two bad packets are normal where a file was cut without encoding it again; nobody hears them.
+  return { levels, damage: damage === 'ends' || stderr.split('\n').length > 4 ? damage : null, flat: cut, sides: sides.slice(0, many), peak: 20 * Math.log10(peak || 1e-6), clipped: clipped * 0.01, alike: many === 2 && power[0] && power[1] ? cross / Math.sqrt(power[0] * power[1]) : 1 };
 }
 
 /**

@@ -78,8 +78,9 @@ They did not start together? Compare each of them with a camera (`sync.mjs wide.
 
 `light` takes about 12 dB from a steady noise, `strong` about 20 (measured: 11 and 20 with a known voice). Steady means:
 fan, hiss, hum, a distant road. It cannot take out echo, wind, music, a dog, somebody else talking, or the crackle of an
-overdriven recording. Say so before the edit, together with what is left: another take, the camera's sound as a second
-choice, recording the sentence again (same person, same words, said openly), or captions that carry the words.
+overdriven recording; turning that down does not bring the cut-off tops back, and the report names it also when the file is
+quiet now. Say so before the edit, together with what is left: another take, the camera's sound as a second choice,
+recording the sentence again (same person, same words, said openly), or captions that carry the words.
 
 Do not send a voice to a cleaning service on the internet without the person's yes. It is a recording of somebody.
 

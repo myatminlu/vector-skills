@@ -123,8 +123,10 @@ Something small, such as one button or one curve, needs no storyboard: read the 
 | `assets/examples/logo.html` | A mark put together by what the business does, for wide, square and story |
 | `assets/examples/title-burmese.html` | A title that rises behind the scene, whole syllables instead of letters, light instead of a fade |
 | `assets/examples/lower-third.html` | The name of a speaker, transparent. One scene for a whole list of names, long and short, in any script |
+| `assets/examples/explainer.html` | Three steps in 15 seconds, square and upright, in Burmese: one object goes through all of them, and no two things arrive in the same way |
+| `assets/examples/chart.html` | A moving chart: crates that are stacked instead of bars, and the first stack is the measure that proves "three times" |
 | `assets/examples/loop-lock.html` | A loop of 12 seconds that explains something and has no seam |
-| `assets/examples/sheet.html` with `assets/spring.js` | A sheet for the web that follows the finger, keeps its speed, and works with keyboard and reduced motion |
+| `assets/examples/sheet.html` with `assets/spring.js`; for React `assets/examples/sheet.tsx` | A sheet for the web that follows the finger, keeps its speed, and works with keyboard and reduced motion |
 | `assets/examples/tick.json` | A small Lottie file written by hand that every player shows |
 | `assets/storyboard.md`, `assets/motion-spec.md` | The two papers: one to agree on a film, one to have an interface built |
 

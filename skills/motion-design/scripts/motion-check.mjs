@@ -15,9 +15,9 @@
  *   node motion-check.mjs icon.json --for web,ios,android        what the players of a Lottie file will not show
  *
  * Film:    --from <s> · --until <s>    only this part of a film or scene, for long ones; the times printed are those of the whole
- * Page:    --do <steps>  "click #a; wait 300; press Escape; hover .card; scroll 600"
+ * Page:    --do <steps>  "click #a; click 200,60; wait 300; press Escape; hover .card; scroll 600"
  *          --interrupt <ms>  the last step once more after so long, or another one: --interrupt "120 press Escape"
- *          --shape <name> or --size <WxH> (default: the scene's first, or 1280x800) · --seconds <n>
+ *          --shape <name> or --size <WxH> (default: the scene's first, or 1280x800) · --seconds <n>  after the last step (default 1.5)
  *          --fps <n>  for a page the frames it is judged at; for a recorded screen the even grid its frames are laid on
  *          --film  judge a page made without assets/stage as a film
  * Lottie:  --for <list>  web, ios, android, windows (default web,ios,android) · --player <lottie.min.js>  (else the one in node_modules)
@@ -35,13 +35,13 @@ import { parseArgs } from 'node:util';
 
 import { launch, runMain, UserError } from './lib/browser.mjs';
 import { findFlashes } from './lib/flash.mjs';
-import { at, judgeInterface, readSteps, record, several, short } from './lib/interface.mjs';
+import { at, judgeInterface, nameIn, readSteps, record, several, short } from './lib/interface.mjs';
 import { beatsIn, lookSheets, measureChange, movements, sectionsOf, STILL, timingSheet } from './lib/look.mjs';
 import { findPlayer, inspect, playerPage, readLottie } from './lib/lottie.mjs';
 import { textContrast } from './lib/measure.mjs';
 import { probe, tools } from './lib/media.mjs';
-import { allFrames, frameName, openScene, pageAt, serve, shapeOf, takeFrames, workFolder } from './lib/scene.mjs';
-import { spacingSheet } from './lib/spacing.mjs';
+import { allFrames, calledAs, errorsOf, frameName, openScene, pageAt, serve, shapeOf, takeFrames, workFolder } from './lib/scene.mjs';
+import { alike, spacingSheet } from './lib/spacing.mjs';
 import { movementsOf, readable } from './lib/track.mjs';
 
 const show = (file) => { const near = path.relative(process.cwd(), file); return near.startsWith('..') ? file : near || '.'; };
@@ -82,17 +82,17 @@ function findHangs(change, moving) {
 /** Flashes, jumps, doubled and empty frames and the seam of a loop, and the sheets. */
 async function judgeFrames(browser, { source, width, height, loops, film, recorded, beats = [], moves = [], cues = [], folder, name, clear }) {
   const { fps } = source;
-  const { change, empty, seam } = await measureChange(source);
+  const { change, still, empty, seam, hard, area } = await measureChange(source);
   const largest = Math.max(...change);
   Object.assign(source, { count: change.length, moves: largest > STILL });
   if (change.length < 2) throw new UserError('It has only one frame.');
 
   const { general, red } = await findFlashes({ ...source, width, height }, { loops });
-  for (const [kind, result] of [['Flashes', general], ['Red flashes', red]]) if (result.fails) found.wrong.push(`${kind}: more than three in one second on a large part of the picture, ${result.spans.map(([a, b]) => `${when(a)} to ${when(b)}`).join(', ')}. This can cause seizures: slow it down to three changes a second, make it smaller or lower its contrast.`);
-  if (!general.fails && general.flashes >= 2) found.look.push(`The picture flashes ${general.flashes} times within a second around ${when(general.at)}. Three are the limit.`);
+  for (const [kind, result] of [['Flashes', general], ['Red flashes', red]]) if (result.fails) found.wrong.push(`${kind}: more than three in one second on a large part of the picture, ${result.spans.map(([a, b]) => `${when(a)} to ${when(b)}`).join(', ')}. This can cause seizures: leave it out, make it much smaller, or lower its contrast.`);
+  if (!general.fails && general.flashes >= (film ? 2.5 : 3)) found.look.push(`The picture flashes ${general.flashes} times within a second around ${when(general.at)}. Three are the limit.`);
 
   if (film) {
-    const runs = movements(change);
+    const runs = movements(change, still);
     const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0;
     const doubled = [];
     const jumps = [];
@@ -122,14 +122,14 @@ async function judgeFrames(browser, { source, width, height, loops, film, record
       const beside = [change[1], change.at(-1)];
       const near = (beside[0] + beside[1]) / 2;
       if (Math.min(...beside) > 0.02 && seam < Math.min(...beside) * 0.25) found.wrong.push('The loop stops for one frame: its last frame is the first one again. A loop of n frames shows frames 0 to n-1, never n.');
-      else if (seam > Math.max(near * 2.5, 0.15)) found.wrong.push(`The loop jumps: its last frame does not lead into the first (a step of ${seam.toFixed(1)}, where its neighbours are ${near.toFixed(1)}).`);
-      else if (largest > 0.2 && near < largest * 0.15 && near > STILL) found.look.push('The loop closes, but everything slows down to a stop at the seam, so it reads as one beat for each turn and not as one flowing movement.');
+      else if (seam > Math.max(near * 2.5, 0.15) && (hard > 3 || seam > 2)) found.wrong.push(`The loop jumps: its last frame does not lead into the first (a step of ${seam.toFixed(1)}, where its neighbours are ${near.toFixed(1)}).`);
+      else if (largest > 0.2 && near < largest * 0.15 && runs[0]?.from <= 1 && runs.at(-1).to >= change.length - 2) found.look.push('The loop closes, but everything slows down to a stop at the seam, so it reads as one beat for each turn and not as one flowing movement.');
       else found.facts.push('Loop: the last frame leads into the first');
     }
   }
   const zero = part.from;
-  const sections = sectionsOf({ change, fps, beats, gap: recorded ? 16 : undefined, zero }); // a movement that hangs is still one movement
-  const sheets = await lookSheets(browser, { source, sections, beats, folder, name, width, height, clear, zero });
+  const sections = sectionsOf({ change, still, fps, beats, gap: recorded ? 16 : undefined, zero }); // a movement that hangs is still one movement
+  const sheets = await lookSheets(browser, { source, sections, change, beats, folder, name, width, height, area, clear, zero });
   sheets.push(await timingSheet(browser, { folder, name, seconds: change.length / fps, fps, loop: loops, beats, moves, cues, change, zero }));
   return sheets;
 }
@@ -172,8 +172,11 @@ async function unpack(browser, file, folder) {
     const total = shown.reduce((sum, ms) => sum + ms, 0);
     const [low, high] = [Math.min(...shown), Math.max(...shown)];
     const even = high - low <= 15; // a gif counts in steps of 10 ms, so 30 fps is a mixture of 30 and 40
-    const usual = [60, 50, 30, 25, 24, 20, 15, 12, 10].find((rate) => Math.abs(1000 / rate - total / count) < 1); // the lengths come in whole milliseconds
-    const fps = even ? usual ?? (1000 * count) / total : Math.min(50, 1000 / low);
+    // Encoders keep a picture that does not change as one long frame. The rate is that of the others, whose lengths are rounded.
+    const single = shown.filter((ms) => ms <= low + 15);
+    const length = single.reduce((sum, ms) => sum + ms, 0) / single.length;
+    const usual = [60, 50, 30, 25, 24, 20, 15, 12, 10].find((rate) => Math.abs(1000 / rate - length) < (single.length > 9 ? 1 : 0.7));
+    const fps = usual ?? (even ? 1000 / length : Math.min(50, 1000 / low));
     let from = 0;
     const ends = shown.map((ms) => (from += ms));
     const frames = even ? count : Math.round((total / 1000) * fps);
@@ -195,7 +198,7 @@ async function checkFilm(browser, file, o, folder, name) {
     const { fps, width, height, forever } = await unpack(browser, file, temp);
     const count = fs.readdirSync(temp).filter((one) => /^\d+\.png$/.test(one)).length;
     const seconds = takePart(o, count / fps);
-    const source = { args: ['-framerate', String(fps), '-start_number', String(Math.round(part.from * fps)), '-t', String(seconds), '-i', allFrames(temp)], fps };
+    const source = { args: ['-framerate', String(fps), '-start_number', String(Math.round(part.from * fps)), '-t', String(seconds), '-i', allFrames(temp)], fps, squeezed: true };
     const loops = (o.loop || forever) && !part.from && !part.ends;
     const sheets = await judgeFrames(browser, { source, width, height, loops, film: true, folder, name });
     report(width, height, source, loops);
@@ -203,14 +206,16 @@ async function checkFilm(browser, file, o, folder, name) {
   }
   const { video, duration } = await probe(file);
   if (!video) throw new UserError(`${show(file)} has no picture.`);
-  const cut = o.from || o.until ? ['-t', String(takePart(o, video.duration ?? duration)), '-ss', String(part.from)] : [];
+  const seconds = o.from || o.until ? takePart(o, video.duration ?? duration) : 0;
+  const cut = seconds ? ['-t', String(seconds), '-ss', String(part.from)] : [];
   // A recorded screen has no even frames. On an even grid the times are right, and a frame the phone left out shows as standing still.
   const fps = o.fps ?? (video.uneven && video.fps === video.average ? 60 : video.fps.value);
-  const grid = video.uneven || o.fps ? `fps=${fps}:start_time=0,` : '';
+  // A picture that does not change is one long frame, which would reach beyond the end of a part.
+  const grid = video.uneven || o.fps ? `fps=${fps}:start_time=0,${seconds ? `trim=duration=${seconds},` : ''}` : '';
   if (video.uneven) found.facts.push(`The frames do not come evenly, as in recordings of a screen: read as ${+fps.toFixed(2)} a second (--fps changes that)`);
   if (video.hdr) found.look.push(`An HDR film (${video.hdr}). It is read here like an ordinary one: its colours look paler than on an HDR screen, and flashes have limits of their own there (WCAG 2.3.1), which this does not measure.`);
   const reader = video.alpha && { vp9: 'libvpx-vp9', vp8: 'libvpx' }[video.codec]; // only these see the transparency
-  const source = { args: [...(reader ? ['-c:v', reader] : []), ...cut, '-i', file], fps, grid };
+  const source = { args: [...(reader ? ['-c:v', reader] : []), ...cut, '-i', file], fps, grid, squeezed: true };
   const sheets = await judgeFrames(browser, { source, width: video.width, height: video.height, loops: o.loop, film: true, recorded: video.uneven, folder, name, clear: video.alpha });
   report(video.width, video.height, source, o.loop);
   return sheets;
@@ -220,15 +225,18 @@ async function checkFilm(browser, file, o, folder, name) {
 
 function describeMovement(move, fps, zero = 0) {
   const time = (frame) => ((frame - zero) / fps).toFixed(2);
-  return `${time(move.from)} to ${time(move.to)} s  ${short(move.name, 38)}  ${Math.round(move.travel)} px${move.returns ? ' there and back' : ''}${move.way > move.travel * 1.3 ? ` on a way of ${Math.round(move.way)}` : ''}, largest step ${Math.round(move.largest)} px (${Math.round(move.share * 100)} %) at ${time(move.at)}${move.over > 0.02 ? `, goes ${Math.round(move.over * 100)} % too far and comes back` : ''}`;
+  return `${time(move.from)} to ${time(move.to)} s  ${nameIn(move.name, 40)}  ${Math.round(move.travel)} px${move.returns ? ' there and back' : ''}${move.way > move.travel * 1.3 ? ` on a way of ${Math.round(move.way)}` : ''}, largest step ${Math.round(move.largest)} px (${Math.round(move.share * 100)} %) at ${time(move.at)}${move.over > 0.02 ? `, goes ${Math.round(move.over * 100)} % too far and comes back` : ''}`;
 }
 
+/** What was measured as bars for the timing picture, for scenes that paint with draw() and for any other page. */
+const asRows = (moves, fps) => moves.slice(0, 12).map((move) => ({ what: `${nameIn(move.name, 40)} · ${Math.round(move.travel)} px`, count: 1, start: part.from + move.from / fps, seconds: (move.to - move.from) / fps, spread: 0, ease: '', props: {} }));
+
 /** Movement of a film: is each frame close enough to the one before? */
-function judgeSteps(moves, fps, width) {
-  const pops = moves.filter((move) => move.travel > width * 0.04 && move.share > 0.25 && move.to - move.from > 1);
+function judgeSteps(moves, fps, { width, height }) {
+  const pops = moves.filter((move) => move.travel > width * 0.04 && move.share > 0.25 && move.largest > Math.min(width, height) * 0.02 && move.to - move.from > 1);
   const sizeAt = (move) => { const box = move.boxes[move.at - move.from]; return Math.max(box[2] - box[0], box[3] - box[1], 24); };
   const far = moves.filter((move) => !pops.includes(move) && move.largest > sizeAt(move) * 1.1 && move.largest > width * 0.03);
-  const list = (some, tell) => several(some.sort((a, b) => b.share - a.share).map((move) => `${short(move.name)} (${tell(move)} at ${when(move.at / fps)})`), 3);
+  const list = (some, tell) => several(some.sort((a, b) => b.share - a.share).map((move) => `${nameIn(move.name)} (${tell(move)} at ${when(move.at / fps)})`), 3);
   if (pops.length) found.look.push(`Does more than a quarter of its way in one frame, so it pops: ${list(pops, (move) => `${Math.round(move.share * 100)} %, ${Math.round(move.largest)} px`)}. At ${fps} fps give it more time, or a calmer start than an interface curve has.`);
   if (far.length) found.look.push(`Jumps farther than its own size from one frame to the next, so the eye sees several of it: ${list(far, (move) => `${Math.round(move.largest)} px`)}. Slow it down, or render with --blur 12.`);
 }
@@ -241,6 +249,8 @@ function judgeTexts(texts, { seconds, loops, width, height }) {
   const shorter = Math.min(width, height);
   const readers = {}; // one for each language: whoever reads the Burmese line does not need the English one
   const late = [];
+  const small = [];
+  const hidden = [];
   const first = (text) => text.runs[0]?.from ?? 0;
   for (const text of [...texts].sort((a, b) => first(a) - first(b))) {
     const words = `“${short(text.text, 40)}” (${text.words} word${text.words === 1 ? '' : 's'})`;
@@ -262,9 +272,12 @@ function judgeTexts(texts, { seconds, loops, width, height }) {
       else if (text.seconds < needs - 0.05) found.look.push(`${line} Less is possible only for one to three words in a place where the eye already is.`);
       else if (!chance) late.push(`${words} at ${at(done)}, and it leaves at ${at(text.from + text.seconds)}`);
     }
-    if (text.size < shorter * 0.026) found.look.push(`${words} is ${Math.round(text.size)} px high on a picture of ${shorter}: too small on a phone. Our own working rule is 3 % of the shorter side, ${Math.round(shorter * 0.03)} px.`);
-    if (height > width * 1.5 && text.box && (text.box[0] < height * 0.14 || text.box[1] > height * 0.75)) found.look.push(`${words} stands where stories, reels and shorts may put their own buttons and names (top 14 %, bottom 25 %).`);
+    if (text.size < shorter * 0.026) small.push(`${words} is ${Math.round(text.size)} px high`);
+    const air = text.size * 0.4; // a line is higher than its letters
+    if (height > width * 1.5 && text.box && (text.box[0] + air < height * 0.14 || text.box[1] - air > height * 0.75)) hidden.push(words);
   }
+  if (small.length) found.look.push(`Too small on a phone: ${several(small, 3)}, on a picture of ${shorter}. Our own working rule is 3 % of the shorter side, ${Math.round(shorter * 0.03)} px.`);
+  if (hidden.length) found.look.push(`Stories, reels and shorts may put their own buttons and names over ${several(hidden, 3)}: keep words out of the top 14 % and the bottom 25 %.`);
   if (late.length) found.look.push(`Too much to read in the time: someone who reads one text after the other gets through ${late[0]}${late.length > 1 ? `; ${late.length - 1} more come after that` : ''}.`);
 }
 
@@ -286,12 +299,14 @@ async function checkPage(browser, target, o, folder, name) {
     const asked = o.shape ?? o.size;
     const first = await openScene(browser, server.url, asked && /^\d+x\d+$/.test(asked) ? shapeOf(asked) : { width: 1280, height: 800 });
     const { scene, warnings, missing } = first;
-    const broken = first.problems.find((item) => item.kind === 'exception');
+    await first.to(0);
+    const [broken] = errorsOf(first);
     await first.close();
-    if (broken) throw new UserError(`The page has an error: ${broken.text.split('\n')[0]}`);
+    if (broken) throw new UserError(broken);
     found.wrong.push(...missing);
     const film = scene.stage || o.film;
     const shape = asked ? shapeOf(asked, scene.shapes) : film ? shapeOf(Object.keys(scene.shapes)[0] ?? 'wide', scene.shapes) : { name: '', width: 1280, height: 800 };
+    const called = calledAs(name, shape, scene);
     const view = { width: shape.width, height: shape.height, shape: scene.stage ? shape.name : undefined, mobile: !film && shape.width < 600 };
     const steps = readSteps(o.do);
     if (o.interrupt && !steps.length) throw new UserError('--interrupt needs an action before it: --do "click #menu"');
@@ -317,21 +332,25 @@ async function checkPage(browser, target, o, folder, name) {
         takeFrames(() => openScene(browser, server.url, view), { times, before, folder: temp }), // full size: below that Chrome draws edges a shade differently from frame to frame
       ]);
       run = recorded;
-      sheets = await judgeFrames(browser, { source: { args: ['-framerate', String(fps), '-i', allFrames(temp)], fps }, width: shape.width, height: shape.height, loops, film, beats: beatsIn(scene.beats, part.from, part.from + seconds), moves: scene.moves, cues: scene.cues.filter((cue) => cue.at >= part.from && cue.at < part.from + seconds), folder, name });
+      const listed = scene.moves.length ? scene.moves : asRows(movementsOf(run.tracks), fps);
+      sheets = await judgeFrames(browser, { source: { args: ['-framerate', String(fps), '-i', allFrames(temp)], fps }, width: shape.width, height: shape.height, loops, film, beats: beatsIn(scene.beats, part.from, part.from + seconds), moves: listed, cues: scene.cues.filter((cue) => cue.at >= part.from && cue.at < part.from + seconds), folder, name: called });
     } else {
       run = await record(page, { fps, seconds, steps, interrupt: o.interrupt, pictures: temp, settle: Math.min(6000, (scene.loop ? 1 : scene.seconds ?? 1) * 1000 + 300) });
       const source = { args: ['-framerate', String(fps / 2), '-i', allFrames(temp)], fps: fps / 2 };
-      sheets = await judgeFrames(browser, { source, width: shape.width, height: shape.height, loops: false, film: false, folder, name });
+      sheets = await judgeFrames(browser, { source, width: shape.width, height: shape.height, loops: false, film: false, folder, name: called });
       run.moved = source.moves;
     }
+    found.wrong.push(...errorsOf(page));
     const moves = movementsOf(run.tracks);
     console.log(`${show(target)} · ${shape.width}x${shape.height} · ${film ? `${span(seconds)} at ${fps} fps${loops ? ' · a loop' : ''}` : `${steps.length ? `after ${o.do}` : 'after loading'}, ${at(seconds)}${steps.filter(({ verb }) => verb !== 'wait').length > 1 ? ' · 0 s is the last action' : ''}`}`);
-    for (const move of moves.slice(0, 14)) console.log(`  ${describeMovement(move, fps, film ? -part.from * fps : run.actedAt)}`);
-    if (moves.length > 14) console.log(`  … and ${moves.length - 14} more`);
-    if (moves.length) sheets.push(await spacingSheet(browser, { folder, name, moves, fps, first: Math.round(part.from * fps), width: shape.width, height: shape.height, ground: path.join(temp, frameName((film ? run.samples.length : Math.ceil(run.samples.length / 2)) - 1)) }));
+    const zero = film ? -part.from * fps : run.actedAt;
+    const lines = alike(moves).sort(([a], [b]) => a.from - b.from).map((group) => `  ${describeMovement(group[0], fps, zero)}${group.length > 1 ? `; ${group.length - 1} more like it${group.at(-1).to > group[0].to ? ` until ${((group.at(-1).to - zero) / fps).toFixed(2)} s` : ''}` : ''}`);
+    for (const line of lines.slice(0, 14)) console.log(line);
+    if (lines.length > 14) console.log(`  … and ${lines.length - 14} more`);
+    if (moves.length) sheets.push(await spacingSheet(browser, { folder, name: called, moves, fps, first: Math.round(part.from * fps), width: shape.width, height: shape.height, ground: path.join(temp, frameName((film ? run.samples.length : Math.ceil(run.samples.length / 2)) - 1)) }));
 
     if (film) {
-      judgeSteps(moves, fps, shape.width);
+      judgeSteps(moves, fps, shape);
       const texts = inPart(run, readable(run.samples, run.texts, fps, Math.min(shape.width, shape.height) * 0.02));
       judgeTexts(texts, { seconds, loops, ...shape });
       await judgeContrast(browser, () => openScene(browser, server.url, view), texts);
@@ -354,7 +373,9 @@ async function judgeContrast(browser, open, texts) {
   for (const moment of moments) {
     const page = await open();
     await page.to(moment * 1000);
+    const there = texts.filter(({ runs }) => runs.some((run) => run.from <= moment && run.from + run.seconds >= moment)).map(({ text }) => text.replace(/\s+/g, ''));
     for (const item of await textContrast(page, lens)) {
+      if (!there.some((text) => text.includes(item.text.replace(/\s+/g, '')))) continue; // behind a mask, or not there to be read
       if (!item.contrast || item.odd || item.gradientText || item.opacity < 0.85 || item.contrast.ratio >= item.need || said.has(item.text)) continue;
       said.add(item.text);
       found.wrong.push(`“${short(item.text, 40)}” has a contrast of ${item.contrast.ratio.toFixed(1)}:1 at ${at(moment)} (${item.contrast.text} on ${item.contrast.background}) and needs ${item.need}:1.`);

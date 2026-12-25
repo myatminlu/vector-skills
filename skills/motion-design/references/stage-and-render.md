@@ -132,12 +132,15 @@ node render-motion.mjs scene.html --list people.json --transparent --to mov     
 - Load the brand's font from a file next to the scene, with `@font-face`. The renderer prints every font that was really drawn.
   "(of this machine)" means that another computer may draw something else.
 - Give every text its `lang`, and Arabic, Persian, Hebrew and Urdu `dir="rtl"`. `assets/stage/stage.css` then sets a font of that
-  script, enough line height, and no letter-spacing, capitals or slanting.
+  script, enough line height, and no letter-spacing, capitals or slanting. This wins over `h1 { … }`, so that a design for English does
+  not cut Burmese: a font or a line height of your own for such a text needs a class or an id, `.title { … }`.
 - Brand font and Burmese in one line: load the Burmese font with the family's own name and only for its letters:
   `@font-face { font-family: Brand; src: url(NotoSansMyanmar-Bold.ttf); unicode-range: U+1000-109F, U+200B-200D, U+A9E0-A9FE, U+AA60-AA7F; }`
 - Line heights at which nothing is cut in one line behind an edge, measured with Noto fonts in bold: Khmer 1.95, Burmese 1.6 (with a
   serif font 2.2), Lao 1.6, Arabic 1.6 (with vowel marks 1.95), Thai 1.5, Malayalam 1.5, Hindi, Bengali, Telugu and Kannada 1.4, Urdu in
   Nastaliq 2.9, Tibetan 2.4.
+- Burmese digits differ in height: ၂ ၃ ၄ ၅ ၇ ၉ hang half their size below the line, ၆ rises as far above the others. Try a counter, a
+  round badge or a wheel of digits with ၁, ၃ and ၆.
 - Break lines yourself in titles, with a `<br>` between phrases, never inside a word. Where a phrase ends, ask somebody who reads it.
 - Machines without real fonts often draw Burmese or Khmer with a coarse pixel font. The renderer reports it as an error: load a font.
 

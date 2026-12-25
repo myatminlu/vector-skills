@@ -26,31 +26,73 @@ const TAIL = {
   th: /^(ๆ|ฯ|ครับ|ค่ะ|คะ|นะ|นี้|นั้น|แล้ว|ได้|อยู่|ไป|มา)$/, lo: /^(ໆ|ນີ້|ນັ້ນ|ແລ້ວ|ໄດ້)$/, km: /^(ៗ|ទេ|នេះ|នោះ|ហើយ)$/,
   ja: /^[\u3040-\u309fー]+$/, zh: /^[的了着过吗呢吧啊们地得]$/,
 };
-/** Never at the end of a line: "not" stands before the Burmese verb, and a number before what it counts. */
-const HEAD = { my: /^(?:မ|တစ်|နှစ်|သုံး|လေး|ငါး|ခြောက်|ခုနစ်|ခုနှစ်|ရှစ်|ကိုး|ဆယ်|ရာ|ထောင်|သောင်း|သိန်း|သန်း|[၀-၉]+)$/, zh: /^[不没]$/ };
+/** Never at the end of a line: "not" stands before the Burmese verb, a number before what it counts, and the Thai, Lao and Khmer words for "and", "with", "of" or "that" before what they open. */
+const HEAD = { my: /^(?:မ|တစ်|နှစ်|သုံး|လေး|ငါး|ခြောက်|ခုနစ်|ခုနှစ်|ရှစ်|ကိုး|ဆယ်|ရာ|ထောင်|သောင်း|သိန်း|သန်း|[၀-၉]+)$/, zh: /^[不没]$/,
+  th: /^(ไม่|จะ|และ|กับ|พร้อม|พร้อมกับ|หรือ|ที่|ของ|ใน|จาก|โดย|เพื่อ|แต่|ซึ่ง|เพราะ|ถ้า|เมื่อ|การ|ความ)$/, lo: /^(ບໍ່|ຈະ|ແລະ|ກັບ|ຫຼື|ທີ່|ຂອງ|ໃນ|ຈາກ|ເພື່ອ)$/, km: /^(មិន|និង|ឬ|នៅ|ក្នុង|ដែល|ពី|របស់|ជាមួយ|ដើម្បី)$/ };
 /** Good places to stop: the phrase is complete after these. */
 const CLOSED = { my: /(က|ကို|မှာ|တွင်|မှ|သို့|နှင့်|နဲ့|ဖြင့်|အတွက်|ကြောင့်|လည်း|ရင်|လျှင်|ပြီး|လို့|ဖို့|ရန်|တယ်|မယ်|ဘူး|တော့)$/, ja: /(は|が|を|に|で|と|も|へ|から|まで|て|ます|です|た)$/ };
 /** Never at the end of a line: the next word belongs to them. Other languages in Latin letters: every very short word. */
 const HANGING = {
-  en: /^(a|an|the|of|to|in|on|at|by|for|from|with|and|or|but|as|if|than|that|which|who|when|while|because|so|my|your|his|her|its|our|their|this|these|those|is|are|was|were|be|been|has|have|had|do|does|did|will|would|can|could|should|must|may|might|not|no|very|more|most|i|you|he|she|we|they|it|one|two|three|four|five|six|seven|eight|nine|ten)$/i,
-  ar: /^(في|من|على|إلى|الى|عن|مع|أن|ان|إن|لا|ما|لم|لن|قد|هل|هذا|هذه|ذلك|تلك|كل|غير|بين|أو|او|ثم|يا)$/,
+  en: new RegExp(`^(?:${'a an the of to in on at by for from with into onto about above across against along among around behind below beside between beyond during near over per through toward towards under until upon via within without and or nor but as if than that which who whom whose what when where while because before after since though although unless whether how why so my your his her its our their this these those another any both each either every some such only just almost even is are was were am be been has have had do does did will would can could should must may might not no very more most i you he she we they it cannot'.replaceAll(' ', '|')}|(?:i|you|he|she|it|we|they|there|who|what|that|let)['’](?:m|re|s|ve|ll|d)|[a-z]+n['’]t)$`, 'i'),
+  ar: /^(?:[وف]?(?:في|من|على|إلى|الى|عن|مع|أن|ان|إن|لا|ما|لم|لن|قد|هل|كم|هذا|هذه|ذلك|تلك|كل|غير|بين|أو|او|ثم|يا)|ومعه|ومعها|ومعهم)$/,
 };
 /** Words that open something new: a clause (a good place), or only a phrase. */
-const CLAUSES = { en: /^(and|or|but|because|so|that|which|who|when|while|if|then|before|after|until|where|i|he|she|we|they)$/i };
-const PHRASES = { en: /^(to|of|in|on|at|by|for|from|with|than)$/i };
+const CLAUSES = { en: /^(and|or|nor|but|because|so|that|which|who|whose|what|how|why|when|while|if|then|before|after|since|until|where|although|though|unless|whether|i|he|she|we|they)$/i };
+const PHRASES = { en: /^(to|in|on|at|by|for|from|with|into|onto|about|over|under|through|between|without|during|against|around|behind|across)$/i };
+/** "an old | man": the word behind one of these is often an adjective, and then the noun is still to come. */
+const NOUN_TO_COME = /^(a|an|the|my|your|his|her|its|our|their|this|these|those|another|every|each|some|any|no)$/i;
+/** English verbs with a second part ("came in", "ran out of"), which stands before another small word or ends the sentence. */
+const SECOND = /^(in|on|out|up|down|off|over|away|back|through|around|along|about|by)$/i;
+/** Numbers, also written as words: they stay together, and with what they count. */
+const NUMBER = /^(\d[\d.,]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)$/i;
+/** "about what", "in which": here the small word opens the question; in "find out what" it belongs to the verb. */
+const [BEFORE_ASKING, ASKING] = [/^(in|on|by|about|over|through|around|along)$/i, /^(what|which|who|whom|whose|how|why|when|where|whether)$/i];
+const BEING = /^(is|are|was|were|has|have|had)$/i;
+/** "The second thing I learned": a clause that hangs on its noun without a "that". */
+const CARRIES = /^(things?|way|reason|part|person|people|something|everything|anything|nothing)$/i;
+const OBJECT = /^(me|him|us|them|myself|yourself|himself|herself|itself|ourselves|themselves)$/i;
+const word = (unit) => unit.text.replace(/^[("“‘«]+|[)\]"”’».,;:!?…]+$/gu, '');
 /** Hindi puts the small words behind the noun. */
 const BEHIND = { hi: /^(का|की|के|को|में|से|पर|ने|तक|भी|ही|तो|है|हैं|था|थी|थे|हूँ|हो)$/ };
 const SHORT = /^\p{Script=Latin}{1,3}$/u;
 
-/** How good a line may end after `unit`: 3 end of a sentence, 2 end of a clause, 1 good, 0.5 fair, 0 possible, -1 bad. */
-export function strength(unit, next, language) {
+/** How good a line may end after `unit`: 3 end of a sentence, 2 end of a clause, 1 good, 0.5 fair, 0 possible, -0.5 poor, -0.75 worse, -1 bad. `later` follows `next`. */
+export function strength(unit, next, language, later, before) {
   if (SENTENCE.test(unit.text) || !next) return 3;
   if (CLAUSE.test(unit.text)) return 2;
   if (UNSPACED.has(language)) return next.glue ? 2 : CLOSED[language]?.test(unit.text) ? 1 : 0;
+  // A first name and a family name, New York. German writes every noun with a capital.
+  if (language !== 'de' && /^\p{Lu}\p{Ll}/u.test(unit.text) && /^\p{Lu}\p{Ll}/u.test(next.text)) return -1;
+  if (language === 'en') {
+    const opens = (other) => other && (PHRASES.en.test(word(other)) || CLAUSES.en.test(word(other)) || /^of$/i.test(word(other)));
+    const second = (part, follows) => SECOND.test(word(part)) && (!follows || CLAUSE.test(part.text) || SENTENCE.test(part.text) || opens(follows));
+    const number = NUMBER.test(word(unit));
+    if (/^of$/i.test(word(next))) return number || HANGING.en.test(word(unit)) || SECOND.test(word(unit)) ? -1 : 0;
+    if (/^there$/i.test(word(next)) && later && BEING.test(word(later)) && !HANGING.en.test(word(unit))) return 1;
+    if (number) return CLAUSES.en.test(word(next)) ? 1 : -1;
+    if (/^there$/i.test(word(unit)) && BEING.test(word(next))) return -1;
+    if (BEING.test(word(unit)) && NOUN_TO_COME.test(word(next))) return -0.5; // "there was | no other shop" rather than "was | going"
+    if (/^(do|does|did)$/i.test(word(unit)) && PHRASES.en.test(word(next))) return 0.5; // "what that does | to a company"
+    if (PHRASES.en.test(word(unit)) && NOUN_TO_COME.test(word(next))) return -0.75; // "about | the most expensive mistake" is better than "the most | expensive"
+    if (second(next, later) || OBJECT.test(word(next))) return -1;
+    if (/^(you|it)$/i.test(word(unit)) && opens(next)) return CLAUSES.en.test(word(next)) ? 1 : 0.5; // "thank you | for", "fix it | before"
+    if (later && OBJECT.test(word(later)) && (PHRASES.en.test(word(next)) || /^(after|before)$/i.test(word(next)))) return 0; // "ran after him" is short enough to stay whole
+    if (second(unit, next)) return BEFORE_ASKING.test(word(unit)) && ASKING.test(word(next)) ? -1 : 1;
+    if (CARRIES.test(word(unit)) && /^(I|you|he|she|we|they|it)$/i.test(word(next)) && !(before && /^(this|that)$/i.test(word(before)))) return -0.5; // "this way | I can" is another clause
+    if (CARRIES.test(word(next)) && before && NOUN_TO_COME.test(word(before))) return -1; // "the second | thing"
+  }
   if ((HANGING[language] ?? (language === 'vi' ? /^$/ : SHORT)).test(unit.text) || BEHIND[language]?.test(next.text)) return -1;
   if (CLAUSES[language]?.test(next.text) || BEHIND[language]?.test(unit.text)) return 1;
-  return (PHRASES[language] ?? SHORT).test(next.text) ? 0.5 : 0;
+  if ((PHRASES[language] ?? SHORT).test(next.text)) return 0.5;
+  // In "my doctor | tells me" the next word is a verb, so the noun was there already.
+  const verb = later && (OBJECT.test(word(later)) || NOUN_TO_COME.test(word(later)));
+  if (language === 'en' && before && NOUN_TO_COME.test(word(before)) && !HANGING.en.test(word(next)) && !verb) return -0.5;
+  // "mit einem grünen | Fahrrad": in German the noun is the one with the capital.
+  return language === 'de' && /^\p{Ll}/u.test(unit.text) && /^\p{Lu}\p{Ll}/u.test(next.text) ? -0.5 : 0;
 }
+
+/** "and, um, I asked" → "and I asked", but "he said, um, my doctor" → "he said, my doctor": the commas around a filler that goes. */
+export const bridged = (text, language) => (text.endsWith(',') && HANGING[language]?.test(text.slice(0, -1)) ? text.slice(0, -1) : text);
 
 /** The language a transcript names itself: Whisper writes it into the file, people write it into the name (film.es.srt). */
 function languageIn(file) {
@@ -176,7 +218,7 @@ export function timed(cue, { language, keep = [], fixes = {}, cue: number = 0 } 
   const spoken = language ?? languageOf(line.text);
   const clock = clockOf(line);
   const units = unitsOf(line.text, UNSPACED.has(languageOf(line.text)) ? languageOf(line.text) : spoken, keep).map((unit) => ({ text: unit.text, glue: unit.glue, start: clock.at(unit.at), end: clock.endAt(unit.at + unit.text.length), exact: clock.exact, cue: number }));
-  return units.map((unit, i) => ({ ...unit, after: strength(unit, units[i + 1], languageOf(line.text) === 'en' ? spoken : languageOf(line.text)) }));
+  return units.map((unit, i) => ({ ...unit, after: strength(unit, units[i + 1], languageOf(line.text) === 'en' ? spoken : languageOf(line.text), units[i + 2], units[i - 1]) }));
 }
 
 /** The whole transcript as one list of units; list.language is what the file says about itself. */
@@ -290,6 +332,11 @@ export function filmWords(film, transcripts, { language, keep, fixes, notes = []
       }
     }
     return heard.map((word, k) => ({ ...word, glue: k ? word.glue : ' ', start: film.time(piece.start) + (word.start - piece.from) / piece.speed, end: film.time(piece.start) + (word.end - piece.from) / piece.speed, piece: piece.id, source: piece.media.name }));
+  });
+  // A sentence that runs on over a cut stays one sentence. Without a single full stop in the text nobody can tell.
+  if (found.some((word) => SENTENCE.test(word.text))) found.forEach((word, i) => {
+    const next = found[i + 1];
+    if (next && next.piece !== word.piece) word.after = strength(word, next, languageOf(word.text) === 'en' ? language ?? 'en' : languageOf(word.text), found[i + 2], found[i - 1]);
   });
   for (const words of transcripts.values()) for (const cue of new Set([...used.keys()].filter((word) => words.includes(word)).map((word) => word.cue))) {
     const line = words.filter((word) => word.cue === cue);

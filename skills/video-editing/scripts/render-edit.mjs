@@ -6,7 +6,7 @@
  *   node render-edit.mjs edit/edit.json               the finished film (H.264, AAC, ready for upload)
  *
  * Options
- *   --out film.mp4            default: preview.mp4 or final.mp4 beside edit.json
+ *   --out film.mp4            default: preview.mp4 or final.mp4 beside edit.json; for clip-1.json clip-1-final.mp4
  *   --size 1080x1920          the same edit in another shape, cropped around the focus points
  *   --for podcast             the loudness of another destination than the one in edit.json
  *   --from 1:20 --to 1:40     only this part of the film (part.mp4)
@@ -30,8 +30,8 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
-import { RATE, boxOf, cutsOf, digest, numbers, pieceAt, planEdit, readJson, run, show, windowOf } from './lib/edit.mjs';
-import { collisions, drawPage, drawSound, drawStill, gridded, labelStrip } from './lib/draw.mjs';
+import { RATE, boxOf, cutsOf, damageIn, digest, numbers, pieceAt, planEdit, readJson, resultOf, run, show, windowOf, workFolder, writeHalf } from './lib/edit.mjs';
+import { QUIET, collisions, drawPage, drawSound, drawStill, freeArea, gridded, labelStrip } from './lib/draw.mjs';
 import { measure } from './lib/hear.mjs';
 import { clock, ffmpeg, hasEncoder, inTurns, probe, seconds } from './lib/media.mjs';
 import { mixSound, soundNotes } from './lib/mix.mjs';
@@ -67,7 +67,7 @@ await run(async () => {
   const [from, to] = [film.count(seconds(values.from ?? '0')), Math.min(film.frames, values.to ? film.count(seconds(values.to)) : film.frames)];
   if (to <= from) throw new UserError(`--from ${values.from} to ${values.to ?? 'the end'}: the film is ${clock(film.duration, true)} long.`);
   if (values.sound && (part || preview || master || values.frames)) throw new UserError('--sound makes the sound of the whole film. It goes with --for and --out only.');
-  const out = path.resolve(values.out ?? path.join(film.folder, `${part ? 'part' : preview ? 'preview' : 'final'}.${values.sound ? 'wav' : master ? 'mov' : 'mp4'}`));
+  const out = path.resolve(values.out ?? path.join(film.folder, resultOf(film, `${part ? 'part' : preview ? 'preview' : 'final'}.${values.sound ? 'wav' : master ? 'mov' : 'mp4'}`)));
   const sources = new Map([...film.pieces, ...film.over, ...film.sounds].flatMap((item) => [item.media, item.heard?.media]).filter(Boolean).map((media) => [media.file, media]));
   if (sources.has(out)) throw new UserError(`${show(out)} is one of the recordings. Choose another --out.`);
   if (fs.existsSync(out) && fs.statSync(out).isDirectory()) throw new UserError(`--out ${values.out} is a folder. Name the film too, for example ${path.join(values.out, `film.${master ? 'mov' : 'mp4'}`)}.`);
@@ -80,14 +80,14 @@ await run(async () => {
   const browser = await launch().catch((error) => { if (drawn || preview || values.frames) throw error; console.log(`No sheets: ${error.message}`); return null; });
   const notes = [...film.warnings];
   try {
-    if (values.frames) return void (await focusSheets(film, browser, path.dirname(out)));
+    if (values.frames) return void (await focusSheets(film, browser, path.dirname(out), film.height > film.width * 1.2 ? target.covered ?? targets.vertical.covered : null));
     console.log(`${film.title}: ${cutsOf(film)} cuts, ${clock(film.duration, true)}, ${film.width} × ${film.height}, ${film.fps.value.toFixed(3).replace(/\.?0+$/, '')} frames a second`);
 
     // Transport streams cannot be entered at an exact picture; the same data in another box can.
     const boxed = new Map();
     for (const media of sources.values()) if (!media.seekable) {
       const copy = path.join(cache, `box-${digest(media.file, media.stamp)}.mkv`);
-      if (!fs.existsSync(copy)) { await ffmpeg(['-v', 'error', '-y', '-fflags', '+genpts', '-i', media.file, '-map', '0:V?', '-map', '0:a?', '-c', 'copy', '-f', 'matroska', half(copy)]); fs.renameSync(half(copy), copy); }
+      if (!fs.existsSync(copy)) { await writeHalf(['-v', 'error', '-y', '-fflags', '+genpts', '-i', media.file, '-map', '0:V?', '-map', '0:a?', '-c', 'copy', '-f', 'matroska'], half(copy)); fs.renameSync(half(copy), copy); }
       boxed.set(media.file, copy);
     }
     const workable = (media) => boxed.get(media.file) ?? media.file;
@@ -131,15 +131,19 @@ await run(async () => {
       if (fs.existsSync(file)) fs.utimesSync(file, new Date(), new Date());
       else {
         async function* strips() { for (let frame = stretch.from; frame < stretch.to; frame += 1) yield label(frame); }
-        const { stdout, stderr } = await ffmpeg(['-v', 'error', '-y', ...args, ...codec, '-an', '-video_track_timescale', String(film.fps.num), '-progress', '-', '-nostats', '-f', ending, half(file)], strip ? { input: strips() } : {});
+        const { stdout, stderr } = await writeHalf(['-v', 'error', '-y', ...args, ...codec, '-an', '-video_track_timescale', String(film.fps.num), '-progress', '-', '-nostats', '-f', ending], half(file), strip ? { input: strips() } : {});
         const frames = Number(String(stdout).match(/frame=\s*(\d+)(?![\s\S]*frame=)/)?.[1]);
         if (frames !== count) throw new UserError(`The stretch ${clock(film.time(stretch.from), true)}–${clock(film.time(stretch.to), true)} (piece ${pieceAt(film, stretch.from).id}) came out with ${frames || 0} of ${count} frames. The recording may be damaged there: play it at that place, or cut around it.`);
         // The decoder hides damaged places behind neighbouring pictures and goes on: remembered, so that every render says it.
-        if (/error while decoding|conceal|corrupt|invalid nal/i.test(stderr)) fs.writeFileSync(`${file}.damaged`, '');
+        const damage = damageIn(stderr);
+        if (damage) fs.writeFileSync(`${file}.damaged`, damage);
         fs.renameSync(half(file), file);
         made += 1;
       }
-      if (fs.existsSync(`${file}.damaged`)) notes.push(`the recording has damaged data between ${clock(film.time(stretch.from), true).slice(0, -2)} and ${clock(film.time(stretch.to), true).slice(0, -2)} (piece ${pieceAt(film, stretch.from).id}): look at that part picture by picture, and get the file again if it shows`);
+      if (fs.existsSync(`${file}.damaged`)) {
+        const place = `between ${clock(film.time(stretch.from), true).slice(0, -2)} and ${clock(film.time(stretch.to), true).slice(0, -2)} (piece ${pieceAt(film, stretch.from).id})`;
+        notes.push(fs.readFileSync(`${file}.damaged`, 'utf8') === 'ends' ? `${place} a recording breaks off: it was cut off while it was copied, and its last picture stands still from there on. Get the file again` : `${place} a recording has damaged data: look at that part picture by picture, and get the file again if it shows`);
+      }
       done += 1;
       if (Date.now() - last > 15_000) { last = Date.now(); console.log(`  ${done} of ${list.length} stretches, ${Math.round((last - started) / 1000)} s`); }
       return file;
@@ -153,9 +157,9 @@ await run(async () => {
     const sound = `atrim=start_sample=${sample(from) + (master ? 0 : 1024)}:end_sample=${sample(to)},asetpts=N/SR/TB`;
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const unfinished = path.join(path.dirname(out), `.${path.basename(out, `.${ending}`)}-unfinished.${ending}`);
-    await ffmpeg(['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', names, '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', mix.file, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', sound,
+    await writeHalf(['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', names, '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', mix.file, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', sound,
       ...(master ? ['-c:a', 'pcm_s24le'] : ['-c:a', 'aac', '-b:a', preview ? '160k' : '320k', '-ar', String(RATE), '-movflags', '+faststart+negative_cts_offsets', '-use_editlist', '0']),
-      '-video_track_timescale', String(film.fps.num), '-metadata', `title=${film.title}`, unfinished]);
+      '-video_track_timescale', String(film.fps.num), '-metadata', `title=${film.title}`], unfinished);
 
     // Never trust the exit code: count.
     const result = await probe(unfinished);
@@ -179,7 +183,7 @@ await run(async () => {
     for (const { place, name, seconds, loudness: level } of mix.background) if (mix.voice > -60 && seconds > 5 && level > mix.voice - 10) notes.push(`${place} (${name}) is only ${(mix.voice - level).toFixed(0)} LU below the voices over the whole film: ask somebody to listen whether every word is clear, or set below to 18 or more`);
     if (notes.length) console.log(`\nTo decide or correct:\n${[...new Set(notes)].map((note) => `  - ${note}`).join('\n')}`);
     tidy(cache);
-    console.log(`\nChecked: ${packets} of ${to - from} frames, sound and picture equally long${loud ? `, ${loud.loudness.toFixed(1)} LUFS (wanted ${mix.target}), true peak ${loud.peak.toFixed(1)} dB` : mix.silent ? ', no sound in the film' : ''}.${preview || part ? '' : ` Next: node deliver-check.mjs ${show(out)} --edit ${show(film.file)}`}`);
+    console.log(`\nChecked: ${packets} of ${to - from} frames, sound and picture equally long${loud ? `, ${loud.loudness.toFixed(1)} LUFS (wanted ${mix.target}), true peak ${loud.peak.toFixed(1)} dB` : mix.silent ? ', no sound in the film' : ''}.${preview || part ? '' : ` Next: node deliver-check.mjs ${show(out)} --edit ${show(film.file)}${linesOf(captions)}`}`);
     return loud && missed(loud, mix, preview) ? 1 : 0;
   } finally {
     await browser?.close();
@@ -216,9 +220,9 @@ async function soundAlone(film, browser, out, wanted) {
   if (mix.silent) throw new UserError('There is no sound in this film.');
   const unfinished = path.join(path.dirname(out), `.${path.basename(out, ending)}-unfinished${ending}`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  await ffmpeg(['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', mix.file, ...(pictured ? ['-i', wanted.workable(media), '-map', '1:V:0', '-c:v', 'copy', ...(ending === '.mkv' ? [] : ['-movflags', '+faststart'])] : []),
+  await writeHalf(['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', mix.file, ...(pictured ? ['-i', wanted.workable(media), '-map', '1:V:0', '-c:v', 'copy', ...(ending === '.mkv' ? [] : ['-movflags', '+faststart'])] : []),
     // Matroska does not say that AAC begins 1024 samples late, so they are taken off the beginning.
-    '-map', '0:a', ...coder, ...(ending === '.mkv' ? ['-af', 'atrim=start_sample=1024,asetpts=N/SR/TB'] : []), '-metadata', `title=${film.title}`, unfinished]);
+    '-map', '0:a', ...coder, ...(ending === '.mkv' ? ['-af', 'atrim=start_sample=1024,asetpts=N/SR/TB'] : []), '-metadata', `title=${film.title}`], unfinished);
   const result = await probe(unfinished);
   const loud = await measure(['-i', unfinished]);
   const [had, has] = pictured ? [await countPictures(media.file), await countPictures(unfinished)] : [0, 0];
@@ -252,14 +256,22 @@ function readCaptions(film, file, preview, notes) {
   return { ...layer, folder: path.dirname(file) };
 }
 
+/** The .srt that belongs to the layer, as an option for the check. */
+function linesOf(captions) {
+  const file = captions?.lines && path.join(captions.folder, captions.lines[0]);
+  return file && fs.existsSync(file) ? ` --captions ${show(file)}` : '';
+}
+
 /** What somebody would look at first: both sides of every cut, and the film at a glance. */
 async function sheets(film, browser, file, { from, to, strip, captions }) {
   const base = file.replace(/\.\w+$/, '');
-  const folder = fs.mkdtempSync(path.join(film.folder, '.cache', 'sheet-'));
+  const folder = workFolder(path.join(film.folder, '.cache'), 'sheet-');
   const tall = film.height > film.width;
   const at = (frame) => (film.time(frame - from) + film.time(1) / 4).toFixed(6);
   const crop = `crop=iw:ih-${strip}:0:0,`;
-  const cuts = film.pieces.filter((piece) => piece.start > from && piece.start < to);
+  // A piece that only runs on, with the same crop, is no cut.
+  const same = (a, b) => b.continues && a.zoom?.[1] === b.zoom?.[0] && String(a.focus?.[1]) === String(b.focus?.[0]) && a.fit === b.fit;
+  const cuts = film.pieces.filter((piece) => piece.start > from && piece.start < to && !same(film.pieces[piece.index - 1], piece));
   const written = [];
   try {
     const pairs = await inTurns(cuts.slice(0, 240).map((piece, i) => async () => {
@@ -270,10 +282,10 @@ async function sheets(film, browser, file, { from, to, strip, captions }) {
       await ffmpeg(['-v', 'error', '-y', '-ss', at(Math.max(from, a)), '-i', file, '-ss', at(Math.min(to - 1, b)), '-i', file, '-filter_complex', `[0:v]${small},setpts=0,pad=iw+6:ih:0:0:color=0x23262b[a];[1:v]${small},setpts=0[b];[a][b]hstack`, '-frames:v', '1', '-update', '1', '-q:v', '3', image]);
       const before = film.pieces[piece.index - 1];
       const jump = before.media && before.media.file === piece.media?.file && before.kind === 'film' ? piece.from - (before.from + film.time(before.frames) * before.speed) : null;
-      return { image, badge: clock(film.time(piece.start), true).slice(0, -2), text: `${before.id} → ${piece.id}`, note: piece.continues ? 'no cut in the recording' : jump === null ? `${before.media?.name ?? before.kind} → ${piece.media?.name ?? piece.kind}` : `${Math.abs(jump) < 0.05 ? 'the same moment' : jump > 0 ? `${jump.toFixed(1)} s taken out` : `goes back ${(-jump).toFixed(1)} s`}${crossfade ? ', crossfade' : ''}` };
+      return { image, badge: clock(film.time(piece.start), true).slice(0, -2), text: `${before.id} → ${piece.id}`, note: piece.continues ? 'runs on, only the crop changes' : jump === null ? `${before.media?.name ?? before.kind} → ${piece.media?.name ?? piece.kind}` : `${Math.abs(jump) < 0.05 ? 'the same moment' : jump > 0 ? `${jump.toFixed(1)} s taken out` : `goes back ${(-jump).toFixed(1)} s`}${crossfade ? ', crossfade' : ''}` };
     }), 4);
     const name = path.basename(base);
-    if (pairs.length) written.push(...(await drawSheets(browser, { folder: path.dirname(file), name: `${name}-cuts`, title: `${name}: last picture before and first picture after every cut${cuts.length > 240 ? ` (the first 240 of ${cuts.length})` : ''}`, cells: pairs, columns: tall ? 5 : 3, rows: tall ? 5 : 8, width: 1960 })).map((sheet) => path.join(path.dirname(file), sheet)));
+    if (pairs.length) written.push(...(await drawSheets(browser, { folder: path.dirname(file), name: `${name}-cuts`, title: `${name}: last picture before and first picture after every cut${cuts.length > 240 ? ` (the first 240 of ${cuts.length})` : ''}`, cells: pairs, columns: tall ? 5 : 3, rows: tall ? 5 : 8, width: 1960, css: QUIET })).map((sheet) => path.join(path.dirname(file), sheet)));
     // A part is rendered to look closely at a cut or a movement, so its pictures may lie closer together.
     const every = Math.max(from > 0 || to < film.frames ? 0.1 : 1, film.time(to - from) / 40);
     const shots = Array.from({ length: Math.max(1, Math.floor(film.time(to - from) / every)) }, (_, i) => Math.min(to - 1, from + film.count((i + 0.5) * every)));
@@ -282,23 +294,29 @@ async function sheets(film, browser, file, { from, to, strip, captions }) {
       await ffmpeg(['-v', 'error', '-y', '-ss', at(frame), '-i', file, '-frames:v', '1', '-update', '1', '-vf', `${crop}scale=${tall ? 260 : 400}:-2`, '-q:v', '3', image]);
       return { image, badge: clock(film.time(frame), true).slice(0, -2), text: `piece ${pieceAt(film, frame).id}` };
     }), 4);
-    written.push(...(await drawSheets(browser, { folder: path.dirname(file), name: `${name}-film`, title: `${name}: a picture every ${every.toFixed(1)} s${captions ? '' : ', without captions'}`, cells, columns: tall ? 8 : 5, rows: 8, width: 1960 })).map((sheet) => path.join(path.dirname(file), sheet)));
+    written.push(...(await drawSheets(browser, { folder: path.dirname(file), name: `${name}-film`, title: `${name}: a picture every ${every.toFixed(1)} s${captions ? '' : ', without captions'}`, cells, columns: tall ? 8 : 5, rows: 8, width: 1960, css: QUIET })).map((sheet) => path.join(path.dirname(file), sheet)));
     return written;
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
 }
 
-/** One picture of every cropped piece as it was recorded, with a grid of tenths and the window that stays. */
-async function focusSheets(film, browser, target) {
+/** Every cropped piece as it was recorded, at its beginning and its end: what goes is dark, a grid of tenths tells the places. */
+async function focusSheets(film, browser, target, covered) {
   const seen = (item, share) => { const [w, h] = boxOf(item, film.width, film.height); return windowOf(item, w, h, share); };
   const cropped = film.pieces.concat(film.over).filter((item) => item.media?.video && [0, 1].some((share) => { const { width, height } = seen(item, share); return Math.min(width, height) < 0.98; }));
   if (!cropped.length) { console.log('No piece is cropped: every picture is shown whole.'); return; }
-  const folder = fs.mkdtempSync(path.join(film.folder, '.cache', 'focus-'));
+  const folder = workFolder(path.join(film.folder, '.cache'), 'focus-');
+  // Where the captions begin: those of this film, else the two lines that captions.mjs sets above what the app covers.
+  const [high, wide] = [film.height, film.width];
+  const whole = covered && cropped.some((item) => !item.box); // a layer in a box has no lines of the app in it
+  const layer = film.captions && fs.existsSync(film.captions) ? readJson(film.captions) : null;
+  const begin = layer?.height === high ? layer.top / high : covered && 1 - covered.bottom - 0.095;
+  const inside = covered ? `<g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${wide / 160}"><path d="${freeArea(covered, wide, high)}"/><path stroke-dasharray="18 14" d="M${covered.left * wide} ${begin * high}H${(covered.buttons?.[0] ?? 1 - covered.right) * wide}"/></g>` : '';
   try {
     const cells = (await inTurns(cropped.slice(0, 80).map((item, n) => async () => {
       const moves = (item.focus[0].join() !== item.focus[1].join() || item.zoom[0] !== item.zoom[1]) && Math.min(seen(item, 1).across, seen(item, 1).down) > 0.99;
-      const shares = item.kind !== 'film' ? [0.5] : moves || film.time(item.frames) > 8 ? [0.05, 0.95] : [0.5];
+      const shares = item.kind === 'film' && (moves || film.time(item.frames) > 2.5) ? [0.04, 0.96] : [0.5];
       return Promise.all(shares.map(async (share, k) => {
         const picture = path.join(folder, `${n}-${k}.jpg`);
         const at = item.from + film.time(item.frames) * share * (item.kind === 'film' ? item.speed : 0);
@@ -306,13 +324,14 @@ async function focusSheets(film, browser, target) {
         const { width, height } = item.media.video;
         const [w, h] = [900, Math.round((900 * height) / width)];
         const view = seen(item, moves ? share : 0);
+        const [x, y, across, down] = [view.x * w, view.y * h, view.width * w, view.height * h];
         const image = path.join(folder, `${n}-${k}.svg`);
-        fs.writeFileSync(image, gridded(picture, w, h, `<rect x="${view.x * w}" y="${view.y * h}" width="${view.width * w}" height="${view.height * h}" fill="none" stroke="#ffd400" stroke-width="5"/>`));
+        fs.writeFileSync(image, gridded(picture, w, h, `<path fill="#000" fill-opacity=".5" fill-rule="evenodd" d="M0 0H${w}V${h}H0ZM${x} ${y}h${across}v${down}h${-across}Z"/><rect x="${x}" y="${y}" width="${across}" height="${down}" fill="none" stroke="#fff" stroke-width="4"/>${item.box ? '' : `<svg x="${x}" y="${y}" width="${across}" height="${down}" viewBox="0 0 ${wide} ${high}" preserveAspectRatio="none">${inside}</svg>`}`));
         return { image, badge: item.id ? `piece ${item.id}` : item.place, text: `${item.media.name} ${item.kind === 'still' ? '' : clock(at, true).slice(0, -2)}`, note: `focus ${JSON.stringify(moves ? item.focus : item.focus[0])}${moves || item.zoom[0] !== 1 ? ` zoom ${JSON.stringify(moves ? item.zoom : item.zoom[0])}` : ''}${item.aimed ? '' : ' (not set)'}` };
       }));
     }), 4)).flat();
-    const names = await drawSheets(browser, { folder: target, name: 'focus', title: `What stays of every picture at ${film.width} × ${film.height}: focus is [across, down], 0 to 1`, cells, columns: 3, rows: 5, width: 1960 });
-    console.log(`Look at ${names.map((name) => show(path.join(target, name))).join(', ')}\nThe yellow frame stays. Write the place that must be in it as "focus": [across, down] into the piece, or into its source for all of its pieces.`);
+    const names = await drawSheets(browser, { folder: target, name: resultOf(film, 'focus'), title: `What stays of every picture at ${film.width} × ${film.height}. Focus is [across, down], 0 to 1${whole ? '. Inside: what the app leaves free; captions stand below the dashed line' : ''}`, cells, columns: 4, rows: 6, width: 1960, css: QUIET });
+    console.log(`Look at ${names.map((name) => show(path.join(target, name))).join(', ')}\nThe bright part stays, at the beginning and at the end of a piece. Write the place that must be in it as "focus": [across, down] into the piece, or into its source for all of its pieces.${whole ? ' A mouth belongs above the dashed line.' : ''}`);
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }

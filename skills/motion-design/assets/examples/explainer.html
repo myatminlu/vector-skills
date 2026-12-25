@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="my">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Explainer in three steps, for a feed and for stories: how to return a borrowed book</title>
+<!--
+  Idea      A borrowed book is missed until it is back. Its neighbour leans into the gap, and stands up again only when the book pushes
+            itself in.
+  Reason    One picture for 15 seconds: the shelf above, the counter below, the words on the front of the counter. One object goes
+            through all three steps, and the gap stays in sight. Red is the borrowed book, and nothing else is red.
+  Look at   the words stand first, and a third of a second later the picture does what they say. No two things arrive in the same way: one
+            falls, one is opened like a book, one slides along the wood, one hops, one is pushed. What is hit gives way by a hair.
+  Words     How do you return a borrowed book? 1 Look up the date (on the slip: the 15th). 2 Hand it in at the counter. 3 Have your card
+            stamped ("returned"). Now the next one can read it. An invented library: the steps of a real one come from the library.
+  Font      Taken from the machine (macOS and Windows have one). Elsewhere put a font file next to the scene and load it:
+            @font-face { font-family: 'Noto Sans Myanmar'; font-weight: 700; src: url(NotoSansMyanmar-Bold.ttf); }
+-->
+<link rel="stylesheet" href="../stage/stage.css">
+<style>
+  /* The unit is a hundredth of the shorter side, so what touches in the square also touches in the story. */
+  #stage { --shelf: 34; --desk: 71; background: #cfe3da; color: #fff8e6; font-weight: 700; }
+  #stage * { --u: 1cqmin; }
+  #stage > * { position: absolute; }
+  [data-shape=story] #stage { --shelf: 64; --desk: 104; }
+
+  .shelf { left: 0; right: 0; height: calc(2.4 * var(--u)); background: #24514c; }
+  .shelf.main { top: calc(var(--shelf) * var(--u)); }
+  .shelf.upper { top: calc((var(--shelf) - 38) * var(--u)); }
+  .shelf i { position: absolute; bottom: 100%; left: calc(var(--x) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); background: var(--c); transform-origin: 100% 100%; }
+  .shelf i::before, .shelf i::after { content: ''; position: absolute; left: 0; right: 0; top: 12%; height: calc(1.1 * var(--u)); background: var(--d); }
+  .shelf i::after { top: auto; bottom: 14%; height: calc(var(--e, 0) * var(--u)); }
+
+  #desk { left: 0; right: 0; bottom: 0; top: calc(var(--desk) * var(--u)); background: repeating-linear-gradient(90deg, #173735 0 calc(24.6 * var(--u)), #102a28 calc(24.6 * var(--u)) calc(25 * var(--u))); border-top: calc(2.4 * var(--u)) solid #d39a55; }
+  .say { position: absolute; left: calc(8 * var(--u)); top: calc(3.2 * var(--u)); margin: 0; font-size: calc(7.6 * var(--u)); line-height: 1.5; white-space: nowrap; }
+  .step { left: calc(25 * var(--u)); }
+  /* A strip of digits behind a window. Some Burmese digits hang far below the line, so each has more height than its size. */
+  #count { position: absolute; left: calc(8 * var(--u)); top: calc(3 * var(--u)); width: calc(14 * var(--u)); height: calc(23 * var(--u)); overflow: hidden; font-size: calc(13.5 * var(--u)); color: #f0b64a; text-align: center; }
+  #count div { translate: 0 calc(var(--n) * -23 * var(--u)); line-height: calc(19 * var(--u)); }
+  #count b { display: block; height: calc(23 * var(--u)); }
+
+  /* The borrowed book is a box: we see its back in the shelf and its front on the counter. --turn, --open and --lean go from 0 to 1. */
+  #book { --x: 0; --y: 0; --down: 0; --size: 1; --turn: 1; --lean: 0; --open: 0; left: calc(61 * var(--u)); top: calc(var(--shelf) * var(--u)); width: 0; height: 0;
+    transform: translate(calc(var(--x) * var(--u)), calc((var(--y) + var(--down) * (var(--desk) - var(--shelf))) * var(--u))) translateX(calc(-3 * var(--u))) rotate(calc(var(--lean) * 12.8deg)) translateX(calc(3 * var(--u))) scale(var(--size)); }
+  .box { position: absolute; left: calc(-10 * var(--u)); top: calc(-25 * var(--u)); width: calc(20 * var(--u)); height: calc(25 * var(--u)); transform-style: preserve-3d; transform: rotateY(calc(var(--turn) * 90deg)); }
+  .box > * { position: absolute; inset: 0; }
+  .back { background: #a92c1c; transform: translateZ(calc(-3 * var(--u))); }
+  .page { inset: calc(0.8 * var(--u)) calc(0.8 * var(--u)) calc(0.8 * var(--u)) 0; background: #fdf6e3; transform: translateZ(calc(2.8 * var(--u))); }
+  .spine { width: calc(6 * var(--u)); background: #e2452f; transform: translateX(calc(-3 * var(--u))) rotateY(-90deg); }
+  .spine::before, .spine::after { content: ''; position: absolute; left: 0; right: 0; top: 14%; height: calc(1.2 * var(--u)); background: #ffd9a0; }
+  .spine::after { top: auto; bottom: 16%; }
+  .cover { transform-style: preserve-3d; transform-origin: 0 50%; transform: translateZ(calc(3 * var(--u))) rotateY(calc(var(--open) * -180deg)); }
+  .cover i { position: absolute; inset: 0; backface-visibility: hidden; }
+  .outside { background: #e2452f; border-left: calc(1.6 * var(--u)) solid #b93421; }
+  .outside::before { content: ''; position: absolute; left: 26%; right: 14%; top: 14%; height: 17%; background: #ffd9a0; }
+  .outside::after { content: ''; position: absolute; left: 42%; bottom: 20%; width: 28%; aspect-ratio: 1; border-radius: 50%; box-shadow: inset calc(1.7 * var(--u)) calc(-0.6 * var(--u)) 0 #ffd9a0; }
+  .inside { background: #c23a26; border-right: calc(1.6 * var(--u)) solid #a92c1c; transform: rotateY(180deg); }
+
+  .slip { position: absolute; inset: 8% 9%; background: #fff; border: calc(0.3 * var(--u)) solid #b9c7c2; color: #24407a; }
+  .slip s { display: block; height: calc(1.1 * var(--u)); margin: calc(1.5 * var(--u)) 22% 0 18%; background: #c4d0cb; }
+  .slip span { position: absolute; left: 0; right: 0; bottom: calc(2 * var(--u)); text-align: center; font-size: calc(3.5 * var(--u)); line-height: 1.7; white-space: nowrap; }
+  .slip svg { position: absolute; left: -7%; bottom: calc(0.5 * var(--u)); width: 114%; height: calc(9 * var(--u)); overflow: visible; }
+
+  .thing { left: calc(var(--at) * var(--u)); top: calc(var(--desk) * var(--u)); width: 0; height: 0; }
+  .thing svg { position: absolute; bottom: 0; left: calc(-5 * var(--u)); width: calc(10 * var(--u)); overflow: visible; }
+
+  /* The card lies on the counter as a thin edge and tips up towards us. */
+  #card { --up: 0; left: calc(6 * var(--u)); top: calc((var(--desk) - 19) * var(--u)); width: calc(31 * var(--u)); height: calc(19 * var(--u)); background: #fdf6e3; transform-origin: 50% 100%; transform: scaleY(calc(0.05 + 0.95 * var(--up))); }
+  #card span { opacity: calc(var(--up) * 4 - 0.6); position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -5deg; border: calc(0.7 * var(--u)) solid #24407a; border-radius: calc(1.4 * var(--u)); padding: 0 calc(1.8 * var(--u)); color: #24407a; font-size: calc(5.4 * var(--u)); line-height: 1.75; white-space: nowrap; }
+</style>
+
+<div id="stage">
+  <div class="shelf upper"></div>
+  <div class="shelf main"></div>
+  <div id="card"><span>ပြန်အပ်ပြီး</span></div>
+  <div class="thing" id="bell" style="--at: 80"><svg viewBox="0 0 100 80"><path fill="#f0b64a" d="M10 66a40 40 0 0 1 80 0z"/><path fill="#173735" d="M44 16h12v12H44zM4 66h92v14H4z"/>
+    <g id="ring" fill="none" stroke="#173735" stroke-width="6" stroke-linecap="round"><path d="M50 4V-16"/><path d="M84 14l14-15"/><path d="M16 14L2-1"/></g></svg></div>
+  <div class="thing" id="stamp" style="--at: 92"><svg viewBox="0 0 100 170"><path fill="#8a5a3c" d="M50 0a24 24 0 0 1 24 24c0 16-13 22-13 40v46H39V64c0-18-13-24-13-40A24 24 0 0 1 50 0z"/><path fill="#6d442b" d="M8 110h84v36H8z"/><path fill="#24407a" d="M12 146h76v24H12z"/></svg></div>
+  <div id="book"><div class="box">
+    <div class="back"></div>
+    <div class="page"><div class="slip"><s></s><s></s><s></s><span>၁၅ ရက်</span><svg viewBox="0 0 100 60" preserveAspectRatio="none"><path id="pencil" d="M78 9C52-2 8 2 5 30s56 30 78 18S92 8 60 6" fill="none" stroke="#24407a" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div></div>
+    <div class="spine"></div>
+    <div class="cover"><i class="outside"></i><i class="inside"></i></div>
+  </div></div>
+  <div id="desk">
+    <p class="say" id="t0">ငှားထားတဲ့ စာအုပ်<br>ဘယ်လို ပြန်အပ်မလဲ</p>
+    <div id="count" style="--n: 0" data-read="no"><div><b></b><b>၁</b><b>၂</b><b>၃</b><b></b></div></div>
+    <p class="say step" id="t1">ပြန်အပ်ရမယ့်ရက်<br>ကြည့်ပါ</p>
+    <p class="say step" id="t2">ကောင်တာမှာ<br>အပ်ပါ</p>
+    <p class="say step" id="t3">ကတ်မှာ တံဆိပ်တုံး<br>ထုခိုင်းပါ</p>
+    <p class="say" id="t4">နောက်တစ်ယောက်<br>ဖတ်လို့ရပြီ</p>
+  </div>
+</div>
+
+<script>
+  // [width, height, colour, band, height of the second band]. The gap for the red book is 6 wide and starts at 58.
+  const books = [[7, 24, '#2f6f6b', '#cfe3da', 0], [5, 27, '#f4efe2', '#3d5a80', 5], [8, 22, '#3d5a80', '#f0b64a', 1.1], [4, 25, '#8a5a3c', '#f4efe2', 0], [6, 28, '#7fb0a3', '#173735', 1.1], [7, 23, '#173735', '#f0b64a', 4],
+    [5, 26, '#f4efe2', '#2f6f6b', 0], [8, 25, '#2f6f6b', '#f4efe2', 1.1], [5, 22, '#3d5a80', '#cfe3da', 0], [5, 27, '#f0b64a', '#173735', 1.1], null, [6, 28, '#3d5a80', '#f4efe2', 4], [5, 24, '#f4efe2', '#8a5a3c', 1.1],
+    [8, 26, '#173735', '#7fb0a3', 0], [4, 22, '#8a5a3c', '#f0b64a', 0], [7, 27, '#7fb0a3', '#173735', 5], [6, 24, '#2f6f6b', '#f0b64a', 1.1], [5, 26, '#f4efe2', '#3d5a80', 0]];
+  const shelf = (list, x) => list.map((book) => {
+    const [w, h, c, d, e] = book ?? [6];
+    const html = book ? `<i style="--x: ${x}; --w: ${w}; --h: ${h}; --c: ${c}; --d: ${d}; --e: ${e}"></i>` : '';
+    x += w;
+    return html;
+  }).join('');
+  document.querySelector('.main').innerHTML = shelf(books, -2);
+  document.querySelector('.upper').innerHTML = shelf([...books.slice(11), ...books.slice(0, 10)], -5);
+</script>
+<script src="../stage/stage.js"></script>
+<script>
+  const film = stage({
+    seconds: 15, fps: 30,
+    shapes: { square: [1080, 1080], story: [1080, 1920] },
+    beats: {
+      ask: [0, 'A full shelf. One book is red'],
+      gap: [0.5, 'The red book leaves. Its neighbour falls into the gap'],
+      one: [3.1, 'It opens. The date gets a ring'],
+      two: [5.95, 'It closes and slides over the counter to the bell'],
+      three: [8.35, 'The stamp hops over the book and hits the card'],
+      home: [11.3, 'The book pushes itself into the gap, and the neighbour stands up'],
+    },
+    still: 'home+2',
+  });
+  const row = [...document.querySelectorAll('.main i')];
+  const [neighbour, right] = [row[9], row[10]];
+  /** Something heavy arrives on the counter, and what stands there hops by a hair. */
+  const hop = (things, at) => {
+    film.move(things, { at, for: 0.1, y: [0, '-0.9cqmin'], ease: 'rise' });
+    film.move(things, { at: film.time(at) + 0.1, for: 0.1, y: ['-0.9cqmin', 0], ease: 'fall' });
+  };
+
+  // ---- gone
+  film.move('#book', { at: 'gap', for: 0.25, '--y': [0, -2], ease: 'rise' });
+  film.move('#book', { at: 'gap+0.25', for: 0.5, '--y': [-2, 0], '--down': [0, 1], ease: 'fall' });
+  film.move('#book', { at: 'gap+0.15', for: 0.6, '--x': [0, -21], '--turn': [1, 0], '--size': [1, 1.2], ease: 'inOut' });
+  film.move('.box', { at: 'gap+0.75', for: 0.07, scaleY: [1, 0.95], ease: 'rise' });
+  film.move('.box', { at: 'gap+0.82', for: 0.18, scaleY: [0.95, 1], ease: 'inOut' });
+  hop(['#bell', '#stamp'], 'gap+0.75');
+  film.move(neighbour, { at: 'gap+0.7', for: 0.4, rotate: [0, 12.8], ease: 'fall' });
+  film.move(neighbour, { at: 'gap+1.1', for: 0.12, rotate: [12.8, 11.4], ease: 'rise' });
+  film.move(neighbour, { at: 'gap+1.22', for: 0.12, rotate: [11.4, 12.8], ease: 'fall' });
+  film.move(right, { at: 'gap+1.1', for: 0.06, x: [0, '0.5cqmin'], ease: 'rise' });
+  film.move(right, { at: 'gap+1.16', for: 0.2, x: ['0.5cqmin', 0], ease: 'inOut' });
+
+  // ---- 1 the date
+  film.move('#book', { at: 'one+0.3', for: 0.8, '--open': [0, 1], ease: 'inOut' });
+  film.move('#pencil', { at: 'one+1.4', for: 0.6, draw: [0, 1], ease: 'inOut' });
+
+  // ---- 2 the counter
+  film.move('#book', { at: 'two+0.2', for: 0.5, '--open': [1, 0], ease: 'inOut' });
+  film.move('#book', { at: 'two+0.75', for: 0.65, '--x': [-21, 1.4], ease: 'inOut' });
+  film.move('#bell', { at: 'two+1.32', for: 0.08, rotate: [0, 9], ease: 'rise' });
+  film.move('#bell', { at: 'two+1.4', for: 0.3, rotate: [9, 0], ease: 'inOut' });
+  film.move('#ring path', { at: 'two+1.36', for: 0.18, draw: [0, 1], ease: 'out' });
+  film.move('#ring path', { at: 'two+1.8', for: 0.18, undraw: [0, 1], ease: 'in' });
+
+  // ---- 3 the stamp
+  film.move('#card', { at: 'three+0.1', for: 0, opacity: [0, 1] });
+  film.move('#card', { at: 'three+0.1', for: 0.4, x: ['42cqmin', 0], ease: 'inOut' });
+  film.move('#stamp', { at: 'three+0.42', for: 0.18, scaleY: [1, 0.88], ease: 'inOut' });
+  film.move('#stamp', { at: 'three+0.6', for: 0.1, scaleY: [0.88, 1], ease: 'rise' });
+  film.move('#stamp', { at: 'three+0.6', for: 0.6, x: [0, '-70.5cqmin'], ease: 'linear' });
+  film.move('#stamp', { at: 'three+0.6', for: 0.34, y: [0, '-33cqmin'], ease: 'rise' });
+  film.move('#stamp', { at: 'three+0.94', for: 0.26, y: ['-33cqmin', '-0.9cqmin'], ease: 'fall' });
+  hop(['#bell', '#book'], 'three+1.2');
+  film.move('#stamp', { at: 'three+1.5', for: 0.28, y: ['-0.9cqmin', '-30cqmin'], ease: 'rise' });
+  film.move('#stamp', { at: 'three+1.5', for: 0.56, x: ['-70.5cqmin', 0], ease: 'linear' });
+  film.move('#stamp', { at: 'three+1.78', for: 0.28, y: ['-30cqmin', 0], ease: 'fall' });
+  film.move('#card', { at: 'three+1.6', for: 0.55, '--up': [0, 1], ease: 'back' });
+
+  // ---- home: it leans like its neighbour, and both stand up together
+  film.move('#card', { at: 'home', for: 0.2, '--up': [1, 0], ease: 'fall' });
+  film.move('#card', { at: 'home+0.15', for: 0.3, x: [0, '42cqmin'], ease: 'inOut' });
+  film.move('#card', { at: 'home+0.45', for: 0, opacity: [1, 0] });
+  film.move('#book', { at: 'home+0.4', for: 0.7, '--down': [1, 0], '--x': [1.4, 0], '--size': [1.2, 1], '--turn': [0, 1], '--lean': [0, 1], ease: 'inOut' });
+  film.move('#book', { at: 'home+1.05', for: 0.34, '--lean': [1, 0], ease: 'inOut' });
+  film.move(neighbour, { at: 'home+1.05', for: 0.34, rotate: [12.8, 0], ease: 'inOut' });
+  film.move(row.slice(5, 9), { at: 'home+1.36', for: 0.06, x: [0, '-0.6cqmin'], ease: 'rise' });
+  film.move(row.slice(5, 9), { at: 'home+1.42', for: 0.24, x: ['-0.6cqmin', 0], ease: 'inOut' });
+
+  // ---- words
+  const say = (id, from, to) => {
+    if (from) film.move(id, { at: from, for: 0.35, reveal: [0, 1], side: 'left', ease: 'inOut' });
+    if (to) film.move(id, { at: `${to}-0.1`, for: 0.13, opacity: [1, 0], ease: 'linear' });
+  };
+  say('#t0', null, 'one');
+  say('#t1', 'one', 'two');
+  say('#t2', 'two', 'three');
+  say('#t3', 'three', 'home');
+  say('#t4', 'home+1.15');
+  for (const [i, beat] of ['one', 'two', 'three', 'home'].entries()) film.move('#count', { at: beat, for: 0.45, '--n': [i, i + 1], ease: 'inOut' });
+
+  for (const [name, at] of [['pulled out', 'gap+0.15'], ['lands', 'gap+0.75'], ['knock', 'gap+1.1'], ['pencil', 'one+1.4'], ['bell', 'two+1.36'], ['stamp', 'three+1.2'], ['home', 'home+1.36']]) film.cue(name, { at });
+</script>
+</html>

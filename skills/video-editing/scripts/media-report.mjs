@@ -22,8 +22,8 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
-import { ROWS, paint, soundRows } from './lib/draw.mjs';
-import { numbers, oneLine, openMedia, run, show, writeJson } from './lib/edit.mjs';
+import { QUIET, ROWS, paint, soundRows } from './lib/draw.mjs';
+import { crashed, numbers, oneLine, openMedia, run, show, writeJson, workFolder } from './lib/edit.mjs';
 import { STEP } from './lib/hear.mjs';
 import { clock, inTurns, seconds } from './lib/media.mjs';
 import { snapshot } from './lib/picture.mjs';
@@ -63,7 +63,7 @@ await run(async () => {
   const many = Math.round(values.pictures ?? (values.from || values.to ? 40 : 15));
   fs.mkdirSync(out, { recursive: true });
   if (values.from || values.to) return closer(files, many, out, values);
-  const work = fs.mkdtempSync(path.join(out, '.work-'));
+  const work = workFolder(out, '.work-');
   const browser = await launch();
   const broken = [];
   try {
@@ -77,13 +77,13 @@ await run(async () => {
           return fs.existsSync(image) ? { at, image } : null;
         }), 3);
         const lost = pictures.indexOf(null);
-        if (lost >= 0) found.troubles.push({ ask: true, text: `no picture can be read at about ${clock((media.duration * (lost + 0.5)) / pictures.length)}: the file is damaged or was cut off while it was copied. Get it again` });
+        if (lost >= 0 && !found.damage) found.troubles.push({ ask: true, text: `no picture can be read at about ${clock((media.duration * (lost + 0.5)) / pictures.length)}: the file is damaged or was cut off while it was copied. Get it again` });
         const loud = used ? await loudnessOf(file, used.track) : null;
         return { file, name: path.basename(file), ...found, pictures: pictures.filter(Boolean), loud, words: wordsBeside(file) };
       } catch (error) {
         if (!(error instanceof UserError)) throw error;
-        const reason = error.message.replace(/^ff\w+ failed: |^.* cannot be read as film, sound or picture: /, '').replace(/\[[^\]]*@ 0x[0-9a-f]+\]\s*/g, '').replaceAll(`${file}: `, '');
-        broken.push(`${show(file)}: ${reason.slice(0, 160)}. Copy it from the card or the phone again first. A recording that was never closed (empty battery) can often be repaired with a healthy file from the same camera; ask before that is tried`);
+        const reason = error.message.replace(/^ff\w+ failed: /, '').replace(/\[[^\]]*@ 0x[0-9a-f]+\]\s*/g, '').replaceAll(`${file}: `, '');
+        broken.push(crashed(error) ? `${show(file)}: ${crashed(error)}` : reason.startsWith(show(file)) ? reason : `${show(file)}: ${reason.slice(0, 160)}. Copy it from the card or the phone again`);
         return null;
       }
     }), 2)).filter(Boolean);
@@ -93,7 +93,7 @@ await run(async () => {
     // A sheet for every recording, and one with a row for each.
     const names = new Map();
     const sheetName = (clip) => { let name = clip.name.replace(/\.\w+$/, '').replace(/[<>:"/\\|?*%#\s]+/g, '-'); while ([...names.values()].includes(name)) name += '-2'; names.set(clip, name); return `${name}.jpg`; };
-    const CSS = `body{background:#23262b;color:#fff}h1{font-size:19px;margin:0 0 2px}p{margin:2px 0}.ask{color:#ffb0b0}.does{color:#ffd479}main{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:10px 0}figure{margin:0;position:relative}img{width:100%;display:block;border-radius:4px}figcaption{position:absolute;left:0;bottom:0;background:#e5007a;padding:0 5px;font-size:13px}${ROWS}.row time{color:#c9cdd4}text{fill:#ddd}`;
+    const CSS = `body{background:#23262b;color:#fff}h1{font-size:19px;margin:0 0 2px}p{margin:2px 0}.ask{color:#ffb4a8}.does{color:#b4bac3}main{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:10px 0}figure{margin:0}img{width:100%;display:block;border-radius:4px}figcaption{padding:3px 0;font-size:13px;color:#d5d9df;font-variant-numeric:tabular-nums}${ROWS}.row time{color:#c9cdd4}text{fill:#ddd}`;
     const wave = ({ media, used }, width, high, row) => {
       const every = Math.max(1, Math.ceil(used.levels.length / 30_000 / STEP / 20)) * 0.05;
       const n = Math.round(every / STEP);
@@ -112,7 +112,7 @@ await run(async () => {
     const overview = [];
     for (let i = 0; i < rows.length; i += 12) {
       const target = path.join(out, rows.length > 12 ? `overview-${i / 12 + 1}.jpg` : 'overview.jpg');
-      await paint(browser, rows.slice(i, i + 12).join(''), `${CSS}section{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:10px;border-top:1px solid #444;padding:10px 0;align-items:start}section .row{grid-column:2/-1}section img{max-height:230px;object-fit:contain;object-position:left top}h1 b{background:#e5007a;padding:0 7px}`, target, 1640);
+      await paint(browser, rows.slice(i, i + 12).join(''), `${CSS}section{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:10px;border-top:1px solid #444;padding:10px 0;align-items:start}section .row{grid-column:2/-1}section img{max-height:230px;object-fit:contain;object-position:left top}h1 b{display:inline-block;min-width:1.4em;color:#b4bac3;font-weight:600}`, target, 1640);
       overview.push(target);
     }
 
@@ -141,7 +141,7 @@ async function closer(files, many, out, values) {
   const [from, to] = [seconds(values.from ?? '0'), Math.min(media.duration, values.to ? seconds(values.to) : Infinity)];
   if (!(from < to)) throw new UserError(`--from ${values.from ?? 0} --to ${values.to ?? 'the end'}: ${media.name} is ${clock(media.duration, true)} long.`);
   const count = Math.max(1, Math.min(many, Math.round((to - from) * (media.video.fps?.value ?? 25))));
-  const work = fs.mkdtempSync(path.join(out, '.work-'));
+  const work = workFolder(out, '.work-');
   const browser = await launch();
   try {
     const cells = (await inTurns(Array.from({ length: count }, (_, k) => async () => {
@@ -150,7 +150,7 @@ async function closer(files, many, out, values) {
       return fs.existsSync(image) ? { image, badge: clock(at, true).slice(0, -1) } : null;
     }), 4)).filter(Boolean);
     const tall = media.video.height > media.video.width;
-    const [sheet] = await drawSheets(browser, { folder: out, name: `${media.name.replace(/\.\w+$/, '').replace(/[<>:"/\\|?*%#\s]+/g, '-')}-${Number(from.toFixed(2))}-${Number(to.toFixed(2))}`, title: `${media.name}: a picture every ${((to - from) / count).toFixed(2)} s`, cells, columns: tall ? 10 : 6, rows: 10, width: 1960 });
+    const [sheet] = await drawSheets(browser, { folder: out, name: `${media.name.replace(/\.\w+$/, '').replace(/[<>:"/\\|?*%#\s]+/g, '-')}-${Number(from.toFixed(2))}-${Number(to.toFixed(2))}`, title: `${media.name}: a picture every ${((to - from) / count).toFixed(2)} s`, cells, columns: tall ? 10 : 6, rows: 10, width: 1960, css: QUIET });
     console.log(`Look at ${show(path.join(out, sheet))}. The times are those of the recording, as edit.json wants them.`);
     return 0;
   } finally {
@@ -198,7 +198,7 @@ function suggestions(clips, films, home) {
 function report({ clips, project, broken, names, tools, home }) {
   const spoken = clips.filter(({ used, media }) => used && used.clear >= 12 && media.kind !== 'still');
   const silent = spoken.filter(({ words }) => !words.length);
-  const table = clips.map((clip, i) => `| ${i + 1} | ${names.has(clip) ? `[${clip.name}](${encodeURI(names.get(clip))}.jpg)` : clip.name} | ${facts(clip.media)} | ${clip.used ? `${clip.loud.loudness.toFixed(1)} LUFS, peak ${clip.loud.peak.toFixed(1)}, voice ${clip.used.clear.toFixed(0)} dB over the room` : ''} | ${clip.media.taken?.slice(0, 16).replace('T', ' ') ?? ''} |`);
+  const table = clips.map((clip, i) => `| ${i + 1} | ${names.has(clip) ? `[${clip.name}](${encodeURI(names.get(clip))}.jpg)` : clip.name} | ${facts(clip.media)} | ${clip.used ? `${clip.loud.loudness.toFixed(1)} LUFS, peak ${clip.loud.peak.toFixed(1)}${clip.used.clear < 12 ? '' : `, voice ${clip.used.clear.toFixed(0)} dB over the room`}` : ''} | ${clip.media.taken?.slice(0, 16).replace('T', ' ') ?? ''} |`);
   const list = (items) => items.map((item) => `- ${item}`).join('\n');
   return `# Footage
 

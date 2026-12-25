@@ -33,6 +33,7 @@ Lengths that work (our own working rules, the brief wins):
 | Lower third | 4 to 7 s | 0.5 s in, 0.3 s out, the rest stands |
 | Post, short ad | 6 to 15 s | subject in the first half second, last 2 s for name and what to do |
 | One step of an explanation, as a loop | 6 to 12 s | one change, and a breath before it starts again |
+| Explainer in steps, for a feed | 12 to 20 s | the question is the first picture; about 3 s for each step and for the end |
 | Explainer | 30 to 90 s | one new thing for each beat, 3 to 6 s each |
 | Background loop | 4 to 12 s | nothing that asks to be read |
 
@@ -48,7 +49,7 @@ time for every text of a scene.
 | Text | At least | Where the number comes from |
 | --- | --- | --- |
 | Title or line, alone on the picture | words ÷ 3 seconds, never under 0.83 s | our own working rule: 180 words a minute |
-| Price, date, condition, legal line | 0.2 s a word + 2 s; from 10 words + 3 s; + 2 s more when it is very important | guidance for British TV ads (BCAP, seen in search results, April 2025) |
+| Price, date, condition, legal line | 0.2 s a word + 2 s; from 10 words + 3 s | what Clearcast asks of British TV ads (seen in search results, December 2026) |
 | Three full lines or more | 0.25 s a word + 3 s | the same |
 | Subtitle | 0.83 s, at most 7 s, up to 20 characters a second (children 17) | Netflix timed text guide (seen in search results) |
 
@@ -107,7 +108,14 @@ At every moment one thing moves because of the idea. Others support it, a little
 - Colour is a word: the water is always this blue, and nothing else is.
 - Labels stand at the thing, short enough to be read before the step is over. No key at the edge.
 - Number the steps, and let the caption say in words what the picture shows. So it also works for people who do not see the movement.
-- `assets/examples/loop-lock.html` is built like this.
+- **Words first, the picture a third of a second later.** Start both at once, and people miss one of them. The words keep one place and the
+  picture another, so that the eye learns the way after the first step.
+- **One object goes through all steps, and each step does something else to it**: it is opened, pushed, stamped, put back. Steps that all
+  arrive in the same way are slides, not a film.
+- **Leave something undone in sight until the end**: the gap in the shelf, the empty chamber. That is what people wait for.
+- 15 seconds hold a question, three steps and an end, with at most eight words in each. A fourth step needs more time, not faster words.
+- `assets/examples/explainer.html` (three steps in 15 s, square and upright) and `assets/examples/loop-lock.html` (a loop of 12 s) are built
+  like this.
 
 ## 8. Posts and ads
 
@@ -119,7 +127,12 @@ At every moment one thing moves because of the idea. Others support it, a little
 
 ## 9. Moving numbers and charts
 
-- The axis and the names are there first. Then the data comes, from zero, all bars in the same time, in the order of the story.
+- **Show what the number means, not only that it grows.** Every bar rises. "Three times as many" is understood when the old stack is
+  laid against the new one, once, twice, three times: `assets/examples/chart.html` is built on that. Other measures: a thing people
+  know, one unit that is counted, the place that is left over.
+- The axis and the names are there first. Then the data comes, from zero and never from a cut axis, in the order of the story. Bars that
+  belong together rise in the same time.
+- A number that stands on something growing makes room before the next piece arrives. Otherwise each piece covers it for a moment.
 - Count a number up only when the growth is the message. It ends at the exact figure, and that stands for its whole reading time:
   the checker counts from the moment when the number no longer changes.
 - The scale never changes without being seen to change.

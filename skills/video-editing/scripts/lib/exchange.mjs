@@ -103,7 +103,7 @@ export function fcpxml(project) {
     const cover = clip.view.fit === 'fill' && !clip.view.box;
     const full = (cover ? Math.max : Math.min)(width / clip.asset.width, height / clip.asset.height) * clip.asset.width;
     const [scale, x, y] = [place.width / full, (place.x / height) * 100, (-place.y / height) * 100].map((item) => Number(item.toFixed(4)));
-    if (place.cut) project.lost.add(`the picture in the box at ${clip.label} is not cropped to its box`);
+    if (place.cut) project.lost.add(`the crop of ${clip.label} to its box`);
     const shapes = [width / height, clip.asset.width / clip.asset.height];
     return [cover && Math.max(...shapes) / Math.min(...shapes) > 1.002 ? tag('adjust-conform', { type: 'fill' }) : '', scale !== 1 || x || y ? tag('adjust-transform', { position: `${x} ${y}`, scale: `${scale} ${scale}` }) : '', blend];
   };
@@ -203,7 +203,7 @@ export function premiereXml(project) {
     const place = placed(clip, project);
     const [x, y] = [Math.round(width / 2 + place.x), Math.round(height / 2 + place.y)];
     if (Math.abs(place.x) > width * 0.01 || Math.abs(place.y) > height * 0.01) places.push(`${clip.label} = ${x} / ${y}`);
-    if (place.cut) project.lost.add(`the picture in the box at ${clip.label} is not cropped to its box`);
+    if (place.cut) project.lost.add(`the crop of ${clip.label} to its box`);
     return [effect('Basic Motion', 'basic', 'motion', 'video', parameter('scale', 'Scale', Number(((place.width / clip.asset.width) * 100).toFixed(2)), 0, 1000), parameter('center', 'Center', { horiz: 0, vert: 0 })), blend];
   };
 

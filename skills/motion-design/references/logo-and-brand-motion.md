@@ -36,22 +36,28 @@ Our own working rules. A mark that people see every day needs a short version, n
 
 | Job | Length | Remarks |
 | --- | --- | --- |
-| Opening of a video | 1 to 2 s | shorter is better, the content waits |
+| Opening of a video | 1 to 2 s, a studio's own up to 3.5 | shorter is better, the content waits. Transparent, over the first picture, it begins with nothing |
 | End card | 2 to 4 s | stands for at least 1.5 s; room for address or button |
 | Start of an app | under 1 s | it ends as soon as the app is ready and never makes anybody wait; first picture = the system's launch screen |
 | Waiting | loop of 1 to 2 s | only for waits of more than a second; with words after about ten |
+| Header of a website | one round of 2 to 4 s, then it rests | starts within 0.1 s, begins and ends as the finished logo, moves in small ways because people read beside it; again when the pointer comes (`references/formats-and-delivery.md`, section 3) |
 | Under the pointer, pressed | 0.15 to 0.3 s | one part answers |
 | Sticker | 1 to 3 s | loop, clear at 100 px, transparent |
 
 Anatomy of 2.5 s: something is there from the first frame (0 to 0.2 s), the action (0.2 to 1.2), the answer of the other parts
 (1.2 to 1.5), standing still (from 1.5). One main hit, and sound only there.
 
+An opener and a loop for the same logo are two scenes in one folder. They share the idea, not the beats: in the opener the boat tows
+its name into the picture, in the header one swell passes under the finished logo.
+
 ## 4. Preparing the drawing
 
 - Work in the original SVG: give each part that moves an `id` or a class, put what moves together into one `<g>`, keep the `viewBox`.
 - Parts turn and grow around their own middle. For a hinge or a foot set it in CSS: `#door { transform-box: fill-box; transform-origin: 0 50%; }`
 - The whole logo has one unit. In HTML scenes a variable like `--u: 1cqmin` in every size keeps the parts together in all shapes.
-- Letters are outlines in most logo files. Keep them like that: a font may be missing elsewhere.
+- Letters are outlines in most logo files. Keep them like that: a font may be missing elsewhere. Often the whole name is a single path:
+  `film.split('#name', 'letters')` cuts it into one path for each letter, in its place, and gives them back for `move()` or `draw()`.
+  The dot of an i stays with its letter; a colon or an equals sign comes back as two parts.
 
 How a mark can appear, in the words of `assets/stage`:
 
@@ -86,7 +92,8 @@ Ask where it will be shown, then make only these. From one scene with several sh
 - [ ] For video editors: ProRes 4444, transparent, 1920x1080 or larger, 25 or 30 fps like their films.
 - [ ] For the web: WebM and HEVC, transparent; or the SVG with CSS when the movement is simple, which is sharper and far smaller.
 - [ ] For social networks: MP4 with ground in 16:9, 1:1 and 9:16, with sound and without.
-- [ ] On light ground, on dark ground, in one colour, if the brand has these versions. The coming in may need another idea there.
+- [ ] On light ground, on dark ground, in one colour, if the brand has these versions. The coming in may need another idea there. A dark
+      logo vanishes over a dark film: `look/<name>-grounds.jpg` shows it on white, grey and black. Ask for the light version, do not recolour it.
 - [ ] A short version, and the still last frame as PNG.
 - [ ] Names that say what they are: `corner-shelf-logo-dark-1080x1920-2.5s.mp4`.
 - [ ] One page: idea, beats, curves, clear space, what may not be changed.

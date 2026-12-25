@@ -25,6 +25,9 @@ export function shapeOf(text, own = {}) {
   return { name: String(text), width: size[0], height: size[1] };
 }
 
+/** The main shape of a scene has the plain name. The others say which they are, so that none replaces another. */
+export const calledAs = (name, shape, scene) => (shape.name in scene.shapes && shape.name !== Object.keys(scene.shapes)[0] ? `${name}-${shape.name}` : name);
+
 const folders = new Set();
 /** A folder for the pictures in between. It is gone when the program ends, also when Ctrl-C or a time limit stops it. */
 export function workFolder() {
@@ -113,7 +116,7 @@ function describe() {
   const longest = Math.max(...turns);
   const together = Array.from({ length: 12 }, (_, i) => longest * (i + 1)).find((time) => turns.every((turn) => Math.abs(time / turn - Math.round(time / turn)) < 0.001));
   const seconds = !timings.length ? null : turns.length ? (together ?? 0) / 1000 || null : Math.max(...timings.map((timing) => timing.endTime)) / 1000;
-  return { stage: false, seconds, loop: turns.length > 0, beats: [], cues: [], moves: [], shapes: {}, still: null, sound: null };
+  return { stage: false, seconds, loop: turns.length > 0, beats: [], cues: [], moves: [], shapes: {}, still: null, draws: false, sound: null };
 }
 
 /**
@@ -155,6 +158,9 @@ export async function openScene(browser, url, view = {}) {
   return page;
 }
 
+/** Errors that came up while the page ran, not only while it loaded. */
+export const errorsOf = (page) => [...new Set(page.problems.filter(({ kind }) => kind === 'exception').map(({ text }) => `The page has an error: ${text.split('\n')[0]}`))];
+
 // ------------------------------------------------------------------------------------------------ taking frames
 
 export const frameName = (i) => `${String(i).padStart(5, '0')}.png`;
@@ -166,10 +172,10 @@ function enoughRoom(folder, bytes) {
   if (bytes * 1.5 > bavail * bsize) throw new UserError(`The frames need about ${(bytes / 1e9).toFixed(1)} GB in ${os.tmpdir()}, and ${((bavail * bsize) / 1e9).toFixed(1)} GB are free. Make room, or take a shorter part.`);
 }
 
-/** Share of pixels that are clearly different, 0 to 1. The same bytes are the same picture. */
+/** Share of the picture that is clearly different, 0 to 1. The average of 4 × 4 pixels, because after a movement an edge may lie a tenth of a pixel elsewhere. */
 async function difference(a, b) {
   if (a.equals(b)) return 0;
-  const [first, second] = await Promise.all([a, b].map(async (png) => (await ffmpeg(['-v', 'error', '-f', 'image2pipe', '-i', '-', '-pix_fmt', 'rgba', '-f', 'rawvideo', '-'], { input: png })).stdout));
+  const [first, second] = await Promise.all([a, b].map(async (png) => (await ffmpeg(['-v', 'error', '-f', 'image2pipe', '-i', '-', '-vf', 'format=rgba,scale=ceil(iw/4):ceil(ih/4):flags=area', '-f', 'rawvideo', '-'], { input: png })).stdout));
   if (first.length !== second.length) return 1;
   let count = 0;
   for (let i = 0; i < first.length; i += 4) if (Math.abs(first[i] - second[i]) + Math.abs(first[i + 1] - second[i + 1]) + Math.abs(first[i + 2] - second[i + 2]) + Math.abs(first[i + 3] - second[i + 3]) > 24) count += 1;

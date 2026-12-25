@@ -47,23 +47,35 @@ Below that, pictures stand still and it stutters. Slow motion has to be recorded
 
 **A film is not made vertical by cropping its middle.** Out of 16:9, a vertical frame keeps a third of the width.
 
-1. `render-edit.mjs edit/clip.json --frames` writes `focus.jpg`: every cropped piece with a grid, and in yellow what stays.
+1. `render-edit.mjs edit/clip-1.json --frames` writes `clip-1-focus.jpg`: the beginning and the end of every cropped piece
+   with a grid. What stays is bright. The thin line inside is the part that the app leaves free, and captions stand below
+   the dashed one.
 2. Write the place that must be in the middle as `"focus": [across, down]`, for the whole source when the person sits still,
-   else for the piece. Two places move from one to the other, for somebody who walks.
-3. Run `--frames` again, and only then the preview. A long piece shows two pictures: the person may have moved.
+   else for the piece.
+3. Run `--frames` again, and only then the preview.
 
-- Eyes stand at about a third from the top, with room in the direction in which somebody looks. In a vertical film the face
-  stands between 0.15 and 0.6 of the height: above is the title of the app, below are captions and buttons.
+- **The mouth stays above the dashed line**, the eyes at about a third from the top, with room in the direction in which
+  somebody looks. A face in the middle of the picture gets the caption on its chin. The way out: `zoom` 1.15 to 1.35 and a
+  larger second number of `focus`. The frame then lies lower and the face moves up in it; at `zoom` 1 there is nothing to
+  move. Two languages in one picture need more room, so the face goes a little higher.
+- **Somebody who leans to the side leaves the narrow frame.** The sheet shows it as a face at two places. Divide the piece
+  where the movement begins and where it ends (`from` and `to` meet), and let the frame follow only in the short middle one:
+  `"focus": [[0.66, 0.6], [0.61, 0.6]]`. If the frame glides through the whole piece, the room seems to sway.
+- **Two sizes keep a talk alive**, for example `zoom` 1.15 and 1.35: change with the thought. Closer together than about 15 %
+  it looks like a mistake.
+- A name plate or title stands at the top in a vertical film, under the zone of the app. The starters in `assets/titles/` do
+  this by themselves.
 - **Out of HD a vertical crop is enlarged 1.8 times and looks soft; out of 4K it is sharp.** Ask for the 4K originals before
   a series of clips. The scripts say so for every piece that is enlarged more than 1.4 times.
 - The zones that Shorts, Reels and TikTok cover are in `assets/targets.json`. `captions.mjs` keeps clear of them by itself,
-  and `deliver-check.mjs` draws them in pink over your film.
+  and `deliver-check.mjs` darkens them over your film.
 
 **Two people who do not fit into one upright frame**, best first:
 
 - *Cut to whoever speaks*: two pieces of the same source with different `focus`. It feels like two cameras.
-- *One above the other*, when both matter: two layers over the same piece, each with half the frame and the same times as
-  the piece underneath:
+- *One above the other*, when both matter at the same moment: two layers over the same piece, each with half the frame and
+  the times of the piece underneath. The captions then belong on the line between the two (`captions.mjs … --bottom 0.45`),
+  or they lie on the forehead of the lower person. Apps cover most of the lower half, so keep it short:
 
 ```json
 "pieces": [
@@ -153,7 +165,7 @@ a solid colour. A blur over text can be undone.
 ## Checklist
 
 - [ ] The rate is the one of the main footage; pictures on top from other rates have a matching `speed`.
-- [ ] Every cropped piece was looked at in `focus.jpg`, at its beginning and its end.
+- [ ] Every cropped piece was looked at in the focus sheet, at its beginning and its end; no caption lies on a mouth.
 - [ ] No jump in brightness or white at a cut inside the same room.
 - [ ] Every word on a screen that matters is readable in a picture 390 pixels wide.
 - [ ] Nothing private is visible on any screen, sheet of paper or name tag.

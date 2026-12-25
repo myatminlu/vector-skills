@@ -22,8 +22,8 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
-import { ROWS, coveredPath, paint, soundRows } from './lib/draw.mjs';
-import { openMedia, planEdit, run, show } from './lib/edit.mjs';
+import { ROWS, coveredZone, paint, soundRows } from './lib/draw.mjs';
+import { damageIn, madeFor, openMedia, planEdit, run, show, workFolder } from './lib/edit.mjs';
 import { STEP, joined, listen, measure, percentile, speechIn } from './lib/hear.mjs';
 import { clock, ffmpeg, inTurns } from './lib/media.mjs';
 import { snapshot } from './lib/picture.mjs';
@@ -56,43 +56,49 @@ await run(async () => {
   const purpose = values.for ?? film?.target ?? (!video ? 'podcast' : tall ? 'vertical' : 'youtube');
   const target = table.targets[purpose];
   if (!target) throw new UserError(`--for ${purpose}. Known: ${Object.keys(table.targets).join(', ')}.`);
+  const takes = / and |s$/.test(target.name) ? 'take' : 'takes';
   const [must, look] = [[], []];
+  let [lists, few] = [null, null];
 
   // ---- what the file says about itself
   const size = media.bytes / 1e9;
-  if (target.gigabytes && size > target.gigabytes) must.push(`${size.toFixed(2)} GB; ${target.name} takes ${target.gigabytes} GB. Render with a higher --quality number (a smaller file)`);
-  if (target.seconds && (media.duration < target.seconds[0] || media.duration > target.seconds[1] + 0.05)) must.push(`${tenths(media.duration)} long; ${target.name} takes ${clock(target.seconds[0])} to ${clock(target.seconds[1])}`);
+  if (target.gigabytes && size > target.gigabytes) must.push(`${size.toFixed(2)} GB; ${target.name} ${takes} ${target.gigabytes} GB. Render with a higher --quality number (a smaller file)`);
+  if (target.seconds && (media.duration < target.seconds[0] || media.duration > target.seconds[1] + 0.05)) must.push(`${tenths(media.duration)} long; ${target.name} ${takes} ${clock(target.seconds[0])} to ${clock(target.seconds[1])}`);
   if (video) {
     const shape = video.width / video.height;
-    if (target.shape && (shape < target.shape[0] - 0.01 || shape > target.shape[1] + 0.01)) must.push(`${video.width} × ${video.height} is the wrong shape for ${target.name}: ${target.size.replace('x', ' × ')} is expected. Render again with --size ${target.size} and look at the focus points`);
+    if (purpose === 'youtube' && shape < 1.01 && media.duration <= table.targets.short.seconds[1]) look.push(`${video.width} × ${video.height} and no longer than 3 minutes: YouTube shows it as a Short. If that is meant, check it again with --for short; the ordinary player wants 1920 × 1080`);
+    else if (target.shape && (shape < target.shape[0] - 0.01 || shape > target.shape[1] + 0.01)) must.push(`${video.width} × ${video.height} is the wrong shape for ${target.name}: ${target.size.replace('x', ' × ')} is expected. Render again with --size ${target.size} and look at the focus points`);
     else if (Math.min(video.width, video.height) < Math.min(...target.size.split('x')) * 0.66) look.push(`only ${video.width} × ${video.height}; ${target.name} shows up to ${target.size.replace('x', ' × ')}. Enlarging this file gains nothing: render from the recordings`);
     if (target.widest && Math.max(video.width, video.height) > target.widest) must.push(`${video.width} × ${video.height}: at most ${target.widest} pixels a side for ${target.name}`);
-    if (!target.video.includes(video.codec)) must.push(`the picture is ${video.codec}; ${target.name} takes ${target.video.join(', ')}`);
+    if (!target.video.includes(video.codec)) must.push(`the picture is ${video.codec}; ${target.name} ${takes} ${target.video.join(', ')}`);
     if (video.codec === 'h264' && !/^yuvj?420p$/.test(video.pixels)) must.push(`the picture is ${video.pixels}: many phones and platforms refuse H.264 that is not yuv420p. Render again with render-edit.mjs, or add -pix_fmt yuv420p`);
-    if (video.uneven) must.push(`uneven frame rate (${video.average.value.toFixed(2)} on average): platforms make their own guess and the sound can drift`);
-    else if (video.fps.value < target.fps[0] - 0.1 || video.fps.value > target.fps[1] + 0.1) must.push(`${video.fps.value.toFixed(2)} frames a second; ${target.name} takes ${target.fps.join(' to ')}`);
+    if (video.uneven) (Math.abs(1 - video.average.value / madeFor(video).value) > 0.1 ? must : look).push(`uneven frame rate (${video.average.value.toFixed(2)} on average), as phones and screen recorders write it: each player and platform makes its own guess, movement can stutter and the sound drift. Render it once with render-edit.mjs`);
+    else if (video.fps.value < target.fps[0] - 0.1 || video.fps.value > target.fps[1] + 0.1) {
+      if (target.fpsFixed) must.push(`${video.fps.value.toFixed(2)} frames a second; ${target.name} ${takes} ${target.fps.join(' to ')}`);
+      else look.push(`${video.fps.value.toFixed(2)} frames a second; ${target.fps.join(' to ')} are usual. Right only when it was recorded that way`);
+    }
     if (Math.abs(video.pixelShape - 1) > 0.001) must.push('the pixels are not square: some players show the picture squeezed');
     if (media.interlaced && purpose !== 'broadcast') must.push('the picture is interlaced: it shows combs on every screen');
     if (video.hdr) look.push(`HDR (${video.hdr}): right only when it was meant to be. YouTube makes an ordinary version itself, other apps may show it too dark or grey`);
     else if ([video.transfer, video.primaries, video.matrix].some((name) => name !== 'bt709') && Math.min(video.width, video.height) >= 700) look.push(`colour tags ${[video.transfer, video.primaries, video.matrix].map((name) => name ?? 'missing').join('/')} in place of bt709: players guess, and skin can turn a little green or red`);
     if (video.range === 'pc') look.push('full-range picture: some players show it with too much contrast');
     const bits = (video.bitrate ?? (media.bytes * 8) / media.duration) / (video.width * video.height * video.fps.value);
-    if (video.codec === 'h264' && bits < 0.012) look.push(`very few bits (${((bits * video.width * video.height * video.fps.value) / 1e6).toFixed(1)} Mbit/s): look for blocks in dark places and movement`);
+    if (video.codec === 'h264' && bits < 0.012) few = `very few bits (${((bits * video.width * video.height * video.fps.value) / 1e6).toFixed(1)} Mbit/s): look for blocks in dark places and movement`;
   }
   if (/mp4|mov/.test(media.format)) {
     const { late, moved, hev1 } = boxes(path.resolve(file));
     if (late) (purpose === 'web' ? must : look).push(`the index stands at the end of the file: a player has to load all of it before it can start, and several platforms ask for it in front. Without a new encoding: ffmpeg -i ${show(path.resolve(file))} -c copy -movflags +faststart fixed.mp4`);
-    if (moved && !target.editLists) look.push(`the file has an edit list, which is not wanted for ${target.name}: sound may start a few hundredths early or late there. Files from render-edit.mjs have none`);
+    if (moved && !target.editLists) lists = `It has an edit list, as nearly every export has; the rules for ${target.name} ask for files without one. At worst the sound sits a few hundredths of a second off. Files from render-edit.mjs have none`;
     if (hev1) must.push('HEVC with the tag hev1: Apple players do not open it. Without a new encoding: add -c copy -tag:v hvc1');
   }
   if (!audio.length) (purpose === 'podcast' ? must : look).push('no sound at all: is that intended?');
   else {
     const [track] = audio;
-    if (!target.audio.includes(track.codec.replace(/^pcm_.*/, 'pcm'))) must.push(`the sound is ${track.codec}; ${target.name} takes ${target.audio.join(', ')}`);
+    if (!target.audio.includes(track.codec.replace(/^pcm_.*/, 'pcm'))) must.push(`the sound is ${track.codec}; ${target.name} ${takes} ${target.audio.join(', ')}`);
     if (track.channels > 2) look.push(`${track.channels} channels: most apps play two. Listen to the stereo version on a phone: is the voice still clear?`);
     if (audio.length > 1) look.push(`${audio.length} sound tracks: platforms play only the first`);
     const ends = video?.duration && track.duration ? video.duration - track.duration : 0;
-    if (Math.abs(ends) > 0.12) must.push(`the sound ends ${Math.abs(ends).toFixed(2)} s ${ends > 0 ? 'before' : 'after'} the picture`);
+    if (Math.abs(ends) > 0.12) (Math.abs(ends) > 0.5 ? must : look).push(`the sound ends ${Math.abs(ends).toFixed(2)} s ${ends > 0 ? 'before' : 'after'} the picture`);
     if (video && Math.abs(media.soundStart - media.pictureStart) > 0.045) must.push(`sound and picture start ${Math.abs(media.soundStart - media.pictureStart).toFixed(3)} s apart`);
   }
 
@@ -102,6 +108,8 @@ await run(async () => {
   if (seen) {
     const { rate, frames } = seen;
     const at = (frame) => frame / rate;
+    if (seen.damage === 'ends') must.push(`the file breaks off: it says ${tenths(media.duration)}, and the pictures end at ${tenths(at(frames))}. It was cut off while it was written or copied: copy it again, or render it again`);
+    else if (seen.damage) must.push('the picture has damaged data: some pictures are missing or patched with their neighbours. Copy the file again, or render it again');
     if (film && Math.abs(frames - film.frames) > 0) must.push(`${frames} frames, but ${path.basename(values.edit)} plans ${film.frames}: this file belongs to another version of the cut`);
     const planned = film ? film.pieces.flatMap((piece) => [...(piece.kind !== 'film' ? [[piece.start, piece.start + piece.frames]] : []), ...(piece.join.black ? [[piece.start - piece.join.black.before, piece.start + piece.join.black.after]] : [])]).concat(film.over.filter((layer) => layer.kind !== 'film').map((layer) => [layer.start, layer.start + layer.frames]), [[0, film.fade[0]], [film.frames - film.fade[1], film.frames]]) : [];
     const free = ([from, to]) => !planned.some(([a, b]) => Math.min(b, to) - Math.max(a, from) > (to - from) * 0.5);
@@ -115,6 +123,8 @@ await run(async () => {
     if (seen.flicker.length) must.push(`more than three flashes a second at ${some(seen.flicker.map(([from, to]) => `${tenths(at(from))}–${tenths(at(to))}`), 'places')}: that can trigger seizures (WCAG 2.3.1). Longer shots, or less contrast between them; a television station wants a certified test`);
     for (const [from] of seen.flicker.slice(0, 3)) spots.push({ at: at(from), text: 'flashes' });
     const frozen = seen.frozen.filter(free).filter(([from, to]) => !seen.black.some(([a, b]) => a < to && b > from));
+    // A slide needs hardly any bits.
+    if (few && seen.frozen.reduce((sum, [from, to]) => sum + to - from, 0) < frames * 0.5) look.push(few);
     if (frozen.length) look.push(`the picture stands still at ${some(frozen.map(([from, to]) => `${tenths(at(from))}–${tenths(at(to))}`), 'places')}: right for slides and screen recordings, a mistake anywhere else`);
     for (const [from] of frozen.slice(0, 4)) spots.push({ at: at(from), text: 'stands still' });
     if (seen.bars) look.push(`black bars in the picture (${seen.bars}): players add their own, so they cost size. Crop, or use "fit": "blur"`);
@@ -123,7 +133,7 @@ await run(async () => {
   if (heard) {
     const sounding = (level) => level > -50;
     const [first, last] = [heard.levels.findIndex(sounding), heard.levels.findLastIndex(sounding)];
-    if (first < 0) must.push('the sound track is silent');
+    if (first < 0) (film || purpose === 'podcast' ? must : look).push('the sound track is completely silent: is that intended?');
     else {
       const [before, after] = [first * STEP, (heard.levels.length - 1 - last) * STEP];
       if (before > 1.5) (before > 4 ? must : look).push(`nothing is heard for the first ${before.toFixed(1)} s`);
@@ -133,7 +143,9 @@ await run(async () => {
       const [left, right] = heard.sides.map((side) => percentile(side, 0.95));
       if (right !== undefined && Math.abs(left - right) > 15) must.push(`only the ${left > right ? 'left' : 'right'} side carries sound: with one earphone the film is silent. "side": "${left > right ? 'left' : 'right'}" in sources puts it in the middle`);
       else if (heard.alike < -0.3) must.push('left and right work against each other (opposite phase): on a phone with one loudspeaker the voice disappears');
+      if (heard.damage && !seen?.damage) must.push('the sound has damaged places. Copy the file again, or render it again');
       if (heard.clipped > 0.05) look.push(`the sound is overdriven for ${heard.clipped.toFixed(2)} s in all`);
+      else if (heard.flat) look.push('the loud parts of the sound have cut-off tops: it was too loud once (overdriven) and was turned down later. Listen to it; turning it down more does not help, only an earlier version does');
     }
     // Numbers that a client gave and that stand in edit.json count before those of the platform, as in render-edit.mjs.
     const own = values.for ? null : film;
@@ -151,10 +163,11 @@ await run(async () => {
 
   // ---- the answer
   console.log(`${show(path.resolve(file))} for ${target.name}${values.for || film?.target ? '' : ' (assumed; say --for)'}. Numbers of ${table.checked}: the platform's current page decides`);
-  console.log(`  ${[clock(media.duration, true), seen && `${seen.frames} frames`, video && `${video.width} × ${video.height}`, video && `${Number(video.fps.value.toFixed(3))} a second`, video && `${video.codec} ${video.profile ?? ''} ${video.pixels}`.trim(), `${(media.bytes / 1e6).toFixed(1)} MB`, loud && `${loud.loudness.toFixed(1)} LUFS, true peak ${loud.peak.toFixed(1)} dB, range ${loud.range.toFixed(0)} LU`].filter(Boolean).join(' · ')}`);
+  console.log(`  ${[clock(media.duration, true), seen && `${seen.frames} frames`, video && `${video.width} × ${video.height}`, video && `${Number(video.fps.value.toFixed(3))} a second`, video && `${video.codec} ${video.profile ?? ''} ${video.pixels}`.trim(), `${(media.bytes / 1e6).toFixed(1)} MB`, loud && (loud.peak > -90 ? `${loud.loudness.toFixed(1)} LUFS, true peak ${loud.peak.toFixed(1)} dB, range ${loud.range.toFixed(0)} LU` : 'silent')].filter(Boolean).join(' · ')}`);
   if (must.length) console.log(`\nMust be fixed:\n${must.map((text) => `  - ${text}`).join('\n')}`);
   if (look.length) console.log(`\nLook at it, or decide:\n${look.map((text) => `  - ${text}`).join('\n')}`);
-  if (target.hints) console.log(`\nWorth knowing about ${target.name}:\n${target.hints.map((text) => `  - ${text}`).join('\n')}`);
+  const hints = [...(target.hints ?? []), ...(lists ? [lists] : [])];
+  if (hints.length) console.log(`\nWorth knowing about ${target.name}:\n${hints.map((text) => `  - ${text}`).join('\n')}`);
 
   const inside = !path.relative(process.cwd(), path.resolve(file)).startsWith('..');
   const folder = path.resolve(values.out ?? (inside ? path.dirname(file) : 'check'));
@@ -218,7 +231,7 @@ async function watch({ file, video }) {
     steps.push(step);
     before = Buffer.from(picture);
   };
-  await ffmpeg(['-v', 'error', '-i', file, '-map', '0:V:0', '-vf', `scale=${w}:${h}:flags=area,format=gray`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { onData: (chunk) => {
+  const { stderr } = await ffmpeg(['-v', 'error', '-i', file, '-map', '0:V:0', '-vf', `scale=${w}:${h}:flags=area,format=gray`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { onData: (chunk) => {
     let data = rest.length ? Buffer.concat([rest, chunk]) : chunk;
     for (; data.length >= size; data = data.subarray(size)) onPicture(data.subarray(0, size));
     rest = data;
@@ -229,17 +242,18 @@ async function watch({ file, video }) {
   const frozen = runs(steps, (step, i) => i > 0 && step < 0.012, Math.round(rate)).map(([from, to]) => [from - 1, to]);
   const moving = steps.filter((step) => step > 0.5).length;
   const twins = steps.filter((step, i) => step < 0.03 && steps[i - 1] > 0.5 && steps[i + 1] > 0.5).length;
-  // Rows and columns that stay black through the whole film.
-  const dark = (cells) => { let count = 0; while (count < cells.length / 2 && cells[count] < 30) count += 1; return count; };
+  // Rows and columns that stay black through the whole film, equally many on both sides: a title on a dark ground has no bars.
+  const dark = (cells) => { let count = 0; while (count < cells.length / 2 && cells[count] < 10) count += 1; return count; };
   const rows = Array.from({ length: h }, (_, y) => Math.max(...bright.subarray(y * w, (y + 1) * w)));
   const columns = Array.from({ length: w }, (_, x) => Math.max(...rows.map((_, y) => bright[y * w + x])));
   const [above, below, left, right] = [dark(rows), dark([...rows].reverse()), dark(columns), dark([...columns].reverse())];
-  const pairs = [above && below && (above + below) / h > 0.05 && `${Math.round(((above + below) / h) * 100)} % above and below`, left && right && (left + right) / w > 0.05 && `${Math.round(((left + right) / w) * 100)} % left and right`].filter(Boolean);
+  const bar = (one, other, whole, where) => Math.abs(one - other) < 2 && (one + other) / whole > 0.05 && (one + other) / whole < 0.8 && `${Math.round(((one + other) / whole) * 100)} % ${where}`;
+  const pairs = [bar(above, below, h, 'above and below'), bar(left, right, w, 'left and right')].filter(Boolean);
   // A quick turn of the head jumps as well, but then the pictures around it jump too; between two cuts it is calm.
   const lonely = strays.filter(({ from, to }) => Math.max(...steps.slice(Math.max(1, from - 6), to + 7).filter((_, i) => ![from, to].includes(i + Math.max(1, from - 6)))) < 0.45 * Math.min(steps[from], steps[to]));
   // More than three flashes, up and down, within one second.
   const flicker = joined(flashes.flatMap(({ at }, i) => (flashes[i + 7] && flashes[i + 7].at - at <= rate ? [[at, flashes[i + 7].at]] : [])), rate / 2);
-  return { frames, rate, black, frozen, flicker, strays: lonely, bars: Math.max(...bright) > 60 ? pairs.join(', ') : '', doubled: twins > 5 && twins / (moving + twins) > 0.03 && twins / (moving + twins) < 0.4 ? Math.round((moving + twins) / twins) : 0 };
+  return { frames, rate, damage: damageIn(stderr), black, frozen, flicker, strays: lonely, bars: Math.max(...bright) > 60 ? pairs.join(', ') : '', doubled: twins > 5 && twins / (moving + twins) > 0.03 && twins / (moving + twins) < 0.4 ? Math.round((moving + twins) / twins) : 0 };
 }
 
 /** The order of the parts inside an MP4: index before pictures, moved beginnings (edit list), the name of HEVC. */
@@ -283,15 +297,19 @@ function readable(file, { media, purpose, speech, must, look }) {
   if (purpose === 'facebook' && !/\.[a-z]{2}_[A-Z]{2}\.srt$/.test(name)) must.push(`Facebook takes subtitles only with the language in the name: ${name.replace(/(\.[a-z]{2})?\.\w+$/, '')}.en_US.srt, for Burmese .my_MM.srt`);
   if (purpose === 'web' && !/\.vtt$/i.test(name)) must.push(`browsers read WebVTT, not ${path.extname(name)}: captions.mjs writes both`);
   if (!speech || speech.speech - speech.floor < 15) return;
-  const open = joined(speech.stretches, 0.6).map(([from, to]) => ({ from, to, free: to - from - cues.reduce((sum, cue) => sum + Math.max(0, Math.min(to, cue.end) - Math.max(from, cue.start)), 0) })).filter(({ free }) => free > 1.5);
-  if (open.length) look.push(`sound like speech without a caption at ${some(open.map(({ from, to }) => `${tenths(from)}–${tenths(to)}`), 'places')}: words that are missing, or music and noise that deserve a [line]`);
+  const written = joined(cues.map((cue) => [cue.start, cue.end]).sort((a, b) => a[0] - b[0]), 0.6);
+  const open = joined(speech.stretches, 0.6).flatMap(([from, to]) => {
+    const inside = written.filter(([a, b]) => b > from && a < to);
+    return [[from, inside[0]?.[0] ?? to], ...inside.map(([, end], i) => [end, inside[i + 1]?.[0] ?? to])];
+  }).filter(([from, to]) => to - from > 1.5);
+  if (open.length) look.push(`sound like speech without a caption at ${some(open.map(([from, to]) => `${tenths(from)}–${tenths(to)}`), 'places')}: words that are missing, or music and noise that deserve a [line]`);
 }
 
 /** One picture with everything that somebody should look at before the file goes out. */
 async function draw(browser, { media, target, seen, heard, spots, picture, purpose }) {
   const { video, duration } = media;
   fs.mkdirSync(path.dirname(picture), { recursive: true });
-  const work = fs.mkdtempSync(path.join(path.dirname(picture), '.check-'));
+  const work = workFolder(path.dirname(picture), '.check-');
   try {
     const sections = [];
     if (video) {
@@ -302,7 +320,7 @@ async function draw(browser, { media, target, seen, heard, spots, picture, purpo
         const cells = await inTurns(times.map(({ at, text }, i) => async () => {
           const image = path.join(work, `${sections.length}-${title.length}-${i}.jpg`);
           await snapshot(media, Math.max(0, Math.min(end, at)), image, { width: tall ? 300 : 460, folder: work });
-          return `<figure><img src="${pathToFileURL(image).href}">${target.covered && tall ? `<svg class="zone" viewBox="0 0 90 160" preserveAspectRatio="none"><path d="${coveredPath(target.covered, 90, 160)}"/></svg>` : ''}<figcaption>${escapeHtml(text ?? tenths(at))}</figcaption></figure>`;
+          return `<figure><img src="${pathToFileURL(image).href}">${target.covered && tall ? `<svg class="zone" viewBox="0 0 90 160" preserveAspectRatio="none">${coveredZone(target.covered, 90, 160)}</svg>` : ''}<figcaption>${escapeHtml(text ?? tenths(at))}</figcaption></figure>`;
         }), 4);
         return `<h2>${title}</h2><main style="grid-template-columns:repeat(${columns},1fr)">${cells.join('')}</main>`;
       };
@@ -310,7 +328,7 @@ async function draw(browser, { media, target, seen, heard, spots, picture, purpo
       sections.push(await row('Beginning', [0, 0.25, 0.5, 1, 2, 3].filter((at) => at < duration).map((at) => ({ at })), wide));
       if (spots.length) sections.push(await row('Places with trouble', spots.slice(0, 10).flatMap(({ at, text }) => [{ at: at - frame, text: `${clock(at, true)} before` }, { at, text }, { at: at + 4 * frame, text: '4 pictures later' }]), tall ? 9 : 6));
       const many = Math.min(tall ? 27 : 24, Math.max(3, Math.floor(duration)));
-      sections.push(await row(`Every ${(duration / many).toFixed(1)} s${target.covered && tall ? `. Pink = covered by the app (${escapeHtml(target.name)})` : ''}`, Array.from({ length: many }, (_, i) => ({ at: ((i + 0.5) * duration) / many })), wide));
+      sections.push(await row(`Every ${(duration / many).toFixed(1)} s${target.covered && tall ? `. Dark = covered by the app (${escapeHtml(target.name)})` : ''}`, Array.from({ length: many }, (_, i) => ({ at: ((i + 0.5) * duration) / many })), wide));
       sections.push(await row('End', [3, 2, 1, 0.5, 0.25, 0].filter((back) => back < duration).map((back) => ({ at: end - back, text: back ? tenths(end - back) : 'last picture' })), wide));
     }
     if (heard) {
@@ -320,7 +338,7 @@ async function draw(browser, { media, target, seen, heard, spots, picture, purpo
       sections.push(`<h2>Sound. Dashed lines: -20 and -40 dB, red ground: complete silence</h2>${soundRows(duration, { every, layers: [{ list, colour: '#5b93f0' }], grounds: runs(heard.levels, (level) => level < -75, 15).map(([from, to]) => [from * STEP, to * STEP, '#ffc9c9']), width: 1560, high: 70 })}`);
     }
     await paint(browser, `<h1>${escapeHtml(media.name)} for ${escapeHtml(target.name)}</h1>${sections.join('')}`,
-      `body{background:#23262b;color:#fff}h2{font-size:15px;margin:14px 0 6px;font-weight:600}main{display:grid;gap:8px}figure{margin:0;position:relative}img{width:100%;display:block;border-radius:4px}figcaption{font-size:13px;color:#ffd479;padding:2px 0}.zone{position:absolute;left:0;top:0;width:100%;height:calc(100% - 23px);fill:#ff0080;fill-opacity:.3}${ROWS}.row time{color:#c9cdd4}h1{font-size:19px}text{fill:#ddd}`, picture, 1640);
+      `body{background:#23262b;color:#fff}h2{font-size:15px;margin:14px 0 6px;font-weight:600}main{display:grid;gap:8px}figure{margin:0;position:relative}img{width:100%;display:block;border-radius:4px}figcaption{font-size:13px;color:#d5d9df;padding:2px 0}.zone{position:absolute;left:0;top:0;width:100%;height:calc(100% - 23px)}${ROWS}.row time{color:#c9cdd4}h1{font-size:19px}text{fill:#ddd}`, picture, 1640);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

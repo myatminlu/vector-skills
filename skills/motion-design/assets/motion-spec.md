@@ -11,11 +11,12 @@ Written with `node easing.mjs <curve> --distance <px>`; copy the lines for your 
 | Name | Curve | Length | Web | iOS | Android |
 | --- | --- | --- | --- | --- | --- |
 | come | spring, no bounce | 0.35 s as felt, at rest after 0.52 s | `spring.js`, length 0.35 | `.spring(duration: 0.35, bounce: 0)` | `spring(dampingRatio = 1f, stiffness = 322.3f)` |
+| leave | spring, no bounce | 0.28 s as felt, at rest after 0.41 s | `spring.js`, length 0.28 | `.spring(duration: 0.28, bounce: 0)` | `spring(dampingRatio = 1f, stiffness = 503.6f)` |
 | fade | cubic 0.2, 0, 0, 1 | 0.15 s | `cubic-bezier(0.2, 0, 0, 1)` | `.timingCurve(0.2, 0, 0, 1, duration: 0.15)` | `tween(150, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))` |
 
 ## 1. The sheet with all times opens   <!-- a filled example, delete it -->
 
-**Trigger.** Tap on "All times today". Also: a pull on the grip from below.
+**Trigger.** Tap on "All times today".
 **Answers after** at most 100 ms, also when the times are not loaded yet: the sheet comes with three grey rows.
 
 | Element | Property | From | To | Starts at | Curve | Note |
@@ -23,7 +24,7 @@ Written with `node easing.mjs <curve> --distance <px>`; copy the lines for your 
 | Sheet | vertical distance from its open place | its own height | 0 | 0 ms | come | the only thing that has a time of its own |
 | Shade | opacity | 0 | 0.45 | with the sheet | none | worked out from the sheet: 0.45 × (1 − distance ÷ height) |
 
-**Leaving.** The same way back, `come`, from wherever it is. The page behind it can be used from the first frame.
+**Leaving.** A tap beside it, a tap on the grip, Escape, or the back button of the phone. The same way back, `leave`, from wherever it is. The page behind it can be used from the first frame.
 **Under the finger.** Follows 1:1. Above its open place it follows at a third. Let go: rests = position + speed × 0.1 s; it closes when that lies beyond half of its height. Thrown upwards faster than 800 points a second: bounce 0.15, otherwise 0.
 **Interrupted.** Can be caught at any moment and goes on with the speed it has.
 **Reduced motion.** No movement. The sheet is there at once, opacity 0 to 1, `fade`.

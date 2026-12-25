@@ -18,9 +18,9 @@
 .box p:last-child { padding-bottom: 0.1em; }
 .box.tall p:first-child, .card.tall p:first-child { padding-top: 0.16em; }
 
-/* outline: heavy letters with a dark edge, the usual look of short vertical films. */
-.outline { font-weight: 800; }
-.outline span { -webkit-text-stroke: 0.17em #000; paint-order: stroke fill; text-shadow: 0 0.05em 0.16em rgb(0 0 0 / 0.55); }
+/* outline: white letters with a thin dark edge and a soft shadow, for vertical films. The edge keeps them readable on white. */
+.outline { font-weight: 700; }
+.outline span { -webkit-text-stroke: 0.12em #0b0d10; paint-order: stroke fill; text-shadow: 0 0 0.3em rgb(0 0 0 / 0.55), 0 0.04em 0.1em rgb(0 0 0 / 0.45); }
 
 /* card: dark words on a light card, for a brand with a colour of its own. */
 .card { --ink: #14171c; --ground: #fff; --mark: #c4005f; }

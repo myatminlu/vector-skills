@@ -44,7 +44,13 @@ export async function drawPage(browser, { html, words = {}, width, height, frame
     const named = await page.evaluate(async (given) => {
       const places = [...document.querySelectorAll('[data-word]')];
       const names = [...new Set(places.map((el) => el.dataset.word))];
-      for (const el of places) if (el.dataset.word in given) { el.textContent = given[el.dataset.word]; if (given[el.dataset.word] === '') el.style.display = 'none'; }
+      // Thai, Lao, Burmese and Khmer put spaces between phrases, not words: a line ends there, or the browser cuts words in two.
+      const phrases = (text) => text.split(' ').flatMap((part, i) => [...(i ? [' '] : []), Object.assign(document.createElement('span'), { textContent: part, style: 'display:inline-block' })]);
+      for (const el of places) if (el.dataset.word in given) {
+        const text = String(given[el.dataset.word]);
+        el.replaceChildren(...(/[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/.test(text) ? phrases(text) : [text]));
+        if (!text) el.style.display = 'none';
+      }
       // Burmese, Thai, Khmer, Lao, Tibetan and the Indic scripts stack signs above and below the letters.
       if (/[\u0900-\u0fff\u1000-\u109f\u1780-\u17ff]/.test(places.map((el) => el.textContent).join(' '))) document.documentElement.dataset.tall = '';
       await document.fonts.ready;
@@ -114,15 +120,28 @@ export async function labelStrip(browser, film, width, height, folder) {
 
 /** A picture (.jpg) with a grid from 0 to 1 over it, as the text of an .svg: so that a place in it can be named. marks = more SVG. */
 export function gridded(image, w, h, marks = '') {
-  const lines = Array.from({ length: 9 }, (_, i) => (i + 1) / 10).map((x) => `<path d="M${x * w} 0V${h}M0 ${x * h}H${w}" stroke="#fff" stroke-opacity="${x === 0.5 ? 0.9 : 0.4}"/><g stroke="#000" stroke-width="3" style="paint-order:stroke"><text x="${x * w + 3}" y="16">${x}</text><text x="3" y="${x * h - 3}">${x}</text></g>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><image href="data:image/jpeg;base64,${fs.readFileSync(image).toString('base64')}" width="${w}" height="${h}" preserveAspectRatio="none"/><g fill="#fff" font-size="16" font-family="sans-serif">${lines}</g>${marks}</svg>`;
+  const size = Math.round(w / 36);
+  const lines = Array.from({ length: 9 }, (_, i) => (i + 1) / 10).map((x) => `<path d="M${x * w} 0V${h}M0 ${x * h}H${w}" stroke="#fff" stroke-opacity="${x === 0.5 ? 0.8 : 0.35}"/><g stroke="#000" stroke-width="4" style="paint-order:stroke"><text x="${x * w + 4}" y="${size}">${x}</text><text x="4" y="${x * h - 4}">${x}</text></g>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><image href="data:image/jpeg;base64,${fs.readFileSync(image).toString('base64')}" width="${w}" height="${h}" preserveAspectRatio="none"/>${marks}<g fill="#fff" font-size="${size}" font-family="sans-serif">${lines}</g></svg>`;
 }
 
-/** The zones that an app lays its own buttons and words over, as an SVG path; `covered` comes from assets/targets.json. */
-export function coveredPath({ top = 0, bottom = 0, left = 0, right = 0, buttons }, width, height) {
-  const box = (x1, y1, x2, y2) => `M${x1 * width} ${y1 * height}H${x2 * width}V${y2 * height}H${x1 * width}Z`;
-  return [box(0, 0, 1, top), box(0, 1 - bottom, 1, 1), box(0, top, left, 1 - bottom), box(1 - right, top, 1, 1 - bottom), buttons ? box(buttons[0], buttons[1], Math.min(buttons[2], 1 - right), buttons[3]) : ''].join('');
+/**
+ * What an app lays its own buttons and words over, for a sheet: darkened, with a thin line around the part that stays free.
+ * An SVG fragment; `covered` comes from assets/targets.json.
+ */
+export function coveredZone(covered, width, height) {
+  const free = freeArea(covered, width, height);
+  return `<path fill="#000" fill-opacity=".45" fill-rule="evenodd" d="M0 0H${width}V${height}H0Z${free}"/><path fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="${width / 200}" d="${free}"/>`;
 }
+/** The outline of the free part alone. */
+export function freeArea({ top = 0, bottom = 0, left = 0, right = 0, buttons }, width, height) {
+  const [x1, y1, x2, y2] = [left * width, top * height, (1 - right) * width, (1 - bottom) * height];
+  const beside = buttons && buttons[1] * height < y2 ? `V${buttons[1] * height}H${buttons[0] * width}V${Math.min(buttons[3] * height, y2)}${buttons[3] * height < y2 ? `H${x2}V${y2}` : ''}` : `V${y2}`;
+  return `M${x1} ${y1}H${x2}${beside}H${x1}Z`;
+}
+
+/** Times and notes under the pictures of a sheet as plain text, for drawSheets({ css }). */
+export const QUIET = 'b{background:none;padding:0;margin-right:10px;font-variant-numeric:tabular-nums}i{color:#b4bac3}';
 
 /** Titles and small pictures that a caption lies on: [{ place, time }]. Compared by what is drawn, at an eighth of the size. */
 export async function collisions(film, captions) {
@@ -132,7 +151,9 @@ export async function collisions(film, captions) {
     return { w, h, x, y, solid: (a, b) => a >= x && b >= y && a < x + w && b < y + h && (!parts.length || parts.some((part) => part[(b - y) * w + a - x] > 60)) };
   };
   const found = [];
-  for (const item of film.over) if (item.kind === 'html' || (item.box && item.media)) {
+  // Half a frame is a picture of its own, and a caption may lie on it.
+  const small = (item) => { const [w, h] = boxOf(item, film.width, film.height); return w * h < film.width * film.height * 0.3; };
+  for (const item of film.over) if (item.kind === 'html' || (item.box && item.media && small(item))) {
     const near = captions.images.filter(([from, to]) => from < item.start + item.frames && to > item.start);
     if (!near.length) continue;
     // A page is fullest at its end, or in the middle when it goes away by itself.
@@ -180,7 +201,7 @@ export function soundRows(total, { every, layers, cuts = [], grounds = [], width
       ${grounds.filter(([start, end]) => end > from && start < to).map(([start, end, colour]) => `<rect x="${wide(Math.max(start, from) - from)}" width="${wide(Math.min(end, to) - Math.max(start, from))}" height="${high}" fill="${colour}"/>`).join('')}
       ${[-20, -40].map((level) => `<path d="M0 ${high / 2 - tall(level)}H${wide(to - from)}M0 ${high / 2 + tall(level)}H${wide(to - from)}" stroke="#d5d9df" stroke-dasharray="2 6"/>`).join('')}
       ${layers.map(({ list, colour }) => `<g fill="${colour}" fill-opacity=".8">${shape(list)}</g>`).join('')}
-      ${cuts.filter(({ time }) => time >= from && time < to).map(({ time, label, faint }) => { const at = Number(wide(time - from)); const room = at - last > 22; if (room) last = at; return `<path d="M${at} -4V${high}" stroke="${faint ? '#b8bec7' : '#d6006c'}"/>${room ? `<text x="${at + 2}" y="-5" font-size="12" fill="#444">${escapeHtml(label)}</text>` : ''}`; }).join('')}</svg></div>`;
+      ${cuts.filter(({ time }) => time >= from && time < to).map(({ time, label, faint }) => { const at = Number(wide(time - from)); const room = at - last > 22; if (room) last = at; return `<path d="M${at} -4V${high}" stroke="${faint ? '#b8bec7' : '#23262b'}"/>${room ? `<text x="${at + 2}" y="-5" font-size="12" fill="#444">${escapeHtml(label)}</text>` : ''}`; }).join('')}</svg></div>`;
   }).join('');
 }
 export const ROWS = '.row{display:flex;gap:6px;align-items:end;margin-bottom:8px}.row time{width:46px;color:#444}svg{display:block}h1{font-size:17px;margin:0 0 4px}';
@@ -190,5 +211,5 @@ export async function drawSound(browser, film, mix, target) {
   const { every, voices, music } = mix.levels;
   const layers = [...(music ? [{ list: music, colour: '#e0861a' }] : []), { list: voices, colour: '#2463c4' }];
   const rows = soundRows(film.duration, { every, layers, cuts: film.pieces.map((piece) => ({ time: film.time(piece.start), label: piece.id, faint: piece.continues })), grounds: mix.holes.map(([from, to]) => [from, to, '#ffc9c9']) });
-  await paint(browser, `<h1>${escapeHtml(path.basename(target).replace(/-sound\.jpg$/, ''))}: ${mix.silent ? 'no sound' : `${mix.after.loudness.toFixed(1)} LUFS, true peak ${mix.after.peak.toFixed(1)} dB`}</h1>Blue = voices, orange = music and effects, pink lines = cuts with the number of the piece, red ground = complete silence. Dashed lines: -20 and -40 dB.<br><br>${rows}`, `body{background:#eceef1}${ROWS}`, target, 1640);
+  await paint(browser, `<h1>${escapeHtml(path.basename(target).replace(/-sound\.jpg$/, ''))}: ${mix.silent ? 'no sound' : `${mix.after.loudness.toFixed(1)} LUFS, true peak ${mix.after.peak.toFixed(1)} dB`}</h1>Blue = voices, orange = music and effects, dark lines = cuts with the number of the piece, red ground = complete silence. Dashed lines: -20 and -40 dB.<br><br>${rows}`, `body{background:#eceef1}${ROWS}`, target, 1640);
 }

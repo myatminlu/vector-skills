@@ -42,7 +42,8 @@ shows anyway, and only then more of the pauses. They save the least, and they ar
 | Vertical clip from a long film | One thought, complete in itself: question or claim → reason → end | The line that makes one want the next | Everything that needs the rest of the film |
 
 A vertical clip is not a shortened film. Find a passage that needs no introduction, begin on its strongest line and stop
-right after the answer. Two clips with one thought each beat one with two.
+right after the answer. Two clips with one thought each beat one with two. Count before you choose: people say about 150
+words a minute, so 35 seconds hold some 85 words.
 
 ## The first seconds
 
@@ -75,13 +76,15 @@ be given up.
 ## Pauses
 
 The script removes pauses over 0.45 s and leaves about 0.3 s. That is right for an explanation and wrong for a person who is
-thinking. Starting points: calm interview `--pause 0.8 --after 0.35`; explanation, the defaults; fast vertical clip
-`--pause 0.3 --before 0.06 --after 0.12`. Then give back by hand (raise `to`) the pauses that mean something: before the
-important word, after a hard sentence, when somebody searches for an answer, before a laugh. If every pause is equally
-short, the speaker sounds out of breath, and nobody can say why the film is tiring.
+thinking. Starting points: calm interview `--pause 0.8 --after 0.35`; explanation, the defaults; vertical clip
+`--pause 0.25 --before 0.05 --after 0.1`. The same options make a cut that already stands closer or looser. They set every
+end anew, so do it first, and only then give back by hand (raise `to`) the pauses that mean something: before the important
+word, after a hard sentence, when somebody searches for an answer, before a laugh. If every pause is equally short, the
+speaker sounds out of breath, and nobody can say why the film is tiring. A cut that would save less than 0.15 s is not made:
+the jump costs more than the pause.
 
-Take out "um" only where it stands free; the script leaves the others in and lists them. Two or three per minute disturb
-nobody.
+Take out "um" only where it stands free; the script leaves the others in and lists them. `--fillers "um,uh"` also works later
+on a cut that has pieces, and leaves the ends that you set. Two or three per minute disturb nobody.
 
 ## Cuts inside a sentence, and how to hide them
 

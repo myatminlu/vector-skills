@@ -11,21 +11,42 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { UserError, runMain } from './browser.mjs';
-import { clock, ffmpeg, fraction, probe } from './media.mjs';
+import { clock, ffmpeg, fraction, probe, tools } from './media.mjs';
 
 export const RATE = 48_000; // samples per second of everything the scripts mix
 export const show = (file) => path.relative(process.cwd(), file) || '.';
+/** A folder for this run. Whoever makes it removes it; when the run is stopped, it goes as well. */
+export function workFolder(parent, name) {
+  const folder = fs.mkdtempSync(path.join(parent, name));
+  process.on('exit', () => fs.rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+const halves = new Set();
+process.on('exit', () => { for (const file of halves) fs.rmSync(file, { force: true }); });
+/** ffmpeg writes a film under another name first. If that fails or the run is stopped, the half film goes: it would fill the disk. */
+export async function writeHalf(args, file, options) {
+  halves.add(file);
+  const result = await ffmpeg([...args, file], options);
+  halves.delete(file);
+  return result;
+}
 export const digest = (...parts) => { const hash = createHash('sha256'); for (const part of parts) hash.update(typeof part === 'string' || Buffer.isBuffer(part) ? part : JSON.stringify(part)).update('\0'); return hash.digest('hex').slice(0, 16); };
 
 const REFUSED = { ENOENT: 'there is no such file or folder', EISDIR: 'this is a folder, a file is needed', ENOTDIR: 'this is a file, a folder is needed', EEXIST: 'this is a file, a folder is needed', EACCES: 'no permission to read or write this',
   EPERM: 'this may not be written, or another program has it open', EBUSY: 'another program has this open', EROFS: 'this disk can only be read', ENOSPC: 'the disk is full' };
 
+/** A build of ffmpeg that crashes says nothing at all. Its file is mostly in order. */
+export const crashed = (error) => error instanceof UserError && /^ff\w+ failed: exit code null/.test(error.message) && `ffmpeg crashed or was stopped and did not say why. Some builds do that with some files, and too little memory does it too: try another build of ffmpeg (now: ${tools().ffmpeg})`;
+
 /** Runs a script. What the disk refuses is for the person to solve, so it is told in a sentence and without a stack trace. */
 export const run = (main) => runMain(() => main().catch((error) => {
-  const why = error.syscall && REFUSED[error.code];
+  if (crashed(error)) throw new UserError(`${crashed(error)}.`);
+  const [disk] = (error instanceof UserError && error.message.match(/No space left on device|Read-only file system/)) || [];
+  if (disk) throw new UserError(`Nothing can be written: the disk ${disk.startsWith('No') ? 'is full' : 'can only be read'}.`);
+  const why = error.syscall === 'mkdir' && error.code === 'ENOENT' ? 'this folder cannot be made. Is the disk connected, and may it be written?' : error.syscall && REFUSED[error.code];
   if (!why) throw error;
   const place = error.dest ?? error.path;
-  throw new UserError(`${place ? show(path.resolve(place)) : 'A file'}: ${why}.`);
+  throw new UserError(`${place ? show(path.resolve(place)) : 'A file'}: ${why}${/\?$/.test(why) ? '' : '.'}`);
 }));
 
 /** The text of a file that somebody has named. */
@@ -74,12 +95,15 @@ const FIELDS = {
   sounds: { list: { source: words, piece: id, at: shift, from: time, to: time, for: time, gain: number(-60, 60), below: number(0, 60), duck: number(0, 40), fade: fades, loop: one(true, false), licence: words, license: words, note: any } },
 };
 
-/** The allowed name that looks most like the wrong one. */
+/** The allowed name that looks most like the wrong one: letters changed, left out, or swapped as in "form". */
 function closest(name, names) {
   const distance = (a, b) => {
-    const row = Array.from({ length: b.length + 1 }, (_, i) => i);
-    for (let i = 1; i <= a.length; i += 1) for (let j = 1, corner = i - 1, last = i; j <= b.length; j += 1) { const next = Math.min(row[j] + 1, last + 1, corner + (a[i - 1] === b[j - 1] ? 0 : 1)); corner = row[j]; row[j - 1] = last; last = next; if (j === b.length) row[j] = last; }
-    return row[b.length];
+    const steps = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => i || j));
+    for (let i = 1; i <= a.length; i += 1) for (let j = 1; j <= b.length; j += 1) {
+      steps[i][j] = Math.min(steps[i - 1][j] + 1, (j > 1 ? steps[i][j - 1] : i) + 1, (j > 1 ? steps[i - 1][j - 1] : i - 1) + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) steps[i][j] = Math.min(steps[i][j], (j > 2 ? steps[i - 2][j - 2] : i - 2) + 1);
+    }
+    return steps[a.length][b.length] + (a.length === b.length ? 0 : 0.5);
   };
   const [best] = names.map((other) => [distance(name.toLowerCase(), other.toLowerCase()), other]).sort((a, b) => a[0] - b[0]);
   return best && best[0] <= Math.max(2, name.length / 3) ? best[1] : null;
@@ -99,7 +123,7 @@ function check(value, rule, place, problems) {
   for (const [key, item] of Object.entries(value)) {
     if (rule.map) { check(item, { fields }, at(key), problems); continue; }
     const next = fields[key];
-    if (!next) { const like = closest(key, Object.keys(fields)); problems.push(`${at(key)} is not a field${like ? `; did you mean ${like}?` : ''} Allowed here: ${Object.keys(fields).join(', ')}`); } else check(item, next, at(key), problems);
+    if (!next) { const like = closest(key, Object.keys(fields)); problems.push(`${at(key)} is not a field${like ? `; did you mean ${like}?` : `. Allowed here: ${Object.keys(fields).join(', ')}`}`); } else check(item, next, at(key), problems);
   }
 }
 
@@ -184,6 +208,14 @@ export function toRate(value) {
 
 /** The ordinary rate next to what a camera or a screen recorder wrote (29.98, 30.02, 17.4 …). */
 export const usualRate = (rate) => STANDARD.reduce((best, item) => (Math.abs(item.value - rate) < Math.abs(best.value - rate) ? item : best));
+/**
+ * The rate a recording was made for. Phones leave pictures out in the dark and screen recorders where nothing moves, so the
+ * average lies below it; a single short interval makes ffprobe report twice the rate, or a very high one.
+ */
+export const madeFor = ({ fps, average, uneven }) => {
+  const [told, real] = [fps.value, average?.value ?? fps.value];
+  return usualRate(!uneven || told > 61 ? real : real > told * 0.6 || told < 45 ? told : told / 2);
+};
 
 const PICTURE = /\.(png|jpe?g|webp|bmp|tiff?|gif|avif)$/i;
 const opened = new Map();
@@ -203,20 +235,44 @@ function lyingDown(file) {
   return false;
 }
 
+/** What ffmpeg says of a file that it can read only in part: "ends" when the file breaks off, "hurt" when places in it are damaged. */
+export const damageIn = (said) => (/partial file|ended prematurely/i.test(said) ? 'ends' : /error (while decoding|submitting|splitting)|conceal|corrupt|invalid nal/i.test(said) ? 'hurt' : null);
+
+/** Recordings made in a browser and those of a recorder that crashed do not say how long they are: their last packets do. */
+async function measureEnds(file) {
+  const ends = new Map();
+  let rest = '';
+  await ffmpeg(['-v', 'error', '-show_entries', 'packet=stream_index,pts_time,duration_time', '-of', 'csv=p=0', file], { tool: 'ffprobe', onData: (chunk) => {
+    const lines = (rest + chunk).split('\n');
+    rest = lines.pop();
+    for (const line of lines) { const [index, at, long] = line.split(',').map(Number); if (at >= 0) ends.set(index, Math.max(ends.get(index) ?? 0, at + (long || 0))); }
+  } });
+  return ends;
+}
+
 /** What is in a file, with the things the renderer has to know on top of probe(). Every file is looked at once. */
 export function openMedia(file) {
   if (!opened.has(file)) opened.set(file, (async () => {
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) throw new UserError(`${show(file)} is a folder. Name the files in it.`);
+    if (fs.existsSync(file) && !fs.statSync(file).size) throw new UserError(`${show(file)} is empty (0 bytes). Copy it again.`);
     const info = await probe(file).catch((error) => {
       if (!(error instanceof UserError)) throw error;
       const [, reason] = error.message.replace(/\[[^\]]*@ 0x[0-9a-f]+\]\s*/g, '').match(/^ffprobe failed: ([\s\S]*)/) ?? [];
-      throw new UserError(reason ? `${show(file)} cannot be read as film, sound or picture: ${reason.replaceAll(`${file}: `, '')}` : error.message.replaceAll(file, show(file)));
+      if (!reason) throw new UserError(error.message.replaceAll(file, show(file)));
+      const unfinished = /moov atom not found/.test(reason);
+      throw new UserError(`${show(file)} cannot be read as film, sound or picture: ${unfinished ? 'its index is missing' : reason.replaceAll(`${file}: `, '').slice(0, 160)}. Copy it from the card or the phone again.${unfinished ? ' A recording that was never closed (empty battery) can often be repaired with a healthy file from the same camera; ask before that is tried.' : ''}`);
     });
     const more = JSON.parse((await ffmpeg(['-v', 'error', '-show_entries', 'format=start_time:format_tags=creation_time:stream=index,field_order', '-of', 'json', file], { tool: 'ffprobe' })).stdout);
     const zero = Number(more.format.start_time) || 0;
     const { mtimeMs, size } = fs.statSync(file);
     const kind = info.video && PICTURE.test(file) ? 'still' : info.video ? 'film' : 'sound';
     if (kind === 'sound' && !info.audio.length) throw new UserError(`${show(file)} has neither picture nor sound.`);
+    if (kind !== 'still' && !info.duration) {
+      const ends = await measureEnds(file);
+      if (!ends.size) throw new UserError(`${show(file)} holds no picture and no sound, only its beginning. Copy it again.`);
+      info.duration = Math.max(...ends.values()) - zero;
+      for (const stream of [info.video, ...info.audio].filter(Boolean)) stream.duration = Math.max(0, (ends.get(stream.index) ?? 0) - stream.start);
+    }
     const field = more.streams.find((stream) => stream.index === info.video?.index)?.field_order;
     if (kind === 'still' && !info.video.rotation && lyingDown(file)) [info.video.width, info.video.height] = [info.video.height, info.video.width];
     return { ...info, kind, stamp: `${size}-${Math.round(mtimeMs)}`, taken: more.format.tags?.creation_time ?? null,
@@ -295,7 +351,7 @@ export async function planEdit(file, override = {}) {
   const first = [...media.values()].find((item) => item.kind === 'film') ?? [...media.values()].find((item) => item.video);
   const even = (value) => Math.max(2, Math.round(value / 2) * 2);
   const [width, height] = (output.size ?? (first ? `${first.video.width}x${first.video.height}` : '1920x1080')).split('x').map((value) => even(Number(value)));
-  const fps = toRate(output.fps ?? 0) ?? (first?.video.fps && first.kind === 'film' ? usualRate(first.video.fps.value) : toRate(30));
+  const fps = toRate(output.fps ?? 0) ?? (first?.video.fps && first.kind === 'film' ? madeFor(first.video) : toRate(30));
   const frames = (time) => Math.round((time * fps.num) / fps.den + 1e-6);
   const time = (count) => (count * fps.den) / fps.num;
 
@@ -357,8 +413,8 @@ export async function planEdit(file, override = {}) {
   // J and L cuts: from and to say what is heard, so no word moves; only the picture changes later or earlier than the sound.
   for (const [i, piece] of pieces.entries()) {
     const later = -piece.join.sound;
-    if (later >= piece.frames) problems.push(`${piece.place}.join.jcut is as long as the piece itself`);
-    else if (later && -later >= pieces[i - 1].frames) problems.push(`${piece.place}.join.lcut is as long as the piece before it`);
+    if (later >= piece.frames) problems.push(`${piece.place}.join.jcut must be shorter than the piece itself (${time(piece.frames).toFixed(2)} s)`);
+    else if (later && -later >= pieces[i - 1].frames) problems.push(`${piece.place}.join.lcut must be shorter than the piece before it (${time(pieces[i - 1].frames).toFixed(2)} s)`);
     else if (later) {
       pieces[i - 1].frames += later;
       piece.start += later;
@@ -394,6 +450,8 @@ export async function planEdit(file, override = {}) {
     if (layer.start < 0) { layer.from += time(-layer.start) * layer.speed; layer.frames += layer.start; layer.start = 0; }
     layer.frames = Math.min(layer.frames, total - layer.start);
     if (layer.frames < 1) { warnings.push(`${place} starts after the end of the film and is not shown`); return []; }
+    const [w, h, x, y] = boxOf(layer, width, height);
+    if (item.box && (x < -1 || y < -1 || x + w > width + 1 || y + h > height + 1)) warnings.push(`${place}: its box reaches out of the frame, so a part of it is not seen`);
     return [layer];
   });
 
@@ -456,6 +514,9 @@ export async function planEdit(file, override = {}) {
 
 /** Number of real cuts: where the picture or the sound jumps. */
 export const cutsOf = (film) => film.pieces.filter((piece, i) => i > 0 && !piece.continues).length;
+
+/** Name of a result: final.mp4 for edit.json, clip-1-final.mp4 for clip-1.json. Several films in one folder keep apart. */
+export const resultOf = (film, text) => (film.name === 'edit' ? text : `${film.name}-${text}`);
 
 /** The piece that is on screen at a frame of the film. */
 export const pieceAt = (film, frame) => film.pieces.findLast((piece) => piece.start <= frame) ?? film.pieces[0];

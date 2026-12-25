@@ -11,14 +11,17 @@ One screenshot of the end proves nothing about the movement. Neither does "the c
 1. **The film as a story.** Open `<name>-overview.jpg`: 24 pictures over the whole length. Cover the labels. Does somebody who sees only these
    understand what it is about, and in which picture they understand it? If not, stop here. Go back to the beats, not to the curves.
 2. **Each movement.** Open `<name>-moves.jpg`: one row for each beat, from start to end, and as the last picture all poses on top of each other
-   (what only fades or changes its colour stands there in its last state).
-3. **How it moves.** Open `<name>-spacing.png` (from `motion-check.mjs`): a dot for each frame, and the size of each step below it.
+   (what only fades or changes its colour stands there in its last state). When only a small part of the picture moves, it shows that part, larger.
+   The pictures lie closer together in time where more changes, so read the times below them.
+3. **How it moves.** Open `<name>-spacing.png` (from `motion-check.mjs`): a dot for each frame, and the size of each step below it. For a small
+   switch on a large page the dots lie on top of each other: read the steps below, and the moves, which show that part larger.
 4. **When it moves.** Open `<name>-timing.png`: your moves as bars, how much of the picture changes in each frame, the sound with its cues.
 5. **The numbers.** Read what `motion-check.mjs` prints. Everything under "Must be fixed" is fixed. "Worth a look" you either
    change, or you can say why it is right here.
 6. **One frame at full size.** `render-motion.mjs scene.html --to still --from 1.57` at the fastest moment, at a moment when two things are
    close to each other, and at the end. Look at edges, letters, overlaps, and what sticks out of the picture.
 7. **Every frame**, only where a doubt is left: `--from 3.6 --until 4.4 --every`.
+8. **The grounds**, when it is transparent: `<name>-grounds.jpg`, the finished picture on white, grey and black.
 
 Change one thing, render again, compare with the picture from before (keep it: `--out motion/v2`). Two or three rounds are normal for a good film,
 one is suspicious, six mean that the idea does not carry.
@@ -68,9 +71,12 @@ Messages that are not in this table say themselves what helps.
 | The movement hangs at … for … ms (recording of a screen) | the app was late with its picture, or the recorder left some out | record twice; what hangs in the same place both times is work that blocks the drawing at that moment |
 | The page answers only … ms after the action | it waits for data or for another movement | show the pressed state at once |
 | Interrupted …, … jumps … px in one frame | the new movement starts from the end of the old one | start from the current value: transitions, `assets/spring.js` |
-| … goes on for … ms before it answers | the second action waits in a queue | cancel or redirect what runs |
+| … goes on for … ms before answering the second action | that action waits in a queue | cancel or redirect what runs |
 | With "reduce motion" switched on, … still moves | libraries, view transitions and films do not ask by themselves | `references/interface-motion.md`, section 6 |
 | With "reduce motion" switched on, … is not there | it starts invisible and waits for its entrance | the finished state is the normal style; movement is added to it |
+
+Words that a script writes are followed too. Typed words are one text, each new caption in the same place is another one, and a number that
+counts is judged from its end. One or two words that stand for less than 0.4 s before the next ones come are not judged: look at them yourself.
 
 "Pops" and "jumps" are measured at the edges of the box around a thing. For something that turns or that changes its shape inside its box, look at the
 frames before you believe the number.
@@ -92,8 +98,9 @@ frames before you believe the number.
 
 1. **Flashes can cause seizures.** No more than three in any second (WCAG 2.3.1, level A). A flash is a change in brightness and back: a tenth of
    the full brightness, where the darker state is below 0.8. It counts from a quarter of any 341 x 256 field when the film is shown at 1024 x 768, so
-   from 21,824 pixels. Strong red has a rule of its own. The checker measures both, for a film as large as the screen. Loops are counted across
-   the seam. Strobe, glitch, flicker, quick cuts between dark and light, lightning: plan them out, do not slow them down until they just pass.
+   from 21,824 pixels. Strong red has a rule of its own. The checker measures both, for a film as large as the screen. Each
+   place of the picture counts for itself, and only changes that a large field makes at the same moment: a cut here, a flicker there and
+   letters that pass by do not add up. Loops are counted across the seam. Strobe, glitch, flicker, quick cuts between dark and light, lightning: plan them out, do not slow them down until they just pass.
 2. **Stripes and tight patterns that move** can harm as well, and the checker does not judge them. As a second opinion there is IRIS, an open analyser
    by Electronic Arts: it counts eight stripes and more. For broadcast, the station has a test of its own (in Britain by the rules of Ofcom).
 3. **Large movement makes some people sick:** zooms through the whole picture, turning the horizon, layers at different speeds, a camera that swings. In a film make

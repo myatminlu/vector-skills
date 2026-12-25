@@ -35,6 +35,10 @@ second half of a divided line 7.
 What a piece says wins over what its source says. Two exceptions: `color` is merged field by field, and a piece's `gain` is
 added to the `gain` of its source.
 
+**One file is one film.** Everything made from it carries its name: `edit.json` gives `preview.mp4`, `final.mp4` and
+`captions/en.srt`; `clip-1.json` gives `clip-1-preview.mp4`, `clip-1-final.mp4` and `captions/clip-1-en.srt`. So a film and
+its clips lie side by side in `edit/`, and none overwrites the other.
+
 ## Top level and output
 
 | Field | Meaning | Default |
@@ -43,7 +47,7 @@ added to the `gain` of its source.
 | `fixes` | `{ "wrong words": "right words" }` for the captions of the whole film: names and terms that were heard wrongly | none |
 | `captions` | Path of the `layer.json` that `captions.mjs` made. Belongs to exactly one cut | none |
 | `output.size` | `"1920x1080"`, `"1080x1920"` | size of the first recording |
-| `output.fps` | 25, 29.97, `"30000/1001"`. 23.976, 29.97 and 59.94 are read as the exact fractions | rate of the first recording |
+| `output.fps` | 25, 29.97, `"30000/1001"`. 23.976, 29.97 and 59.94 are read as the exact fractions | the rate the first recording was made for: a phone film with 27.4 on average counts as 30 |
 | `output.for` | Destination from `assets/targets.json`: loudness, covered zones, the numbers of the final check | the loudness of `youtube`; the check goes by the shape |
 | `output.loudness`, `output.peak` | Own values in LUFS and dB true peak, when a client gives them | from `for` |
 | `output.background` | Ground behind pictures that do not fill the frame | `"#000000"` |
@@ -130,7 +134,8 @@ colours and font there.
 - Text goes into elements with `data-word="name"` and comes from `words`. An empty string hides the element.
 - CSS animations are stepped frame by frame, and their last picture stays. Movement made by a script is not followed.
 - Fonts and pictures lie beside the page, not on the internet: the film must look the same next year.
-- `html[data-tall]` is set for Burmese, Thai, Khmer and other scripts that need more line height.
+- `html[data-tall]` is set for Burmese, Thai, Khmer and other scripts that need more line height. Their titles end a line
+  only at a space, so write a space where a line may end, and none inside a word.
 - A larger animated title belongs to the `motion-design` skill. Use its film with transparency as a `source`.
 
 ## Changes people ask for
@@ -145,7 +150,8 @@ colours and font there.
 | "The other camera there" | `rough-cut.mjs edit/edit.json --camera camB=5,9-11` (both cameras share one recorder) |
 | "Her name is spelled wrong" | In `says` of the piece, or in `fixes` for the whole film. Then make the captions again |
 | "Music a little quieter" | `below` from 18 to 21 |
-| "Also as a vertical version" | A second file: `rough-cut.mjs edit/edit.json --order 9,10,7 --size 1080x1920 --for short --out edit/clip.json` |
+| "Also as a vertical version" | A second file: `rough-cut.mjs edit/edit.json --order 9,10,7 --size 1080x1920 --for vertical --out edit/clip-1.json --pause 0.25 --before 0.05 --after 0.1` |
+| "Less air between the sentences" | `rough-cut.mjs edit/edit.json --pause 0.3 --before 0.06 --after 0.12`, before you set single ends by hand |
 
 `rough-cut.mjs` keeps the version before its last change as `edit.old.json`. Before a larger change by hand, copy the file
 yourself: a copy costs nothing, a lost cut costs an evening.

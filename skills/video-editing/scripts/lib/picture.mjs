@@ -33,7 +33,8 @@ export async function snapshot(media, at, target, { width, folder }) {
   if (cube && !fs.existsSync(cube)) fs.writeFileSync(cube, text);
   const wide = Math.min(width, video.width);
   const shape = [`scale=${even(wide)}:${even((wide * video.height) / video.width)}`, 'setsar=1', ...(cube ? ['format=gbrp10le', `lut3d=file=${inFilter(cube)}`] : [])];
-  const from = (time) => ffmpeg(['-v', 'error', '-y', ...(media.kind === 'film' ? ['-ss', Math.max(0, time).toFixed(3)] : []), '-i', media.file, '-map', '0:V:0', '-frames:v', '1', '-update', '1', '-vf', shape.join(','), '-q:v', '3', target]);
+  // A little early: picture 479 at 29.97 a second stands at 15.98263, and "-ss 15.983" would give number 480.
+  const from = (time) => ffmpeg(['-v', 'error', '-y', ...(media.kind === 'film' ? ['-ss', Math.max(0, time - 0.001).toFixed(6)] : []), '-i', media.file, '-map', '0:V:0', '-frames:v', '1', '-update', '1', '-vf', shape.join(','), '-q:v', '3', target]);
   await from(at);
   // Close to the end some files have no picture left although the length says so. Further back would hide a damaged file.
   for (let back = 0.5; !fs.existsSync(target) && back <= 2; back *= 2) await from(at - back);

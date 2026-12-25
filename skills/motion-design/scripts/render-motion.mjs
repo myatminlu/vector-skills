@@ -28,8 +28,10 @@
  * Rest     --every           also a sheet of every single frame · --pages <n> pages side by side (default up to 4)
  *          --out <dir> (default motion) · --name <name> · --browser <path>
  *
- * Writes the films, and look/<name>-overview.jpg (the whole length), -moves.jpg (each movement in steps and as one picture) and
- * -timing.png (moves, change in each frame, sound). Reads every file back and compares each frame with the page.
+ * Writes the films, and look/<name>-overview.jpg (the whole length), -moves.jpg (each movement in steps and as one picture),
+ * -timing.png (moves, change in each frame, sound) and, when it is transparent, -grounds.jpg (on white, grey and black). With
+ * several shapes each file has its shape in the name, and one that is not the scene's first has it also when it is made alone:
+ * scene-story.mp4. Reads every file back and compares each frame with the page.
  * Exit code 1: something is missing or a file is not what it should be. Needs ffmpeg and Chrome, Edge, Brave or Chromium.
  *
  * It cannot see whether the movement is good. That is what the pictures are for, and in the end a person who watches it.
@@ -39,11 +41,11 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { launch, runMain, UserError } from './lib/browser.mjs';
-import { encode, FORMATS, mixSound, NAMES, readWith } from './lib/encode.mjs';
-import { beatsIn, lookSheets, measureChange, pngSize, sectionsOf, sheetsInto, soundShape, timingSheet } from './lib/look.mjs';
+import { cannot, encode, FORMATS, mixSound, NAMES, readWith } from './lib/encode.mjs';
+import { beatsIn, groundsSheet, lookSheets, measureChange, pngSize, sectionsOf, sheetsInto, soundShape, timingSheet } from './lib/look.mjs';
 import { fontsUsed, LAST_RESORT } from './lib/measure.mjs';
 import { ffmpeg, tools } from './lib/media.mjs';
-import { allFrames, frameName, openScene, pageAt, serve, shapeOf, takeFrames, workFolder } from './lib/scene.mjs';
+import { allFrames, calledAs, errorsOf, frameName, openScene, pageAt, serve, shapeOf, takeFrames, workFolder } from './lib/scene.mjs';
 
 const show = (file) => { const near = path.relative(process.cwd(), file); return near.startsWith('..') ? file : near || '.'; };
 const weight = (file) => { const { size } = fs.statSync(file); return size > 1e6 ? `${(size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1e3))} KB`; };
@@ -103,8 +105,17 @@ async function storyboard(browser, open, scene, { folder, name, shape }) {
   if (!scene.beats.length) throw new UserError('--board needs a scene with beats (assets/stage). For stills of any page: --to still --from 1.5');
   const arrived = scene.beats.map((beat, i) => {
     const next = Math.min(scene.beats[i + 1]?.at ?? scene.seconds, scene.seconds);
-    const ends = scene.moves.filter((move) => move.start >= beat.at - 0.001 && move.start < next - 0.001).map((move) => move.start + move.spread + move.seconds);
-    return Math.max(0, Math.min(Math.max(beat.at, ...ends), next - 1 / scene.fps));
+    const inside = scene.moves.filter((move) => move.start >= beat.at - 0.001 && move.start < next - 0.001);
+    // The words of a beat are still in its picture: it is taken before a move that belongs to a later beat ('out-0.1'), and before
+    // what only leaves at the end.
+    const early = inside.filter((move) => scene.beats.slice(i + 1).some(({ name: other }) => other === move.at.replace(/\s*[+-]\s*[\d.]+$/, '')));
+    const own = inside.filter((move) => !early.includes(move));
+    const leaving = own.filter((move) => ['opacity', 'reveal', 'scale', 'draw'].some((prop) => Number(move.props[prop]?.[1] ?? 1) === 0)).map((move) => move.start);
+    const busy = Math.max(beat.at + 0.3, ...own.map((move) => move.start).filter((start) => !leaving.includes(start)));
+    const last = Math.max(beat.at, Math.min(next, ...early.map((move) => move.start), ...leaving.filter((start) => start > busy)) - 1 / scene.fps);
+    // Nobody knows when a drawing has arrived.
+    if (scene.draws) return scene.still !== null && scene.still >= beat.at && scene.still < next ? scene.still : last;
+    return Math.max(0, Math.min(Math.max(beat.at, ...own.map((move) => move.start + move.spread + move.seconds)), last));
   });
   const scratch = workFolder();
   const page = await open();
@@ -115,9 +126,11 @@ async function storyboard(browser, open, scene, { folder, name, shape }) {
       const image = path.join(scratch, `${i}.png`);
       fs.writeFileSync(image, await page.shot());
       const cues = scene.cues.filter((cue) => cue.at >= beat.at && cue.at < (scene.beats[i + 1]?.at ?? Infinity)).map((cue) => cue.name);
-      cells.push({ image, badge: `${i + 1} ${beat.name}`, text: `${beat.at.toFixed(2)} to ${(scene.beats[i + 1]?.at ?? scene.seconds).toFixed(2)} s`, note: [beat.note, cues.length && `sound: ${cues.join(', ')}`].filter(Boolean).join(' · ') });
+      cells.push({ image, badge: `${i + 1} ${beat.name}`, text: `${beat.at.toFixed(2)} to ${(scene.beats[i + 1]?.at ?? scene.seconds).toFixed(2)} s`, note: [beat.note, cues.length && `sound: ${cues.slice(0, 3).join(', ')}${cues.length > 3 ? ` and ${cues.length - 3} more` : ''}`].filter(Boolean).join(' · ') });
     }
-    const columns = shape.width > shape.height ? 3 : shape.width === shape.height ? 4 : 5;
+    const most = shape.width > shape.height ? 3 : shape.width === shape.height ? 4 : 5;
+    const free = (columns) => (columns - (cells.length % columns)) % columns;
+    const columns = [most, most - 1, most + 1].sort((a, b) => free(a) - free(b))[0];
     return await sheetsInto(browser, { folder, name: `${name}-board`, title: `${name} · storyboard · ${scene.seconds} s · each picture is the end of its beat`, columns, rows: 6, cells });
   } finally {
     await page.close();
@@ -149,8 +162,9 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
   const probeShape = first && /^\d+x\d+$/.test(first.split(',')[0]) ? shapeOf(first.split(',')[0]) : { width: 1920, height: 1080 };
   const lookIn = await openScene(browser, url, { width: probeShape.width, height: probeShape.height, transparent: o.transparent });
   const { scene } = lookIn;
-  const broken = lookIn.problems.find((item) => item.kind === 'exception');
-  if (broken) throw new UserError(`The page has an error: ${broken.text.split('\n')[0]}`);
+  await lookIn.to(0);
+  const [broken] = errorsOf(lookIn);
+  if (broken) throw new UserError(broken);
   const fonts = await fontsUsed(lookIn);
   await lookIn.close();
   const drawn = fonts.map(({ family, own }) => `${family}${own ? '' : ' (of this machine)'}`).filter((font) => !told.has(font));
@@ -171,10 +185,13 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
     const even = (value) => { const pixels = Math.round(value * (o.scale ?? 1)); return (pixels + (pixels % 2)) / (o.scale ?? 1); };
     const view = { width: even(shape.width), height: even(shape.height), scale: o.scale ?? 1, transparent: o.transparent, shape: shape.name };
     const pixels = { width: Math.round(view.width * view.scale), height: Math.round(view.height * view.scale) };
-    const called = shapes.length > 1 ? `${name}-${shape.name}` : name;
+    const called = shapes.length > 1 ? `${name}-${shape.name}` : calledAs(name, shape, scene);
     const missing = new Set();
+    const used = [];
+    const failed = () => problems.push(...missing, ...used.splice(0).flatMap(errorsOf));
     const open = async () => {
       const page = await openScene(browser, url, view);
+      used.push(page);
       for (const text of page.missing) missing.add(text);
       for (const text of page.warnings) notes.add(text);
       return page;
@@ -183,7 +200,7 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
     if (o.board) {
       const sheets = await storyboard(browser, open, { ...scene, seconds, fps }, { folder, name: called, shape });
       console.log(`Look at ${sheets.map((sheet) => show(path.join(folder, sheet))).join(', ')} and agree on it before anything is animated further.`);
-      problems.push(...missing);
+      failed();
       continue;
     }
 
@@ -198,7 +215,7 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
       fs.copyFileSync(path.join(place, frameName(0)), file);
       best.push({ image: path.join(place, frameName(0)), shape: shape.name, text: called });
       console.log(`${show(file)}  ${pixels.width}x${pixels.height}, the picture at ${at.toFixed(2)} s, ${weight(file)}`);
-      problems.push(...missing);
+      failed();
       if (o.formats.length === 1) continue;
     }
 
@@ -223,9 +240,9 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
       return frames;
     };
     const master = await framesAt(fps);
-    problems.push(...missing);
+    failed();
     const source = { args: ['-framerate', String(fps), '-i', allFrames(master.folder)], fps, count: master.count };
-    const { change, empty } = await measureChange(source);
+    const { change, still, empty, area } = await measureChange(source);
     if (master.count > 1 && change.every((value) => value === 0)) problems.push('Nothing moves. The page may wait for a click or for scrolling, or its movement ends before --from.');
     const [start, end] = [empty.findIndex((kind) => !kind), empty.findLastIndex((kind) => !kind)];
     if (start < 0) problems.push('Every frame is empty.');
@@ -234,10 +251,10 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
     if (start >= 0 && holes.length) notes.add(`Empty frames in the middle of the film: ${holes.length}, the first at ${(holes[0] / fps).toFixed(2)} s.`);
     if (o.transparent && !(await seesThrough(master))) problems.push('Nothing is transparent: something paints the whole ground. Take the background away from html, body and the outermost element when html has data-transparent.');
 
+    const moment = Math.max(0, Math.min(Math.round(((scene.still ?? seconds) - from) * fps), master.count - 1)); // when everything is there
     if (o.list && !o.formats.includes('still')) {
       const image = path.join(temp, `best-${shape.width}x${shape.height}.png`);
-      const at = Math.round(((scene.still ?? seconds) - from) * fps);
-      fs.copyFileSync(path.join(master.folder, frameName(Math.max(0, Math.min(at, master.count - 1)))), image);
+      fs.copyFileSync(path.join(master.folder, frameName(moment)), image);
       best.push({ image, shape: shape.name, text: called });
     }
 
@@ -282,9 +299,14 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
     // Of a part, all times are those of the whole scene, so that they mean the same as in its code.
     if (sheetsToo) {
       const beats = beatsIn(scene.beats, from, until);
-      const sections = sectionsOf({ change, fps, beats, zero: from });
-      const sheets = await lookSheets(browser, { source, sections, beats, folder: look, name: called, ...pixels, clear: o.transparent, every: o.every, zero: from });
+      const sections = sectionsOf({ change, still, fps, beats, zero: from });
+      const sheets = await lookSheets(browser, { source, sections, change, beats, folder: look, name: called, ...pixels, area, clear: o.transparent, every: o.every, zero: from });
       sheets.push(await timingSheet(browser, { folder: look, name: called, seconds: length, fps, loop, beats, moves: scene.moves, cues: scene.cues.filter((cue) => cue.at >= from && cue.at < until), change, sound: sound && await soundShape(sound.file, length), zero: from }));
+      if (o.transparent) {
+        const { sheet, lost } = await groundsSheet(browser, { image: path.join(master.folder, frameName(moment)), folder: look, name: called });
+        sheets.push(sheet);
+        for (const [ground, share] of lost) if (share > 0.4) notes.add(`On ${ground} ${Math.round(share * 100)} % of the picture can hardly be seen: look at ${show(path.join(look, sheet))}. A logo needs its version for such a ground. A panel behind words may disappear like this.`);
+      }
       console.log(`Look at ${sheets.map((sheet) => show(path.join(look, sheet))).join(', ')}`);
     }
     for (const { folder: used } of [...sets.values(), played]) fs.rmSync(used, { recursive: true, force: true });
@@ -296,6 +318,9 @@ await runMain(async () => {
   const o = read();
   if (!o) return 0;
   tools(); // says at once when ffmpeg is missing
+  const left = o.formats.map((format) => ({ format, why: cannot(format) })).filter(({ why }) => why); // and what it cannot write
+  o.formats = o.formats.filter((format) => !left.some((item) => item.format === format));
+  if (!o.formats.length) throw new UserError(left[0].why);
   const folder = path.resolve(o.out ?? 'motion');
   const look = path.join(folder, 'look');
   const name = o.name ? fit(o.name) : nameOf(o.target);
@@ -303,7 +328,7 @@ await runMain(async () => {
   const server = await serve(o.target);
   const browser = await launch({ browser: o.browser });
   readWith(browser);
-  const said = { notes: new Map(), problems: new Map() }; // text → the versions it is true for
+  const said = { notes: new Map(), problems: new Map(left.map(({ format, why }) => [`${format} was left out. ${why}`, new Set(versions.map((version) => version.name))])) }; // text → the versions it is true for
   const best = [];
   try {
     for (const [i, version] of versions.entries()) {

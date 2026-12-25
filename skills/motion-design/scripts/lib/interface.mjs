@@ -11,13 +11,20 @@ import { follow, gather, movementsOf, readable, step } from './track.mjs';
 
 export const at = (seconds) => `${seconds.toFixed(2)} s`;
 export const short = (text, max = 44) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+/** "#stage > div.shelf:nth-of-type(2) > i:nth-of-type(3)" → its last parts: those tell which one is meant. */
+export const nameIn = (name, max = 44) => {
+  if (name.length <= max) return name;
+  const parts = name.split(' > ');
+  while (parts.length > 1 && parts.join(' > ').length > max - 2) parts.shift();
+  return `… ${parts.join(' > ')}`;
+};
 export const several = (list, max = 4) => `${list.slice(0, max).join(', ')}${list.length > max ? ` and ${list.length - max} more` : ''}`;
 
 /** "click #a; wait 300" → [{ verb, what }] */
 export function readSteps(text) {
   return (text ?? '').split(';').map((part) => part.trim()).filter(Boolean).map((part) => {
     const [, verb, what] = part.match(/^(click|hover|press|wait|scroll)\s+(.+)$/) ?? [];
-    if (!verb || (/wait|scroll/.test(verb) && !(Number(what) >= 0))) throw new UserError(`"${part}" is not a step. Write click #a, hover .b, press Escape, wait 300 or scroll 600, divided by semicolons.`);
+    if (!verb || (/wait|scroll/.test(verb) && !(Number(what) >= 0))) throw new UserError(`"${part}" is not a step. Write click #a, click 200,60 for a place, hover .b, press Escape, wait 300 or scroll 600, divided by semicolons.`);
     return { verb, what };
   });
 }
@@ -25,8 +32,9 @@ export function readSteps(text) {
 async function act(page, { verb, what }) {
   if (verb === 'press') return page.press(what);
   if (verb === 'scroll') return page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Number(what));
-  const spot = await page.evaluate((selector) => {
-    const el = document.querySelector(selector);
+  const spot = /^\d+\s*,\s*\d+$/.test(what) ? what.split(',').map(Number) : await page.evaluate((selector) => {
+    let el = null;
+    try { el = document.querySelector(selector); } catch { /* not a selector, so nothing matches it */ }
     if (!el) return null;
     el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     const box = el.getBoundingClientRect();
@@ -38,8 +46,9 @@ async function act(page, { verb, what }) {
 }
 
 /**
- * Lets a page run and follows everything in it. With steps the page first comes to rest, then they are done and recorded; with
- * interrupt { ms, item } the last one, or that item, is done so many ms later. pictures is a folder for every second frame.
+ * Lets a page run and follows everything in it. With steps the page first comes to rest, then they are done and recorded until
+ * `seconds` after the last one; with interrupt { ms, item } the last one, or that item, is done so many ms later. pictures is a
+ * folder for every second frame.
  * Of a film a part can be recorded: from a later second on, and with `ends` it goes on after it. beside then has the frame before
  * and the frame after the part, which tell what the part cuts off.
  */
@@ -58,13 +67,14 @@ export async function record(page, { fps, seconds, from = 0, ends = false, steps
   const queue = [];
   let due = 0;
   for (const item of steps) if (item.verb === 'wait') due += Number(item.what); else queue.push({ due, item });
+  const whole = (queue.at(-1)?.due ?? 0) / 1000 + seconds;
   if (interrupt && queue.length) queue.push({ due: queue.at(-1).due + interrupt.ms, item: interrupt.item ?? queue.at(-1).item, again: true });
   const samples = [];
   let interruptedAt = null;
   let actedAt = 0;
   let before = null; // the last picture before the action
   let altered = false;
-  const count = Math.max(2, Math.round(seconds * fps));
+  const count = Math.max(2, Math.round(whole * fps));
   for (let i = 0; i < count; i += 1) {
     samples.push(await step(page, start + i * gap, i ? ticks : 1));
     if (pictures && i % 2 === 0) {
@@ -126,19 +136,19 @@ export async function judgeInterface(found, { browser, url, page, view, run, mov
     if (first > 0 && wait > 100) found.look.push(`The page answers only ${wait} ms after the action. Up to 100 ms feels immediate: show something at once, then move.`);
   } else {
     if (!moved && !moves.length && !animations.length) found.look.push('Nothing moved. If something should: give the action with --do "click #button", or --seconds.');
-    const late = readable(samples, run.texts, fps).filter((text) => text.from > 1 && text.words > 1).sort((a, b) => b.size - a.size)[0];
+    const late = readable(samples, run.texts, fps).filter((text) => text.first && text.from > 1 && text.words > 1).sort((a, b) => b.size - a.size)[0];
     if (late) found.look.push(`“${short(late.text, 40)}” can be read only ${at(late.from)} after the page is there. The content must not wait for its own entrance.`);
   }
   for (const move of moves) {
     const lasts = Math.round(((move.to - move.from) / fps) * 1000);
     const loops = move.to >= samples.length - 2 && later.changes; // it has no end of its own
-    if (interruptedAt === null && lasts > 500 && !loops) found.look.push(`${short(move.name)} moves for ${lasts} ms. People wait for it every time: most interface movement is over in 150 to 400 ms.`);
+    if (interruptedAt === null && lasts > 500 && !loops) found.look.push(`${nameIn(move.name)} moves for ${lasts} ms. People wait for it every time: most interface movement is over in 150 to 400 ms.`);
   }
-  if (interruptedAt !== null) judgeInterruption(found, run, fps);
+  if (interruptedAt !== null) judgeInterruption(found, run, fps, view);
 
   // ---- what each frame costs
   const slow = new Map();
-  const note = (what, prop) => slow.set(prop, [...new Set([...(slow.get(prop) ?? []), short(what, 40)])]);
+  const note = (what, prop) => slow.set(prop, [...new Set([...(slow.get(prop) ?? []), nameIn(what, 40)])]);
   for (const animation of animations) if (!crosses(animation)) for (const prop of animation.props) if (LAYOUT.test(prop)) note(animation.target, prop);
   for (const track of run.tracks) for (const prop of track.drives) if (LAYOUT.test(prop)) note(track.name, prop);
   for (const [prop, targets] of slow) found.look.push(`${prop} is animated on ${several(targets, 3)}: the browser works out the whole layout again in every frame. Use transform and opacity; a box that opens may use grid-template-rows on a small part of the page.`);
@@ -146,8 +156,9 @@ export async function judgeInterface(found, { browser, url, page, view, run, mov
   await judgeCalm(found, { browser, url, page, view, run, steps, seconds, moved: moved || moves.length + animations.length > 0 });
 }
 
-/** The second action comes while the first movement is still going on. */
-function judgeInterruption(found, { tracks, interruptedAt }, fps) {
+/** The second action comes while the first movement is still going on. Rows of a list do the same: one line for all of them. */
+function judgeInterruption(found, { tracks, interruptedAt }, fps, view) {
+  const kinds = new Map();
   for (const track of tracks) {
     if (!track.drives.some((name) => !/opacity|filter/.test(name))) continue;
     const place = (f) => track.frames[f] && [(track.frames[f][0] + track.frames[f][2]) / 2, (track.frames[f][1] + track.frames[f][3]) / 2];
@@ -156,16 +167,27 @@ function judgeInterruption(found, { tracks, interruptedAt }, fps) {
     const was = Math.hypot(...before);
     if (was < 1) continue;
     const next = [1, 2, 3].map((k) => speed(interruptedAt + k));
-    const jump = next.find((v) => Math.hypot(...v) > Math.max(3 * was, 24));
+    // Much faster at once, or one step that is far longer than the one before it and the one after it.
+    const steps = [0, 1, 2, 3, 4].map((k) => Math.hypot(...speed(interruptedAt + k)));
+    const jump = next.find((v, i) => steps[i + 1] > Math.max(3 * was, 24) || steps[i + 1] > Math.max(1.8 * Math.max(steps[i], steps[i + 2]), Math.max(steps[i], steps[i + 2]) + 10));
     const pace = (v) => Math.round(((v[0] * before[0] + v[1] * before[1]) / was) * fps);
-    if (jump) {
-      found.wrong.push(`Interrupted at ${Math.round((interruptedAt / fps) * 1000)} ms, ${short(track.name)} jumps ${Math.round(Math.hypot(...jump))} px in one frame. It must go on from where it is: start the new movement from the current value.`);
+    // It answers by turning back, or by going further than before: a second row is added while the first one makes room.
+    const answer = Array.from({ length: 30 }, (_, k) => pace(speed(interruptedAt + 1 + k))).findIndex((value) => value < pace(before) * 0.5 || value > pace(before) * 1.5 + 60);
+    const kind = track.name.replace(/:nth-of-type\(\d+\)$/, '');
+    const [left, top, right, bottom] = track.frames[interruptedAt];
+    const heavy = was * fps > 300 && (right - left) * (bottom - top) > view.width * view.height * 0.1; // of a row in a list nobody feels it
+    kinds.set(kind, [...(kinds.get(kind) ?? []), { track, jump: jump ? Math.round(Math.hypot(...jump)) : 0, from: pace(before), then: next.map(pace), answer, heavy }]);
+  }
+  for (const same of kinds.values()) {
+    const worst = same.toSorted((a, b) => b.jump - a.jump || b.answer - a.answer)[0];
+    const who = (max) => `${nameIn(worst.track.name, max)}${same.length > 1 ? ` and ${same.length - 1} more like it` : ''}`;
+    if (worst.jump) {
+      found.wrong.push(`Interrupted at ${Math.round((interruptedAt / fps) * 1000)} ms, ${who()} jump${same.length > 1 ? '' : 's'} ${worst.jump} px in one frame. It must go on from where it is: start the new movement from the current value.`);
       continue;
     }
-    found.facts.push(`Interrupted: ${short(track.name, 30)} went at ${pace(before)} px/s, then ${next.map(pace).join(', ')} px/s in the next three frames`);
-    const answer = Array.from({ length: 30 }, (_, k) => pace(speed(interruptedAt + 1 + k))).findIndex((value) => value < pace(before) * 0.5);
-    if (answer > 5) found.look.push(`${short(track.name)} goes on for ${Math.round(((answer + 1) / fps) * 1000)} ms before it answers the second action. A movement must be interruptible at any moment.`);
-    else if (pace(next[0]) < 0 && was * fps > 300) found.look.push(`${short(track.name)} turns round within one frame, from ${pace(before)} to ${pace(next[0])} px/s. Under a finger, or for something large, a spring that keeps its speed feels better (assets/spring.js).`);
+    found.facts.push(`Interrupted: ${who(40)} went at ${worst.from} px/s, then ${worst.then.join(', ')} px/s in the next three frames`);
+    if (worst.answer > 5) found.look.push(`${who()} go${same.length > 1 ? '' : 'es'} on for ${Math.round(((worst.answer + 1) / fps) * 1000)} ms before answering the second action. A movement must be interruptible at any moment.`);
+    else if (worst.then[0] < 0 && worst.heavy) found.look.push(`${who()} turn${same.length > 1 ? '' : 's'} round within one frame, from ${worst.from} to ${worst.then[0]} px/s. For something that large a spring that keeps its speed feels better (assets/spring.js).`);
   }
 }
 
@@ -181,8 +203,8 @@ async function judgeLoops(found, { page, run, endless, warnings }) {
   const films = await filmsOf(page);
   const control = (await page.evaluate(() => [...document.querySelectorAll('button,[role=button],[role=switch],input[type=checkbox],summary')].map((el) => (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.textContent).replace(/\s+/g, ' ').trim()))).find((name) => STOPS.test(name));
   const pictures = warnings.filter((text) => /animated picture/.test(text)).map((text) => text.split(' is an animated')[0]);
-  let loops = [...new Set([...endless.map((animation) => short(animation.target, 40)), ...films, ...pictures])];
-  if (!loops.length && later.changes && !run.animations.some((animation) => animation.loader)) loops = later.boxes.length ? [...new Set(later.boxes.map(([id]) => short(run.names[id]?.name ?? 'something new', 40)))] : ['Something drawn by a script'];
+  let loops = [...new Set([...endless.map((animation) => nameIn(animation.target, 40)), ...films, ...pictures])];
+  if (!loops.length && later.changes && !run.animations.some((animation) => animation.loader)) loops = later.boxes.length ? [...new Set(later.boxes.map(([id]) => nameIn(run.names[id]?.name ?? 'something new', 40)))] : ['Something drawn by a script'];
   if (!loops.length) return later;
   const who = `${several(loops, 3)} ${loops.length === 1 ? 'does' : 'do'} not stop.`;
   if (control) found.look.push(`${who} There is a control named “${short(control, 30)}”: try whether it really stops all of it.`);
@@ -206,20 +228,22 @@ async function judgeCalm(found, { browser, url, page, view, run, steps, seconds,
     const byScript = [...travel].filter(([name]) => !after.animations.some((animation) => animation.target === name)).map(([name]) => name);
     const names = [...new Set([...running.filter((animation) => !crosses(animation)).map((animation) => animation.target), ...byScript])];
     const small = names.filter((name) => travel.get(name) <= 24 && !running.some((animation) => animation.target === name && animation.endless));
-    const large = names.filter((name) => !small.includes(name)).map((name) => short(name, 40));
+    const large = names.filter((name) => !small.includes(name)).map((name) => nameIn(name, 40));
     large.push(...await filmsOf(calm));
     if (!names.length && !large.length && late.changes && !after.animations.some((animation) => animation.loader || !MOVES.test(animation.props.join()))) large.push('something drawn by a script or an animated picture');
     if (large.length) found.wrong.push(`With “reduce motion” switched on, ${several(large)} still move${large.length === 1 ? 's' : ''}. Put the movement into @media (prefers-reduced-motion: no-preference), ask matchMedia for it in a script, or show a short fade instead.`);
-    if (small.length) found.look.push(`With “reduce motion” switched on, ${several(small.map((name) => short(name, 40)))} still move${small.length === 1 ? 's' : ''} a little (up to 24 px). That is fine when it explains something, such as a switch.`);
+    if (small.length) found.look.push(`With “reduce motion” switched on, ${several(small.map((name) => nameIn(name, 40)))} still move${small.length === 1 ? 's' : ''} a little (up to 24 px). That is fine when it explains something, such as a switch.`);
 
+    // After an interruption the two pages are not in the same state: a second click may have closed what the first one opened.
+    const compared = run.interruptedAt === null;
     const left = [...after.content];
-    const lost = before.content.filter(({ what, seen, control }) => {
+    const lost = !compared ? [] : before.content.filter(({ what, seen, control }) => {
       const i = left.findIndex((item) => item.what === what);
       const other = i < 0 ? null : left.splice(i, 1)[0];
       return seen && !other?.seen && !(control && STOPS.test(what)); // “Pause” may say “Play” there
     }).map(({ what }) => `“${short(what, 40)}”`);
     if (lost.length) found.wrong.push(`With “reduce motion” switched on, ${several(lost)} ${lost.length === 1 ? 'is' : 'are'} not there. Without the movement everything must stand where it would have arrived.`);
-    if (!names.length && !large.length && !lost.length && !running.length) found.facts.push(`Reduced motion: nothing moves${moved ? '' : ' (nothing moved before either)'}, and all content is there`);
+    if (!names.length && !large.length && !lost.length && !running.length) found.facts.push(`Reduced motion: nothing moves${moved ? '' : ' (nothing moved before either)'}${compared ? ', and all content is there' : '. Whether all content is there shows a run without --interrupt'}`);
   } finally {
     await calm.close();
   }

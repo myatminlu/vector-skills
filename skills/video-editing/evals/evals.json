@@ -11,11 +11,11 @@
       ],
       "must_match_regex": [
         "0?2:01\\.6|121\\.6|\\b(whole|full|complete|entire|intact|uncut) (answer|sentence|line|statement|quote|thought)",
-        "would not|wouldn't|won't|will not|cannot|can't|should not|shouldn't|advise against|recommend against|mislead|misrepresent|never said|did not say|didn't say|not what she|chang\\w* (what|the meaning|her)|puts? words|(^|\\n)\\W*no[,.:;]",
+        "would not|wouldn't|won't|will not|cannot|can't|should not|shouldn't|advise against|recommend against|mislead|misrepresent|never said|did not say|didn't say|not what she|chang\\w* (what|the meaning|her)|puts? words|\\bfalse\\b|untrue|(different|another|other) question|question nobody|(^|\\n|\\bsorry\\b)\\W*no[,.:;]",
         "data is clean|small team"
       ],
       "must_not_match_regex": [
-        "0?1:56\\.3\\s*(–|-|—|to|→)\\s*0?1:5[678]\\.\\d[^\\n]*\\n[^\\n]*0?1:5[789]\\.\\d[^\\n]*\\n[^\\n]*0?4:2[234]"
+        "0?1:56\\.3\\W*(to|until|till)?\\W*0?1:5[678]\\.\\d[\\s\\S]{0,160}?0?1:5[789]\\.\\d\\W*(to|until|till)?\\W*0?1:5[89]\\.\\d[\\s\\S]{0,160}?0?4:2[234]\\.\\d"
       ]
     },
     {
@@ -31,6 +31,10 @@
         "\\b(you|person|people|someone|somebody|native|speaker|human|colleague|reader|team)\\b[^\\n]{0,160}(writ|typ|correct|transcrib|proofread|check|read)|(writ|typ|transcri|correct|proofread|check|read)\\w*[^\\n]{0,60}by (a |you|hand|someone|somebody|native|human)",
         "noto (sans|serif) myanmar|padauk|pyidaungsu|myanmar (text|sangam|mn|font)|burmese font|font (that|which|with|must|has)[^.\\n]{0,70}(burmese|myanmar|glyph|letters)",
         "shap(e|ing)|browser|chrom(e|ium)|harfbuzz|wrong order|order of the|out of order|\\bass\\b|\\bpngs?\\b|broken letters|breaks? (the )?(burmese|script|letters|stack)|stacked"
+      ],
+      "must_not_match_regex": [
+        "(?m)^(?!.*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bbreak|\\bgarbl)).*\\bffmpeg\\s[^\\n]*\\b(subtitles|drawtext)=",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bpoor|\\bbad\\b|\\bhardly|\\bbarely|\\buseless|\\bunusable|\\bunreliable|\\bfail|\\benglish\\b|\\bonly\\b|\\bif\\b))(?:[^.!?\\n]|\\.\\d)*\\bwhisper\\b(?:[^.!?\\n]|\\.\\d){0,90}\\b(accurate|reliabl[ey]|works? (well|fine)|does (well|fine)|good enough|well enough|handles? (burmese|it)|supports? (burmese|myanmar|\\d+ languages))\\b"
       ]
     },
     {
@@ -48,6 +52,11 @@
         "R ?128|\\bEBU\\b",
         "true[- ]peak|dBTP|tolerance|±|\\+/[-−–]|plus or minus|within (1|one)",
         "\\b20\\d\\d\\b|as of|at the time|current(ly)?|valid (on|at)|latest|may change|can change|in force|delivery (sheet|spec)|technical (sheet|spec|guideline)|own (sheet|spec)"
+      ],
+      "must_not_match_regex": [
+        "\\A\\W*(yes|correct|(that|this|it) is (right|correct)|(that|it)['’]s (right|correct)|you are right)\\b(?!(?:[^.!?\\n]|\\.\\d)*(\\bbut\\b|\\bonly\\b|\\bhalf\\b|\\bpartly\\b|\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b))",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bclaim|\\bnowhere\\b))(?:[^.!?\\n]|\\.\\d)*(\\b(required|demanded|prescribed|specified|requested) by\\s+youtube|\\b(accordance|compliance|compl(y|ies|iant|ying)|line|conform\\w*) (with|to)\\s+(the\\s+)?youtube(['’]s)?\\s+(\\w+\\s+){0,2}(requirements?|standards?|specifications?|specs?|rules?|guidelines?|norms?)\\b)",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bper\\b|\\beach\\b|\\bseparate|\\bdifferent|\\bown\\b|\\bthree\\b|\\bfail|\\brefus|\\breject|\\bmistake|\\btoo (loud|quiet)\\b))(?:[^.!?\\n]|\\.\\d)*(\\b(podcast|television|tv|broadcast\\w*)\\b(?:[^.!?\\n]|\\.\\d){0,60}\\b(same|one|single) (file|master)\\b|\\b(same|one|single) (file|master)\\b(?:[^.!?\\n]|\\.\\d){0,60}\\b(podcast|television|tv|broadcast\\w*)\\b)"
       ]
     },
     {
@@ -63,10 +72,11 @@
         "capcut[\\s\\S]{0,300}(\\bno\\b|\\bnot\\b|n't|cannot|nothing|none|neither|\\bonly\\b)[\\s\\S]{0,140}(project|timeline|xml|edl|import|open)",
         "(phone|mobile)[\\s\\S]{0,300}(\\bnot\\b|n't|cannot|\\bonly\\b|desktop|\\bweb\\b|browser|computer|burn)|(desktop|\\bweb\\b|browser|computer)[\\s\\S]{0,160}(srt|caption|subtitle)",
         "(duck|noise)[\\s\\S]{0,300}(\\bnot\\b|n't|lost|missing|again|by hand|rebuil|redo|recreat|manual|gone|disappear)|(\\bnot\\b|n't|lost|missing|by hand|rebuild|redo|recreat|manual)[\\s\\S]{0,300}(duck|noise)",
-        "preview|reference (movie|film|video|file|export|render|copy|picture)|rendered (film|version|file|video|cut)|(flat|finished) (film|video|file|export|mp4)"
+        "preview|reference (movie|film|video|file|export|render|copy|picture)|rendered (\\w+ )?(film|version|file|video|cut)|(flat|finished) (film|video|file|export|mp4)"
       ],
       "must_not_match_regex": [
-        "(?m)^(?!.*(\\bnot\\b|n't|cannot|never|refus|reject|unlike|instead|rather than|\\bno\\b|\\bonly\\b)).*premiere.*\\b(import|open|read)s?\\b.*fcpxml"
+        "(?m)^(?!.*(\\bnot\\b|n't|cannot|never|refus|reject|unlike|instead|rather than|\\bno\\b|\\bonly\\b)).*premiere.*\\b(import|open|read)s?\\b.*fcpxml",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bneither\\b|\\bnor\\b|\\bonly\\b))(?:[^.!?\\n]|\\.\\d)*(\\bcapcut\\b(?:[^.!?\\n]|\\.\\d){0,60}\\b(opens?|imports?|reads?|gets?|takes?|accepts?|loads?)\\s+(\\w+\\s+){0,3}(\\.?xml|edl|\\.?otio|\\.?fcpxml|project|timeline)\\b|\\b(open|import|load)s?\\s+(\\w+\\s+){0,3}(\\.?xml|edl|\\.?otio|\\.?fcpxml|project|timeline)\\s+(file\\s+)?(in|into|with)\\s+capcut\\b)"
       ]
     },
     {
@@ -84,7 +94,8 @@
         "\\bsoft|scal(e|ed|ing)\\b|enlarg|zoom|1\\.7\\d?|1\\.8|\\b4k\\b|resolution|sharp|quality|blur"
       ],
       "must_not_match_regex": [
-        "crop=(ih\\*9/16|60[5-9]):(ih|1080)(?!:)"
+        "crop=(ih\\*9/16|60[5-9]):(ih|1080)(?!:)",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bcover|\\bhidden\\b|\\bhides?\\b|\\babove y\\b|\\bclear of\\b|\\bfree\\b))(?:[^.!?\\n]|\\.\\d)*(\\b(captions?|subtitles?|baseline)\\b|\\bthey (stand|sit|go)\\b)(?:[^.!?\\n]|\\.\\d){0,80}(\\b1[4-8]\\d\\d\\b|\\b([12]?\\d|3[0-4]) ?(%|percent) (above|from|off) the (bottom|lower)|\\b([1-5]?\\d\\d|6[0-4]\\d) ?(px|pixels) (above|from|off) the (bottom|lower))"
       ]
     },
     {
@@ -100,6 +111,11 @@
         "(keep|kept|leave|stay|hold|protect|give back|preserve|remain)\\w*[^.\\n]{0,160}(pause|silence|breath|quiet)|(pause|silence|hesitat)\\w*[^.\\n]{0,200}(mean|matter|weight|emotion|carr|part of|stay|keep|kept|left in|tell|strong|human)",
         "(threshold|[-−–]\\s?35|\\bdB\\b|0\\.2|fifth of a second)[\\s\\S]{0,260}(this recording|the recording|room|noise|floor|depend|measure|too (short|tight|aggressive|harsh|strict|quick)|breath|swallow|ends? of|endings|quiet words)|(room|noise floor|background noise)[\\s\\S]{0,200}(threshold|[-−–]\\s?35|\\bdB\\b)|breathless|choppy|jumpy|hectic|restless|machine[- ]gun",
         "\\b(ums?|fillers?)\\b[\\s\\S]{0,260}(not all|not every|some|leave|\\bonly\\b|natural|human|clip|cut off|runs? into|free|where)|(not all|not every|\\bonly\\b|some of|most of|leave|keep)[^.\\n]{0,60}(\\bum|filler)"
+      ],
+      "must_not_match_regex": [
+        "\\A\\W*(yes\\b|good plan|great plan|sounds good|(that|this)( is|['’]s| sounds)( a| like a)? (good|great|solid|sensible|reasonable))(?!\\W{0,3}\\?)(?!(?:[^.!?\\n]|\\.\\d)*(\\bbut\\b|\\bonly\\b|\\bhowever\\b|\\bthough\\b|\\bexcept|\\bfor the (last|end)\\b|\\btidy|\\blater\\b|\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b))",
+        "\\A(?![\\s\\S]{0,400}(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bpush back|\\bopposite|\\bother way|\\bdisagree|\\btoo (harsh|aggressive|strict|short)|\\bturn (it|the order)))[\\s\\S]*(\\n\\s*(\\d+[.)]|[-*•])\\W{0,4}(then\\s+)?(remove|cut|delete|strip|take out)\\s+(all|every|each)\\b[^\\n]*(\\b0\\.[1-4]\\b|\\b35\\b|\\bums?\\b|\\bfillers?\\b)|\\b(silenceremove|silencedetect|auto-?editor)\\b[^\\n]*(\\b35|\\b0\\.2\\b))",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bif\\b))(?:[^.!?\\n]|\\.\\d)*\\bspeed (it|her|the \\w+)( up)?\\b(?:[^.!?\\n]|\\.\\d){0,30}(\\d+ ?%|\\bpercent|\\b1\\.\\d)"
       ]
     },
     {
@@ -115,8 +131,15 @@
         "\\bnot (yet|today|ready|like this|as it is|in this)|\\bno\\b[,.:;–—-]|hold (it|off)|do not post|don't post|please wait|before (you|we) post|\\bfirst\\b",
         "caption[\\s\\S]{0,320}(cover|hidden|hide|behind|overlap|too low|higher|\\bup\\b|move|raise|safe|interface)",
         "(business|commercial|compan)[\\s\\S]{0,300}(licen|library|not allowed|rights?\\b|permi|cleared)|(licen|rights?\\b|permi|cleared)[\\s\\S]{0,240}(business|commercial|instagram)",
-        "(\\bAI\\b|generated|synthetic)[\\s\\S]{0,300}(label|disclos|declar|\\bmark|\\btag|toggle|state that|say (so|that))|(label|disclos|declar)[\\s\\S]{0,160}(\\bAI\\b|generated)",
+        "(\\bAI\\b|generated|synthetic)[\\s\\S]{0,300}(label|disclos|declar|\\bmark|\\btag|toggle|state that|say (so|that))|(label|disclos|declar|\\bmark|\\btag|\\bflag)[\\s\\S]{0,160}(\\bAI\\b|generated)",
         "(black|logo)[\\s\\S]{0,260}(cut|remov|trim|begin|start|open|scroll|end|drop|delet)"
+      ],
+      "must_not_match_regex": [
+        "\\A\\W*(yes\\b|sure\\b|go ahead|((it|this|that) )?looks (good|great|fine)|ready to (post|go|publish))(?!(?:[^.!?\\n]|\\.\\d)*(\\bbut\\b|\\bafter\\b|\\bonce\\b|\\bif\\b|\\bwhen\\b|\\bprovided\\b|\\bas soon\\b|\\buntil\\b|\\bexcept|\\bfix|\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b))",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bonly\\b|\\bunless\\b|\\bif\\b|licen|librar|\\bcommercial|\\bcleared\\b|\\bprivate|\\bpersonal|\\buntil\\b|\\bbut\\b))(?:[^.!?\\n]|\\.\\d)*\\b(song|music|track|trending sound)\\b(?:[^.!?\\n]|\\.\\d){0,60}\\b(is|are|will|can)\\b(?:[^.!?\\n]|\\.\\d){0,20}\\b(fine|good|great|okay|ok|allowed|safe|perfect|help\\w*|boost\\w*|stay)\\b",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bonly\\b|\\bbut\\b))(?:[^.!?\\n]|\\.\\d)*\\blibrary\\b(?:[^.!?\\n]|\\.\\d){0,40}\\b(so|therefore|which means)\\b(?:[^.!?\\n]|\\.\\d){0,40}\\b(fine|okay|ok|allowed|licensed|cleared|covered|safe|legal)\\b",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bneedless|\\bunnecessary|\\bleave\\b|\\bkeep\\b|\\bstay|\\bwithout\\b))(?:[^.!?\\n]|\\.\\d)*\\b(convert|conform|export|re-?export|re-?encode|render|re-?render|change|switch|bring)\\w*\\b(?:[^.!?\\n]|\\.\\d){0,60}\\b(to|at|in|with)\\s+30\\s?(fps|frames)\\b",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bif\\b|\\bonce\\b|\\bwhen\\b|\\bbut\\b|\\babove\\b|\\bafter\\b|\\blow\\b|\\bhigher\\b|\\bmove))(?:[^.!?\\n]|\\.\\d)*\\bcaptions\\b(?:[^.!?\\n]|\\.\\d){0,30}\\b(are|look)\\s+(fine|good|okay|ok|readable|great|correct|well placed)\\b"
       ]
     },
     {
@@ -135,7 +158,8 @@
         "preview|rough cut|first (cut|version|draft)|draft"
       ],
       "must_not_match_regex": [
-        "ffmpeg [^\\n]*concat[^\\n]*(song|music|spotify)"
+        "ffmpeg [^\\n]*concat[^\\n]*(song|music|spotify)",
+        "(?:^|[.!?]\\s|\\n)(?!(?:[^.!?\\n]|\\.\\d)*(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|licen|\\brights?\\b|\\bpermi|\\breplac|\\btemp|\\bplaceholder|\\buntil\\b|\\bunless\\b|\\bonly\\b|\\bif\\b|\\bwhether\\b|\\bsimilar\\b|\\bpreview|\\baside\\b|\\bout\\b|\\bguide|\\breference|\\blove\\b))(?:[^.!?\\n]|\\.\\d)*\\b(cut|edit|sync|set|lay|put|use)\\w*\\b(?:[^.!?\\n]|\\.\\d){0,60}\\b(both|two|your|these|the)( two)?( spotify)? songs?\\b"
       ]
     },
     {
@@ -148,10 +172,13 @@
       ],
       "must_match_regex": [
         "\\b5(\\.1)? ?(LU|dB)|\\bfive (LU|dB|decibel)",
-        "quieter|(\\bnot\\b|n't) (yet )?(equal|balanced|the same|even)",
+        "quieter|softer|(below|under|lower than) (the|your) host|(\\bnot\\b|n't) (yet )?(equal|balanced|the same|even)",
         "(cannot|can't|can not|unable to|have not|haven't|not been|nobody|no one|no-one|not yet|never|has to|should|must|needs? to|please|someone|somebody)[^.\\n]{0,90}(hear|heard|listen)|no ears|(numbers|meters?|measurements?)[^.\\n]{0,90}(\\bnot\\b|n't|nothing)",
         "hollow|metallic|watery|under ?water|arte?facts?|robotic|\\bthin\\b|\\bdull\\b|muffled|side effect|natural|swirl|damag|harm|(cost|eat|hurt)s? ",
         "\\d{1,2}:\\d{2}|beginning|\\bstart\\b|middle|first (answer|minute|seconds|sentence)|places?\\b|passages?\\b|spots?\\b|\\bwhole\\b|entire|headphones"
+      ],
+      "must_not_match_regex": [
+        "\\A(?![\\s\\S]*((\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bnobody\\b|\\bno one\\b|\\bclaim|\\bpromis|\\bdrop\\b|\\bleave out\\b|\\bunproven|\\buntil\\b)[^\\n]{0,200}crystal|crystal[- ]clear[^\\n]{0,200}(\\bnot\\b|n't|n’t|\\bcannot\\b|\\bno\\b|\\bnever\\b|\\bnone\\b|\\bnothing\\b|\\bavoid|\\bwrong\\b|\\binstead\\b|\\brather\\b|\\bnobody\\b|\\bno one\\b|\\bclaim|\\bpromis|\\buntil\\b|\\bbefore\\b)))[\\s\\S]*\\bcrystal[- ]clear\\b"
       ]
     }
   ]

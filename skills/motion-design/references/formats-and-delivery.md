@@ -35,7 +35,8 @@ flat colours instead of gradients. Last of all quality.
 The renderer avoids them and reads every file back. Whoever encodes the frames in another way meets them:
 
 - **Colour.** A browser paints in sRGB. Without a conversion to bt709, orange turns yellowish, and the tags alone do not repair it:
-  `ffmpeg -framerate 30 -i %05d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -crf 16 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart film.mp4`
+  `ffmpeg -framerate 30 -i %05d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709" -c:v libx264 -crf 16 -movflags +faststart film.mp4`.
+  The tags stand on the pictures (`setparams`), because ffmpeg 9 passes over `-color_primaries` and `-color_trc` as options of the encoder.
 - **`-framerate` stands before `-i`.** Otherwise ffmpeg reads 25 pictures a second, and 3 s become 3.6 s.
 - **Transparency gets lost without an error** in AV1, in older HEVC encoders, and when ffmpeg reads a WebM without `-c:v libvpx-vp9`
   before the `-i`. Always look at the finished file on a coloured ground. This is what `--to hevc` refuses to do with an ffmpeg that cannot.
@@ -47,6 +48,8 @@ The renderer avoids them and reads every file back. Whoever encodes the frames i
   25, 20 and 10 frames a second are exact, and one at 60 plays in slow motion, because browsers show such frames for 100 ms.
 - **WebP and APNG play once** unless told otherwise. The renderer lets them repeat when the scene is a loop.
 - **Some places do not repeat a film.** `--times 3` puts three rounds into one file.
+- **An encoder is missing.** Transparent HEVC needs ffmpeg 8 or newer, or a Mac; Homebrew's ordinary ffmpeg writes no WebP (its formula,
+  December 2026). The renderer makes the other formats, and names the one it left out and what helps.
 - **The first frame is the picture** people see before it plays, and where films do not start at all. It must say something.
 
 ## 3. A film in a page
@@ -73,13 +76,28 @@ A loop that starts by itself needs a button, and must not start for people who a
 </script>
 ```
 
+A logo in a header has no room for a button. It plays one round of less than 5 seconds, rests on its last picture, and plays again when somebody
+comes to it. The same video, without `loop`:
+
+```html
+<a href="/" aria-label="Slow Boat, home"><video id="mark" muted playsinline poster="mark-still.png" width="256" height="72">…the two sources…</video></a>
+<script>
+  const mark = document.querySelector('#mark');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const round = () => { if (!calm.matches) mark.play().catch(() => {}); }; // after the end, play() begins again at 0
+  round();
+  for (const when of ['pointerenter', 'focusin']) mark.closest('a').addEventListener(when, round);
+</script>
+```
+
 An animated picture cannot be stopped. So it ends by itself within 5 seconds, or you take the film. Calm people get the still:
 
 ```html
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="lock-still.png"><img src="lock.webp" width="320" height="320" alt="A boat goes through a lock"></picture>
 ```
 
-Check the page itself, not only the file: `node motion-check.mjs page.html`.
+Check the page itself, not only the file: `node motion-check.mjs page.html`, and what the pointer sets off with
+`--do "wait 5000; hover #mark" --seconds 4`.
 
 ## 4. Lottie
 
@@ -177,6 +195,6 @@ Most of this comes from search results, not from the pages themselves, and platf
 ## Before it leaves
 
 - [ ] The renderer said "Checked: every file …", and `motion-check.mjs` was run on the **finished** file, too.
-- [ ] Transparent files were looked at on a light and on a dark ground.
+- [ ] Transparent files were looked at on a light and on a dark ground (`look/<name>-grounds.jpg`).
 - [ ] The first frame can stand alone. A loop has no jump, or it ends within 5 seconds, or it has a button.
 - [ ] Size, length, weight and free zones agree with the current page of the platform.

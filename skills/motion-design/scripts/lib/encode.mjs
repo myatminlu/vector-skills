@@ -10,40 +10,53 @@ import { UserError } from './browser.mjs';
 import { ffmpeg, hasEncoder, probe, rawFrames, tools } from './media.mjs';
 import { allFrames, serve } from './scene.mjs';
 
-// Pictures from a browser are sRGB. Without the conversion and the tags, orange turns yellow in most players.
-const toVideo = (pixels) => ['-vf', `scale=out_color_matrix=bt709:out_range=tv,format=${pixels}`, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
+/** How a format keeps its colours: [without transparency, with it]. gif and apng keep them as they are. */
+const PIXELS = { mp4: ['yuv420p'], webm: ['yuv420p', 'yuva420p'], hevc: [null, 'yuva420p'], mov: ['yuv422p10le', 'yuva444p10le'], webp: ['yuv420p', 'yuva420p'] };
+// Pictures from a browser are sRGB. Without the conversion and the tags, orange turns yellow in most players. The tags have to be on
+// the pictures (setparams): ffmpeg 9 passes over the same words as options of the encoder.
+const toVideo = (format, transparent = false) => ['-vf', `scale=out_color_matrix=bt709:out_range=tv,format=${PIXELS[format][Number(transparent)]},setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709`];
 
 function h264() {
   if (hasEncoder('libx264')) return ['-c:v', 'libx264', '-preset', 'slow', '-crf', '16'];
   if (hasEncoder('h264_videotoolbox')) return ['-c:v', 'h264_videotoolbox', '-q:v', '75'];
   if (hasEncoder('libopenh264')) return ['-c:v', 'libopenh264', '-b:v', '12M'];
-  throw new UserError('This ffmpeg cannot write H.264. Install the ordinary build: brew install ffmpeg · winget install ffmpeg · sudo apt install ffmpeg');
+  throw new UserError('This ffmpeg cannot write H.264. Install the ordinary build: brew install ffmpeg · winget install ffmpeg · sudo apt install ffmpeg.');
 }
 
 /** Transparent HEVC is the only transparent film Safari shows. Most builds drop the transparency without a word, so ask first. */
 function hevcWithAlpha() {
   const x265 = hasEncoder('libx265') && /yuva420p/.test(spawnSync(tools().ffmpeg, ['-hide_banner', '-h', 'encoder=libx265'], { encoding: 'utf8' }).stdout);
-  if (x265) return ['-c:v', 'libx265', '-preset', 'slow', '-crf', '20', '-x265-params', 'log-level=error', ...toVideo('yuva420p'), '-tag:v', 'hvc1'];
+  if (x265) return ['-c:v', 'libx265', '-preset', 'slow', '-crf', '20', '-x265-params', 'log-level=error', ...toVideo('hevc', true), '-tag:v', 'hvc1'];
   if (hasEncoder('hevc_videotoolbox')) return ['-c:v', 'hevc_videotoolbox', '-q:v', '70', '-alpha_quality', '0.9', '-vf', 'format=bgra', '-tag:v', 'hvc1'];
-  throw new UserError('This ffmpeg cannot write transparent HEVC for Safari. Do it on a Mac, or with ffmpeg 8 or newer whose x265 has transparency. Everything else works: --to webm,webp,apng,mov');
+  throw new UserError('This ffmpeg cannot write transparent HEVC for Safari. Do it on a Mac, or with ffmpeg 8 or newer whose x265 has transparency. Until then Safari gets the still.');
 }
 
 /**
  * alpha: true = can be transparent, 'hard' = only fully or not at all. small: made for the web and chats, scaled down, repeats by
- * itself. args(o) with o = { transparent, small, repeat, width } gives what stands between the input and the output.
+ * itself. encoder: the only one that does it right. args(o) with o = { transparent, smaller, repeat } gives what stands between the
+ * input and the output.
  */
 export const FORMATS = {
-  mp4: { ending: '.mp4', alpha: false, sound: ['-c:a', 'aac', '-b:a', '192k'], args: () => [...h264(), ...toVideo('yuv420p'), '-movflags', '+faststart'] },
-  webm: { ending: '.webm', alpha: true, sound: ['-c:a', 'libopus', '-b:a', '128k'], args: (o) => ['-c:v', 'libvpx-vp9', '-crf', '24', '-b:v', '0', '-row-mt', '1', '-cpu-used', '2', ...toVideo(o.transparent ? 'yuva420p' : 'yuv420p')] },
+  mp4: { ending: '.mp4', alpha: false, sound: ['-c:a', 'aac', '-b:a', '192k'], args: () => [...h264(), ...toVideo('mp4'), '-movflags', '+faststart'] },
+  webm: { ending: '.webm', alpha: true, encoder: 'libvpx-vp9', sound: ['-c:a', 'libopus', '-b:a', '128k'], args: (o) => ['-c:v', 'libvpx-vp9', '-crf', '24', '-b:v', '0', '-row-mt', '1', '-cpu-used', '2', ...toVideo('webm', o.transparent)] },
   hevc: { ending: '-safari.mov', alpha: true, sound: ['-c:a', 'aac', '-b:a', '192k'], args: () => [...hevcWithAlpha(), '-movflags', '+faststart'] },
-  mov: { ending: '.mov', alpha: true, sound: ['-c:a', 'pcm_s24le'], args: (o) => ['-c:v', 'prores_ks', '-profile:v', o.transparent ? '4444' : 'hq', '-vendor', 'apl0', ...toVideo(o.transparent ? 'yuva444p10le' : 'yuv422p10le')] },
+  mov: { ending: '.mov', alpha: true, sound: ['-c:a', 'pcm_s24le'], args: (o) => ['-c:v', 'prores_ks', '-profile:v', o.transparent ? '4444' : 'hq', '-vendor', 'apl0', ...toVideo('mov', o.transparent)] },
   gif: {
     ending: '.gif', alpha: 'hard', small: true, args: (o) => ['-filter_complex', `[0:v]${o.smaller}split[a][b];[a]palettegen=stats_mode=diff${o.transparent ? '' : ':reserve_transparent=0'}[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`, '-loop', o.repeat ? '0' : '-1'],
   },
-  webp: { ending: '.webp', alpha: true, small: true, args: (o) => ['-vf', `${o.smaller}format=${o.transparent ? 'yuva420p' : 'yuv420p'}`, '-c:v', 'libwebp_anim', '-q:v', '82', '-loop', o.repeat ? '0' : '1'] },
-  apng: { ending: '.png', alpha: true, small: true, args: (o) => ['-vf', `${o.smaller}format=${o.transparent ? 'rgba' : 'rgb24'}`, '-f', 'apng', '-plays', o.repeat ? '0' : '1'] },
+  webp: { ending: '.webp', alpha: true, small: true, encoder: 'libwebp_anim', args: (o) => ['-vf', `${o.smaller}format=${o.transparent ? 'yuva420p' : 'yuv420p'}`, '-c:v', 'libwebp_anim', '-q:v', '82', '-loop', o.repeat ? '0' : '1'] },
+  // Always with transparency: up to version 7, ffmpeg leaves see-through holes where something black was, when the pictures have none.
+  apng: { ending: '.png', alpha: true, small: true, args: (o) => ['-vf', `${o.smaller}format=rgba`, '-f', 'apng', '-plays', o.repeat ? '0' : '1'] },
 };
 export const NAMES = [...Object.keys(FORMATS), 'frames', 'still'];
+
+/** Why the ffmpeg of this machine cannot write a format, or null. Asked before the first frame is drawn. */
+export function cannot(format) {
+  const { encoder, args } = FORMATS[format] ?? {};
+  if (encoder && !hasEncoder(encoder)) return `This ffmpeg has no ${encoder}. Homebrew leaves some encoders out of its ordinary build: brew install ffmpeg-full, then FFMPEG_PATH=$(brew --prefix ffmpeg-full)/bin/ffmpeg before the command.`;
+  try { args?.({ transparent: true, repeat: false, smaller: '' }); } catch (error) { return error.message; }
+  return null;
+}
 
 /** frames: { folder, fps, count, width, height }. Writes `file` and returns { file, problems }. */
 export async function encode(format, { frames, file, transparent = false, repeat = false, widest = 800, sound }) {
@@ -60,11 +73,13 @@ export async function encode(format, { frames, file, transparent = false, repeat
 const cellsOf = (width, height) => [Math.max(2, Math.min(32, Math.floor(width / 24))), Math.max(2, Math.min(18, Math.floor(height / 24)))];
 /**
  * The average colour of each cell in every frame, multiplied with its opacity. First the colours, then the size: scaled the other
- * way round, a film's edges come out up to 18 steps off. hard (a width): there, half see-through becomes all or nothing, as in a GIF.
+ * way round, a film's edges come out up to 18 steps off. as = what the format makes of a picture, so that only mistakes are left:
+ * { width, pixels, matrix, hard }. Most keep one colour for four pixels, which costs white letters on red up to 19 steps; in a GIF
+ * half see-through becomes all or nothing.
  */
-async function small(args, [w, h], { transparent = false, hard = 0 } = {}) {
+async function small(args, [w, h], { transparent = false, as = {} } = {}) {
   const list = [];
-  const steps = [hard && `scale=${hard}:-2:flags=lanczos`, 'format=rgba', hard && 'lutrgb=a=if(gte(val\\,128)\\,255\\,0)', transparent && 'premultiply=inplace=1', `scale=${w}:${h}:flags=area`, 'format=rgba'];
+  const steps = [as.width && `scale=${as.width}:-2:flags=lanczos`, as.pixels && `scale=out_color_matrix=${as.matrix}:out_range=tv,format=${as.pixels},scale=in_color_matrix=${as.matrix}:in_range=tv`, 'format=rgba', as.hard && 'lutrgb=a=if(gte(val\\,128)\\,255\\,0)', transparent && 'premultiply=inplace=1', `scale=${w}:${h}:flags=area`, 'format=rgba'];
   await rawFrames([...args, '-fps_mode', 'passthrough', '-vf', steps.filter(Boolean).join(',')], w * h * 4, (frame) => list.push(Buffer.from(frame)));
   return list;
 }
@@ -128,13 +143,14 @@ export const readWith = (browser) => { viewer = browser; };
 
 async function readBack(format, { frames, file, transparent, repeat, widest, sound }) {
   const problems = [];
-  const width = FORMATS[format].small ? Math.min(frames.width, widest) : frames.width;
-  const hard = transparent && FORMATS[format].alpha === 'hard' ? width : 0; // half see-through does not exist there
+  const kind = FORMATS[format];
+  const width = kind.small ? Math.min(frames.width, widest) : frames.width;
   const cells = cellsOf(width, (frames.height * width) / frames.width);
-  const wanted = (frames.small ??= {})[`${cells}${hard}`] ??= await small(['-framerate', String(frames.fps), '-i', allFrames(frames.folder)], cells, { transparent, hard });
+  const as = { width: width < frames.width && width, pixels: PIXELS[format]?.[Number(transparent)], matrix: kind.small ? 'bt601' : 'bt709', hard: transparent && kind.alpha === 'hard' };
+  const wanted = (frames.small ??= {})[`${cells} ${Object.values(as)}`] ??= await small(['-framerate', String(frames.fps), '-i', allFrames(frames.folder)], cells, { transparent, as });
   const length = frames.count / frames.fps;
   let got;
-  if (FORMATS[format].small) {
+  if (kind.small) {
     got = await smallInBrowser(viewer, file, cells);
     if ((got.repeats === Infinity || got.repeats > 0) !== repeat) problems.push(repeat ? 'it does not repeat' : 'it repeats, and should play once');
     // Encoders keep a picture that does not change as one long frame. Then look at what stands there at the time of each frame.
@@ -143,7 +159,9 @@ async function readBack(format, { frames, file, transparent, repeat, widest, sou
     const info = await probe(file);
     got = { list: await small([...(format === 'webm' && transparent ? ['-c:v', 'libvpx-vp9'] : []), '-i', file], cells, { transparent }), seconds: info.video.duration ?? info.duration, size: [info.video.width, info.video.height] };
     if (got.size[0] !== frames.width || got.size[1] !== frames.height) problems.push(`it is ${got.size.join('x')} and should be ${frames.width}x${frames.height}`);
-    if (info.video.matrix && info.video.matrix !== 'bt709') problems.push(`its colours are tagged ${info.video.matrix}, not bt709`);
+    const tags = [info.video.matrix, info.video.primaries, info.video.transfer].map((tag) => tag ?? 'unknown');
+    // The encoder of a Mac decides itself whether it writes them.
+    if (tags.some((tag) => tag !== 'bt709' && !(format === 'hevc' && tag === 'unknown'))) problems.push(`its colours are tagged ${tags.join(', ')}, not bt709, so players and editors will guess them`);
     if (sound && !info.audio.length) problems.push('it has no sound');
     if (sound && info.audio.length && Math.abs((info.audio[0].duration ?? info.duration) - length) > 0.1) problems.push(`its sound is ${(info.audio[0].duration ?? info.duration).toFixed(2)} s long, the picture ${length.toFixed(2)} s`);
   }
@@ -151,9 +169,9 @@ async function readBack(format, { frames, file, transparent, repeat, widest, sou
   if (Math.abs(got.seconds - length) > Math.max(0.05, length * 0.01)) problems.push(`it is ${got.seconds.toFixed(2)} s long and should be ${length.toFixed(2)} s`);
   // Before version 8, ffmpeg does not see the transparency of HEVC, although it is there.
   if (format === 'hevc' && got.list.every((frame) => frame.every((value, i) => (i & 3) !== 3 || value > 253))) return Object.assign(problems, { size: got.size, unseen: true });
-  // Measured on flat colours, text and glows: 1 to 4 steps in films, up to 10 in small pictures. A wrong colour matrix gives 10 to 12
+  // Measured on flat colours, text and glows: 1 to 4 steps in films, up to 10 in small pictures. A wrong colour matrix gives 10 to 16
   // in a film, a frame too early 50 and more in any.
-  const allowed = FORMATS[format].small ? 16 : 8;
+  const allowed = kind.small ? 16 : 8;
   const worst = got.list.slice(0, wanted.length).reduce((most, frame, i) => { const d = apart(frame, wanted[i]); return d > most.d ? { d, i } : most; }, { d: 0, i: 0 });
   if (worst.d > allowed) problems.push(`frame ${worst.i} (${(worst.i / frames.fps).toFixed(2)} s) does not look like the page: ${Math.round(worst.d)} of 255 steps apart`);
   return Object.assign(problems, { size: got.size });

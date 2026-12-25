@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { RATE, digest } from './edit.mjs';
+import { RATE, digest, workFolder, writeHalf } from './edit.mjs';
 import { STEP, joined, listen, loudnessMeter, measure, percentile, speechIn } from './hear.mjs';
 import { clock, ffmpeg, inTurns } from './media.mjs';
 
@@ -152,9 +152,9 @@ export async function mixSound(film, { cache, jobs = 3, workable = (media) => me
   const [file, note] = [path.join(cache, `sound-${key}.f32`), path.join(cache, `sound-${key}.json`)];
   if (fs.existsSync(file) && fs.existsSync(note) && fs.statSync(file).size === total * 8) return JSON.parse(fs.readFileSync(note, 'utf8'));
 
-  const folder = path.join(cache, `parts-${key}-${process.pid}`);
+  fs.mkdirSync(cache, { recursive: true });
+  const folder = workFolder(cache, 'parts-');
   const unfinished = `${file}.${process.pid}.part`;
-  fs.mkdirSync(folder, { recursive: true });
   try {
     const known = new Map();
     const floors = (heard) => { // room noise of a recording, measured once: the noise reduction has to know it
@@ -249,7 +249,7 @@ export async function mixSound(film, { cache, jobs = 3, workable = (media) => me
       if (Math.abs(loudness - now.loudness) < 0.2) break;
       gain += loudness - now.loudness;
     }
-    await ffmpeg(['-v', 'error', '-y', ...raw, mixed, '-af', chain(), '-ac', '2', '-ar', String(RATE), '-f', 'f32le', unfinished]);
+    await writeHalf(['-v', 'error', '-y', ...raw, mixed, '-af', chain(), '-ac', '2', '-ar', String(RATE), '-f', 'f32le'], unfinished);
     const after = silent ? before : await measure([...raw, unfinished]);
 
     // What the ear would notice first: speakers at different levels, and holes where the room falls silent.

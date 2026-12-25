@@ -71,12 +71,12 @@ one line, nothing is encoded twice, and the person can read and correct the cut.
 | They want | Do |
 |---|---|
 | A film out of recordings | The seven steps below |
-| Vertical clips from a long video | Steps 1 to 3, then one file for each clip: `rough-cut.mjs edit/edit.json --order 9,10,7 --size 1080x1920 --for vertical --out edit/clip-1.json`. Then `references/picture.md`, "Another shape" |
+| Vertical clips from a long video | Steps 1 to 3, then one file for each clip, cut closer than the film: `rough-cut.mjs edit/edit.json --order 9,10,7 --size 1080x1920 --for vertical --out edit/clip-1.json --pause 0.25 --before 0.05 --after 0.1`. Then `references/picture.md`, "Another shape", and steps 5 to 7 with `clip-1.json`; everything is called `clip-1-…` |
 | A part cut out, a beginning trimmed, some videos joined | Write a short edit.json with the pieces (`references/edit-file.md` begins with one) and render it. No transcript needed |
 | Subtitles for a finished video | Get the words, `captions.mjs talk.srt`, a person reads them. Burned in: one piece that is the whole video, then steps 6 and 7 |
 | Only the sound repaired | `references/sound.md`, "Only the sound is bad" |
 | "Is this ready to upload?" | `deliver-check.mjs film.mp4 --for reel`, look at its picture, answer with what must change first |
-| To go on in Premiere, Resolve or Final Cut | Steps 1 to 4, then `export-edit.mjs`. Colour, ducking and captions do not travel, so stop early |
+| To go on in Premiere, Resolve or Final Cut | Steps 1 to 4, then `export-edit.mjs edit/edit.json --to premiere-xml,fcpxml`. Colour, noise reduction and ducking do not travel, so stop early; captions go along as `.srt` |
 | Two cameras, a separate recorder, a podcast with two people | `sync.mjs` before anything is cut. With a microphone each, the rough cut gives every line to the camera and microphone of the person who speaks (`references/sound.md`, "Two people") |
 
 A small wish stays a small job: do it, check it, answer in five lines.
@@ -135,7 +135,8 @@ The second look finds what the first corrections broke.
 
 One good side, noise only as far as needed, speakers within 2 LU, music under the voices (`references/sound.md`). The list
 after each render names what is off. Then `captions.mjs edit/edit.json`, look at its `sheet.jpg`, and write the line it
-prints into edit.json. Captions belong to exactly one cut, so they come last (`references/captions.md`).
+prints into edit.json. Captions belong to exactly one cut, so they come last. A second language is translated from the
+finished `.srt` and drawn alone or, with `--with`, below the first (`references/captions.md`).
 
 **Exit when** the render reports no sound problem, somebody who speaks the language has read the captions or is asked to,
 and the listening list is written.

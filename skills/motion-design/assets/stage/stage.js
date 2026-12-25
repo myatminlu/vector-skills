@@ -18,7 +18,8 @@
  *   film.cue('hit', { at: 'drop+0.5', file: 'sounds/hit.wav', gain: -6 });
  *   film.draw(({ t, part }) => { … part('drop', 0.5, 'out') … });    // a canvas, or anything else that move() cannot do
  *
- * at     seconds, a beat, or a beat with a distance: 'drop', 'drop+0.2', 'out-0.1'
+ * What moves: a CSS selector, an element, or a list of them.
+ * at     seconds, a beat, or a beat with a distance: 'drop', 'drop+0.2', 'out-0.1'; film.time('drop+0.2') gives it in seconds
  * for    seconds (a spring brings its own length; 0 = at once)
  * each   seconds between one element and the next; from: 'first' | 'last' | 'middle'
  * ease   linear · out (arrive) · in (leave) · inOut (go from here to there) · snap (arrive fast) · fall · rise · back (a little too far) ·
@@ -109,6 +110,46 @@
     for (const name in v) if (name.startsWith('--')) style.setProperty(name, v[name]);
   }
 
+  /**
+   * All letters of a logo are often one path. Cuts it into letters, from left to right: a hole stays in its letter, a dot over its i.
+   * Where a small m begins depends on the shape before it, so the browser is asked for the place.
+   */
+  function letters(path) {
+    const probe = path.cloneNode();
+    probe.removeAttribute('id');
+    path.after(probe);
+    const box = (d) => { probe.setAttribute('d', d); return probe.getBBox(); };
+    const NUMBER = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?';
+    const start = new RegExp(`^(m)[\\s,]*(${NUMBER})[\\s,]*(${NUMBER})[\\s,]*`, 'i');
+    let before = '';
+    const shapes = path.getAttribute('d').match(/m[^m]*/gi).map((text) => {
+      const [head, m] = text.match(start);
+      box(`${before}${head}h.01`);
+      const { x, y } = probe.getPointAtLength(probe.getTotalLength());
+      before += text;
+      const rest = text.slice(head.length);
+      const d = `M${x - 0.01} ${y}${/^[a-z]/i.test(rest) ? '' : m === 'm' ? 'l' : 'L'}${rest}`;
+      return { d, box: box(d) };
+    });
+    probe.remove();
+    const found = [];
+    for (const shape of shapes.sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)) {
+      const { x, y, width, height } = shape.box;
+      const home = found.find(({ box: b }) => {
+        const shared = Math.min(b.x + b.width, x + width) - Math.max(b.x, x);
+        const gap = Math.max(b.y - (y + height), y - (b.y + b.height));
+        return shared > 0.6 * Math.min(width, b.width) && gap < 0.3 * b.height;
+      });
+      if (home) home.d += shape.d; else found.push(shape);
+    }
+    // A group takes over name and place of the path, so that CSS for #name still reaches the letters.
+    const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    for (const name of ['id', 'transform']) if (path.hasAttribute(name)) { group.setAttribute(name, path.getAttribute(name)); path.removeAttribute(name); }
+    group.append(...found.sort((a, b) => a.box.x - b.box.x).map(({ d }) => { const el = path.cloneNode(); el.setAttribute('d', d); return el; }));
+    path.replaceWith(group);
+    return [...group.children];
+  }
+
   // ---------------------------------------------------------------------------------------------- the stage
 
   window.stage = function stage({ seconds, fps = 30, loop = false, shapes = { wide: [1920, 1080] }, beats = {}, still, sound }) {
@@ -150,7 +191,7 @@
       move(target, options) {
         const { at = 0, each = 0, from = 'first', ease = 'out', side, format, ...props } = options;
         delete props.for;
-        const elements = typeof target === 'string' ? [...root.querySelectorAll(target)] : target instanceof Element ? [target] : [...target];
+        const elements = [target].flat().flatMap((one) => (typeof one === 'string' ? [...root.querySelectorAll(one)] : one instanceof Element ? [one] : [...one ?? []]));
         if (!elements.length) throw new Error(`stage: nothing on the stage matches ${target}`);
         const easing = curve(ease);
         const start = time(at);
@@ -173,7 +214,7 @@
           }
         });
         const spread = Math.max(...elements.map((_, i) => place(i))) * each;
-        rows.push({ what: typeof target === 'string' ? target : elements[0].id ? `#${elements[0].id}` : elements[0].localName, count: elements.length, at: String(at), start, seconds: lasts, spread, ease: typeof ease === 'function' ? 'own curve' : String(ease), props });
+        rows.push({ what: [target].flat().every((one) => typeof one === 'string') ? String(target).replaceAll(',', ', ') : elements[0].id ? `#${elements[0].id}` : elements[0].classList[0] ? `.${elements[0].classList[0]}` : elements[0].localName, count: elements.length, at: String(at), start, seconds: lasts, spread, ease: typeof ease === 'function' ? 'own curve' : String(ease), props });
         return film;
       },
 
@@ -185,11 +226,12 @@
       /**
        * Cuts the words of an element into parts that can move alone and returns them. 'letters' works for scripts whose letters stand
        * alone (Latin, Greek, Cyrillic, Chinese …); Burmese, Thai, Arabic, Hindi and all others are cut into words instead, because
-       * their letters join, stack and change places.
+       * their letters join, stack and change places. An SVG path that holds a whole word gives a path for each letter.
        */
       split(target, by = 'words') {
         const box = (text) => Object.assign(document.createElement('span'), { textContent: text, style: 'display: inline-block' });
         return [...root.querySelectorAll(target)].flatMap((el) => {
+          if (el.localName === 'path') return letters(el);
           const text = el.textContent.replace(/\s+/g, ' ').trim();
           const language = el.closest('[lang]')?.lang || undefined;
           const cut = (part, granularity) => [...new Intl.Segmenter(language, { granularity }).segment(part)].map((item) => item.segment);
@@ -237,7 +279,7 @@
         for (const paint of drawings) paint({ t, part: film.part, film });
       },
 
-      info: () => ({ seconds, fps, loop, shapes, shape, beats: list, cues, sound: sound ?? null, still: still === undefined ? null : time(still), moves: rows.map((row) => ({ ...row, props: Object.fromEntries(Object.entries(row.props).map(([name, values]) => [name, values.map(String)])) })) }),
+      info: () => ({ seconds, fps, loop, shapes, shape, beats: list, cues, sound: sound ?? null, still: still === undefined ? null : time(still), draws: drawings.length > 0, moves: rows.map((row) => ({ ...row, props: Object.fromEntries(Object.entries(row.props).map(([name, values]) => [name, values.map(String)])) })) }),
     };
     window.stage.film = film;
     film.t = 0;

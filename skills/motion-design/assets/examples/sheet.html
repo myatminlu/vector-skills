@@ -10,7 +10,7 @@
      be out of step.
   3  Where it goes after a throw is decided by where it would come to rest, not by where the finger let go.
   4  The page answers at once: a closing sheet is already closed for the page behind it, whatever still moves.
-  5  It is a real dialog, so Escape, focus and screen readers work, and it works without any movement too.
+  5  It is a real dialog, so Escape, focus and screen readers work, and it works without any movement too. A tap beside it closes it.
 -->
 <style>
   :root { font: 17px/1.5 system-ui, sans-serif; color: #16202b; background: #dfe8ee; }
@@ -53,7 +53,6 @@
 
   const y = spring({
     value: closed(),
-    length: 0.35,
     onChange: (down) => {
       sheet.style.translate = `0 ${down}px`;
       shade.style.opacity = 0.45 * Math.min(1, Math.max(0, 1 - down / closed()));
@@ -64,12 +63,15 @@
   async function go(up, speed) {
     if (up && !sheet.open) { sheet.style.visibility = 'visible'; sheet.showModal(); if (calm.matches) sheet.animate({ opacity: [0, 1] }, 150); }
     if (!up && sheet.open) { sheet.close(); open.focus({ preventScroll: true }); } // the page behind it can be used from now on
-    // Only something that was thrown may go a little too far.
-    const arrived = await y.to(up ? 0 : closed(), { speed, bounce: up && speed < -800 ? 0.15 : 0 });
+    // Leaving is faster than coming. Only something that was thrown may go a little too far.
+    const arrived = await y.to(up ? 0 : closed(), { speed, length: up ? 0.35 : 0.28, bounce: up && speed < -800 ? 0.15 : 0 });
     if (arrived && !up) sheet.style.visibility = 'hidden';
   }
   open.addEventListener('click', () => go(true));
   sheet.addEventListener('close', () => { if (y.target === 0) go(false); }); // Escape
+  let beside = false; // did the press begin beside the sheet? The click at the end of a drag may lie there, too
+  sheet.addEventListener('pointerdown', ({ clientX: x, clientY: y }) => { const box = sheet.getBoundingClientRect(); beside = y < box.top || x < box.left || x > box.right; });
+  sheet.addEventListener('click', ({ target }) => { if (beside && target === sheet) go(false); });
 
   let hold = null;
   grip.addEventListener('pointerdown', (event) => {

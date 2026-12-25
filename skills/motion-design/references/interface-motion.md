@@ -56,6 +56,7 @@ Support, read in the data of web-features and MDN in December 2026; the current 
 | View transitions in one page / between pages | all current browsers since October 2025 / December 2026. Older ones simply change the view |
 | `animation-timeline: scroll()`, `view()` | all current browsers since October 2026 |
 | `sibling-index()` for a stagger | all current browsers since August 2026 |
+| `<dialog closedby="any">`: a tap beside it closes it | all current browsers since December 2026 (Safari 27.3). Older ones need the few lines in `assets/examples/sheet.html` |
 | `interpolate-size`, `calc-size()` | Chromium only; use the grid pattern below |
 
 ## 4. Patterns that were run and measured
@@ -97,20 +98,27 @@ One set of values for the whole product, and the finished state is the base styl
 @keyframes grow { from { scale: 0 1; } }
 ```
 
-A list is sorted or filtered: remember the places, change, let every row come from its old place.
+Something is added to a list, or it is sorted or filtered: remember the places, change, let every row come from where it was seen.
 
 ```js
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function reorder(list, change) {
   const before = new Map([...list.children].map((item) => [item, item.getBoundingClientRect()]));
   change();
-  if (calm.matches) return;
   for (const item of list.children) {
+    for (const way of item.getAnimations()) if (way.id === 'way') way.cancel(); // or the new place is measured in the middle of the last way
     const [from, to] = [before.get(item), item.getBoundingClientRect()];
-    if (!from) item.animate({ opacity: [0, 1] }, { duration: 200 });
-    else if (from.top !== to.top || from.left !== to.left) item.animate({ translate: [`${from.left - to.left}px ${from.top - to.top}px`, '0 0'] }, { duration: 250, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+    if (!from) item.animate({ opacity: [0, 1] }, 200);
+    else if (!calm.matches && (from.top !== to.top || from.left !== to.left)) item.animate({ translate: [`${from.left - to.left}px ${from.top - to.top}px`, '0 0'] }, { id: 'way', duration: 250, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
   }
 }
+```
+
+```css
+/* The new row is lit for a moment, long enough for the eye to get there. Rows have a ground of their own, so that they uncover it. */
+.row { background: #fff; }
+.new { animation: lit 1.4s 0.3s backwards; }
+@keyframes lit { from { background-color: #ffe6a0; } }
 ```
 
 The picture in the list becomes the picture of the page. Only the thing that goes on living gets a name, and only for that moment:
@@ -143,26 +151,30 @@ async function show(card, render) {
 ```
 
 **Sheet, drawer, card under the finger:** `assets/examples/sheet.html`, a real `<dialog>` with `assets/spring.js`. It can be caught in
-flight, closes with Escape, and has a calm version. In React with Motion:
+flight, closes with Escape or a tap beside it, and has a calm version. For React with Motion the same in `assets/examples/sheet.tsx`.
+
+The list in React with Motion, which finds the places by itself:
 
 ```tsx
-<MotionConfig reducedMotion="user" transition={{ type: 'spring', visualDuration: 0.35, bounce: 0 }}>
-  <AnimatePresence initial={false}>
-    {open && (
-      <motion.section
-        key="sheet" initial={{ y: height }} animate={{ y: 0 }} exit={{ y: height }}
-        drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.3, bottom: 1 }}
-        onDragEnd={(_, { offset, velocity }) => { if (offset.y + velocity.y * 0.1 > height / 2) close(); }}
-      />
-    )}
-  </AnimatePresence>
+<MotionConfig reducedMotion="user">
+  <ul>
+    <AnimatePresence initial={false} mode="popLayout">
+      {items.map((item) => (
+        <motion.li
+          key={item.id} layout initial={{ opacity: 0, backgroundColor: '#ffe6a0' }} animate={{ opacity: 1, backgroundColor: '#ffffff' }} exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, layout: { duration: 0.25, ease: [0.2, 0, 0, 1] }, backgroundColor: { duration: 1.4, delay: 0.3 } }}
+        >{item.name}</motion.li>
+      ))}
+    </AnimatePresence>
+  </ul>
 </MotionConfig>
 ```
 
 GSAP: everything that moves goes into `gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => { … })`, and
 `.revert()` when the view goes away.
 
-Traps, all measured: `height: 0` to `auto` does not animate. `animation-fill-mode: forwards` leaves a transform behind, and a
+Traps, all measured: with Motion the click at the end of a drag still arrives, so a grip that closes on a click also closes what was only
+pulled a little: `sheet.tsx` shows how to tell them apart. `height: 0` to `auto` does not animate. `animation-fill-mode: forwards` leaves a transform behind, and a
 `position: fixed` child then sits in the wrong place: use `backwards`. The same `view-transition-name` twice, and there is no
 transition at all. A CSS transition that is interrupted starts again from standing still.
 
@@ -210,10 +222,11 @@ Who listens to the setting without your help (sources read in December 2026)? **
 node motion-check.mjs page.html --do "click #menu"                                 what it sets off, how long, how far in one frame
 node motion-check.mjs page.html --do "click #menu" --interrupt 120                 the same action again after 120 ms: does anything jump?
 node motion-check.mjs page.html --do "click #open" --interrupt "80 press Escape"   another action in the middle
+node motion-check.mjs page.html --do "click #open; wait 900; click 200,60"         a tap at a place, for example beside the sheet
 ```
 
-Each run also looks at the page with reduced motion. It works with a dev server's address too. Then try it by hand: ten times in a row,
-fast, and once with the keyboard alone.
+Each run also looks at the page with reduced motion; whether all content is there it compares only without `--interrupt`. It works with a
+dev server's address too. Then try it by hand: ten times in a row, fast, and once with the keyboard alone.
 
 ## Before you go on
 

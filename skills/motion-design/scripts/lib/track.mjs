@@ -45,10 +45,16 @@ function install() {
   };
   /** The words of a block without those of the blocks inside it. */
   const ownWords = (block) => {
-    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     let text = '';
-    while (walker.nextNode()) if (known.get(walker.currentNode.parentElement)?.block === block) text += walker.currentNode.data;
+    while (walker.nextNode()) if (walker.currentNode.nodeName === 'BR') text += ' '; else if (known.get(walker.currentNode.parentElement)?.block === block) text += walker.currentNode.data ?? '';
     return text;
+  };
+  /** How large the letters are drawn, with everything that makes them larger or smaller. */
+  const drawnSize = (el, style, box) => {
+    const matrix = el instanceof SVGElement ? el.getScreenCTM?.() : null;
+    const grown = matrix ? Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c)) : el.offsetWidth && el.offsetHeight ? Math.sqrt(area(box) / (el.offsetWidth * el.offsetHeight)) : 1;
+    return parseFloat(style.fontSize) * grown;
   };
   const alphaOf = (color) => Number(color.match(/^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/)?.slice(1).find(Boolean) ?? 1);
   const solid = (el) => {
@@ -69,12 +75,26 @@ function install() {
     let item = known.get(el);
     if (!item) {
       item = { id: items.length, el, name: window.__measure.nameOf(el), svg: el instanceof SVGElement, drives: new Set(), last: [] };
-      const own = [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim());
-      if (own && !el.closest('[data-read="no"]')) item.block = blockOf(el);
       items.push(item);
       known.set(el, item);
     }
+    // Asked each time: a script can write the words later.
+    if (!item.block && [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) && !el.closest('[data-read="no"]')) item.block = blockOf(el);
     return item;
+  };
+
+  const says = new Map(); // block → the texts it has shown, one after the other
+  let told = 0;
+  const bare = (text) => text.replace(/\s+/g, ' ').replace(/ ?[|_▌█] ?$/u, '').trim(); // without the cursor that blinks behind typed words
+  /** Words that are being typed or deleted are one text. Whatever else takes their place is another: the next caption, the next number. */
+  const textOf = (block, changed) => {
+    const texts = says.get(block) ?? says.set(block, []).get(block);
+    const text = changed && bare(block.getAttribute('aria-label') || ownWords(block));
+    const last = texts.at(-1);
+    if (text && !last?.text.startsWith(text)) {
+      if (last && text.startsWith(last.text)) last.text = text; else texts.push({ id: (told += 1), text });
+    }
+    return texts.at(-1)?.id ?? -1;
   };
 
   /** What has changed since the last call: places and opacity in boxes, colours, words and states in looks. */
@@ -117,10 +137,12 @@ function install() {
         range.selectNodeContents(el);
         const text = edges(range.getBoundingClientRect());
         const whole = area(text);
-        const said = [...el.childNodes].map((node) => (node.nodeType === 3 ? node.data : '')).join('');
+        const said = bare([...el.childNodes].map((node) => (node.nodeType === 3 ? node.data : '')).join(''));
         const changes = item.said !== undefined && item.said !== said; // a number that counts, words that are being typed
+        const block = blocks.get(item.block) ?? { opacity: 1, seen: 1, x: 0, y: 0, parts: 0, size: 0 };
+        block.changed ||= item.said !== said;
         item.said = said;
-        const block = blocks.get(item.block) ?? { opacity: 1, seen: 1, x: 0, y: 0, parts: 0 };
+        block.size = Math.max(block.size, drawnSize(el, style, box));
         block.opacity = Math.min(block.opacity, opacity);
         const part = cut(text, clip);
         block.seen = Math.min(block.seen, area(part) && !changes && opacity > 0.5 && !covered(el, item.block, part) ? area(part) / whole : 0);
@@ -143,7 +165,7 @@ function install() {
       if (strips.has(key)) strips.get(key).seen = Math.min(1, strips.get(key).seen + b.seen); else strips.set(key, b);
     }
     collect();
-    return { boxes, looks, texts: [...blocks].map(([el, b]) => [known.get(el)?.id ?? -1, Math.round(b.opacity * 100) / 100, Math.round(b.seen * 100) / 100, Math.round(b.x / b.parts / 2), Math.round(b.y / b.parts / 2), Math.round(b.low), Math.round(b.high)]) };
+    return { boxes, looks, texts: [...blocks].map(([el, b]) => [textOf(el, b.changed), Math.round(b.opacity * 100) / 100, Math.round(b.seen * 100) / 100, Math.round(b.x / b.parts / 2), Math.round(b.y / b.parts / 2), Math.round(b.low), Math.round(b.high), Math.round(b.size * 10) / 10]) };
   };
 
   const animations = new Map();
@@ -153,9 +175,12 @@ function install() {
       if (animations.has(animation) || !animation.effect) continue;
       const { target, pseudoElement } = animation.effect;
       const timing = animation.effect.getComputedTiming();
-      const props = new Set(animation.effect.getKeyframes().flatMap((frame) => Object.keys(frame)));
+      const frames = animation.effect.getKeyframes();
+      const props = new Set(frames.flatMap((frame) => Object.keys(frame)));
       for (const name of ['offset', 'computedOffset', 'easing', 'composite']) props.delete(name);
-      if (animation.effect.getKeyframes().some((frame) => /blur\(/.test(frame.filter))) props.add('blur');
+      // "background" in @keyframes names its place and its size too, although only the colour changes.
+      for (const name of props) { const values = frames.filter((frame) => name in frame).map((frame) => String(frame[name])); if (values.length > 1 && values.every((value) => value === values[0])) props.delete(name); }
+      if (frames.some((frame) => /blur\(/.test(frame.filter))) props.add('blur');
       if (!pseudoElement) for (const name of props) known.get(target)?.drives.add(name);
       animations.set(animation, {
         target: `${target ? window.__measure.nameOf(target) : '?'}${pseudoElement ?? ''}`, name: animation.animationName ?? animation.transitionProperty ?? animation.id, props: [...props],
@@ -170,17 +195,12 @@ function install() {
     sample,
     animations: collect,
     names: () => items.map(({ name, drives, el }) => ({ name, drives: [...drives], up: known.get(el.parentElement)?.id ?? -1 })),
-    /** The words of each text, as far as someone is meant to read them. */
-    texts: () => {
-      const found = new Map();
-      for (const item of items) if (item.block && !found.has(item.block)) {
-        const block = item.block;
-        const text = (block.getAttribute('aria-label') || ownWords(block)).replace(/\s+/g, ' ').trim();
-        const lang = block.closest('[lang]')?.lang ?? '';
-        found.set(block, { id: known.get(block)?.id ?? -1, text, lang: lang.split('-')[0], words: words(text, lang), size: parseFloat(getComputedStyle(item.el).fontSize) * (block.getBoundingClientRect().height / (block.offsetHeight || block.getBoundingClientRect().height || 1)) });
-      }
-      return [...found.values()].filter((item) => item.text);
-    },
+    /** All texts there were, as far as someone is meant to read them. first, last = in their place; counts = its number goes on after it. */
+    texts: () => [...says].flatMap(([block, texts]) => {
+      const lang = block.closest('[lang]')?.lang ?? '';
+      const kinds = texts.map(({ text }) => text.replace(/\p{N}+([.,’ ]\p{N}+)*/gu, '0'));
+      return texts.map(({ id, text }, i) => ({ id, text, lang: lang.split('-')[0], words: words(text, lang), first: i === 0, last: i === texts.length - 1, counts: kinds.indexOf(kinds[i], i + 1) > 0 && kinds.filter((kind) => kind === kinds[i]).length > 2 }));
+    }),
     /** What can be seen in the whole page now: texts and pictures. */
     content: () => {
       const seen = (el) => { let opacity = 1; for (let node = el; node; node = node.parentElement ?? node.getRootNode().host) opacity *= Number(getComputedStyle(node).opacity); const box = el.getBoundingClientRect(); return opacity > 0.1 && box.width > 1 && box.height > 1 && el.checkVisibility({ visibilityProperty: true }); };
@@ -268,7 +288,7 @@ export function movementsOf(tracks) {
   }
   // What only goes along with the thing around it is not a movement of its own.
   const carried = (move) => {
-    for (let up = tracks[move.id].up; up >= 0; up = tracks[up].up) if (found.some((other) => other.id === up && Math.abs(other.from - move.from) < 2 && Math.abs(other.to - move.to) < 2 && Math.abs(other.travel - move.travel) < 2)) return true;
+    for (let up = tracks[move.id].up; up >= 0; up = tracks[up].up) if (found.some((other) => other.id === up && Math.abs(other.from - move.from) < 2 && Math.abs(other.to - move.to) < 2 && ['travel', 'way'].every((name) => Math.abs(other[name] - move[name]) < Math.max(2, other[name] * 0.05)))) return true;
     return false;
   };
   return found.filter((move) => !carried(move)).sort((a, b) => a.from - b.from || b.travel - a.travel);
@@ -276,7 +296,9 @@ export function movementsOf(tracks) {
 
 /**
  * For each text the times in which it can be read: still, opaque, inside the picture, not cut, not covered and with its face to
- * us. A short tremble does not end such a time: near is how far a text may go for a moment and still be read, in pixels.
+ * us. A short tremble does not end such a time: near is how far a text may go for a moment and still be read, in pixels. size is
+ * how large its letters are drawn in the longest of these times. Left out is what only leads to the next: the steps of a number that
+ * counts, letters that are still being mixed, single words one after the other in less than 0.4 s.
  */
 export function readable(samples, texts, fps, near = 20) {
   return texts.map((text) => {
@@ -284,8 +306,10 @@ export function readable(samples, texts, fps, near = 20) {
     let before = null;
     let run = null;
     let quiet = null; // where and when it last stood still
+    let shown = 0;
     samples.forEach((sample, f) => {
       const now = sample.texts.find(([id]) => id === text.id);
+      if (now && now[1] >= 0.85 && now[2] > 0.3) shown += 1 / fps;
       const there = now && now[1] >= 0.85 && now[2] >= 0.85;
       if (there && (!before || Math.hypot(now[3] - before[3], now[4] - before[4]) * fps < 45)) quiet = { f, x: now[3], y: now[4] };
       if (there && quiet && f - quiet.f <= fps * 0.4 && Math.hypot(now[3] - quiet.x, now[4] - quiet.y) <= near) {
@@ -293,10 +317,11 @@ export function readable(samples, texts, fps, near = 20) {
         if (!run) runs.push(run = { from: quiet.f / fps });
         run.seconds = (f + 1) / fps - run.from;
         run.box = [now[5], now[6]]; // its upper and lower edge
+        run.size = Math.max(run.size ?? 0, now[7]);
       } else [run, quiet] = [null, null];
       before = now;
     });
     const longest = runs.reduce((best, item) => (item.seconds > (best?.seconds ?? 0) ? item : best), null);
-    return { ...text, runs, box: longest?.box ?? null, seconds: longest?.seconds ?? 0, total: runs.reduce((sum, item) => sum + item.seconds, 0), from: longest?.from ?? null };
-  });
+    return { ...text, runs, shown, box: longest?.box ?? null, size: longest?.size ?? 0, seconds: longest?.seconds ?? 0, total: runs.reduce((sum, item) => sum + item.seconds, 0), from: longest?.from ?? null };
+  }).filter((text) => text.last || (!text.counts && text.shown >= (text.words > 2 ? 0.15 : 0.4)));
 }

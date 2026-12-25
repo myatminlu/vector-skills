@@ -18,7 +18,7 @@ thing is part of what makes this product, and then build all of that too.
 | Sheet | `.sheet` with `.presentationDetents` | `ModalBottomSheet` | `presentation: 'formSheet'` with `sheetAllowedDetents` in the native stack |
 | Card becomes page | `.navigationTransition(.zoom(…))`, iOS 18 | `SharedTransitionLayout`, `Modifier.sharedElement` | the native stack; shared elements of Reanimated 4.8 and later |
 | Something appears, leaves | `.transition(…)` | `AnimatedVisibility` | `entering`, `exiting` |
-| Rows close up | `List` does it, inside `withAnimation` | `Modifier.animateItem()` | `layout={LinearTransition}` |
+| Rows close up | `List` does it, inside `withAnimation` | `Modifier.animateItem()` | `Animated.FlatList` with `itemLayoutAnimation`; elsewhere `layout={LinearTransition}` |
 | Several steps, one after the other | `phaseAnimator`, `keyframeAnimator`, iOS 17 | `Animatable` in a coroutine | `withSequence` |
 
 ## 2. One movement, three languages
@@ -167,31 +167,83 @@ fun LeavesOnBack(onBack: () -> Unit, content: @Composable () -> Unit) {
 ## 5. React Native
 
 Reanimated 4 and Gesture Handler 3, new architecture. Which version fits which React Native stands in Reanimated's
-`compatibility.json`; with Expo let `npx expo install` choose.
+`compatibility.json`; with Expo let `npx expo install` choose. The code below was type-checked with React Native 0.89, Reanimated 4.9 and
+Gesture Handler 3.5, and run in a browser with React Native for Web: opened, dragged, thrown, interrupted.
+
+The system's sheet needs no code for its movement (Android: at most three heights, and no grip):
 
 ```tsx
-const SPRING = { stiffness: 322, damping: 36, mass: 1 }; // easing.mjs spring:0.35,0
+<Stack.Screen name="Add" component={Add} options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }} />
+```
 
-export function Sheet({ height, onClosed, children }: { height: number; onClosed: () => void; children: ReactNode }) {
-  const y = useSharedValue(0);
+Your own, when the design cannot live in that one. It lies over the page, inside a `GestureHandlerRootView`:
+
+```tsx
+const COME = { stiffness: 322, damping: 36, mass: 1 }; // easing.mjs spring:0.35,0
+const LEAVE = { stiffness: 504, damping: 45, mass: 1 }; // easing.mjs spring:0.28,0
+const all = StyleSheet.absoluteFill;
+
+/** y is the distance of the sheet from its open place; the shade is worked out from it. */
+export function Sheet({ open, close, height, children }: { open: boolean; close: () => void; height: number; children: ReactNode }) {
+  const calm = useReducedMotion();
+  const y = useSharedValue(calm ? 0 : height);
+  const seen = useSharedValue(calm ? 0 : 1); // with reduced motion it fades in its place
   const from = useSharedValue(0);
+  const [there, setThere] = useState(open); // until it has left
+  if (open && !there) setThere(true);
+
+  useEffect(() => {
+    if (!there) return;
+    const gone = (arrived?: boolean) => { 'worklet'; if (arrived && !open) scheduleOnRN(setThere, false); }; // from react-native-worklets
+    if (calm) seen.value = withTiming(open ? 1 : 0, { duration: 150, reduceMotion: ReduceMotion.Never }, gone);
+    else y.value = withSpring(open ? 0 : height, open ? COME : LEAVE, gone); // from where it is; Reanimated drops a speed that points away from the goal
+  }, [open, there, calm, height, y, seen]);
+  useEffect(() => {
+    if (!open) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
+    return () => back.remove();
+  }, [open, close]);
+
   const drag = usePanGesture({
     onActivate: () => { from.value = y.value; },
-    onUpdate: (event) => {
-      const down = from.value + event.translationY;
-      y.value = down < 0 ? down / 3 : down;
-    },
+    onUpdate: (event) => { const down = from.value + event.translationY; y.value = down < 0 ? down / 3 : down; },
     onDeactivate: (event) => {
-      const closes = y.value + event.velocityY * 0.1 > height / 2;
-      y.value = withSpring(closes ? height : 0, { ...SPRING, velocity: event.velocityY }, (arrived) => {
-        if (arrived && closes) scheduleOnRN(onClosed); // from react-native-worklets
-      });
+      const closes = !event.canceled && y.value + event.velocityY * 0.1 > height / 2;
+      y.value = withSpring(closes ? height : 0, { ...(closes ? LEAVE : COME), velocity: event.velocityY });
+      if (closes) scheduleOnRN(close);
     },
   });
-  const place = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
-  return <GestureDetector gesture={drag}><Animated.View style={place}>{children}</Animated.View></GestureDetector>;
+  const place = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ translateY: y.value }] }));
+  const shade = useAnimatedStyle(() => ({ opacity: seen.value * 0.45 * Math.min(1, Math.max(0, 1 - y.value / height)) }));
+
+  if (!there) return null;
+  return (
+    <View style={all} pointerEvents={open ? 'auto' : 'none'} accessibilityViewIsModal={open}>
+      <Animated.View style={[all, { backgroundColor: 'black' }, shade]}><Pressable style={all} onPress={close} accessibilityLabel="Close" /></Animated.View>
+      <GestureDetector gesture={drag}>
+        <Animated.View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height, backgroundColor: 'white' }, place]}>{children}</Animated.View>
+      </GestureDetector>
+    </View>
+  );
 }
 ```
+
+A list: the new row fades in and is lit for a moment, the others make room. Interrupted, each row goes on from where it is seen (so in the
+source for iOS and Android; in a browser, with React Native for Web, it jumps).
+
+```tsx
+const LIT = { animationName: { from: { backgroundColor: '#ffe6a0' } }, animationDuration: 1400, animationDelay: 300, animationFillMode: 'backwards' } as const;
+
+<Animated.FlatList
+  data={items} keyExtractor={(item) => item.id} skipEnteringExitingAnimations itemLayoutAnimation={LinearTransition.duration(250)}
+  renderItem={({ item }) => (
+    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)} style={item.id === added && LIT}><Row item={item} /></Animated.View>
+  )}
+/>
+```
+
+`skipEnteringExitingAnimations` keeps the rows still that are there when the list appears. Say what happened, too:
+`AccessibilityInfo.announceForAccessibility('Limes added')`.
 
 A state that changes needs no worklet, a CSS transition on an `Animated.View` is enough. It does **not** know the reduced-motion setting:
 

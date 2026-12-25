@@ -17,26 +17,26 @@
       "hints": ["Songs from the Shorts library: mostly up to 90 seconds, some only 60 or 30"]
     },
     "reel": {
-      "name": "Instagram Reels", "size": "1080x1920", "shape": [0.5, 1.0], "fps": [30, 60], "seconds": [3, 900], "gigabytes": 0.3,
+      "name": "Instagram Reels", "size": "1080x1920", "shape": [0.5, 1.0], "fps": [23, 60], "fpsFixed": true, "seconds": [3, 900], "gigabytes": 0.3,
       "video": ["h264", "hevc"], "audio": ["aac"], "editLists": false, "widest": 1920,
       "covered": { "top": 0.14, "bottom": 0.35, "right": 0.06, "left": 0.06 }, "loudness": -14, "peak": -1,
-      "strength": { "file rules": "official for the publishing interface (23 to 60 fps, 25 Mbit/s, 300 MB, 15 minutes); the app takes up to 20 minutes and asks for 30 fps", "covered": "official, from the page about Reels advertisements", "loudness": "house" },
+      "strength": { "file rules": "official for the publishing interface (23 to 60 fps, 25 Mbit/s, 300 MB, 15 minutes); the app takes up to 20 minutes. An older help page asks for at least 30 fps: a film at 25 is taken, do not convert it", "covered": "official, from the page about Reels advertisements", "loudness": "house" },
       "hints": ["Only reels of 3 minutes or less are recommended to people who do not follow the account"]
     },
     "story": {
-      "name": "Stories", "size": "1080x1920", "shape": [0.5, 0.6], "fps": [23, 60], "seconds": [3, 60], "gigabytes": 0.1,
+      "name": "Stories", "size": "1080x1920", "shape": [0.5, 0.6], "fps": [23, 60], "fpsFixed": true, "seconds": [3, 60], "gigabytes": 0.1,
       "video": ["h264", "hevc"], "audio": ["aac"], "editLists": false,
       "covered": { "top": 0.14, "bottom": 0.35, "right": 0.06, "left": 0.06 }, "loudness": -14, "peak": -1,
       "strength": { "length": "official: 60 seconds a clip, longer ones are divided; 100 MB for the publishing interface", "covered": "the stricter of two official pages (one says 20 % at the bottom)", "loudness": "house" }
     },
     "tiktok": {
-      "name": "TikTok", "size": "1080x1920", "shape": null, "fps": [23, 60], "seconds": [1, 3600], "gigabytes": 4,
+      "name": "TikTok", "size": "1080x1920", "shape": null, "fps": [23, 60], "fpsFixed": true, "seconds": [1, 3600], "gigabytes": 4,
       "video": ["h264", "hevc", "vp9"], "audio": ["aac"], "editLists": true,
       "covered": { "top": 0.125, "bottom": 0.344, "right": 0.111, "left": 0.111, "buttons": [0.82, 0.4375, 1, 0.656] }, "loudness": -14, "peak": -1,
       "strength": { "length": "official: upload up to 60 minutes; the posting interface 10 minutes", "file rules": "official for the posting interface", "covered": "measured by others from TikTok's template for advertisements; a longer text under the video covers more. For ordinary videos nothing is published. buttons (the column on the right, as [left, top, right, bottom]) is house: on tall phones it begins at about 82 % of the width; the template for advertisements keeps free from 72 %", "loudness": "house" }
     },
     "vertical": {
-      "name": "Shorts, Reels and TikTok", "size": "1080x1920", "shape": [0.5, 0.6], "fps": [24, 60], "seconds": [3, 180], "gigabytes": 0.3,
+      "name": "Shorts, Reels and TikTok", "size": "1080x1920", "shape": [0.5, 0.6], "fps": [24, 60], "fpsFixed": true, "seconds": [3, 180], "gigabytes": 0.3,
       "video": ["h264"], "audio": ["aac"], "editLists": false,
       "covered": { "top": 0.14, "bottom": 0.35, "right": 0.111, "left": 0.111, "buttons": [0.82, 0.4375, 1, 0.656] }, "loudness": -14, "peak": -1,
       "strength": { "covered": "house: the strictest of the three added up", "loudness": "house" }
@@ -60,7 +60,7 @@
       "strength": { "length": "official for accounts that pay nothing; paying accounts up to 4 hours", "loudness": "house" }
     },
     "threads": {
-      "name": "Threads", "size": "1080x1920", "shape": [0.5, 2.4], "fps": [23, 60], "seconds": [1, 300], "gigabytes": 1,
+      "name": "Threads", "size": "1080x1920", "shape": [0.5, 2.4], "fps": [23, 60], "fpsFixed": true, "seconds": [1, 300], "gigabytes": 1,
       "video": ["h264", "hevc"], "audio": ["aac"], "editLists": false, "widest": 1920, "loudness": -14, "peak": -1,
       "strength": { "file rules": "official for the publishing interface", "loudness": "house" }
     },
@@ -76,7 +76,7 @@
       "hints": ["Starts by itself only without sound: muted and playsinline in the video element", "Captions as WebVTT in a track element: browsers do not read SRT"]
     },
     "broadcast": {
-      "name": "European television", "size": "1920x1080", "shape": [1.7, 1.8], "fps": [25, 50], "seconds": null, "gigabytes": null,
+      "name": "European television", "size": "1920x1080", "shape": [1.7, 1.8], "fps": [25, 50], "fpsFixed": true, "seconds": null, "gigabytes": null,
       "video": ["prores", "dnxhd", "h264", "mpeg2video"], "audio": ["pcm"], "editLists": true, "loudness": -23, "peak": -1,
       "strength": { "loudness": "official (EBU R 128, 2023). The station's own delivery sheet decides everything else" }
     }

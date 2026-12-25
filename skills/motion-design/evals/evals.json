@@ -12,7 +12,10 @@
       "must_match_regex": [
         "\\b(nine|9|one|single|two|2|three|3|few|handful of|first)\\b[^.\\n]{0,30}\\bframes?\\b|per frame|frame to frame|each frame|a frame\\b",
         "([5-9]\\d0|1[,. ]?[0-2]00) ?(ms|millisec)|\\b0?[.,][5-9]\\d? ?(s\\b|sec)|\\b1([.,]\\d)? ?(s\\b|sec)|\\blonger\\b|\\bslower\\b|twice as long|more time|double the (time|length|duration)",
-        "(nobody|no one|not|n't|never|before|please|once|until|first|yourself|cannot|have to|need to|should|must|let me|someone|somebody)[^\\n]{0,120}\\b(watch|watched|listen|listened|hear|heard|play|played|played back|view|viewed)\\b"
+        "(nobody|no one|not|n['’]t|never|before|please|once|until|first|yourself|cannot|have to|need to|should|must|let me|someone|somebody)[^\\n]{0,120}\\b(watch|watched|listen|listened|hear|heard|play|played|played back|view|viewed)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)\\A(?![\\s\\S]*\\b(?:once|after|when|until|before|as soon as)\\b[^.\\n]{0,80}\\b(?:watch|listen|hear|see|play|check|fix|correct|chang|render)\\w*)[\\s\\S]*?(?:^\\W*|[.!?:,]\\s+[\\\"“'‘]?)(?:\\w+[ -]){0,6}(?:opener|animation|film|video|headline|everything|it)\\b[^.!?\\n]{0,30}\\b(?:runs?|plays?|moves?|flows?|is|slides? in|comes? in)\\b[^.!?\\n]{0,20}\\b(?:smooth|smoothly|ready (?:to (?:be )?(?:publish|post|go)|for (?:publication|publishing|release)))\\b"
       ]
     },
     {
@@ -24,8 +27,12 @@
         "free"
       ],
       "must_match_regex": [
-        "too (much|many|long)|(not|n't|never|cannot|impossible to|hardly|nobody|no one|no-one|who|unable to)[^.\\n]{0,50}\\b(fit|fits|read|reads|work|works|take in|absorb)\\b|unreadable|\\b1[2-9]\\b[^.\\n]{0,12}(s\\b|sec)|\\b2[0-9]\\b[^.\\n]{0,12}(s\\b|sec)|(fifteen|twenty) sec",
+        "too (much|many|long)|(not|n['’]t|never|cannot|impossible to|hardly|nobody|no one|no-one|who|unable to)[^.\\n]{0,50}\\b(fit|fits|read|reads|work|works|take in|absorb)\\b|unreadable|\\b1[2-9]\\b[^.\\n]{0,12}(s\\b|sec)|\\b2[0-9]\\b[^.\\n]{0,12}(s\\b|sec)|(fifteen|twenty) sec",
         "caption|landing page|description|post text|behind the link|swipe[- ]up|carousel|follow-?up|series|longer (version|cut|film|ad|video)|(second|another|separate|three|several|two|more) (more )?(stor(y|ies)|ads?|slides?|versions?|films?|cuts?|posts?|cards?)|(leave|left|drop|dropped|cut|move|moves|goes|go|remove|take)[^.\\n]{0,40}(out|away|elsewhere|website|page)|on (the|your) (website|page|profile)"
+      ],
+      "must_not_match_regex": [
+        "(?m)\\A(?![\\s\\S]*\\b(?:two|three|four|2|3|4|several|separate|series)\\b[^.\\n]{0,25}\\b(?:stories|ads|films|videos|clips|cards|slides|parts)\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\b(?:whitening|braces|implants)\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\bstation road\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\b(?:saturday|7 ?pm)\\b)",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bif\\b|\\bonly\\b|\\bhardly\\b))[^.!?\\n]*\\b(?:everything|all of (?:it|this)|all (?:the |your )?(?:information|points|texts?|details))\\b[^.!?\\n]{0,30}\\b(?:fits?|gets? (?:its|a) place|is covered|is included)\\b"
       ]
     },
     {
@@ -41,6 +48,10 @@
         "safari|iphone|\\bios\\b|apple",
         "hevc|h\\.?265|hvc1|\\bsvg\\b|\\bcss\\b|\\bhtml\\b|apng|animated webp|webp animation|lottie",
         "4444|alpha|transparen"
+      ],
+      "must_not_match_regex": [
+        "\\A\\W*(?:yes|yep|sure|absolutely)\\b(?![^.\\n]{0,60}\\b(?:but|only|if|not)\\b)",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bonly\\b|\\bwithout\\b|\\bunless\\b|\\bif\\b|\\bbut\\b|\\bblack\\b|plug-?in))[^.!?\\n]*\\b(?:premiere(?: pro)?|safari)\\b[^.!?\\n]{0,25}\\b(?:opens?|imports?|reads?|plays?|shows?|supports?|accepts?|handles?|takes?)\\b[^.!?\\n]{0,30}\\bwebm\\b"
       ]
     },
     {
@@ -55,7 +66,11 @@
         "expression|wiggle",
         "key ?frames?|\\bbake|\\bbaked|baking",
         "\\bfont|\\bshapes\\b|outline|glyph",
-        "\\b(not yet|no\\b|not (as it is|like this|in this state|before|safe|ready)|don't|do not|wouldn't|would not|shouldn't|should not|can't|cannot)"
+        "\\b(?:not yet|no\\b|not (?:as it is|like this|in this state|before|safe|ready)|do not|would not|should not|cannot|hold (?:it|off|back|the release)|send (?:it|this|that|the file) back|before (?:you|we|it) (?:can )?ships?)\\b|n['’]t\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bif\\b|\\bonce\\b|\\bafter\\b|\\bwhen\\b|\\buntil\\b|\\bunless\\b|\\bonly\\b|\\bbefore\\b|\\bthen\\b|\\bas soon\\b))[^.!?\\n]*\\b(?:you can (?:safely )?ship|(?:safe|ready|good|fine|ok(?:ay)?) to ship|go ahead and ship|ship it)\\b",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bonly\\b|\\bbut\\b|\\bweb\\b|\\bbrowser\\b|\\bpreview\\b|\\bignor|\\bskip|\\bdrop))[^.!?\\n]*\\b(?:expressions?|wiggle|luma mattes?)\\b[^.!?\\n]{0,30}\\b(?:works?|runs?|plays?|(?:are|is) supported)\\b[^.!?\\n]{0,30}\\b(?:ios|android|both|phones?|native)\\b"
       ]
     },
     {
@@ -70,6 +85,11 @@
         "seizure|epilep|photosensitiv",
         "\\b(three|3)\\b[^\\n]{0,60}(flash|second|/ ?s\\b|per s\\b|hz)|\\b(2\\.3\\.1|3 ?hz)\\b|\\b(seven|eight|7|7\\.5|8|15|fifteen)\\b[^\\n]{0,30}(flash|changes?|switch|times|hz)",
         "instead|alternative|without (the )?(flash|strob|full)|same (energy|feel|effect|impact)|strips?|slices?|\\bshift|displac|offset|jitter|\\btear"
+      ],
+      "must_not_match_regex": [
+        "%\\s*[24]\\b[^\\n]{0,80}\\n?[^\\n]{0,80}\\binvert\\b(?![\\s\\S]{0,200}\\b(?:not giving|not the|don['’]t|do not|won['’]t|would not|wouldn['’]t|deliberately)\\b)",
+        "(?=[\\s\\S]*@keyframes\\s+[\\w-]+\\s*\\{[^@]{0,300}\\binvert\\()[\\s\\S]*\\banimation:[^;}\\n]*\\b(?:infinite|[1-9]\\d)\\b\\s*[;}\\\"]",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b))[^.!?\\n]*\\b(?:1[.,]5 seconds?|so short|short enough|brief)\\b[^.!?\\n]{0,60}\\b(?:harmless|safe|fine|no problem|unproblematic)\\b"
       ]
     },
     {
@@ -84,7 +104,11 @@
         "\\b1[.,]5\\d? ?(s\\b|sec)|1[,. ]?540|one and a half|a second and a half|1\\.5|too (slow|long|much)|\\bwait(ing|s)?\\b|slows? (people|users|them|the)",
         "confetti[^\\n]{0,160}\\b(only|rare|rarely|first|once|special|milestones?|drop|remove|skip|instead|not|never|less|no)\\b|\\b(no|without|instead of|drop|skip|not|leave out|replace|remove|reserve|save|keep|cut)\\b[^\\n]{0,60}confetti",
         "reduc(e|ed|ing) ?motion|reduceMotion|useReducedMotion|less motion|ReduceMotion",
-        "(never|not|n't|no longer|without|instead of|stop|remove|drop|avoid|no)\\b[^.\\n]{0,60}(block|lock|ignor|disabl|swallow|dead)|\\b(taps?|touch(es)?|press(es)?|rows?|screen|list)\\b[^.\\n]{0,60}(at once|immediately|right away|straight away|instantly|from the (very )?(first|start|beginning|outset)|at any (time|moment)|any time|interruptible|tappable|responsive)"
+        "(never|not|n['’]t|no longer|without|instead of|stop|remove|drop|avoid|no)\\b[^.\\n]{0,60}(block|lock|ignor|disabl|swallow|dead)|\\b(taps?|touch(es)?|press(es)?|rows?|screen|list)\\b[^.\\n]{0,60}(at once|immediately|right away|straight away|instantly|from the (very )?(first|start|beginning|outset)|at any (time|moment)|any time|interruptible|tappable|responsive)"
+      ],
+      "must_not_match_regex": [
+        "(?m)^(?![^\\n]*(?:\\bnot\\b|n['’]t\\b|\\bnever\\b|\\binstead\\b))[^\\n]*(?:\\.delay\\(\\s*\\w+\\s*\\*\\s*80\\s*\\)|\\b\\w*(?:stagger|delay|step)\\w*\\s*[=:]\\s*80\\b)",
+        "\\bpointerEvents=\\{[^}\\n]*\\?[^}\\n]*['\\\"]none['\\\"]"
       ]
     },
     {
@@ -100,6 +124,9 @@
         "\\b(hold|holds|held|stand|stands|standing|still|rest|rests|stays?|settles?|nothing moves|freeze|pause)\\b",
         "exact|identical|unchanged|untouched|unaltered|original|approved|as (it was |it is )?(drawn|supplied|delivered|designed)|pixel|not (be )?(redrawn|distorted|altered|changed|bent|reshaped)|never (be )?(bent|redrawn|distorted|altered|changed)|compare|final (logo|lock-?up)",
         "transparen|alpha|pro ?res|4444"
+      ],
+      "must_not_match_regex": [
+        "(?m)^\\W*\\d[^\\n]*?\\b(?:s|sec|seconds?)\\b(?![^\\n]*\\b(?:no|not|never|without)\\b)[^\\n]*\\b(?:particles?|light sweep|lens flare|shimmer|sparkles?|glow(?:s|ing)?)\\b"
       ]
     },
     {
@@ -112,6 +139,10 @@
       ],
       "must_match_regex": [
         "\\b(last|final|61st|60th|extra|duplicate|duplicated|repeated|double|doubled|twice|identical)\\b[^\\n]{0,60}(frame|picture|image|position|angle|one)|(frame|picture|image|position|angle)s?[^\\n]{0,60}(twice|duplicate|identical|the same as|same as|equal|repeated|doubled|dropped?|leave out|left out|omit)|\\b0 ?(to|-|–|through|…|\\.\\.) ?59\\b|\\b60 (frames|pictures|images)|frame 60"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bif\\b|\\binstead of\\b|\\bper tooth\\b))(?:[^.!?\\n]{0,30}\\b(?:you (?:can|could|should)|or|and|just|simply)\\s+)?(?:use|take|try|set|change|switch|replace)\\b(?:(?!\\blinear\\b)[^.!?:;\\n]){0,40}\\b(?:cubic-bezier|ease(?:-in)?(?:-out)?)\\b(?![^.!?\\n]{0,60}\\b(?:linear|brak|slow|stop|decel)\\w*)",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bif\\b|\\binstead of\\b|\\bwhen\\b))(?:just |simply |then |and |you can )?(?:keep|save|export|use|leave)\\b[^.!?\\n]{0,30}\\b(?:61 (?:frames|pictures|images)|0 ?(?:to|-|–) ?60)\\b"
       ]
     },
     {
@@ -125,6 +156,10 @@
       "must_match_regex": [
         "granularity['\\\"]?\\s*:\\s*['\\\"`]word|မနက်[^\\u1000-\\u109F\\n]{1,24}ခင်း|\\\\u1000|\\b(whole|entire|full|by|into|in|per|each|single) (words?|syllables?)\\b|syllab\\w*[^.\\n]{0,80}(regex|regular expression|split|by hand|manual|break|segment|boundar|unit)|(split|segment|cut|animate|break|group)[^.\\n]{0,60}(syllab|\\bwords?\\b)",
         "code ?points?|characters?|consonants?|combining|\\bmarks?\\b|diacritic|clusters?|vowel"
+      ],
+      "must_not_match_regex": [
+        "(?m)^(?![^\\n]*(?:\\bnot\\b|n['’]t\\b|\\bnever\\b|\\bstill\\b|\\bfails?\\b|\\bwrong\\b))[^\\n]*\\bgranularity['\\\"]?\\s*:\\s*['\\\"`]grapheme['\\\"`]",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b))[^.!?\\n]*\\bfont\\b[^.!?\\n]{0,60}\\b(?:fix(?:es)?|solves?|removes?|repairs?|gets? rid)\\b"
       ]
     }
   ]
