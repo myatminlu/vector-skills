@@ -2,6 +2,7 @@
  * Runs the prototype. There is no design in this file: change index.html, base.css and the tokens, and leave it alone.
  *
  *   A screen          <section data-screen="cart" data-title="Cart" data-states="ready, loading, empty, error">…</section>
+ *                     and data-device="desktop" (tablet, phone) where one part of the product stands on another device
  *   Part of a state   data-when="loading" or data-when="empty error"; without it the element is always there
  *   A dialog          <dialog data-when="remove">: opens as a real one in that state, Escape and the backdrop close it
  *                     and lead to data-back="#/cart", or to the first state of its screen
@@ -16,14 +17,19 @@
  *                     each system does it
  *   Menus, choices    <dialog class="menu"> and <dialog class="actions"> open at the button whose data-go leads to them
  *   Words             <span data-t="cart.title">Cart</span>, data-t-placeholder, data-t-aria-label;
- *                     the other languages are in <script type="application/json" id="strings">
+ *                     the other languages are in <script type="application/json" id="strings">. Words that only your own
+ *                     script writes stand there in every language, the first one too: { "en": { "left": "{n} left" }, … }
  *
  * The first JSON block of index.html: "device", "flows", "start", "platforms", "widths" and "decided" (points of the check
  * that are right as they are, with the reason). A step of a flow is ["cart?state=empty", "taps Continue", how]. `check`
  * walks every flow and finds the control that leads on. Only where your own script does that, `how` names it:
- * {"press": "Pay"}, {"type": {"Phone": "09 123 456"}}, or {"outside": true} for what nobody presses. {"sees": "Su Su"} says
- * what must stand on the next screen. "budget": {"presses": 6, "seconds": 25} beside the name says what the flow may cost;
- * "walk": false is for a row that only shows states.
+ *   { "press": "Pay" }                       the words on it, or a CSS selector: "#seat-4a"; a list for several in a row
+ *   { "type": { "Phone": "09 123 456" } }    what goes into which field, by its label, id or name; true for a checkbox or a
+ *                                            radio button, by its id: { "type": { "by-card": true } }
+ *   { "outside": true }                      nobody presses anything: the courier arrives, the bank answers
+ *   { "sees": "Su Su" }                      what must stand on the next screen; a list for several
+ * Beside the name of a flow: "budget": {"presses": 6, "seconds": 25} says what it may cost, "device": "tablet" where it is
+ * done if not on the devices of its screens, "walk": false that it only shows states side by side.
  *
  * Your own script, for what must really work (a sum, a filter, a map). It stands before this file, waits for the screen,
  * and dresses what it adds. It must not count on being asked once only: every state and every language calls it again.
@@ -32,8 +38,10 @@
  *     if (screen !== 'cart') return;
  *     const list = document.querySelector('[data-screen=cart] .list');
  *     list.innerHTML = goods.map((item) => `<li>${item.name[lang]} <i data-icon="x"></i></li>`).join('');
- *     window.prototype.dress(list);          // icons and shared parts in what was just added
- *   });                                      // window.prototype.go('#/cart?state=empty') leads on
+ *     window.prototype.dress(list);          // icons, shared parts and data-after in what was just added
+ *   });
+ *   window.prototype.t('left', { n: 3 })     // "3 left", in the language that is showing
+ *   window.prototype.go('#/cart?state=done') // leads on; with { replace: true } the back button does not come back here
  *
  * Opened in a browser it shows the board: every flow as a row of live screens, then every state. A click opens one. On a
  * phone it starts with the first screen. index.html?raw#/cart?state=empty&theme=dark&lang=my shows that screen alone.
@@ -50,9 +58,11 @@
   config.widths = { phone: PHONES.web, tablet: [820, 1180], desktop: [1280, 800], ...own.widths };
   const strings = json('strings');
   const firstLanguage = document.documentElement.lang || 'en';
+  const languages = [firstLanguage, ...Object.keys(strings).filter((code) => code !== firstLanguage)];
   const screens = [...document.querySelectorAll('[data-screen]')].map((el) => ({
-    name: el.dataset.screen, title: el.dataset.title ?? el.dataset.screen, el, states: (el.dataset.states ?? 'ready').split(/[\s,]+/).filter(Boolean),
+    name: el.dataset.screen, title: el.dataset.title ?? el.dataset.screen, el, states: (el.dataset.states ?? 'ready').split(/[\s,]+/).filter(Boolean), device: el.dataset.device ?? config.device,
   }));
+  for (const screen of screens) if (!config.widths[screen.device]) { console.error(`Screen "${screen.name}" stands on a "${screen.device}", which is not in "widths"`); screen.device = 'phone'; }
   const byName = (name) => screens.find((screen) => screen.name === name);
 
   /** "#/cart?state=empty&theme=dark" or "cart?state=empty" → { screen, state, … } */
@@ -85,8 +95,9 @@
     let pressed = null;
     let swapped = false;
     const place = ({ screen, state }) => format({ screen, state });
+    let system = config.platforms[0]; // what was asked for; a screen on a desk is a website all the same
     const missing = new Set();
-    let timers = [];
+    const waiting = new Map(); // what goes on by itself here, under the words of its data-after
 
     /**
      * Burmese writes no spaces between words. They stand between phrases, and a browser may end a line inside a word, even
@@ -142,8 +153,11 @@
       drawIcons(root);
       // Otherwise it would be the button that the Enter key presses in this form.
       for (const button of root.querySelectorAll('form button[data-go]:not([type])')) button.type = 'button';
+      askOurselves();
       keepPhrases(root);
     };
+    /** The browser would answer a form that is not complete in its own language and its own looks. */
+    const askOurselves = () => { for (const form of document.forms) form.noValidate = true; };
     dress(document);
 
     const translate = () => {
@@ -168,6 +182,26 @@
     const belongs = (el) => el.closest('[data-screen]')?.dataset.screen === view.screen
       && (!el.dataset.when || listed(el.dataset.when).includes(view.state)) && (!el.dataset.only || listed(el.dataset.only).includes(view.platform));
 
+    /** Every data-after that can be seen now, under its words: "1200 #/cart". */
+    const going = () => new Set([...byName(view.screen)?.el.querySelectorAll('[data-after]') ?? []].filter((el) => !el.closest('[hidden],dialog:not([open])')).map((el) => el.dataset.after.trim()));
+    /** Starts what goes on by itself. Nothing starts twice: a list that is drawn again every second must not wait for ever. */
+    const goOnLater = () => {
+      for (const words of going()) {
+        if (waiting.has(words)) continue;
+        const [wait, target] = words.split(/\s+/);
+        // In a picture, and with ?hold, it is only noted down: whoever walks through the screens says when.
+        const timer = view.still || asked.has('hold') ? 0 : setTimeout(() => { if (going().has(words)) go(target, { replace: true }); }, Number(wait));
+        waiting.set(words, { wait: Number(wait), target, timer });
+      }
+    };
+
+    /** In a picture the system's own bars are drawn; on a real phone they are there. */
+    const drawBars = () => {
+      const { dataset } = document.documentElement;
+      if ((inBoard || view.still || asked.has('hold')) && view.platform !== 'web' && innerWidth < 600) dataset.frame = ''; else delete dataset.frame;
+    };
+    addEventListener('resize', drawBars);
+
     const show = (route, { focus = true } = {}) => {
       const wanted = parse(route);
       const screen = byName(wanted.screen) ?? byName(parse(begin).screen) ?? screens[0];
@@ -177,17 +211,18 @@
       if (!screen.states.includes(state)) console.error(`Screen "${screen.name}" has no state "${state}" in data-states`);
       const stays = view.screen === screen.name && !wanted.still;
       const languageChanged = wanted.lang && wanted.lang !== view.lang;
-      const systemChanged = wanted.platform && wanted.platform !== view.platform;
-      Object.assign(view, { ...wanted, screen: screen.name, state, theme: wanted.theme ?? view.theme, lang: wanted.lang ?? view.lang, platform: wanted.platform ?? view.platform, still: wanted.still ?? view.still });
+      system = wanted.platform ?? system;
+      const platform = screen.device === 'desktop' ? 'web' : system;
+      const systemChanged = platform !== view.platform;
+      Object.assign(view, { ...wanted, screen: screen.name, state, theme: wanted.theme ?? view.theme, lang: wanted.lang ?? view.lang, platform, still: wanted.still ?? view.still });
       const { dataset } = document.documentElement;
       if (view.theme) dataset.theme = view.theme; else delete dataset.theme;
       if (view.platform !== 'web') dataset.platform = view.platform; else delete dataset.platform;
-      // In a picture the system's own bars are drawn; on a real phone they are there.
-      if ((inBoard || view.still) && view.platform !== 'web' && innerWidth < 600) dataset.frame = ''; else delete dataset.frame;
+      drawBars();
       if (systemChanged) drawIcons(document);
       if (languageChanged || dataset.ready === undefined) translate();
-      timers.forEach(clearTimeout);
-      timers = [];
+      for (const { timer } of waiting.values()) clearTimeout(timer);
+      waiting.clear();
       for (const { el, name } of screens) el.hidden = name !== screen.name;
       for (const dialog of document.querySelectorAll('dialog[data-when][open]')) if (!belongs(dialog)) dialog.close();
       for (const el of screen.el.querySelectorAll('[data-when],[data-only]')) {
@@ -207,17 +242,14 @@
         if (parse(link.getAttribute('href')).screen === current) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
       }
       document.title = screen.title;
-      // With ?hold nothing goes on by itself: whoever walks through the screens says when.
-      if (!view.still && !asked.has('hold')) for (const el of screen.el.querySelectorAll('[data-after]')) {
-        const [wait, target] = el.dataset.after.trim().split(/\s+/);
-        if (!el.closest('[hidden]')) timers.push(setTimeout(() => go(target, { replace: true }), Number(wait)));
-      }
       if (view.still) document.activeElement?.blur(); // no focus ring in a picture
       if (focus && !stays) scrollTo(0, 0);
       dataset.ready = '';
       screen.el.querySelectorAll('input[type="range"]').forEach(standAt);
       for (const bar of screen.el.querySelectorAll('.top.large')) bar.dataset.title = bar.querySelector('h1')?.textContent.trim() ?? ''; // the small title that comes when the large one has scrolled away
       document.dispatchEvent(new CustomEvent('screen', { detail: { ...view } }));
+      goOnLater(); // after the event, so that what the prototype's own script has just drawn goes on as well
+      askOurselves();
       keepPhrases(screen.el);
       // Only now, because what the prototype's own script draws again has lost the focus. Whoever closes a dialog or
       // changes something is back at the control they used, if it is still there.
@@ -259,7 +291,6 @@
     document.addEventListener('focusout', (event) => { if (event.target.matches?.('input,select,textarea') && event.target.value) judge(event.target); });
     document.addEventListener('input', (event) => { if (event.target.getAttribute('aria-invalid') === 'true') judge(event.target); });
     document.addEventListener('input', (event) => { if (event.target.type === 'range') standAt(event.target); });
-    for (const form of document.forms) form.noValidate = true;
     document.addEventListener('submit', (event) => {
       if (event.target.method === 'dialog') return;
       event.preventDefault();
@@ -277,8 +308,17 @@
     }
 
     window.prototype = {
-      go, dress, format, parse, sizeOf, missing, view, config, strings, languages: [firstLanguage, ...Object.keys(strings)],
-      screens: screens.map(({ name, title, states }) => ({ name, title, states })), begin,
+      go, format, parse, sizeOf, missing, view, config, strings, languages,
+      /** Words for your own script, in the language that is showing: t('left', { n: 3 }) puts 3 in the place of {n}. */
+      t(key, values = {}) {
+        const words = strings[view.lang]?.[key];
+        if (words === undefined) missing.add(`${view.lang}: ${key}`);
+        return (words ?? strings[firstLanguage]?.[key] ?? key).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+      },
+      dress(root) { dress(root); if (view.screen) goOnLater(); },
+      /** What goes on by itself from here, the next one first. */
+      waiting: () => { const now = going(); return [...waiting].filter(([words]) => now.has(words)).map(([, { wait, target }]) => ({ wait, target })).sort((a, b) => a.wait - b.wait); },
+      screens: screens.map(({ name, title, states, device }) => ({ name, title, states, device })), begin,
     };
     if (inBoard) show(holder.dataset.route, { focus: false });
     else {
@@ -314,8 +354,11 @@
   // ---------------------------------------------------------------------------------------------- the board
 
   function boardMode() {
-    const languages = [firstLanguage, ...Object.keys(strings)];
-    const look = { device: config.device, platform: config.platforms[0], theme: 'light', lang: firstLanguage };
+    // Each screen on its own device, until somebody chooses one for all.
+    const mixed = screens.some(({ device }) => device !== config.device);
+    const look = { device: mixed ? 'own' : config.device, platform: config.platforms[0], theme: 'light', lang: firstLanguage };
+    // ?board#/seats?platform=android&theme=dark: the address may ask for more than the screen.
+    for (const [key, known] of [['platform', config.platforms], ['theme', ['light', 'dark']], ['lang', languages]]) { const wanted = parse(location.hash)[key]; if (known.includes(wanted)) look[key] = wanted; }
     // Someone who opens the file on a phone wants to use the product, not to study forty small pictures of it.
     const small = innerWidth < 600;
     if (small && !location.hash) { look.device = 'full'; history.replaceState(null, '', format({ state: byName(parse(begin).screen)?.states[0], ...parse(begin) })); }
@@ -345,10 +388,10 @@
     root.getElementById('open').onclick = () => bar.classList.toggle('shut');
     const main = root.querySelector('main');
     const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
-    const size = () => (look.device === 'full' ? [innerWidth, innerHeight - (small ? 0 : bar.offsetHeight)] : sizeOf(look.device, look.platform));
+    const size = (screen) => (look.device === 'full' ? [innerWidth, innerHeight - (small ? 0 : bar.offsetHeight)] : sizeOf(look.device === 'own' ? byName(screen)?.device ?? config.device : look.device, look.platform));
 
     const frame = (route, scale, still) => {
-      const [width, height] = size();
+      const [width, height] = size(parse(route).screen);
       const node = el('iframe', { width, height, title: route, tabIndex: scale < 1 ? -1 : 0 });
       node.dataset.route = format({ ...parse(route), platform: config.platforms.length > 1 ? look.platform : undefined, theme: look.theme, lang: look.lang, still });
       node.style.transform = scale < 1 ? `scale(${scale})` : '';
@@ -362,9 +405,9 @@
     }), { rootMargin: '600px' });
 
     const shot = (route) => {
-      const [width, height] = size();
-      const scale = width > 700 ? 340 / width : 0.5;
       const { screen, state } = parse(route);
+      const [width, height] = size(screen);
+      const scale = width > 700 ? 340 / width : 0.5;
       const known = byName(screen);
       const button = el('button', { className: 'shot', onclick: () => open(route) }, frame(route, scale, '1'));
       button.style.cssText = `width:${width * scale}px;height:${height * scale}px`;
@@ -411,7 +454,7 @@
         el('strong', { textContent: known?.title ?? (document.title || 'Prototype') }),
         ...(known ? [el('button', { textContent: '▦ All screens', onclick: () => open('') }), choice('state', known.states.map((state) => [state, state]), (state) => open(format({ screen: known.name, state })))] : []),
         ...(config.platforms.length > 1 ? [choice('platform', config.platforms.map((name) => [name, { ios: 'iPhone', android: 'Android', web: 'Web' }[name] ?? name]), change('platform'))] : []),
-        choice('device', [...Object.keys(config.widths).map((name) => [name, name]), ...(known ? [['full', 'full']] : [])], change('device')),
+        choice('device', [...(mixed ? [['own', 'its own']] : []), ...Object.keys(config.widths).map((name) => [name, name]), ...(known ? [['full', 'full']] : [])], change('device')),
         choice('theme', [['light', 'light'], ['dark', 'dark']], change('theme')),
         ...(languages.length > 1 ? [choice('lang', languages.map((code) => [code, code]), change('lang'))] : []),
       );
@@ -419,7 +462,7 @@
     function render() {
       current = parse(location.hash);
       bar.classList.add('shut');
-      if (!byName(current.screen)) { current = {}; if (look.device === 'full') look.device = config.device; }
+      if (!byName(current.screen)) { current = {}; if (look.device === 'full') look.device = mixed ? 'own' : config.device; }
       else { current.state ??= byName(current.screen).states[0]; if (small) look.device = 'full'; }
       toolbar();
       if (current.screen) stage(format(current)); else board();

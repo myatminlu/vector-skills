@@ -35,7 +35,8 @@ screens, then every state. A click opens one. `--lang` makes the example start i
 
 - **Flows first:** the JSON block `id="prototype"` names the device (`phone`, `tablet` or `desktop`) and each flow as
   steps `["cart?state=empty", "taps Continue"]`. The first word is the screen, the second says what the person does
-  there.
+  there. Where one side of the product sits somewhere else, its screens say so: `data-device="desktop"` on the office's
+  screens, and a flow then goes from the customer's phone to the window in the office.
 - **A flow is really walked** by `check`: it presses, fills in and waits, step by step, then does it again with the
   keyboard alone, then goes back. It finds the control that leads to the next step by itself. Only where your own script
   leads on, a third part says how: `{"press": "Pay"}` (the words on it, or a CSS selector; a list for several),
@@ -54,7 +55,8 @@ screens, then every state. A click opens one. `--lang` makes the example start i
 - **Shared parts:** `<template data-part="tabs">` once, `<nav data-use="tabs">` on each screen.
 - **Icons:** `<i data-icon="search"></i>`, names in `icons.js`.
 - **Languages:** `data-t="cart.title"` on the text, translations in the JSON block `id="strings"`. The first language
-  stays in the page.
+  stays in the page. Words that only your own script writes stand in that block in every language, the first one too,
+  and come with `window.prototype.t("cart.left", { n: 3 })`: then they are in the table of texts as well.
 - **An app** starts with `new --platform ios,android`: the same screens are drawn with the parts of each system, in its
   size, with its icons and its place for Back; `?platform=android` behind a route or the switch on the board changes
   over. You write one page: `.top.large`, `.tabs`, `.list.grouped`, `.segments`, `dialog.menu`, and what differs carries
@@ -69,23 +71,28 @@ screens, then every state. A click opens one. `--lang` makes the example start i
   and leaves them alone for fingers. A wide table stands in `<div class="sideways">`, so that it scrolls and not the
   page.
 - **Something the shell cannot do** (a map, a filter, a calculation): your own script before `shell.js`, listening to
-  the `screen` event; the comment at the top of `shell.js` shows the form. If the design depends on rules (which times
-  are free, what a price is made of, when stock is low), write them as one small file without any page code, with a
-  handful of tests. The prototype then shows true cases, and the builders get the rules for nothing.
+  the `screen` event; the comment at the top of `shell.js` shows the form. What it adds after a press or a wait goes
+  through `window.prototype.dress(element)`, or its icons, links and `data-after` do nothing. If the design depends on
+  rules (which times are free, what a price is made of, when stock is low), write them as one small file without any
+  page code, with a handful of tests. The prototype then shows true cases, and the builders get the rules for nothing.
 - **Fonts:** `fonts.mjs` fetches open fonts from Fontsource, with only the letters that are needed, and links them; then
   name the family in `tokens.json`. Any other font: put the file beside the page and load it with `@font-face`. Without
   a file the check reports `no-font`, and what you see is not what others see.
 - **Lines in Burmese** do not end inside a phrase: the shell keeps every phrase whole in texts of up to about three
-  lines. In your own script call `window.prototype.dress(element)` for what you add.
+  lines.
 - **Pictures:** real ones where you have them, otherwise a plain box with the size and what belongs there.
 - **Sample data:** a normal busy day, not three neat rows. Forty rows show what three hide.
 - **Wide windows:** the same screens with other CSS from 900 px, or `"device": "desktop"` for a tool. Both are
   photographed. `"widths": {"desktop": [1366, 620]}` sets the window of the real machine.
 
-`check` writes `design/review/`: one row for each flow, `states.jpg`, `long.jpg`, `wide.jpg`, `dark.jpg`, one sheet for
-each language, `style.jpg`, and `check.md` with a table of what each flow costs. While you draw, use `--fast` (first
-view and the flows) or `--screens cart,pay`; the whole check comes at the end of a round. What it calls "must be fixed"
-is wrong. What is "to decide" may be right: then its key goes into the first JSON block with the reason,
+`check` writes `design/review/`: the story of each flow with the forms as they are filled in (`flow-1.jpg` …), every
+state (`states.jpg`), whole pages (`long.jpg`), `wide.jpg`, `tablet.jpg`, `dark.jpg`, a window of 320 px (`narrow.jpg`),
+text at 200 % (`large.jpg`), one sheet for each language, `style.jpg`, and `check.md` with a table of what each flow
+costs. In the widths between nothing is photographed, but texts that break, stick out or make the page move sideways are
+named. **Only what a change can have touched is looked at again:** the first run of forty screens takes a minute or two,
+the next one seconds, and one that was broken off goes on from there. So run it after every change; `--fast` (first view
+and the flows) and `--screens cart,pay` are for the moments in which even that is too slow. What it calls "must be
+fixed" is wrong. What is "to decide" may be right: then its key goes into the first JSON block with the reason,
 `"decided": {"3fa1c": "the map is wider on purpose"}`, and it is not asked again. It cannot see whether the design is
 good: `references/critique.md`.
 

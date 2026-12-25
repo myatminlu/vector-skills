@@ -1,6 +1,7 @@
 /**
  * Walks the flows of a prototype the way a person does: presses what is on the screen, fills in the fields and looks where
- * that leads. Then again with the keyboard alone, then back, and every form and dialog the wrong way round.
+ * that leads, with a picture of every place it comes to. Then again with the keyboard alone, then back, and every form and
+ * dialog the wrong way round. A flow runs on the devices of its screens, or on its own "device".
  *
  * A step of a flow is [route, what the person does, how]. Without `how` the visible control that leads to the next step is
  * pressed, and required fields get a sample that fits them. `how` is for what only the prototype's own script understands:
@@ -9,7 +10,9 @@
  *   { "outside": true }                        nobody presses anything: the courier arrives, the bank answers
  *   { "sees": "Su Su, 1:30 pm" }               what must stand on the next screen; a list for several
  */
-import { sleep } from './browser.mjs';
+import path from 'node:path';
+
+import { sleep, UserError } from './browser.mjs';
 
 /** Runs inside the page. Everything about one place is asked here, so that the outside only presses, types and waits. */
 function install() {
@@ -50,6 +53,21 @@ function install() {
       if (whens.every((list) => list.includes(state))) { const [wait, target] = el.dataset.after.trim().split(/\s+/); return { wait: Number(wait), target, place: placeOf(target) }; }
     }
     return null;
+  };
+  /**
+   * What really goes on by itself here: what the shell has started. An element that somebody's own script drew too late is
+   * written there and never starts, and people wait for ever. A prototype with an older shell cannot say it.
+   */
+  const next = () => {
+    if (!window.prototype.waiting) return after(here());
+    const [first] = window.prototype.waiting();
+    return first ? { ...first, place: placeOf(first.target) } : null;
+  };
+  /** The data-after that can be seen here and that nothing has started. */
+  const stays = () => {
+    if (!window.prototype.waiting) return null;
+    const started = window.prototype.waiting().map(({ wait, target }) => `${wait} ${target}`);
+    return [...document.querySelectorAll('[data-screen]:not([hidden]) [data-after]')].filter((el) => !el.closest('[hidden],dialog:not([open])')).map((el) => el.dataset.after.trim().split(/\s+/)).map(([wait, target]) => `${Number(wait)} ${target}`).find((words) => !started.includes(words)) ?? null;
   };
   const arrives = (target, wanted) => { for (let place = placeOf(target), i = 0; i < 4; i += 1) { if (place === wanted) return true; const next = after(place); if (!next) return false; place = next.place; } return false; };
   const goal = (el) => el.dataset.go ?? (el.getAttribute('href')?.startsWith('#/') ? el.getAttribute('href') : (el.type === 'submit' || el.type === 'image') && el.form ? el.form.dataset.go : undefined);
@@ -102,17 +120,20 @@ function install() {
     }).filter(Boolean).filter((item, i, list) => item.field.type !== 'radio' || item.key !== undefined || list.findIndex((other) => other.field.name === item.field.name) === i);
 
   const seen = new Set();
+  /** The field behind a label. */
+  const control = (el) => (el?.localName === 'label' ? el.control ?? el : el);
+  const twins = (el) => (el?.type === 'radio' && el.name ? [...document.querySelectorAll(`input[type=radio][name="${CSS.escape(el.name)}"]`)].filter((other) => other.form === el.form) : [el]);
   window.__walk = {
-    here, placeOf,
+    here, placeOf, stays,
     /** How long it takes until this place goes on by itself, or null. */
-    alone: () => after(here())?.wait ?? null,
+    alone: () => next()?.wait ?? null,
     /** Goes on now where the screen would go on by itself after a while. */
-    goOn() { const next = after(here()); if (next) window.prototype.go(next.target, { replace: true }); return !!next; },
+    goOn() { const to = next(); if (to) window.prototype.go(to.target, { replace: true }); return !!to; },
     /** The control that leads to `wanted`, or the one that is named. */
     way(wanted, press) {
       const el = press ? label(press) : [...scope().querySelectorAll('a[href^="#/"],[data-go]:not(form),button,input[type=submit]')].filter(usable).find((node) => goal(node) && goal(node) !== 'back' && arrives(goal(node), wanted));
       if (el) return { ...spot(el), form: !!el.form && (el.type === 'submit' || !!press), href: el.getAttribute('href') };
-      const alone = after(here());
+      const alone = next();
       return alone && (alone.place === wanted || arrives(alone.place.replace(' ', '?state='), wanted)) ? { wait: alone.wait } : null;
     },
     /** The next field that still needs something before `press` can be pressed. */
@@ -149,7 +170,16 @@ function install() {
       if (!el || el === document.body) return null;
       return { name: nameOf(el), inside: scope().contains(el), wanted: null };
     },
-    isFocused(wanted, press) { const el = document.activeElement; return !!el && el !== document.body && (press ? label(press) === el : !!goal(el) && goal(el) !== 'back' && arrives(goal(el), wanted)); },
+    /** 'it', or 'group' when a radio button of the same question has the focus: from there the arrow keys lead on. */
+    isFocused(wanted, press) {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      if (!press) return goal(el) && goal(el) !== 'back' && arrives(goal(el), wanted) ? 'it' : null;
+      const meant = control(label(press));
+      return meant === el ? 'it' : twins(meant).includes(el) ? 'group' : null;
+    },
+    /** The key that presses what has the focus: a button and a link take Enter, a checkbox and a radio button the space bar. */
+    key: () => (document.activeElement.matches('input[type=checkbox],input[type=radio],[role=checkbox],[role=radio],[role=switch]') ? 'Space' : 'Enter'),
     /** Every form that goes somewhere, in every state it can be seen in. */
     forms() {
       const list = [];
@@ -194,17 +224,41 @@ async function until(ask, limit = 1500) {
   }
 }
 
-/** One flow from its first step to its last. `keyboard`: Tab and Enter instead of pressing. */
-async function walkFlow(browser, { url, flow, view, lang, platform, keyboard }) {
-  const page = await browser.newPage({ width: view.size[0], height: view.size[1], mobile: view.touch && !keyboard, scale: 1, reducedMotion: true });
+/** With ?hold the prototype notes what would go on by itself, and the walker says when. */
+const held = (url) => (route) => url(route).replace('?raw', '?raw&hold');
+
+/** Waits for letters and pictures, so that nothing is photographed half drawn. */
+const drawn = (page) => page.evaluate(() => Promise.race([
+  document.fonts.ready.then(() => Promise.all([...document.images].filter((image) => !image.complete && image.offsetParent).map((image) => image.decode().catch(() => {})))),
+  new Promise((resolve) => { setTimeout(resolve, 3000); }),
+]).then(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))); })));
+
+/**
+ * One flow from its first step to its last. `keyboard`: Tab and Enter instead of pressing. `pictures`: a folder for what
+ * stood on the screen after each step, and just before the last press where something was typed or chosen first.
+ */
+export async function walkFlow(browser, { url, flow, screens, viewOf, lang, platform, keyboard, pictures }) {
   const problems = [];
+  const passed = new Set(); // the screens it really came through
   const total = { presses: 0, fields: 0, characters: 0, scrolls: 0, waits: 0, tabs: 0 };
+  let typing = 0; // seconds
   const record = [];
-  const steps = flow.steps.map((step) => { const [route, action = '', how = {}] = [step].flat(); return { route, action, how }; });
+  const steps = flow.steps.map((step) => { const [route, action = '', how = {}] = [step].flat(); return { route, action, how, screen: route.replace(/^#?\/?/, '').split('?')[0] }; });
+  const deviceOf = ({ screen }) => flow.device ?? screens.find(({ name }) => name === screen)?.device;
+  let device = deviceOf(steps[0]);
+  let view = viewOf(device);
+  const page = await browser.newPage({ width: view.size[0], height: view.size[1], mobile: view.touch && !keyboard, scale: 1, reducedMotion: true });
   const at = () => page.evaluate(() => window.__walk.here());
+  const shoot = async (name) => {
+    if (!pictures || keyboard) return undefined;
+    await drawn(page);
+    await page.screenshot({ path: path.join(pictures, `${name}.jpg`), quality: 84 });
+    return { file: `${name}.jpg`, wide: view.size[0] > view.size[1] };
+  };
+  let now = 'step 1';
   try {
     const query = new URLSearchParams({ lang, ...(platform ? { platform } : {}) });
-    await page.goto(url(`#/${steps[0].route.replace(/^#?\/?/, '')}${steps[0].route.includes('?') ? '&' : '?'}${query}`), { settle: 0 });
+    await page.goto(held(url)(`#/${steps[0].route.replace(/^#?\/?/, '')}${steps[0].route.includes('?') ? '&' : '?'}${query}`), { settle: 0 });
     await page.evaluate(install);
     const places = await page.evaluate((routes) => routes.map((route) => window.__walk.placeOf(route)), steps.map((step) => step.route));
     const press = async (target) => {
@@ -220,6 +274,7 @@ async function walkFlow(browser, { url, flow, view, lang, platform, keyboard }) 
       let hops = 0;
       await until(async () => {
         const place = await at();
+        passed.add(place.split(' ')[0]);
         if (place === wanted) return true;
         // The press needs a moment before it shows.
         if ((place !== start || Date.now() > began + 100) && hops < 4 && await goOn()) hops += 1;
@@ -227,25 +282,35 @@ async function walkFlow(browser, { url, flow, view, lang, platform, keyboard }) 
       });
       return at();
     };
-    record.push({ sign: await page.evaluate(() => window.__walk.sign()), from: places[0] });
+    record.push({ sign: await page.evaluate(() => window.__walk.sign()), from: places[0], shot: await shoot('01') });
+    passed.add(steps[0].screen);
     for (let i = 0; i < steps.length - 1; i += 1) {
       const { action, how } = steps[i];
       const [from, wanted] = [places[i], places[i + 1]];
       const step = `step ${i + 1} to ${i + 2}`;
-      const broken = (text) => problems.push({ kind: keyboard ? 'keyboard' : 'flow-broken', place: from, what: `"${flow.name}", ${step}${action ? ` (${action})` : ''}`, detail: text });
+      now = step;
+      const what = `"${flow.name}", ${step}${action ? ` (${action})` : ''}`;
+      const broken = (text) => problems.push({ kind: keyboard ? 'keyboard' : 'flow-broken', place: from, what, detail: text });
       const entry = { action, typed: [], pressed: [] };
       record.push(entry);
       const skip = async () => { await page.evaluate((route) => window.prototype.go(route.startsWith('#') ? route : `#/${route}`), steps[i + 1].route); await arrive(wanted); };
       const look = async () => {
+        // The next person sits at another device: the courier has a phone, the office a desk.
+        if (deviceOf(steps[i + 1]) !== device) {
+          device = deviceOf(steps[i + 1]);
+          view = viewOf(device);
+          await page.setView({ width: view.size[0], height: view.size[1], mobile: view.touch && !keyboard });
+        }
         entry.sign = await page.evaluate(() => window.__walk.sign());
         entry.sees = [how.sees ?? []].flat();
+        entry.shot = await shoot(String(i + 2).padStart(2, '0'));
         if (keyboard || !entry.sees.length) return;
-        for (const text of await page.evaluate((words) => window.__walk.misses(words), entry.sees)) problems.push({ kind: 'flow-broken', place: wanted, what: `"${flow.name}", ${step}${action ? ` (${action})` : ''}`, detail: `"${text}" should stand here and does not` });
+        for (const text of await page.evaluate((words) => window.__walk.misses(words), entry.sees)) problems.push({ kind: 'flow-broken', place: wanted, what, detail: `"${text}" should stand here and does not` });
       };
       if (how.outside || (from === wanted && !how.press)) { if (how.outside) { total.waits += 1; entry.outside = true; } await skip(); await look(); continue; }
       let lost = false;
       const names = how.press ? [how.press].flat() : [null];
-      for (const name of names) {
+      for (const [k, name] of names.entries()) {
         await page.evaluate(() => window.__walk.forget());
         for (;;) {
           const field = await page.evaluate((...args) => window.__walk.field(...args), wanted, name, how.type ?? {});
@@ -256,35 +321,48 @@ async function walkFlow(browser, { url, flow, view, lang, platform, keyboard }) 
           if (field.set || field.done) { total.presses += field.set ? 2 : 0; continue; }
           total.presses += 1;
           await page.click(field.x, field.y);
-          if (field.value !== null) { await page.type(field.value); total.characters += field.value.length; }
+          if (field.value !== null) { await page.type(field.value); total.characters += field.value.length; typing += field.value.length * (view.touch ? TIME.touchKey : TIME.key); }
         }
         if (lost) break;
         const way = () => page.evaluate((...args) => window.__walk.way(...args), wanted, name);
         const target = await (name ? until(way, 400) : way());
-        if (!target) { broken(name ? `no control "${name}" on ${await at()}` : `nothing on "${from}" leads to "${wanted}". A control of your own script is named with {"press": "…"}, something nobody presses with {"outside": true}, and a flow that only shows states side by side gets "walk": false`); lost = true; break; }
+        if (!target) {
+          const stays = await page.evaluate(() => window.__walk.stays());
+          broken(name ? `no control "${name}" on ${await at()}` : stays ? `"${from}" should go on by itself (data-after="${stays}") and nothing starts it, so people wait here for ever: your own script has to call window.prototype.dress() on what it adds` : `nothing on "${from}" leads to "${wanted}". A control of your own script is named with {"press": "…"}, something nobody presses with {"outside": true}, and a flow that only shows states side by side gets "walk": false`);
+          lost = true;
+          break;
+        }
         if (target.wait !== undefined) { total.waits += 1; await goOn(); break; }
         if (target.coveredBy) { problems.push({ kind: 'covered', place: from, what: `"${target.name}"`, detail: `lies under "${target.coveredBy}" when somebody presses it` }); lost = true; break; }
+        if (k === names.length - 1 && (entry.typed.length || k > 0)) entry.filled = await shoot(`${String(i + 1).padStart(2, '0')}-filled`);
         entry.pressed.push({ name: target.name, first: target.first ?? target.name, role: target.role });
         if (keyboard) {
-          let reached = await page.evaluate((...args) => window.__walk.isFocused(...args), wanted, name);
-          for (let tabs = 0; !reached && tabs < 80; tabs += 1) { await page.press('Tab'); total.tabs += 1; reached = await page.evaluate((...args) => window.__walk.isFocused(...args), wanted, name); }
-          if (!reached) { broken(`Tab never reaches "${target.name}"`); lost = true; break; }
-          await page.press('Enter');
+          const focused = () => page.evaluate((...args) => window.__walk.isFocused(...args), wanted, name);
+          let reached = await focused();
+          for (let tabs = 0; !reached && tabs < 80; tabs += 1) { await page.press('Tab'); total.tabs += 1; reached = await focused(); }
+          for (let arrows = 0; reached === 'group' && arrows < 20; arrows += 1) { await page.press('ArrowDown'); reached = await focused(); }
+          if (reached !== 'it') { broken(`Tab never reaches "${target.name}"`); lost = true; break; }
+          await page.press(await page.evaluate(() => window.__walk.key()));
         } else await press(target);
         await sleep(30);
         if (await page.evaluate(() => window.__walk.left())) entry.pressed.at(-1).opens = target.href || true;
       }
       const place = lost ? await at() : await arrive(wanted);
-      if (!lost && place !== wanted) broken(`"${entry.pressed.at(-1)?.name ?? 'waiting'}" led to "${place}", not to "${wanted}"`);
+      if (!lost && place !== wanted) {
+        const stays = await page.evaluate(() => window.__walk.stays());
+        broken(`"${entry.pressed.at(-1)?.name ?? 'waiting'}" led to "${place}", not to "${wanted}"${stays ? `. It should go on from there by itself (data-after="${stays}") and nothing starts it, so people wait for ever: your own script has to call window.prototype.dress() on what it adds` : ''}`);
+      }
       if (place !== wanted) await skip();
       else if (keyboard) { const focus = await page.evaluate(() => window.__walk.focus()); if (!focus?.inside) problems.push({ kind: 'focus-lost', place: wanted, what: `after "${entry.pressed.at(-1)?.name ?? action}"`, detail: 'the focus is nowhere on the new screen' }); }
       await look();
     }
-    // And out again with the back button. What is over must not come back: a payment being sent, a question answered.
+    // And out again with the back button. What is over must not come back: a payment being sent, a question answered. A
+    // script of the prototype may go back itself, so the browser is asked each time whether anything is left to go back to.
     if (!keyboard) {
-      const { currentIndex } = await page.call('Page.getNavigationHistory');
       const seen = [];
-      for (let i = 1; i < currentIndex && i < 12; i += 1) {
+      const left = async () => (await page.call('Page.getNavigationHistory')).currentIndex > 1; // 0 is the empty page before the first one
+      for (let i = 1; i < 12 && await left(); i += 1) {
+        now = `back button, press ${i}`;
         await page.evaluate(() => new Promise((resolve) => { addEventListener('popstate', () => setTimeout(resolve, 30), { once: true }); setTimeout(resolve, 1500); history.back(); }));
         const place = await at();
         const trap = await page.evaluate(() => ({ over: !!document.querySelector('dialog[open]'), alone: window.__walk.alone() !== null }));
@@ -293,23 +371,38 @@ async function walkFlow(browser, { url, flow, view, lang, platform, keyboard }) 
       }
       record.back = seen;
     }
-    for (const problem of page.problems.splice(0)) problems.push({ kind: 'error', place: `flow "${flow.name}"`, what: `${problem.kind}: ${problem.text}`, detail: '' });
+  } catch (error) {
+    // One flow that leaves the prototype must not take the whole check with it.
+    if (error instanceof UserError) throw error;
+    problems.push({ kind: keyboard ? 'keyboard' : now.startsWith('back') ? 'back' : 'flow-broken', place: `flow "${flow.name}"`, what: `"${flow.name}", ${now}`, detail: /navigated or closed|context/i.test(error.message) ? 'the page was left here' : error.message.split('\n')[0] });
   } finally {
+    for (const problem of page.problems.splice(0)) problems.push({ kind: 'error', place: `flow "${flow.name}"`, what: `${problem.kind}: ${problem.text}`, detail: '' });
     await page.close();
   }
-  const seconds = (steps.length - 1 - total.waits) * TIME.decide + (total.presses + total.scrolls) * TIME.press + total.characters * (view.touch ? TIME.touchKey : TIME.key);
-  return { name: flow.name, steps: steps.length, screens: new Set(steps.map(({ route }) => route.replace(/^#?\/?/, '').split('?')[0])).size, ...total, seconds: Math.round(seconds), budget: flow.budget, problems, record };
+  const seconds = (steps.length - 1 - total.waits) * TIME.decide + (total.presses + total.scrolls) * TIME.press + typing;
+  for (const { screen } of steps) passed.add(screen);
+  return { name: flow.name, passed: [...passed].filter(Boolean), steps: steps.length, screens: new Set(steps.map(({ screen }) => screen)).size, ...total, seconds: Math.round(seconds), budget: flow.budget, problems, record };
 }
 
 /** Forms sent empty, and dialogs left with Escape. */
-async function wrongWays(browser, { url, view, lang, screens, dialogs }) {
-  const page = await browser.newPage({ width: view.size[0], height: view.size[1], mobile: view.touch, scale: 1, reducedMotion: true });
+export async function wrongWays(browser, { url, viewOf, lang, platform, screens, dialogs }) {
   const problems = [];
-  try {
-    await page.goto(url(`#/${screens[0].name}?lang=${lang}`), { settle: 0 });
+  let page;
+  /** A fresh page at this place, on the device of its screen. */
+  const start = async (screen, state) => {
+    await page?.close();
+    const view = viewOf(screens.find(({ name }) => name === screen)?.device);
+    page = await browser.newPage({ width: view.size[0], height: view.size[1], mobile: view.touch, scale: 1, reducedMotion: true });
+    await page.goto(held(url)(`#/${screen}?${new URLSearchParams({ state, lang, ...(platform ? { platform } : {}) })}`), { settle: 0 });
     await page.evaluate(install);
-    const open = async (screen, state) => { await page.evaluate((route) => window.prototype.go(route), `#/${screen}?state=${state}`); await until(() => page.evaluate((place) => window.__walk.here() === place, `${screen} ${state}`)); };
-    for (const { screen, state, index, around } of await page.evaluate(() => window.__walk.forms())) {
+  };
+  const stands = (place) => until(() => page.evaluate((wanted) => window.__walk.here() === wanted, place));
+  const open = async (screen, state) => { await page.evaluate((route) => window.prototype.go(route), `#/${screen}?state=${state}`); await stands(`${screen} ${state}`); };
+  const hasDialog = () => page.evaluate(() => !!document.querySelector('dialog[open]'));
+  try {
+    await start(screens[0].name, screens[0].states[0]);
+    const named = screens.map(({ name }) => name);
+    for (const { screen, state, index, around } of (await page.evaluate(() => window.__walk.forms())).filter((form) => named.includes(form.screen))) {
       await open(screen, state);
       const result = await page.evaluate((i) => window.__walk.refuse(i), index);
       const what = `"${around ?? result.name}"`;
@@ -319,34 +412,40 @@ async function wrongWays(browser, { url, view, lang, screens, dialogs }) {
       if (!result.button) problems.push({ kind: 'form-no-button', place: `${screen} ${state}`, what, detail: 'no button sends this form, so Enter does nothing either: give one type="submit"' });
     }
     for (const { screen, state } of dialogs) {
+      const place = `${screen} ${state}`;
+      const escape = async () => {
+        await page.press('Escape');
+        // The dialog is gone at once, but where it leads comes a moment later: the next place must wait for it.
+        return until(() => page.evaluate((wanted) => window.__walk.here() !== wanted, place)).then(async (left) => left || !(await hasDialog()));
+      };
       await open(screen, state);
-      const before = await page.evaluate(() => !!document.querySelector('dialog[open]'));
-      if (!before) { problems.push({ kind: 'no-dialog', place: `${screen} ${state}`, what: 'the dialog of this state does not open', detail: '' }); continue; }
-      await page.press('Escape');
-      const left = await until(() => page.evaluate((place) => !document.querySelector('dialog[open]') || window.__walk.here() !== place, `${screen} ${state}`));
-      if (!left) problems.push({ kind: 'escape', place: `${screen} ${state}`, what: 'Escape does not close the dialog', detail: '' });
+      let opened = await hasDialog();
+      if (opened && await escape()) continue;
+      // Whatever went before may have been in the way. Only what also happens on a fresh page is reported.
+      await start(screen, state);
+      opened = await until(hasDialog);
+      if (!opened) problems.push({ kind: 'no-dialog', place, what: 'the dialog of this state does not open', detail: '' });
+      else if (!await escape()) problems.push({ kind: 'escape', place, what: 'Escape does not close the dialog', detail: '' });
     }
   } finally {
-    await page.close();
+    await page?.close();
   }
   return problems;
 }
 
-/**
- * Everything together: { flows: [{ name, presses, fields, characters, seconds, record … }], problems: [{ kind, place, what, detail }] }.
- * A flow with "walk": false only shows states side by side and is left out.
- */
-export async function walk(browser, { url: address, flows, screens, dialogs, view, lang, platform }) {
-  const url = (route) => address(route).replace('?raw', '?raw&hold');
-  const jobs = flows.filter((flow) => flow.steps.length > 1 && flow.walk !== false).flatMap((flow) => [{ flow, keyboard: false }, { flow, keyboard: true }]);
-  const results = await Promise.all([
-    ...jobs.map((job) => walkFlow(browser, { url, view, lang, platform, ...job }).then((result) => ({ ...result, keyboard: job.keyboard }))),
-    wrongWays(browser, { url, view, lang, screens, dialogs }),
-  ]);
-  const wrong = results.pop();
-  const pressed = results.filter((result) => !result.keyboard);
-  const broken = new Set(pressed.flatMap((result) => result.problems.filter(({ kind }) => kind === 'flow-broken').map(({ what }) => what)));
-  // What nobody can press cannot be reached with Tab either: that is one problem, not two.
-  const byKeys = results.filter((result) => result.keyboard).flatMap((result) => result.problems.filter(({ kind, what }) => ['keyboard', 'focus-lost'].includes(kind) && !broken.has(what)));
-  return { flows: pressed.map((result) => ({ ...result, tabs: results.find((other) => other.keyboard && other.name === result.name)?.tabs })), problems: [...pressed.flatMap((result) => result.problems), ...byKeys, ...wrong] };
+/** What a flow brought, pressed and by keyboard, in one: what nobody can press cannot be reached with Tab either. */
+export function together([pressed, typed]) {
+  const broken = new Set(pressed.problems.filter(({ kind }) => kind === 'flow-broken').map(({ what }) => what));
+  return { ...pressed, tabs: typed.tabs, problems: [...pressed.problems, ...typed.problems.filter(({ kind, what }) => ['keyboard', 'focus-lost'].includes(kind) && !broken.has(what))] };
+}
+
+/** Whether there is anything to walk: a flow with "walk": false only shows states side by side. */
+export const canWalk = (flow) => flow.steps.length > 1 && flow.walk !== false;
+
+/** Every flow, a few at a time: [{ name, presses, fields, characters, seconds, record, problems … }]. */
+export async function walkAll(browser, { flows, ...options }) {
+  const results = flows.filter(canWalk).map((flow) => ({ flow }));
+  const queue = results.flatMap((result) => [false, true].map((keyboard) => async () => { result[keyboard ? 'typed' : 'pressed'] = await walkFlow(browser, { ...options, flow: result.flow, keyboard }); }));
+  await Promise.all([0, 1, 2, 3].map(async () => { for (let job = queue.shift(); job; job = queue.shift()) await job(); }));
+  return results.map(({ pressed, typed }) => together([pressed, typed]));
 }

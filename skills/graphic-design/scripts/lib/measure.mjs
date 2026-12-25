@@ -160,6 +160,8 @@ function install() {
   /** Bars, bubbles and dialogs that stay in place while the page scrolls under them. */
   const floats = (el) => ['fixed', 'sticky'].includes(getComputedStyle(el).position);
   let lifted = [];
+  /** The boxes of all that floats, to see which texts lie under them. */
+  const floating = () => all('*').filter((el) => floats(el) && shown(el)).map((el) => round(boxOf(el)));
   const liftFloating = () => {
     lifted = all('*').filter((el) => floats(el) && shown(el)).map((el) => [el, el.style.getPropertyValue('visibility'), el.style.getPropertyPriority('visibility')]);
     for (const [el] of lifted) el.style.setProperty('visibility', 'hidden', 'important');
@@ -242,7 +244,17 @@ function install() {
         const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
         if (!rects.length || covered(el, rects)) continue;
         const style = getComputedStyle(el);
-        add(el, content, rects, style, 'text', style.writingMode === 'horizontal-tb' ? node : null);
+        const flat = style.writingMode === 'horizontal-tb';
+        add(el, content, rects, style, 'text', flat ? node : null);
+        // The box of a line is as tall as its font, and that of a tall script reaches out of its button. The ground that
+        // counts is the one behind the letters.
+        if (flat) {
+          const ink = content.slice(0, 200);
+          for (const [i, rect] of rects.entries()) {
+            const { top, bottom } = inkLine({ top: rect.top, height: rect.height, text: ink }, style);
+            if (bottom - top > 1) Object.assign(found.at(-1).rects[i], { inkY: top + scrollY, ink: bottom - top });
+          }
+        }
         if (rects.length > 1 && TALL.test(content)) {
           const lines = linesOf(node).map((line) => inkLine(line, style));
           found.at(-1).overlap = Math.max(...lines.slice(1).map((line, i) => lines[i].bottom - line.top));
@@ -440,6 +452,77 @@ function install() {
         const torn = /^[\u1000-\u1021]\u1037?[\u103a\u1039]/.test(line) && /[\u1000-\u109f]$/.test(lines[i]);
         if (torn || (short && !/[\s\u104a\u104b,.:;!?/)\u2013\u2014-]$/.test(lines[i]) && !/^\s/.test(line))) found.push({ selector: nameOf(short || el), text: `${lines[i].slice(-14)}|${line.slice(0, 14)}`, torn, ...round(boxOf(short || el)) });
       });
+    }
+    return found;
+  };
+
+  /**
+   * Words of Latin, Greek or Cyrillic letters that a line break tears in two, because their column is too narrow and the
+   * style allows it. Not reported: a break with a hyphen, and what has to break somewhere, such as an address or a number.
+   */
+  const torn = () => {
+    const found = [];
+    const range = document.createRange();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = parentOf(node);
+      if (!/[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]{4}/u.test(node.data) || !el || el.closest('script,style,noscript,textarea,code,pre,kbd,samp')) continue;
+      range.selectNodeContents(node);
+      if (range.getClientRects().length < 2 || !shown(el) || getComputedStyle(el).hyphens === 'auto') continue;
+      for (const { 0: token, index } of node.data.matchAll(/\S{4,30}/g)) {
+        if (/[\d@/_\u00ad\u200b]|\w\.\w/.test(token)) continue;
+        for (const { 0: word, index: at } of token.matchAll(/[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{M}]{4,}/gu)) {
+          range.setStart(node, index + at);
+          range.setEnd(node, index + at + word.length);
+          const tops = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top));
+          if (Math.max(...tops) - Math.min(...tops) < 4) continue;
+          let cut = 1; // the first letter that stands on another line
+          for (; cut < word.length - 1; cut += 1) { range.setStart(node, index + at + cut); range.setEnd(node, index + at + cut + 1); if (Math.abs(range.getBoundingClientRect().top - tops[0]) > 3) break; }
+          found.push({ selector: nameOf(el), text: `${word.slice(0, cut)}|${word.slice(cut)}`, ...round(boxOf(el)) });
+          break;
+        }
+        if (found.length >= 40) return found;
+      }
+    }
+    return found;
+  };
+
+  /**
+   * Text that sticks out of the box that is drawn round it: a label wider than its button, a line below the edge of its
+   * card. Neither the page nor the box says so, because nothing is cut and nothing scrolls. What is placed on an edge on
+   * purpose (a badge, a floating label) has a position of its own and does not count.
+   */
+  const outside = () => {
+    const found = [];
+    const range = document.createRange();
+    const seen = new Set();
+    for (const el of all('*')) {
+      const nodes = textNodes(el);
+      if (!nodes.length || !shown(el) || el.closest('svg') || el.matches('option,textarea,select')) continue;
+      let box = null;
+      for (let node = el; node && node !== document.body && node !== document.documentElement; node = parentOf(node)) {
+        const style = getComputedStyle(node);
+        if (style.display === 'inline' || style.display === 'contents') continue;
+        if (style.overflowX !== 'visible' || style.overflowY !== 'visible') break; // it scrolls, or it cuts: that is another question
+        const sides = ['Top', 'Right', 'Bottom', 'Left'].filter((side) => Number.parseFloat(style[`border${side}Width`]) > 0 && alphaOf(style[`border${side}Color`]) > 0.1).length;
+        if (sides === 4 || alphaOf(style.backgroundColor) > 0.1 || style.backgroundImage !== 'none') { box = node; break; }
+        if (style.position === 'absolute' || style.position === 'fixed' || style.transform !== 'none' || style.translate !== 'none') break;
+      }
+      if (!box || seen.has(box) || box === document.body) continue;
+      const frame = box.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      for (const node of nodes) {
+        range.selectNodeContents(node);
+        const lines = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+        if (!lines.length) continue;
+        const wide = Math.max(frame.left - Math.min(...lines.map((r) => r.left)), Math.max(...lines.map((r) => r.right)) - frame.right);
+        const last = lines.reduce((low, line) => (line.bottom > low.bottom ? line : low));
+        const low = style.writingMode === 'horizontal-tb' ? inkLine({ top: last.top, height: last.height, text: node.data.trim().slice(-40) }, style).bottom - frame.bottom : 0;
+        if (Math.max(wide, low) < 2) continue;
+        seen.add(box);
+        found.push({ selector: nameOf(box), text: node.data.replace(/\s+/g, ' ').trim().slice(0, 60), how: wide >= low ? `${Math.round(wide)} px wider than its box` : `${Math.round(low)} px below the edge of its box`, ...round(boxOf(box)) });
+        break;
+      }
     }
     return found;
   };
@@ -654,11 +737,11 @@ function install() {
     }
   };
 
-  window.__measure = { hideText, liftFloating, putBack, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, overflow, clipped, splits, spaceOut, enlarge, outline, scripts, fields, moving, focused, places, habits };
+  window.__measure = { hideText, floating, liftFloating, putBack, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, overflow, clipped, outside, splits, torn, spaceOut, enlarge, outline, scripts, fields, moving, focused, places, habits };
 }
 
 export async function prepare(page) {
-  await page.evaluate(install);
+  if (!await page.evaluate('!!window.__measure')) await page.evaluate(install);
 }
 
 /** The names of the looks that `habits` counts, for a sentence such as "a coloured stripe at one side of a box ×6". */
@@ -751,6 +834,8 @@ const HIDE_TEXT = `*,*::before,*::after{color:transparent!important;-webkit-text
  */
 export async function textContrast(page, lens) {
   const runs = await measure(page, 'texts');
+  const bars = await page.evaluate(() => window.__measure.floating());
+  const under = new Set(runs.filter((run) => !run.floating && run.rects.some((r) => bars.some((bar) => r.x < bar.x + bar.width && r.x + r.width > bar.x && r.y < bar.y + bar.height && r.y + r.height > bar.y))));
   const picture = async () => (await page.screenshot({ fullPage: true, rough: true })).toString('base64');
   let withBars;
   let withoutBars;
@@ -758,7 +843,7 @@ export async function textContrast(page, lens) {
   try {
     withBars = await picture();
     // Text that happens to lie under a fixed bar is judged by its own background, not by the bar.
-    if (await page.evaluate(() => window.__measure.liftFloating())) withoutBars = await picture();
+    if (under.size && await page.evaluate(() => window.__measure.liftFloating())) withoutBars = await picture();
   } finally {
     await page.evaluate(() => { window.__measure.putBack(); window.__measure.hideText(null); });
   }
@@ -781,9 +866,9 @@ export async function textContrast(page, lens) {
       const found = [];
       for (const rect of item.rects) {
         const x = Math.max(0, Math.floor(rect.x * scale));
-        const y = Math.max(0, Math.floor(rect.y * scale));
+        const y = Math.max(0, Math.floor((rect.inkY ?? rect.y) * scale));
         const w = Math.min(canvas.width - x, Math.ceil(rect.width * scale));
-        const h = Math.min(canvas.height - y, Math.ceil(rect.height * scale));
+        const h = Math.min(canvas.height - y, Math.ceil((rect.ink ?? rect.height) * scale));
         if (w < 1 || h < 1) continue;
         const { data: pixels } = context.getImageData(x, y, w, h);
         const step = Math.max(1, Math.floor((w * h) / 1500));
@@ -803,7 +888,7 @@ export async function textContrast(page, lens) {
     });
   }, image, pageWidth, items.map(({ color, opacity, rects }) => ({ color, opacity, rects })));
   const measured = new Map();
-  for (const [image, group] of [[withBars, runs.filter((run) => run.floating || !withoutBars)], [withoutBars, runs.filter((run) => !run.floating && withoutBars)]]) {
+  for (const [image, group] of [[withBars, runs.filter((run) => !under.has(run))], [withoutBars, [...under]]]) {
     if (group.length) (await read(image, group)).forEach((result, index) => measured.set(group[index], result));
   }
   // Without a letter or digit it is an icon (✕ ›): graphics need 3:1.

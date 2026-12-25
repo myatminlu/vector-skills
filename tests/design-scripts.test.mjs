@@ -375,6 +375,70 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     for (const kind of ['covered', 'flow-broken', 'form-silent', 'form-no-button', 'escape', 'over-budget']) assert.ok(out.includes(`${kind} `), `${kind} was not found\n${out}${read('walk-bad/review/check.md')}`);
   });
 
+  test('prototype.mjs follows an order from the phone to the office, and looks only at what has changed', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'sides/prototype']);
+    const index = 'sides/prototype/index.html';
+    const flows = [{ name: 'An order on both sides', steps: [['order', 'orders'], ['order?state=sending', 'it is sent'], ['order?state=sent', 'the office opens its list', { outside: true }], ['office', 'plans it', { press: 'Plan it' }], ['office?state=planned', '', { sees: 'Planned for Friday' }]] }];
+    const page = ({ after = 'data-after="200 #/order?state=sent"', dress = false, note = '', word = 'Order' }) => {
+      const block = (html, id, value) => html.replace(new RegExp(`(<script type="application/json" id="${id}">)[\\s\\S]*?(</script>)`), (all, open, close) => `${open}${JSON.stringify(value)}${close}`);
+      let html = block(block(read('sides/clean.html'), 'prototype', { device: 'phone', flows }), 'strings', {});
+      html = html.slice(0, html.indexOf('<section')) + `
+        <section data-screen="order" data-title="Order" data-states="ready sending sent"><main class="stack"><h1>Three bottles</h1><div data-slot></div>${note}</main>
+          <dialog data-when="gone" aria-label="Over"><p data-after="300 #/order">Too late</p></dialog></section>
+        <section data-screen="office" data-title="Office" data-device="desktop" data-states="ready planned"><main class="stack"><h1>Orders of today</h1><p data-when="planned" role="status">Planned for Friday</p><form data-slot></form></main></section>` + html.slice(html.lastIndexOf('</section>') + 10);
+      const own = `<script>
+        document.addEventListener('screen', ({ detail: { screen, state } }) => {
+          const slot = document.querySelector('[data-screen=' + screen + '] [data-slot]');
+          slot.innerHTML = screen === 'office' ? '<label for="q">Name</label><input id="q" required><button type="button" class="button" data-go="#/office?state=planned">Plan it</button>'
+            : { ready: '<button type="button" class="button" data-go="#/order?state=sending">${word}</button>', sending: '', sent: '<p>It is on its way.</p>' }[state];
+          if (state !== 'sending') return;
+          const wait = () => { slot.innerHTML = '<p ${after}>Sending …</p>'; ${dress ? 'window.prototype.dress(slot);' : ''} };
+          ${dress === null ? 'setTimeout(wait, 20)' : 'wait()'};
+        });
+      </script>`;
+      write(index, html.replace('<script src="shell.js">', () => `${own}\n<script src="shell.js">`));
+    };
+    write('sides/clean.html', read(index));
+    const report = () => read('sides/review/check.md');
+
+    // Drawn while the shell tells of the new screen: it goes on by itself.
+    page({});
+    const out = await run(script, ['check', 'sides/prototype', '--no-dark']);
+    assert.match(out, /1 flows? walked\. Must be fixed: nothing found/, `${out}${report()}`);
+    for (const name of ['flow-1', 'states', 'states-desktop', 'phone-desktop', 'wide']) assert.ok(fs.existsSync(path.join(tmp, `sides/review/${name}.jpg`)), name);
+    // Nothing has changed, so nothing is done again.
+    assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /All \d+ sheets show what they showed before/);
+    // One word on one screen: the other one still holds.
+    write(index, read(index).replace('Orders of today', 'All orders'));
+    assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /then look at (?!.*states\.jpg).*states-desktop\.jpg/);
+    const [, kept, all] = report().match(/(\d+) of (\d+) looks and walks are from an earlier check/) ?? [];
+    assert.ok(kept > all / 4 && kept < all, report().slice(0, 900));
+    // What was left out is said, and what it showed before is not taken for true.
+    write(index, read(index).replace('All orders', 'Orders'));
+    assert.match(await run(script, ['check', 'sides/prototype', '--no-dark', '--fast']), /Not looked at since the last change: (?!.*order)/);
+
+    // Added too late and never handed to the shell: people wait for ever.
+    page({ dress: null });
+    assert.match(await run(script, ['check', 'sides/prototype', '--fast'], 1), /flow-broken/);
+    assert.match(report(), /nothing starts it, so people wait/);
+    // A word that breaks for want of room, and one that runs out of its button.
+    page({ note: '<p style="width:60px;overflow-wrap:anywhere">Confirmation</p><p><a class="button" href="#/office" style="display:inline-block;width:70px;white-space:nowrap;padding:12px 0">Everything for Friday</a></p>' });
+    const faults = await run(script, ['check', 'sides/prototype', '--fast', '--screens', 'order'], 1);
+    for (const kind of ['torn-word', 'outside']) assert.ok(faults.includes(`${kind} 1`), `${kind}\n${faults}${report()}`);
+
+    // The browser must not answer in its own language, also in a form that an own script has drawn.
+    page({});
+    const browser = await launch();
+    try {
+      const view = await browser.newPage({ width: 1280, height: 800 });
+      await view.goto(`${pathToFileURL(path.join(tmp, index))}?raw#/office`, { settle: 100 });
+      assert.deepEqual(await view.evaluate(() => [document.querySelector('[data-screen=office] form').noValidate, window.prototype.view.platform, window.prototype.screens.map(({ device }) => device)]), [true, 'web', ['phone', 'desktop']]);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('prototype.mjs draws one design for iPhone and Android and names the parts of both', { skip: needs.browser }, async () => {
     const script = path.join(designer, 'scripts/prototype.mjs');
     await run(script, ['new', 'phones/prototype', '--platform', 'ios,android']);

@@ -3,7 +3,7 @@
  * A clickable prototype in plain HTML: start one, look at every screen of it, walk its flows, send it to someone.
  *
  *   node prototype.mjs new design/prototype [--lang my] [--platform ios,android] [--tokens design/tokens.json]
- *   node prototype.mjs check design/prototype [--fast] [--screens cart,pay] [--no-dark] [--wide 1280] [--out design/review]
+ *   node prototype.mjs check design/prototype [--fast] [--screens cart,pay] [--no-dark] [--wide 1280] [--all] [--out design/review]
  *   node prototype.mjs bundle design/prototype [--start home] [--board] [--out design/prototype.html]
  *   node prototype.mjs texts design/prototype [--out design/TEXTS.csv]
  *   node prototype.mjs tests design/prototype [--app com.example.shop] [--url http://localhost:3000] [--out design/tests]
@@ -13,9 +13,10 @@
  * --platform draws the screens with the parts of iPhone or Android and lets you switch between them. Without a tokens file
  * it makes a grey one, so that the flow is settled before the looks are.
  * `check` opens every screen in every state, on a phone and in a wide window, in light and dark, in every language, on
- * 320 px and with text at 200 %. It walks every flow by pressing, by keyboard and back again, and counts what it takes. It
- * writes pictures to look at (one row for each flow, one sheet for the states, one for each other view, one with the
- * colours and type) and check.md. --fast does the first view and the flows only, while you work.
+ * 320 px, in the widths between and with text at 200 %. It walks every flow by pressing, by keyboard and back again, and
+ * counts what it takes. It writes pictures to look at (the story of each flow, one sheet for the states, one for each other
+ * view, one with the colours and type) and check.md. What has not changed since the last time is not looked at again;
+ * --all does everything anew. --fast does the first view and the flows only, while you work.
  * `bundle` puts everything into one HTML file. It opens as the product, on the first screen of the first flow or on the
  * one that --start names; ?board behind its address shows the board with every screen. --board makes that the first view.
  * `texts` writes every text in every language as a table.
@@ -33,9 +34,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { resultPath, runMain, UserError } from './lib/browser.mjs';
-import { check, openPrototype } from './lib/prototype-check.mjs';
+import { check, openPrototype, windowFor } from './lib/prototype-check.mjs';
 import { writeParts } from './lib/native.mjs';
-import { walk } from './lib/walk.mjs';
+import { walkAll } from './lib/walk.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SHELL = path.join(HERE, '..', 'assets', 'prototype');
@@ -175,9 +176,8 @@ async function tests(folder, values) {
   try {
     if (!info.flows.length) throw new UserError('This prototype names no flows.');
     const [platform] = info.platforms;
-    const size = info.device === 'desktop' ? info.widths.desktop : info.sizes[platform];
-    const { flows, problems } = await walk(browser, { url, view: { size, touch: info.device !== 'desktop' }, lang: info.languages[0], platform: platform === 'web' ? undefined : platform, screens: info.screens, flows: info.flows, dialogs: [] });
-    const broken = problems.filter(({ kind }) => kind === 'flow-broken');
+    const flows = await walkAll(browser, { url, viewOf: windowFor(info), lang: info.languages[0], platform: platform === 'web' ? undefined : platform, screens: info.screens, flows: info.flows });
+    const broken = flows.flatMap(({ problems }) => problems).filter(({ kind }) => kind === 'flow-broken');
     if (broken.length) throw new UserError(`These flows do not work in the prototype yet, so there is nothing to test: ${[...new Set(broken.map(({ what }) => what))].join('; ')}. Run check.`);
     const out = path.resolve(values.out ?? path.join(folder, '..', 'tests'));
     const quote = (text) => JSON.stringify(text);
@@ -224,7 +224,7 @@ async function tests(folder, values) {
 
 const OPTIONS = {
   new: { lang: { type: 'string' }, platform: { type: 'string' }, tokens: { type: 'string' } },
-  check: { fast: { type: 'boolean' }, screens: { type: 'string' }, dark: { type: 'boolean', default: true }, wide: { type: 'string' }, out: { type: 'string' }, browser: { type: 'string' } },
+  check: { fast: { type: 'boolean' }, all: { type: 'boolean' }, screens: { type: 'string' }, dark: { type: 'boolean', default: true }, wide: { type: 'string' }, out: { type: 'string' }, browser: { type: 'string' } },
   bundle: { start: { type: 'string' }, board: { type: 'boolean' }, out: { type: 'string' } },
   texts: { out: { type: 'string' }, browser: { type: 'string' } },
   tests: { app: { type: 'string' }, url: { type: 'string' }, out: { type: 'string' }, browser: { type: 'string' } },

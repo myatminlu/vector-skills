@@ -20,9 +20,23 @@ main{display:grid;gap:18px 16px;align-items:start}figure{margin:0;min-width:0}im
 .clear img{background:repeating-conic-gradient(#8a8f98 0 25%,#b9bdc4 0 50%) 0/24px 24px}
 figcaption{padding:5px 0;overflow-wrap:anywhere}b{font-weight:600;font-variant-numeric:tabular-nums;margin-right:8px}i{color:#5c5c5c;font-style:normal}`;
 
+/** Cells in rows of `columns`, and rows in sheets of `rows`. A cell with a span of 3 takes the place of three. */
+export function inSheets(cells, columns, rows = 100) {
+  const sheets = [[]];
+  let [row, used] = [0, 0];
+  for (const cell of cells) {
+    const span = Math.min(cell.span ?? 1, columns);
+    if (used + span > columns) { row += 1; used = 0; }
+    if (row === rows) { sheets.push([]); row = 0; }
+    sheets.at(-1).push(cell);
+    used += span;
+  }
+  return sheets.filter((sheet) => sheet.length);
+}
+
 /**
- * One cell = { image, badge, text, note }; image is the path of a picture. ownSize shows pictures at their real size in
- * place of filling the column; clear puts a chequered ground behind transparent ones. Returns the names of the files it
+ * One cell = { image, badge, text, note, span }; image is the path of a picture. ownSize shows pictures at their real size
+ * in place of filling the column; clear puts a chequered ground behind transparent ones. Returns the names of the files it
  * wrote: states.jpg, or states-1.jpg, states-2.jpg … when `rows` rows do not hold every cell.
  */
 export async function drawSheets(browser, { folder, name, title, cells, columns, rows = 100, width = 1600, quality = 86, ownSize = false, clear = false, css = '' }) {
@@ -31,11 +45,11 @@ export async function drawSheets(browser, { folder, name, title, cells, columns,
   const page = await browser.newPage({ width, height: 900 });
   const names = [];
   try {
-    const size = columns * rows;
-    for (let i = 0; i < cells.length; i += size) {
-      const base = cells.length > size ? `${name}-${i / size + 1}` : name;
+    const sheets = inSheets(cells, columns, rows);
+    for (const [i, sheet] of sheets.entries()) {
+      const base = sheets.length > 1 ? `${name}-${i + 1}` : name;
       const html = path.join(folder, `.${base}.html`);
-      const figures = cells.slice(i, i + size).map(({ image, badge, text = '', note }) => `<figure><img src="${pathToFileURL(path.resolve(image)).href}"><figcaption>${badge === undefined ? '' : `<b>${escapeHtml(badge)}</b>`}${escapeHtml(text)}${note ? `<br><i>${escapeHtml(note)}</i>` : ''}</figcaption></figure>`);
+      const figures = sheet.map(({ image, badge, text = '', note, span }) => `<figure${span > 1 ? ` style="grid-column:span ${Math.min(span, columns)}"` : ''}><img src="${pathToFileURL(path.resolve(image)).href}"><figcaption>${badge === undefined ? '' : `<b>${escapeHtml(badge)}</b>`}${escapeHtml(text)}${note ? `<br><i>${escapeHtml(note)}</i>` : ''}</figcaption></figure>`);
       fs.writeFileSync(html, `<!doctype html><meta charset="utf-8"><title>${escapeHtml(title ?? base)}</title><style>${CSS}${css}</style>${title ? `<h1>${escapeHtml(title)}</h1>` : ''}<main class="${ownSize ? 'own ' : ''}${clear ? 'clear' : ''}" style="grid-template-columns:repeat(${columns},1fr)">${figures.join('')}</main>`);
       try {
         await page.goto(html, { settle: 0 });

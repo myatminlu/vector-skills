@@ -8,7 +8,8 @@ eyes · 6 Testing with people · 7 When to stop
 
 ## 1. The loop
 
-1. `prototype.mjs check`, and fix what must be fixed. While you draw, `--fast` is enough.
+1. `prototype.mjs check`, and fix what must be fixed. It looks again only at what your change can have touched, and
+   names those sheets at the end: open these, the others show what you have already seen.
 2. **Open the pictures and look.** Not the code: the pictures. Zoom into anything small.
 3. Write down what you see in plain words, worst first: "On *Pay* I see the picture first, the amount last."
 4. Change causes, not symptoms: if four screens feel crowded, the spacing scale or the content is wrong.
@@ -20,11 +21,12 @@ Change one thing at a time when you compare looks. Keep the previous version unt
 
 | Picture | For |
 |---|---|
-| `flow-1.jpg` … | Does the story hold? Does every step lead to the next, does the end feel like an end? |
+| `flow-1.jpg` … | Does the story hold? Does every step lead to the next, does the end feel like an end? The forms are shown filled in: is what was typed still readable, and does the button say what now happens? |
 | `states.jpg` | Do empty, error and loading belong to the same product? Do things jump between loading and ready? |
 | `long.jpg` | Does the order still make sense further down? Is the main action where people arrive? |
 | The table of flows in `check.md` | Which step costs most? Could it be filled in, guessed or left out? |
-| `wide.jpg` | Is the room used, or is it a phone in the middle of a field? |
+| `wide.jpg`, `tablet.jpg` | Is the room used, or is it a phone in the middle of a field? |
+| `narrow.jpg`, `large.jpg` | A small phone, and text at 200 %: what falls out of its box, is cut or pushed out of sight? Can one still pay? |
 | `dark.jpg` | Glare, vanished borders, pictures with white boxes |
 | `my.jpg` and other languages | Cut marks, breaks inside words, buttons in two lines, mixed fonts |
 | `style.jpg` | One set of sizes and colours, or many that nearly match? |
