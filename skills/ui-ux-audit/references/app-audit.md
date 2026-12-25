@@ -29,7 +29,7 @@ Four witnesses, the best first. Name in the report which one you had.
 
 | Witness | How | How far it can be trusted |
 |---|---|---|
-| Source | `node <this skill>/scripts/native-parts.mjs ./app` lists every part as system, changed or drawn, with file and line | knows names, not whether a screen is ever reached or how it looks |
+| Source | `node <this skill>/scripts/native-parts.mjs ./app` lists every part as system, changed or drawn, with file and line, and points at places where apps fall short: Back, touch areas, names for the screen reader, permissions, sign-in, deleting the account | knows names, not whether a screen is ever reached or how it looks |
 | Accessibility tree | `uiautomator dump`, `maestro hierarchy`, Accessibility Inspector: a tab bar is a tab bar there, a switch is a switch | a careful own part can carry the same role |
 | Behaviour | hold a tab, pull a sheet down, set large text, switch on Reduce Transparency (section 3) | needs the running app |
 | Picture | `node <this skill>/scripts/screen-measure.mjs home.png` measures bars, rows, buttons and margins and compares them with the parts of this system and the one before | one sign says little, three of one kind say much. A good copy has the same numbers |
@@ -71,9 +71,10 @@ what happens on failure: these go under "not checked", with a word on why they m
 
 Go through step 1 of `native-or-custom.md` line by line; each is a yes or no: own page before a permission question,
 after a refusal, pickers instead of full access, signing in with others, buttons of Apple and Google, deleting the
-account, what stands beside a subscription, rating, start picture, Back, names and pictures of the other system. A "no"
-can stop a release, whoever drew the page. Quote today's text of the rule with its number, look it up on the day, and
-leave the whole store check to `app-store-play-store-submission`.
+account, what stands beside a subscription, rating, start picture, Back, names and pictures of the other system. With
+the source, `native-parts.mjs` points at half of them; that it stays silent about one is no yes. A "no" can stop a
+release, whoever drew the page. Quote today's text of the rule with its number, look it up on the day, and leave the
+whole store check to `app-store-play-store-submission`.
 
 The two systems want the opposite in one place: before a permission question iPhone allows only one button that goes on,
 Android wants a way to say no. One shared page is wrong on one of them.

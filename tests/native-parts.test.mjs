@@ -237,7 +237,7 @@ struct Settings: View {
 }
 
 ⟦search=drawn⟧struct SearchBar: View { var body: some View { HStack { ⟦field=system⟧TextField("Search", text: $text) } } }
-⟦switch=drawn⟧struct CustomSwitch: View { var body: some View { Capsule().onTapGesture { on.toggle() } } }
+⟦switch=drawn⟧struct CustomSwitch: View { var body: some View { Capsule()⟦tap-not-button⟧.onTapGesture { on.toggle() } } }
 struct RoundStyle⟦switch=drawn⟧: ToggleStyle { func makeBody(configuration: Configuration) -> some View { Capsule() } }
 ⟦segmented=drawn⟧struct SegmentedControl: View { var body: some View { HStack { ForEach(items) { Text($0) } } } }
 ⟦picker=drawn⟧struct TimePickerView: View { var body: some View { ScrollView { VStack { Text("08") } } } }
@@ -1246,10 +1246,10 @@ export default function Home() {
       ⟦list=drawn⟧<FlatList data={items} renderItem={row} />
       ⟦list=drawn⟧<FlashList data={items} renderItem={row} />
       ⟦sheet=drawn⟧<BottomSheet snapPoints={['50%']}><Text>Filter</Text></BottomSheet>
-      ⟦alert=drawn⟧<Modal visible={ask} transparent animationType="fade"><View><Text>Delete?</Text></View></Modal>
+      ⟦alert=drawn⟧⟦modal-no-back⟧<Modal visible={ask} transparent animationType="fade"><View><Text>Delete?</Text></View></Modal>
       ⟦picker=drawn⟧<FlatList data={hours} snapToInterval={44} />⟦list=drawn⟧
       ⟦search=drawn⟧⟦field=system⟧<TextInput placeholder="Search products" returnKeyType="search" />
-      ⟦back=drawn⟧<Pressable onPress={() => router.back()}><Text>{'‹'}</Text><Icon name="chevron-left" /></Pressable>
+      ⟦back=drawn⟧⟦no-answer-to-touch⟧<Pressable onPress={() => router.back()}><Text>{'‹'}</Text><Icon name="chevron-left" /></Pressable>
       ⟦glass=drawn⟧⟦!blur-in-bar⟧⟦see-through⟧<BlurView intensity={40} />
       ⟦switch=drawn⟧<Pressable accessibilityRole="switch" onPress={toggle} />
       <AppSwitch on={on} /><SegmentedControl items={days} />
@@ -1775,7 +1775,7 @@ export function Side({ field, look }: { field: unknown; look: Look }) {
       ⟦tabs=drawn⟧<Drawer open={open} />
       ⟦switch=system⟧<Switch value />
       ⟦field=system⟧<TextInput />
-      ⟦cover=system⟧<Modal visible={ask}><ConfirmDialog /></Modal>
+      ⟦cover=system⟧⟦modal-no-back⟧<Modal visible={ask}><ConfirmDialog /></Modal>
     </DrawerProvider>
   );
 }
@@ -1881,7 +1881,7 @@ export const NavBarHeight = 44;
 export const HEADER = <View />;
 // a wrapper with the name of what it wraps
 export const AppSwitch = () => <View><BaseSwitch /></View>;
-⟦sheet=drawn⟧export const EditSheet = () => <View onTouchEnd={() => ⟦alert=system⟧Alert.alert('Delete?')} />;
+⟦sheet=drawn⟧export const EditSheet = () => ⟦tap-not-button⟧<View onTouchEnd={() => ⟦alert=system⟧Alert.alert('Delete?')} />;
 ⟦segmented=drawn⟧export const HomeTopTabs = () => <View><TabView /></View>;
 export const MagnifyingGlass = () => <View />;
 export const Dialog = () => <View><NativeDialog /></View>;
@@ -1925,17 +1925,17 @@ struct Page: View {
         ⟦icons=system⟧Image(systemName: "arrow.backward")
       }
       Color.black.opacity(0.3).ignoresSafeArea()
-      Photo().overlay(Color.black.opacity(0.3).onTapGesture { zoom() })
+      Photo().overlay(Color.black.opacity(0.3)⟦tap-not-button⟧.onTapGesture { zoom() })
     }
   }
 }
 struct Setting: View {
   var body: some View {
-    Capsule().overlay(Circle().⟦switch=drawn⟧offset(x: isOn ? 10 : -10)).onTapGesture { isOn.toggle() }
+    Capsule().overlay(Circle().⟦switch=drawn⟧offset(x: isOn ? 10 : -10))⟦tap-not-button⟧.onTapGesture { isOn.toggle() }
   }
 }
 struct Badge: View {
-  var body: some View { Text("New").offset(x: isWide ? 10 : 0).onTapGesture { isWide.toggle() } }
+  var body: some View { Text("New").offset(x: isWide ? 10 : 0)⟦tap-not-button⟧.onTapGesture { isWide.toggle() } }
 }
 struct Choice: View {
   var body: some View {
@@ -2107,20 +2107,20 @@ export function Home() {
   return (
     <View>
       ⟦tabs=drawn⟧<View style={styles.low}>
-        <Pressable onPress={() => setActiveTab('home')}><House icon on={activeTab === 'home'} /></Pressable>
-        <Pressable onPress={() => setActiveTab('bag')}><Bag /></Pressable>
-        <Pressable onPress={() => setActiveTab('me')}><Person /></Pressable>
+        ⟦no-answer-to-touch⟧<Pressable onPress={() => setActiveTab('home')}><House icon on={activeTab === 'home'} /></Pressable>
+        ⟦no-answer-to-touch⟧<Pressable onPress={() => setActiveTab('bag')}><Bag /></Pressable>
+        ⟦no-answer-to-touch⟧<Pressable onPress={() => setActiveTab('me')}><Person /></Pressable>
       </View>
-      ⟦tabs=drawn⟧<View>{pages.map((page) => <Pressable onPress={() => setCurrentTab(page.id)}><page.Icon on={page.id === currentTab} /></Pressable>)}</View>
+      ⟦tabs=drawn⟧<View>{pages.map((page) => ⟦no-answer-to-touch⟧<Pressable onPress={() => setCurrentTab(page.id)}><page.Icon on={page.id === currentTab} /></Pressable>)}</View>
       <View>
-        <Pressable onPress={() => setActiveTab('orders')}><Text>Orders</Text></Pressable>
-        <Pressable onPress={() => setHelpTab('help')}><Text>Help</Text></Pressable>
+        ⟦no-answer-to-touch⟧<Pressable onPress={() => setActiveTab('orders')}><Text>Orders</Text></Pressable>
+        ⟦no-answer-to-touch⟧<Pressable onPress={() => setHelpTab('help')}><Text>Help</Text></Pressable>
       </View>
       ⟦segmented=drawn⟧<View>
-        <Pressable onPress={() => setTab(0)}><Text>{tab === 0 ? 'About.' : 'About'}</Text></Pressable>
-        <Pressable onPress={() => setTab(1)}><Text>Reviews</Text></Pressable>
+        ⟦no-answer-to-touch⟧<Pressable onPress={() => setTab(0)}><Text>{tab === 0 ? 'About.' : 'About'}</Text></Pressable>
+        ⟦no-answer-to-touch⟧<Pressable onPress={() => setTab(1)}><Text>Reviews</Text></Pressable>
       </View>
-      <View><Pressable onPress={() => setTab(2)}><Text>{tab === 2 ? 'Here' : 'Next'}</Text></Pressable></View>
+      <View>⟦no-answer-to-touch⟧<Pressable onPress={() => setTab(2)}><Text>{tab === 2 ? 'Here' : 'Next'}</Text></Pressable></View>
     </View>
   );
 }
@@ -2137,6 +2137,407 @@ FIXTURES['UIKit: the size of the screen in Objective-C'] = {
   if (UIDevice.currentDevice.⟦fixed-screen⟧userInterfaceIdiom == UIUserInterfaceIdiomPad) { return; }
 }
 @end
+`,
+};
+
+FIXTURES['React Native: what every control owes people'] = {
+  'package.json': JSON.stringify({ name: 'shop', dependencies: { 'react-native': '0.88.2', '@expo/vector-icons': '^15.0.0', 'react-native-paper': '5.15.5', 'expo-image-picker': '~58.0.10' } }, null, 2),
+  'src/names.tsx': String.raw`import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { IconButton } from 'react-native-paper';
+import { CloseIcon } from './pictures';
+import Heart from '../assets/heart.svg';
+
+export function Names({ label, children, busy, ...rest }) {
+  return (
+    <View>
+      ⟦icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room}>⟦icons=drawn⟧<Ionicons name="trash" size={24} /></TouchableOpacity>
+      ⟦!icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room} accessibilityLabel="Delete">⟦icons=drawn⟧<Ionicons name="trash" size={24} /></TouchableOpacity>
+      ⟦!icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room}>⟦icons=drawn⟧<Ionicons name="trash" accessibilityLabel="Delete" /></TouchableOpacity>
+      ⟦icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room}><View><Heart /></View></TouchableOpacity>
+      ⟦icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room}>
+        {/* the bin */}
+        <Image source={bin} />
+      </TouchableOpacity>
+      ⟦!icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room}><Image source={bin} alt="Delete" /></TouchableOpacity>
+      ⟦!icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room}><CloseIcon /> {label}</TouchableOpacity>
+      ⟦!icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room}><CloseIcon /><Text>Delete</Text></TouchableOpacity>
+      ⟦!icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room} {...rest}><CloseIcon /></TouchableOpacity>
+      ⟦!icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room}>{children}</TouchableOpacity>
+      ⟦icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room}>{busy ? <Heart /> : <CloseIcon />}</TouchableOpacity>
+      ⟦!icon-no-name⟧<TouchableOpacity onPress={close} style={styles.room} accessible={false}><CloseIcon /></TouchableOpacity>
+      ⟦icon-no-name⟧⟦icons=drawn⟧<Ionicons name="menu" size={48} onPress={open} />
+      ⟦!icon-no-name⟧⟦icons=drawn⟧<Ionicons name="menu" size={48} onPress={open} accessibilityLabel="Menu" />
+      ⟦icon-no-name⟧<IconButton icon="menu" onPress={open} />
+      ⟦!icon-no-name⟧<IconButton icon="menu" onPress={open} accessibilityLabel="Menu" />
+    </View>
+  );
+}
+const styles = StyleSheet.create({ room: { padding: 12 } });
+`,
+  'src/size.tsx': String.raw`import { Platform, Pressable, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+
+const SIDE = 24;
+export const Days = ({ style }) => (
+  <>
+    ⟦small-touch⟧<Pressable accessibilityLabel="Next day" onPress={next} style={({ pressed }) => [styles.arrow, pressed && styles.down]}><Text>›</Text></Pressable>
+    ⟦small-touch⟧<Pressable accessibilityLabel="Next day" onPress={next} hitSlop={4} style={({ pressed }) => [styles.arrow, pressed && styles.down]}><Text>›</Text></Pressable>
+    ⟦!small-touch⟧<Pressable accessibilityLabel="Next day" onPress={next} hitSlop={10} style={({ pressed }) => [styles.arrow, pressed && styles.down]}><Text>›</Text></Pressable>
+    ⟦!small-touch⟧<TouchableOpacity accessibilityLabel="Next day" onPress={next} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={styles.arrow}><Text>›</Text></TouchableOpacity>
+    ⟦!small-touch⟧<TouchableOpacity accessibilityLabel="Next day" onPress={next} hitSlop={slop} style={styles.arrow}><Text>›</Text></TouchableOpacity>
+    ⟦!small-touch⟧<TouchableOpacity accessibilityLabel="Next day" onPress={next} style={[styles.arrow, style]}><Text>›</Text></TouchableOpacity>
+    ⟦!small-touch⟧<TouchableOpacity accessibilityLabel="Next day" onPress={next} style={[styles.arrow, styles.large]}><Text>›</Text></TouchableOpacity>
+    ⟦!small-touch⟧<TouchableOpacity accessibilityLabel="Next day" onPress={next} style={styles.wide}><Text>Next</Text></TouchableOpacity>
+    ⟦small-touch⟧<TouchableOpacity accessibilityLabel="Next day" onPress={next} style={{ padding: 4 }}>⟦icons=drawn⟧<Ionicons name="chevron-forward" size={SIDE} /></TouchableOpacity>
+    ⟦!small-touch⟧<TouchableOpacity accessibilityLabel="Next day" onPress={next} style={{ padding: 10 }}>⟦icons=drawn⟧<Ionicons name="chevron-forward" size={SIDE} /></TouchableOpacity>
+    ⟦!small-touch⟧<TouchableOpacity accessibilityLabel="Next day" onPress={next}>⟦icons=drawn⟧<Ionicons name="chevron-forward" size={size} /></TouchableOpacity>
+  </>
+);
+const styles = StyleSheet.create({ arrow: { width: 24, height: SIDE }, large: { width: 48, height: 48 }, wide: { width: 200, height: 32 }, down: { opacity: 0.6 } });
+`,
+  'src/touch.tsx': String.raw`import { Keyboard, Platform, Pressable, StyleSheet, Text, TouchableWithoutFeedback, View } from 'react-native';
+
+const android = Platform.OS === 'android';
+const look = ({ pressed }) => pressed && styles.down;
+const box = [styles.room];
+export const Buttons = ({ field }) => (
+  <>
+    ⟦no-answer-to-touch⟧<Pressable onPress={go}><Text>Buy</Text></Pressable>
+    ⟦no-answer-to-touch⟧<Pressable onPress={go} style={box}><Text>Buy</Text></Pressable>
+    ⟦no-answer-to-touch⟧<Pressable onPress={go} android_ripple={ripple}><Text>Buy</Text></Pressable>
+    ⟦no-answer-to-touch⟧<Pressable onPress={go} style={({ pressed }) => [Platform.OS === 'ios' && pressed && styles.down]}><Text>Buy</Text></Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={go} android_ripple={ripple} style={({ pressed }) => [!android && pressed && styles.down]}><Text>Buy</Text></Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={go} style={({ pressed: held }) => (held ? styles.down : null)}><Text>Buy</Text></Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={go} style={(state) => state.pressed && styles.down}><Text>Buy</Text></Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={go} style={look}><Text>Buy</Text></Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={go}>{({ pressed }) => <Text>{pressed ? 'Buying' : 'Buy'}</Text>}</Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={go} onPressIn={shrink}><Text>Buy</Text></Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={go} className="active:opacity-60"><Text>Buy</Text></Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={go} accessibilityRole="checkbox"><Text>Gift</Text></Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={Keyboard.dismiss}><Text>Text</Text></Pressable>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={shut} style={StyleSheet.absoluteFill} />
+    ⟦no-answer-to-touch⟧<TouchableWithoutFeedback onPress={go}><View><Text>Buy</Text></View></TouchableWithoutFeedback>
+    ⟦!no-answer-to-touch⟧<TouchableWithoutFeedback onPress={() => field.current.blur()}><View><Text>Buy</Text></View></TouchableWithoutFeedback>
+    ⟦tap-not-button⟧<View onTouchEnd={go}><Text>Buy</Text></View>
+    ⟦!tap-not-button⟧<View onTouchStart={follow}><Text>Buy</Text></View>
+    ⟦!tap-not-button⟧<View onTouchEnd={onThumbUp}><Text>50 %</Text></View>
+    ⟦!no-answer-to-touch⟧<Pressable onPress={onBackgroundPress}><Text>Text</Text></Pressable>
+  </>
+);
+const styles = StyleSheet.create({ room: { padding: 12 }, down: { opacity: 0.6 } });
+`,
+  'src/layers.tsx': String.raw`import { ActivityIndicator, Button, StyleSheet, View } from 'react-native';
+
+export const Layers = ({ open, busy, setOpen, onClose }) => (
+  <View>
+    ⟦layer-no-back⟧{open ? <View accessibilityViewIsModal style={styles.viewer}><Button title="Close" onPress={() => setOpen(false)} /></View> : null}
+    ⟦layer-no-back⟧{open && <View style={StyleSheet.absoluteFill}><Button title="Close" onPress={onClose} /></View>}
+    ⟦layer-no-back⟧{open && <View style={styles.cover}><Button title="Close" onPress={onClose} /></View>}
+    ⟦!layer-no-back⟧{busy && <View style={StyleSheet.absoluteFill}><ActivityIndicator /></View>}
+    ⟦!layer-no-back⟧{open && <View style={styles.note}><Button title="Close" onPress={onClose} /></View>}
+  </View>
+);
+const styles = StyleSheet.create({
+  viewer: { flex: 1 },
+  cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  note: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+});
+`,
+  'src/modals.tsx': String.raw`import { Modal, Text, View } from 'react-native';
+
+export const Terms = ({ open, onClose }) => (
+  <View>
+    ⟦modal-no-back⟧⟦cover=system⟧<Modal visible={open}><Text>Terms</Text></Modal>
+    ⟦!modal-no-back⟧⟦cover=system⟧<Modal visible={open} onRequestClose={onClose}><Text>Terms</Text></Modal>
+  </View>
+);
+`,
+  'src/caught.tsx': String.raw`import { Button, StyleSheet, View } from 'react-native';
+import { useBackHandler } from './back';
+
+export function Caught({ open, onClose }) {
+  useBackHandler(open, onClose);
+  return ⟦!layer-no-back⟧open ? <View style={StyleSheet.absoluteFill}><Button title="Close" onPress={onClose} /></View> : null;
+}
+`,
+  'src/form.tsx': String.raw`import { Button, ScrollView, TextInput } from 'react-native';
+import { Field } from './field';
+
+export const Forms = () => (
+  <>
+    ⟦tap-lost⟧<ScrollView>
+      ⟦field=system⟧<TextInput placeholder="Street" />
+      <Button title="Save" onPress={save} />
+    </ScrollView>
+    ⟦!tap-lost⟧<ScrollView keyboardShouldPersistTaps="handled">
+      ⟦field=system⟧<TextInput placeholder="Street" />
+      <Button title="Save" onPress={save} />
+    </ScrollView>
+    ⟦!tap-lost⟧<ScrollView>⟦field=system⟧<TextInput placeholder="Street" /></ScrollView>
+    ⟦!tap-lost⟧<ScrollView horizontal>⟦field=system⟧<TextInput placeholder="Street" /><Button title="Save" onPress={save} /></ScrollView>
+    ⟦code-no-autofill⟧⟦field=system⟧<TextInput placeholder="Code" keyboardType="number-pad" maxLength={6} />
+    ⟦code-no-autofill⟧<Field label="Verification code" inputMode="numeric" maxLength={6} />
+    ⟦code-no-autofill⟧⟦field=system⟧<TextInput value={otp} onChangeText={setOtp} keyboardType="number-pad" maxLength={4} />
+    ⟦!code-no-autofill⟧⟦field=system⟧<TextInput placeholder="Code" keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" />
+    ⟦!code-no-autofill⟧⟦field=system⟧<TextInput placeholder="Postal code" keyboardType="number-pad" maxLength={5} />
+    ⟦!code-no-autofill⟧⟦field=system⟧<TextInput value={promoCode} keyboardType="number-pad" maxLength={8} />
+    ⟦!code-no-autofill⟧⟦field=system⟧<TextInput placeholder="Code" maxLength={6} />
+  </>
+);
+`,
+  'src/page.tsx': String.raw`import { Platform, StyleSheet } from 'react-native';
+
+export const styles = StyleSheet.create({
+  page: { flex: 1, ⟦safe-area-number⟧paddingTop: 62 },
+  foot: { flex: 1, paddingTop: 16, ⟦safe-area-number⟧paddingBottom: 34 },
+  plain: { flex: 1, ⟦!safe-area-number⟧paddingTop: 24 },
+  card: { ⟦!safe-area-number⟧paddingTop: 44 },
+  head: { ⟦safe-area-number⟧paddingTop: Platform.OS === 'ios' ? 50 : 30 },
+  row: { ⟦!safe-area-number⟧paddingTop: Platform.OS === 'ios' ? 12 : 8 },
+});
+`,
+  'src/measured.tsx': String.raw`import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+export const Page = () => <View style={[styles.page, { paddingBottom: useSafeAreaInsets().bottom }]} />;
+const styles = StyleSheet.create({ page: { flex: 1, ⟦!safe-area-number⟧paddingTop: 62 } });
+`,
+  'src/picture.tsx': String.raw`import * as ImagePicker from 'expo-image-picker';
+
+export async function pick() {
+  await ImagePicker.⟦photo-permission⟧requestMediaLibraryPermissionsAsync();
+  return ImagePicker.launchImageLibraryAsync({});
+}
+`,
+  'src/keep.tsx': String.raw`import * as MediaLibrary from 'expo-media-library';
+import * as ImagePicker from 'expo-image-picker';
+
+export async function keep(file) {
+  await ImagePicker.⟦!photo-permission⟧requestMediaLibraryPermissionsAsync(true);
+  await ImagePicker.launchImageLibraryAsync({});
+  await MediaLibrary.saveToLibraryAsync(file);
+}
+`,
+  'src/list.tsx': String.raw`import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+
+const ios = Platform.OS === 'ios';
+export const Orders = ({ orders }) => (
+  <View>
+    ⟦list=drawn⟧<FlatList data={orders} renderItem={({ item }) => (
+      <Pressable onPress={() => open(item)} style={({ pressed }) => pressed && styles.down}>
+        <Text>{item.name}</Text>
+        ⟦row-arrows⟧⟦icons=drawn⟧<Ionicons name="chevron-forward" size={20} />
+        <View style={styles.line} />
+      </Pressable>
+    )} />
+    {orders.map((item) => (
+      <Pressable onPress={() => open(item)} style={({ pressed }) => pressed && styles.down}>
+        <Text>{item.name}</Text>
+        ⟦!row-arrows⟧{ios && ⟦icons=drawn@ios⟧<Ionicons name="chevron-forward" size={20} />}
+      </Pressable>
+    ))}
+    <Pressable accessibilityLabel="Next page" onPress={next} style={({ pressed }) => [styles.room, pressed && styles.down]}>⟦!row-arrows⟧⟦icons=drawn⟧<Ionicons name="chevron-forward" size={20} /></Pressable>
+    ⟦floating-on-iphone⟧<Pressable accessibilityLabel="New order" onPress={add} style={({ pressed }) => [styles.add, pressed && styles.down]}>
+      ⟦icons=drawn⟧<Ionicons name="add" size={24} />
+    </Pressable>
+    ⟦!floating-on-iphone⟧<Pressable accessibilityLabel="Back to the top" onPress={up} style={({ pressed }) => [styles.add, pressed && styles.down]}>
+      ⟦icons=drawn⟧<Ionicons name="arrow-up" size={24} />
+    </Pressable>
+  </View>
+);
+const styles = StyleSheet.create({ add: { position: 'absolute', right: 16, bottom: 16, width: 56, height: 56, borderRadius: 28 }, room: { padding: 14 }, line: { height: 1 }, down: { opacity: 0.6 } });
+`,
+};
+
+FIXTURES['React Native: accounts and permissions, as the stores and the systems want them'] = {
+  'package.json': EXPO({ '@react-native-google-signin/google-signin': '^16.0.0', 'expo-camera': '~58.0.1', 'expo-notifications': '~58.1.12' }),
+  'app.json': EXPO_SETTINGS,
+  'app/_layout.tsx': String.raw`import { useEffect } from 'react';
+import { Stack } from 'expo-router';
+import * as Tracking from 'expo-tracking-transparency';
+import { register, load } from '../src/push';
+import { usePush } from '../src/use-push';
+
+export default function Root({ ordered }) {
+  useEffect(() => {
+    ⟦permission-at-start⟧Tracking.requestTrackingPermissionsAsync();
+    ⟦permission-at-start⟧register();
+    ⟦!permission-at-start⟧load();
+  }, []);
+  useEffect(() => { if (ordered) ⟦!permission-at-start⟧register(); }, [ordered]);
+  ⟦permission-at-start⟧usePush();
+  return ⟦header=system⟧⟦back=system⟧<Stack />;
+}
+`,
+  'src/push.ts': String.raw`import * as Notifications from 'expo-notifications';
+
+const ask = async () => ⟦!permission-at-start⟧Notifications.requestPermissionsAsync();
+export async function register() { if (await ask()) send(); }
+export async function load() { return fetch('/orders'); }
+`,
+  'src/use-push.ts': String.raw`import { useEffect } from 'react';
+import { register } from './push';
+
+export function usePush() {
+  useEffect(() => { register(); }, []);
+}
+`,
+  'src/sign-in.tsx': String.raw`import { Button, Text } from 'react-native';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
+
+export const SignIn = () => (
+  <>
+    <Button title="Continue with Google" onPress={() => ⟦login-one-way⟧⟦account-no-delete⟧GoogleSignin.signIn()} />
+    <Text>To close your account, write to hello@example.com</Text>
+    <Button title="Pause account" onPress={pause} />
+  </>
+);
+`,
+  'src/camera.tsx': String.raw`import { Button, Text } from 'react-native';
+import { useCameraPermissions } from 'expo-camera';
+
+export function Before() {
+  const [, requestPermission] = useCameraPermissions();
+  return (
+    <>
+      <Text>Take a photo of the damage, so that we can see it.</Text>
+      ⟦permission-own-page⟧<Button title="Allow camera" onPress={requestPermission} />
+      <Button title="Not now" onPress={leave} />
+    </>
+  );
+}
+`,
+  'src/camera-next.tsx': String.raw`import { Button, Platform } from 'react-native';
+import { useCameraPermissions } from 'expo-camera';
+
+export function Before() {
+  const [, requestPermission] = useCameraPermissions();
+  return (
+    <>
+      ⟦!permission-own-page⟧<Button title="Continue" onPress={requestPermission} />
+      {Platform.OS === 'android' && ⟦!permission-own-page⟧<Button title="Not now" onPress={leave} />}
+    </>
+  );
+}
+`,
+};
+
+FIXTURES['React Native: an account that can be deleted, and a second way in'] = {
+  'package.json': JSON.stringify({ name: 'shop', dependencies: { 'react-native': '0.88.2', '@react-native-google-signin/google-signin': '^16.0.0' } }, null, 2),
+  'src/sign-in.tsx': String.raw`import { Button } from 'react-native';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { AppleButton, appleAuth } from '@invertase/react-native-apple-authentication';
+
+export const SignIn = () => (
+  <>
+    <Button title="Continue with Google" onPress={() => ⟦!login-one-way⟧⟦!account-no-delete⟧GoogleSignin.signIn()} />
+    <AppleButton onPress={() => appleAuth.performRequest()} />
+  </>
+);
+`,
+  'src/settings.tsx': String.raw`import { Button } from 'react-native';
+
+export const Settings = () => <Button title="Delete account" onPress={ask} />;
+`,
+};
+
+FIXTURES['Swift, Kotlin, Flutter and layouts: the same duties'] = {
+  'App/Page.swift': String.raw`import SwiftUI
+import PhotosUI
+
+struct Page: View {
+  var body: some View {
+    VStack {
+      Photo()⟦tap-not-button⟧.onTapGesture { open() }
+      Photo()⟦!tap-not-button⟧.onTapGesture { open() }.accessibilityAddTraits(.isButton)
+      Photo()⟦!tap-not-button⟧.onTapGesture { focus = nil }
+      Photo()⟦!tap-not-button⟧.onTapGesture(count: 2) { like() }
+      ⟦field=system⟧⟦code-no-autofill⟧TextField("Code", text: $code).keyboardType(.numberPad)
+      ⟦field=system⟧⟦!code-no-autofill⟧TextField("Postal code", text: $post).keyboardType(.numberPad)
+    }
+    ⟦safe-area-number⟧.padding(.top, 59)
+    ⟦!safe-area-number⟧.padding(.top, 16)
+    .ignoresSafeArea()
+  }
+}
+struct Pick: View {
+  var body: some View { PhotosPicker("Choose", selection: $item) }
+  func ask() { ⟦photo-permission⟧PHPhotoLibrary.requestAuthorization { _ in } }
+}
+`,
+  'App/AppDelegate.swift': String.raw`import UIKit
+
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+  func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    UNUserNotificationCenter.current().⟦permission-at-start⟧requestAuthorization(options: [.alert]) { _, _ in }
+    return true
+  }
+  func ordered() { UNUserNotificationCenter.current().⟦!permission-at-start⟧requestAuthorization(options: [.alert]) { _, _ in } }
+}
+`,
+  'app/src/main/java/a/Page.kt': String.raw`package a
+import androidx.compose.material3.*
+
+@Composable fun Page() {
+  IconButton(onClick = close) { ⟦icon-no-name⟧Icon(Icons.Default.Close, contentDescription = null) }
+  IconButton(onClick = close) { ⟦!icon-no-name⟧Icon(Icons.Default.Close, contentDescription = "Close") }
+  ⟦list=system⟧ListItem(headlineContent = { Text("Orders") }, ⟦row-arrows⟧trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) })
+  ⟦list=system⟧ListItem(headlineContent = { Text("Orders") }, ⟦!row-arrows⟧trailingContent = { Text("3") })
+}
+@Composable fun Card() { Box(Modifier.pointerInput(Unit) { ⟦tap-not-button⟧detectTapGestures(onTap = { open() }) }) }
+@Composable fun Form() { Box(Modifier.pointerInput(Unit) { ⟦!tap-not-button⟧detectTapGestures(onTap = { focus.clearFocus() }) }) }
+`,
+  'app/src/main/java/a/Main.kt': String.raw`package a
+class Main : ComponentActivity() {
+  override fun onCreate(state: Bundle?) {
+    super.onCreate(state)
+    ask⟦permission-at-start⟧.launch(Manifest.permission.POST_NOTIFICATIONS)
+    button.setOnClickListener { ask⟦!permission-at-start⟧.launch(Manifest.permission.CAMERA) }
+  }
+}
+`,
+  'app/src/main/res/layout/page.xml': String.raw`<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">
+  ⟦icon-no-name⟧<ImageButton android:src="@drawable/ic_close" />
+  ⟦!icon-no-name⟧<ImageButton android:src="@drawable/ic_close" android:contentDescription="@string/close" />
+</LinearLayout>
+`,
+  'app/src/main/AndroidManifest.xml': String.raw`<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  ⟦photo-permission⟧<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+  ⟦!photo-permission⟧<uses-permission android:name="android.permission.CAMERA" />
+</manifest>
+`,
+};
+
+FIXTURES['Flutter: the same duties'] = {
+  'pubspec.yaml': 'name: shop\ndependencies:\n  flutter:\n    sdk: flutter\n  google_sign_in: ^7.0.0\n',
+  'lib/main.dart': String.raw`import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+Future<void> main() async {
+  await ⟦permission-at-start⟧Permission.notification.request();
+  runApp(const Shop());
+}
+Future<void> ordered() async { await ⟦!permission-at-start⟧Permission.notification.request(); }
+
+class Page extends StatelessWidget {
+  Widget build(BuildContext context) => Scaffold(
+    ⟦floating-on-iphone⟧floatingActionButton: add,
+    body: Column(children: [
+      ⟦icon-no-name⟧IconButton(icon: const Icon(⟦icons=drawn⟧Icons.close), onPressed: close),
+      ⟦!icon-no-name⟧IconButton(icon: const Icon(⟦icons=drawn⟧Icons.close), tooltip: 'Close', onPressed: close),
+      ⟦no-answer-to-touch⟧GestureDetector(onTap: open, child: const Text('Buy')),
+      ⟦!no-answer-to-touch⟧GestureDetector(onTap: () => FocusScope.of(context).unfocus(), child: const Text('Form')),
+      ⟦list=drawn⟧ListTile(title: const Text('Orders'), ⟦row-arrows⟧trailing: const Icon(⟦icons=drawn⟧Icons.chevron_right)),
+      ⟦list=drawn⟧ListTile(title: const Text('Orders'), ⟦!row-arrows⟧trailing: const Text('3')),
+      ⟦field=drawn⟧⟦code-no-autofill⟧TextField(maxLength: 6, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Code')),
+      ⟦field=drawn⟧⟦!code-no-autofill⟧TextField(maxLength: 6, keyboardType: TextInputType.number, autofillHints: const [AutofillHints.oneTimeCode], decoration: InputDecoration(labelText: 'Code')),
+    ]),
+  );
+}
+class SignIn { Future<void> go() => ⟦login-one-way⟧⟦account-no-delete⟧GoogleSignIn.instance.authenticate(); }
 `,
 };
 
