@@ -21,10 +21,20 @@ export const DUTIES = {
     'App Review 5.1.1(v) asks for the deletion inside the app; Google Play asks for it too, and for a web page besides.',
     'Look in the settings of the app: can the account be deleted there, not only paused, and without writing to somebody?', 'Apple, App Review 5.1.1(v); Google Play'],
 
+  'google-login-no-id': [3, 'ios', 'Google sign-in is set up without an iPhone client',
+    'On iPhone configure() needs iosClientId or a GoogleService-Info.plist. With neither it reports "failed to determine clientID", and nobody gets in this way.',
+    'iPhone: press the Google button. Does the window with the accounts come?', 'source code of google-signin'],
+  'push-no-google-file': [3, 'android', 'The address for push messages is fetched, and no google-services.json is named',
+    'On Android push runs through Firebase. Without the file the call fails, and if the error is caught, nobody notices that no message ever comes.',
+    'Android, a build as for the store: say yes to notifications and send one. Does it come?', 'source code of expo-notifications'],
+
   'small-touch': [2, 'both', 'A button under 44 x 44, and nothing makes its area larger', 'Apple asks for 44 x 44 pt, Google for 48 x 48 dp. hitSlop helps only as far as the next button.',
     'Tap it ten times with the thumb while walking: how often does nothing happen, or the neighbour answer?', 'Apple, Google'],
   'safe-area-number': [2, 'both', 'The space for the clock or the home bar as a fixed number', 'It is another number on almost every phone: 20 to 68 at the top, 0 or 34 below. On Android the phone decides.',
     'Open it on the smallest and on the tallest phone, and on Android with three buttons: something under the clock, or an empty strip?', 'Apple, Google'],
+  'lower-bar-no-room': [2, 'both', 'A bar at the lower edge that leaves no room for the home line',
+    'The line of an iPhone needs 34 pt, the gesture line of Android 24 dp and its three buttons 48 dp. Below that the button of the bar lies under them. With a tab bar underneath it is fine.',
+    'iPhone without a home button, Android with three buttons: is the whole button free?', 'Apple, Google'],
   'no-answer-to-touch': [2, 'both', 'A button that does not answer the finger', 'It shows nothing by itself when it is pressed: no ripple, no dimming. People think it did not work and press again.',
     'Press and hold: does anything change?', 'Apple, Google'],
   'tap-lost': [2, 'both', 'The first tap in a form only closes the keyboard', 'A ScrollView lets no tap through while the keyboard is open, unless keyboardShouldPersistTaps says so: every button has to be pressed twice.',
@@ -43,6 +53,9 @@ export const DUTIES = {
 
   'row-arrows': [1, 'android', 'Arrows at the end of the rows', 'The mark of an iPhone list. Google: indicators are not used on lists, to keep visual noise to a minimum.',
     'Put the list next to one in the phone\'s settings.', 'Google'],
+  'theme-choice-start': [1, 'both', 'People can choose light or dark in the app, and the start screen follows the phone',
+    'Whoever chose light on a dark phone sees a dark page at every start, then a light one. Android 12 and later can be told (UiModeManager.setApplicationNightMode); on iPhone only a soft change helps.',
+    'Set the phone to dark and the app to light, close the app and open it: does it flash?', 'Google, own reading'],
   'floating-on-iphone': [1, 'ios', 'A round button that floats over the page', 'It is the mark of Android. On iPhone the main action stands in a bar or in a prominent tab.',
     'Would it fit into the bar?', 'own reading of Apple\'s guidelines'],
 };
@@ -221,6 +234,25 @@ function answersOn(f, el, origin) {
   return on;
 }
 
+const SCROLLS = /^(?:Animated\.)?(?:ScrollView|FlatList|SectionList|VirtualizedList|FlashList|LegendList|KeyboardAwareScrollView)$/;
+const PLAIN = /^(?:(?:Animated\.)?View|MotiView|KeyboardAvoidingView|GestureHandlerRootView|React\.Fragment|Fragment|)$/;
+/** A View after the part that scrolls, with a button in it, whose own space at the bottom is a fixed number under 34: the bar of a page, without the inset. */
+function isLowerBar(f, el, origin, button) {
+  const { parent } = el, page = parent && rulesOf(f, parent);
+  if (!parent || !PLAIN.test(parent.name) || styleOf(f, page, 'flex') !== 1) return false;
+  for (let up = parent; up; up = up.parent) if (!PLAIN.test(up.name)) return false;
+  const row = insideOf(f, parent).filter((one) => one.parent === parent), before = row.slice(0, row.indexOf(el)), after = row.slice(row.indexOf(el) + 1);
+  // what follows may only be a layer: a sheet, a dialog, a picker behind a question
+  if (after.some((one) => !/\?\s*\(?\s*$|&&\s*\(?\s*$/.test(f.code.slice(Math.max(0, one.at - 40), one.at)) && !/Modal|Sheet|Dialog|Alert|Toast|Snackbar|Portal|StatusBar/.test(one.name))) return false;
+  // the page above it: a list, or a part of the app's own that holds the rest of the page
+  if (!before.some((one) => SCROLLS.test(one.name) || (origin.get(one.name)?.from?.startsWith('.') || origin.get(one.name)?.from?.startsWith('@/')) && insideOf(f, one).length > 3 && !attribute(one, 'onPress'))) return false;
+  const style = rulesOf(f, el);
+  if (style.open || !insideOf(f, el).some(button)) return false;
+  const first = (from, keys) => keys.split(' ').map((key) => styleOf(f, from, key)).find((one) => one !== undefined) ?? 0, pad = 'paddingBottom paddingVertical padding';
+  // NaN, for a number from somewhere else, keeps it silent
+  return first(style, pad) + first(style, 'marginBottom marginVertical margin bottom') + first(page, pad) < 24;
+}
+
 const SLIDES = /track|thumb|slid|swip|drag|\bpan|scrub|seek|knob|scroll/i;
 const BACKDROP = /back ?drop|overlay|scrim|mask|dim|shade|absoluteFill/i;
 /** Something that covers the page to catch taps beside a layer: no button anybody looks for. */
@@ -268,6 +300,7 @@ export function dutiesOfJs(f, app, origin) {
     if (isView(el) && lets && !['onTouchStart', 'onTouchMove', 'onResponderMove', 'onResponderGrant'].some((one) => attribute(el, one)) && (lets.name === 'onTouchEnd' || attribute(el, 'onStartShouldSetResponder'))
       && !SLIDES.test(`${textOf(f, lets)} ${rulesOf(f, el).names.join(' ')} ${f.file.split('/').pop()}`)) app.signal(f, el.at, 'tap-not-button');
     if (isView(el)) readLayer(f, app, el, origin);
+    if (el.name === 'View' && isView(el) && PAGE_FILE.test(f.rel) && !has(f, ...SAFE) && isLowerBar(f, el, origin, (one) => attribute(one, 'onPress') && !hidden(f, one))) settle.lowerBars.push({ f, index: el.at });
     if (/ScrollView$/.test(el.name) && from(el.name.split('.')[0]) === 'react-native' && !attribute(el, 'keyboardShouldPersistTaps') && !attribute(el, '...') && !attribute(el, 'horizontal')) {
       const inside = insideOf(f, el);
       if (inside.some((one) => /(?:TextInput|TextField|Input|Field)$/.test(one.name)) && inside.some((one) => attribute(one, 'onPress'))) app.signal(f, el.at, 'tap-lost');
@@ -303,6 +336,7 @@ export function dutiesOfJs(f, app, origin) {
   }
   if (has(f, 'launchImageLibraryAsync')) for (const m of each(f, /\b(?:requestMediaLibraryPermissionsAsync|useMediaLibraryPermissions)\s*\((?!\s*(?:true|\{\s*writeOnly\s*:\s*true))/g)) app.signal(f, m.index, 'photo-permission');
   ownPermissionPage(f, app, origin);
+  servicesOf(f, settle, origin);
   startOfJs(f, settle);
   accountsOf(f, app, settle);
   for (const [local, { from: pack }] of origin) {
@@ -344,7 +378,27 @@ function ownPermissionPage(f, app, origin) {
 
 // ---- what only the whole project can say: accounts, sign-in, permissions at the start
 
-const newDuties = () => ({ logins: [], accounts: [], private: false, deletes: false, asks: new Map(), calls: new Map(), starts: [] });
+const newDuties = () => ({ logins: [], accounts: [], private: false, deletes: false, asks: new Map(), calls: new Map(), starts: [], lowerBars: [], aroundAll: false, push: [], google: [], themes: [] });
+
+const PAGE_FILE = /(?:^|\/)(?:src\/)?app\/(?!.*(?:^|\/)_layout\.)[^+]*\.[jt]sx$|(?:Screen|Page)(?:\.(?:ios|android|native))?\.[jt]sx$|(?:^|\/)(?:screens|pages)\/.*\.[jt]sx$/;
+/** What a service needs on each system, and an own choice between light and dark: the places. Whether the settings have it is known at the end. */
+function servicesOf(f, settle, origin) {
+  const from = (name) => origin.get(name)?.from ?? '';
+  if (ROOT_FILE.test(f.rel) && has(f, 'SafeAreaView')) settle.aroundAll = true;
+  if ([...origin.values()].some((one) => one.from === 'expo-notifications')) {
+    const m = [...each(f, /\bget(?:Expo|Device)PushTokenAsync\s*\(/g)][0];
+    if (m) settle.push.push({ f, index: m.index });
+  }
+  if (/google-signin$/.test(from('GoogleSignin'))) {
+    // only an object that stands there in full proves what is missing
+    for (const m of each(f, /\bGoogleSignin\s*\.\s*configure\s*\(\s*(\{|\))/g)) {
+      const open = m.index + m[0].length - 1, options = m[1] === '{' ? f.code.slice(open, closing(f.code, open)) : '';
+      if (!/\biosClientId\b|\bgoogleServicePlistPath\b|\.\.\./.test(options)) settle.google.push({ f, index: m.index });
+    }
+  }
+  const own = [...each(f, /\bAppearance\s*\.\s*setColorScheme\s*\(\s*(?!['"]|null|undefined)/g, 'text')][0];
+  if (own && from('Appearance') === 'react-native') settle.themes.push({ f, index: own.index });
+}
 
 /** Packages for the accounts of others: package, and the names of it that sign in (`*`: any). */
 const SOCIAL = [[/^@react-native-google-signin\/google-signin$/, '*'], [/^react-native-fbsdk-next$/, 'LoginManager LoginButton'], [/^expo-auth-session\/providers\//, '*'],
@@ -415,6 +469,9 @@ export function settleDuties(app) {
   const asks = new Set(duties.asks.keys());
   for (let i = 0; i < 3; i++) for (const [name, calls] of duties.calls) if (!asks.has(name) && [...calls].some((one) => asks.has(one))) asks.add(name);
   for (const { f, index, name } of duties.starts) if (name === null || asks.has(name)) app.signal(f, index, 'permission-at-start');
+  // the page itself is bare, and nothing around all pages leaves the room; under a tab bar of the app the bar stands on that
+  const tabs = app.stacks.filter((one) => one.type === 'tabs').map(({ f }) => f.rel.replace(/[^/]*$/, ''));
+  if (!duties.aroundAll) for (const { f, index } of duties.lowerBars) if (!tabs.some((dir) => /(?:^|\/)app\//.test(dir) && f.rel.startsWith(dir))) app.signal(f, index, 'lower-bar-no-room');
 }
 
 // ---- Swift, Kotlin, Flutter, Android XML: the same duties, as far as one file can say them

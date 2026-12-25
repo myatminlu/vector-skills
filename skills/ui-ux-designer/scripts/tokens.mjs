@@ -27,7 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { UserError, runMain } from './lib/browser.mjs';
+import { resultPath, runMain, UserError } from './lib/browser.mjs';
 import { contrast, fitContrast, fromOklch, parseColor, ratioText, toHex, toOklch } from './lib/color.mjs';
 
 // ------------------------------------------------------------------------------------------------ what goes with what
@@ -358,7 +358,7 @@ function reactNative(tokens, themes, file, from) {
 }
 
 function write(file, text) {
-  fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+  fs.mkdirSync(path.dirname(resultPath(file)), { recursive: true });
   fs.writeFileSync(file, text);
   console.log(`→ ${path.relative(process.cwd(), path.resolve(file)) || file}`);
 }

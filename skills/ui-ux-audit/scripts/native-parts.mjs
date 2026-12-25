@@ -30,7 +30,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { runMain, UserError } from './lib/browser.mjs';
+import { resultPath, runMain, UserError } from './lib/browser.mjs';
 import {
   ANDROID_ONLY, BOTH, IOS, SIDE, attribute, closing, componentsOf, each, expressionEnd, has, importsOf, isOff, lineOf, nameOfFile, packageOf, rangesOf, readSource, snippetOf, systemsAt, systemsOfFile, usesOf, valueOf, whenAt, wholeCall,
 } from './lib/native-source.mjs';
@@ -116,7 +116,7 @@ const LANGS = { swift: 'swift', m: 'objc', mm: 'objc', h: 'objc', kt: 'kotlin', 
     plist: 'plist', xml: 'xml', csproj: 'xml',
   pbxproj: 'plain', xcconfig: 'plain', toml: 'plain', properties: 'plain' };
 const BY_NAME = { 'package.json': 'json', 'app.json': 'json', 'app.config.json': 'json', 'capacitor.config.json': 'json', 'Contents.json': 'json', 'Podfile.properties.json': 'json',
-  'pubspec.yaml': 'plain',
+  'eas.json': 'json', 'pubspec.yaml': 'plain',
   Podfile: 'plain' };
 
 /** The lines of one .gitignore as tests on paths below its folder. The last test that fits decides, as in git. */
@@ -292,7 +292,7 @@ react-native-ui-lib  dd  ActionSheet:choice Dialog:alert Picker:picker Segmented
 /** Where the usual sentence would be wrong for one of these parts. */
 const SAYS = {
   'react-native:Switch': { android: 'The older switch of AppCompat, not the one of Material 3 (that comes with @expo/ui). Role and state come with it.' },
-  'react-native:Alert': { android: 'The system\'s dialog, with three buttons at most and without a text field.' },
+  'react-native:Alert': { android: 'The older dialog of AppCompat, not the one of Material 3 (that comes with @expo/ui): three buttons at most and no text field. Focus and Back come with it.' },
   'react-native:Vibration': { ios: 'One long buzz, no feedback pattern of the system (expo-haptics has those).' },
   'react-native:ActionSheetIOS': { ios: 'The real action sheet, but on iPhone at the lower edge as before iOS 26: React Native uses the anchor on iPad only.' },
   '@expo/react-native-action-sheet:*': { ios: 'The real action sheet, but on iPhone at the lower edge as before iOS 26: React Native uses the anchor on iPad only.',
@@ -567,6 +567,8 @@ const SIGNALS = {
     'Open it on iPad, on an open foldable and on a tablet in landscape: stretched, cut, or a real layout?', 'Apple, Google'],
   'colour-versions': [2, 'ios', 'Colour sets without all four versions', 'Every own colour needs light and dark, and both again for Increase Contrast.',
     'Turn on Increase Contrast, light and dark: do text and buttons get stronger?', 'Apple'],
+  'old-look-idle': [1, 'ios', 'UIDesignRequiresCompatibility is still set, and Xcode 27 builds the app', 'The key has no effect with the iOS 27 SDK: the app has the new look already. Take it out, so that nobody counts on it.',
+    'iOS 26+: are the bars glass, although the key is set?', 'Apple'],
   'header-own-view': [1, 'ios', 'Own views in the header of the system', 'iOS 26 puts them into a glass capsule of at least 36 pt; on iPhone Duo they stay in a bar at the top.',
     'iOS 26+: is an avatar an oval? iPhone Duo closed: a nearly empty second bar?', 'react-native-screens, Apple'],
   'tab-comes-and-goes': [2, 'both', 'A tab is shown or hidden while the app runs', 'The change restarts all tabs: scroll positions and half-filled forms are lost.',
@@ -1841,7 +1843,7 @@ function readExpoConfig(f, app) {
   const grab = (key) => { const m = new RegExp(`["']?\\b${key}["']?\\s*:\\s*(?:["']([^"'\\n]*)["']|(true|false|\\d+))`).exec(text); return m ? { value: m[1] ?? m[2], index: m.index } : null; };
   const config = (app.expoConfig ??= { files: [], keys: new Set() });
   config.files.push(f);
-  for (const key of ['userInterfaceStyle', 'orientation', 'predictiveBackGestureEnabled', 'monochromeImage', 'adaptiveIcon']) if (new RegExp(`\\b${key}\\b`).test(text)) config.keys.add(key);
+  for (const key of ['userInterfaceStyle', 'orientation', 'predictiveBackGestureEnabled', 'monochromeImage', 'adaptiveIcon', 'googleServicesFile']) if (new RegExp(`\\b${key}\\b`).test(text)) config.keys.add(key);
   const orientation = grab('orientation');
   if (orientation) {
     app.setting('orientation', 'Orientation', orientation.value, f, orientation.index);
@@ -1875,6 +1877,15 @@ function readCapacitorConfig(f, app) {
   if (/insetsHandling["']?\s*:\s*["']css["']/.test(f.text)) app.words.add('insetsHandling');
 }
 
+/** eas.json: which Xcode builds the app. The oldest one of all profiles counts. */
+function readEas(f, app) {
+  const images = [...f.text.matchAll(/"image"\s*:\s*"([\w.-]*xcode-(\d+)[\w.]*)"/g)];
+  if (!images.length) return;
+  const oldest = images.reduce((a, b) => (Number(b[2]) < Number(a[2]) ? b : a));
+  app.xcode = Number(oldest[2]);
+  app.setting('Build image (iOS)', 'Build image (iOS)', oldest[1], f, oldest.index);
+}
+
 const look = (config) => config.files.some((f) => /\buserInterfaceStyle["']?\s*:\s*["'](?:automatic|dark)["']/.test(f.text));
 /** What is missing in the Expo settings counts only if Expo makes the native folders from them. */
 function finishExpo(app, files) {
@@ -1898,6 +1909,20 @@ function finishExpo(app, files) {
     }
     if (config.keys.has('adaptiveIcon') && !config.keys.has('monochromeImage')) app.signal(...place(holds(/\badaptiveIcon\b/), /\badaptiveIcon\b/), 'icon-one-colour');
   }
+  settleServices(app, files, config, dir);
+}
+
+/** What a service needs on one system only: the other one works, so nobody misses it. And a start screen that knows nothing of a choice made in the app. */
+function settleServices(app, files, config, dir) {
+  const { push = [], google = [], themes = [] } = app.duties ?? {};
+  // the object behind the first place that fits, in every settings file
+  const inside = (start) => config.files.map(({ text }) => { const m = start.exec(text); return m ? text.slice(m.index, closing(text, m.index + m[0].length - 1)) : ''; }).join('\n');
+  const names = (system) => /\bgoogleServicesFile\b/.test(inside(new RegExp(`\\b${system}["']?\\s*:\\s*\\{`)));
+  const give = (places, id) => { for (const { f, index } of places.slice(0, 5)) app.signal(f, index, id); };
+  if (!names('android') && !fs.existsSync(path.join(app.root, dir, 'android/app/google-services.json'))) give(push, 'push-no-google-file');
+  if (!names('ios') && !files.some(({ name }) => name === 'GoogleService-Info.plist')) give(google, 'google-login-no-id');
+  const splash = inside(/["']expo-splash-screen["']\s*,\s*\{/) + inside(/\bsplash["']?\s*:\s*\{/);
+  if (look(config) && /\bdark["']?\s*:/.test(splash)) give(themes, 'theme-choice-start');
 }
 
 const ANDROID_LIBRARIES = [['material3', /androidx\.compose\.material3:material3(?::([\w.-]+))?/, /androidx\.compose\.material3["']?\s*,\s*name\s*=\s*["']material3["']/],
@@ -2016,7 +2041,7 @@ function readColourSet(f, app) {
 
 const READERS = { swift: readSwift, objc: readUikit, xib: readStoryboard, kotlin: readKotlin, java: readKotlin, xml: readXml, dart: readDart, csharp: readCsharp, xaml: readXaml, web: readWeb, css: readCss,
   plist: readPlist, plain: readPlain, gradle: readPlain, js: readJs, ts: readJs };
-const SETTINGS_FILE = /^(?:package\.json|app\.json|app\.config\.\w+|capacitor\.config\.\w+|pubspec\.yaml|gradle\.properties|Podfile)$|\.(?:gradle|gradle\.kts|toml|csproj|pbxproj|xcconfig)$/;
+const SETTINGS_FILE = /^(?:package\.json|app\.json|eas\.json|app\.config\.\w+|capacitor\.config\.\w+|pubspec\.yaml|gradle\.properties|Podfile)$|\.(?:gradle|gradle\.kts|toml|csproj|pbxproj|xcconfig)$/;
 /** Words that take a signal back, wherever in the project they stand. */
 const WATCH = ['accessibilityReduceTransparency', 'isReduceTransparencyEnabled', 'allowsBackForwardNavigationGestures', 'android_ripple', 'TouchableNativeFeedback', 'PlatformPressable',
   'TabView', 'UITabBarController', 'UITabBar', 'NavigationStack', 'UINavigationController'];
@@ -2051,6 +2076,7 @@ function readOne(f, app) {
     if (/\bexpo\b/i.test(f.text) || app.dependencies(rel).has('expo')) readExpoConfig(f, app);
     else if (name.startsWith('app.json')) return false;
   } else if (name.startsWith('capacitor.config.')) readCapacitorConfig(f, app);
+  else if (name === 'eas.json') readEas(f, app);
   else if (name === 'Podfile.properties.json') {
     const m = /"ios\.deploymentTarget"\s*:\s*"([\d.]+)"/.exec(f.source);
     if (m) app.setting('iOS deployment target', 'iOS deployment target', m[1], f, m.index);
@@ -2261,6 +2287,8 @@ function settle(app, files, left) {
   settleOwn(app);
   app.hits = app.hits.filter((hit) => !hit.scope || !app.own.has(hit.scope));
   finishExpo(app, files);
+  // eas.json names the Xcode of every build: from 27 on nobody has the old look any more
+  if (app.xcode >= 27 && app.signals.has('old-look-key')) { app.signals.set('old-look-idle', app.signals.get('old-look-key')); app.signals.delete('old-look-key'); }
   const { words, kits } = app, cross = ['expo', 'reactNative', 'flutter', 'capacitor', 'cordova', 'ionic', 'maui'].some((kit) => kits.has(kit));
   const value = (id) => app.settings.find((one) => one.id === id)?.value ?? '', drawnTabs = app.hits.some((hit) => hit.part === 'tabs' && hit.kind === 'drawn' && !hit.unused);
   const count = (...parts) => app.hits.filter((hit) => parts.includes(hit.part) && !hit.unused).length;
@@ -2591,6 +2619,7 @@ await runMain(async () => {
   if (!fs.existsSync(root)) throw new UserError(`No such folder: ${folder}. Give the folder that holds the source code of the app.`);
   if (!fs.statSync(root).isDirectory()) throw new UserError(`${folder} is a file. Give the folder that holds the source code of the app.`);
   const out = values.out ?? (values.json ? null : 'ux-audit/native-parts.md');
+  if (out) resultPath(out);
   if (out && fs.existsSync(out) && fs.statSync(out).isDirectory()) throw new UserError(`--out needs the name of a file, and ${out} is a folder.`);
   const start = performance.now(), result = resultOf(root, readProject(fs.realpathSync(root)), values.only, start);
   if (out) {

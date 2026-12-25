@@ -41,7 +41,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { cookiesFor, launch, runMain, sleep, UserError } from './lib/browser.mjs';
+import { cookiesFor, launch, resultPath, runMain, sleep, UserError } from './lib/browser.mjs';
 import { compareWrites, difference, EXAMPLE, isId, isOwn, looksLikeTest, newVisitor, pathOf, readFlows, sameWrite, Stop } from './lib/flow.mjs';
 import { measure } from './lib/measure.mjs';
 import { drawSheets } from './lib/sheet.mjs';
@@ -1615,7 +1615,7 @@ await runMain(async () => {
   const start = addresses.find((address) => /^http/.test(address));
   if (!start && (values.cookie.length || values.profile)) throw new UserError('Cookies and a profile belong to a website: the flow file has no address that begins with http.');
 
-  const out = path.resolve(values.out);
+  const out = resultPath(values.out);
   const setup = { view, start, out, origins: new Set(addresses.map((address) => new URL(address).origin)), api: values.api, lang: values.lang, cookies: values.cookie, profile: null, endless: new Set(), background: new Set(), tried: new Map(), sent: new Map(), others: new Map() };
   const tell = (text) => console.error(`… ${text}`);
   tell(`the steps of ${plural(flows.length, 'flow')} are really done on ${[...new Set(addresses.map((address) => new URL(address).host || 'this machine'))].join(' and ')}${values.trouble || values.keyboard || values.back ? ', several times each' : ''}`);

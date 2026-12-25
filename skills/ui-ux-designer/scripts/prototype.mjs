@@ -32,7 +32,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { runMain, UserError } from './lib/browser.mjs';
+import { resultPath, runMain, UserError } from './lib/browser.mjs';
 import { check, openPrototype } from './lib/prototype-check.mjs';
 import { writeParts } from './lib/native.mjs';
 import { walk } from './lib/walk.mjs';
@@ -246,7 +246,7 @@ await runMain(async () => {
   }
   const { values, positionals: [name] } = parsed;
   if (!name) throw new UserError(`Which folder? For example: node prototype.mjs ${command} design/prototype`);
-  const folder = path.resolve(name);
+  const folder = resultPath(name);
   if (command === 'new') { create(folder, values); return 0; }
   if (command === 'bundle') { bundle(folder, values); return 0; }
   if (command === 'parts') return writeParts(await openPrototype(folder, values), values, folder);

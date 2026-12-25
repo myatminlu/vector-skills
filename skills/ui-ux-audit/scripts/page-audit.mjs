@@ -28,7 +28,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { cookiesFor, launch, runCode, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
+import { cookiesFor, launch, resultPath, runCode, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
 import { focusWalk, fontsUsed, HABITS, LAST_RESORT, LOWEST_LINE, measure, prepare, tallScript, textContrast, unnamed, wake } from './lib/measure.mjs';
 
 const TOUCH_MAX_WIDTH = 900; // narrower than this is captured as a touch device
@@ -467,7 +467,7 @@ await runMain(async () => {
 
   const swap = values.swap.map((pair) => pair.split('='));
   if (swap.some((pair) => pair.length !== 2 || !pair[0])) throw new UserError('--swap takes "old words=new words".');
-  const options = { out: path.resolve(values.out), widths, name: positionals.length === 1 ? values.name : undefined, eval: values.eval, swap, cookies: values.cookie, lang: values.lang, focus: values.focus, axe: values.axe === undefined ? null : resolveAxe(values.axe) };
+  const options = { out: resultPath(values.out), widths, name: positionals.length === 1 ? values.name : undefined, eval: values.eval, swap, cookies: values.cookie, lang: values.lang, focus: values.focus, axe: values.axe === undefined ? null : resolveAxe(values.axe) };
   fs.mkdirSync(path.join(options.out, 'shots'), { recursive: true });
   const browser = await launch({ browser: values.browser, profile: values.profile });
   try {

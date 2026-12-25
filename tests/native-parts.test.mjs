@@ -2541,6 +2541,146 @@ class SignIn { Future<void> go() => ⟦login-one-way⟧⟦account-no-delete⟧Go
 `,
 };
 
+const EXPO_PACKAGE = (more) => JSON.stringify({ name: 'studio', dependencies: { expo: '~58.1.5', 'expo-router': '~58.1.2', 'react-native': '0.89.1', 'expo-system-ui': '~58.0.1', ...more } }, null, 2);
+const SERVICES = { 'expo-notifications': '~58.1.12', '@react-native-google-signin/google-signin': '^16.1.0', 'expo-splash-screen': '~58.0.4' };
+FIXTURES['Expo: what a service needs on each system is missing'] = {
+  'package.json': EXPO_PACKAGE(SERVICES),
+  'app.json': `{
+  "expo": {
+    "name": "Studio",
+    "userInterfaceStyle": "automatic",
+    "ios": { "infoPlist": { ⟦old-look-idle⟧⟦!old-look-key⟧"UIDesignRequiresCompatibility": true }, "googleServicesFileOld": "x" },
+    "android": { "predictiveBackGestureEnabled": true },
+    ⟦splash=system⟧"plugins": [["expo-splash-screen", { "backgroundColor": "#fff", "dark": { "backgroundColor": "#000" } }], "expo-notifications"]
+  }
+}
+`,
+  'eas.json': JSON.stringify({ build: { base: { ios: { image: 'macos-tahoe-26.6-xcode-27.1' } }, production: { extends: 'base', ios: { image: 'macos-tahoe-26.6-xcode-27.1' } } } }, null, 2),
+  'lib/push.ts': String.raw`import * as Notifications from 'expo-notifications';
+export async function address() { try { return (await Notifications.⟦push-no-google-file⟧getExpoPushTokenAsync()).data; } catch { return null; } }
+`,
+  'lib/session.ts': String.raw`import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { AppleButton } from './apple';
+⟦google-login-no-id⟧GoogleSignin.configure({ webClientId: process.env.EXPO_PUBLIC_WEB });
+export const deleteAccount = () => fetch('/me', { method: 'DELETE' });
+`,
+  'theme/index.ts': String.raw`import { Appearance } from 'react-native';
+export function start() { ⟦!theme-choice-start⟧Appearance.setColorScheme('unspecified'); }
+export function choose(choice) { ⟦theme-choice-start⟧Appearance.setColorScheme(choice === 'system' ? 'unspecified' : choice); }
+`,
+};
+FIXTURES['Expo: the same services with all they need'] = {
+  'package.json': EXPO_PACKAGE(SERVICES),
+  'app.config.ts': `export default { expo: {
+  name: 'Studio',
+  userInterfaceStyle: 'automatic',
+  ios: { googleServicesFile: process.env.GOOGLE_PLIST ?? './GoogleService-Info.plist', infoPlist: { ⟦old-look-key⟧⟦!old-look-idle⟧UIDesignRequiresCompatibility: true } },
+  android: { predictiveBackGestureEnabled: true, googleServicesFile: process.env.GOOGLE_JSON },
+  ⟦splash=system⟧plugins: [['expo-splash-screen', { backgroundColor: '#fff' }], 'expo-notifications'],
+} };
+`,
+  // one profile is still built with the older Xcode, so the key still works there
+  'eas.json': JSON.stringify({ build: { production: { ios: { image: 'macos-tahoe-26.6-xcode-27.1' } }, old: { ios: { image: 'macos-sequoia-15.6-xcode-26.0' } } } }, null, 2),
+  'lib/push.ts': String.raw`import * as Notifications from 'expo-notifications';
+export async function address() { return (await Notifications.⟦!push-no-google-file⟧getExpoPushTokenAsync()).data; }
+`,
+  'lib/session.ts': String.raw`import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { AppleButton } from './apple';
+⟦!google-login-no-id⟧GoogleSignin.configure({ webClientId: process.env.EXPO_PUBLIC_WEB });
+export const deleteAccount = () => fetch('/me', { method: 'DELETE' });
+`,
+  'theme/index.ts': String.raw`import { Appearance } from 'react-native';
+export function choose(choice) { ⟦!theme-choice-start⟧Appearance.setColorScheme(choice); }
+`,
+};
+FIXTURES['Expo: Google sign-in that names its iPhone client, or hands the options on'] = {
+  'package.json': EXPO_PACKAGE(SERVICES),
+  'app.json': JSON.stringify({ expo: { name: 'Studio', userInterfaceStyle: 'automatic', android: { predictiveBackGestureEnabled: true } } }, null, 2),
+  'lib/a.ts': String.raw`import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { AppleButton } from './apple';
+⟦!google-login-no-id⟧GoogleSignin.configure({ webClientId: WEB, iosClientId: IOS });
+⟦!google-login-no-id⟧GoogleSignin.configure({ ...options });
+⟦!google-login-no-id⟧GoogleSignin.configure(options);
+export const deleteAccount = () => fetch('/me', { method: 'DELETE' });
+`,
+  'lib/b.ts': String.raw`import { GoogleSignin } from '@react-native-google-signin/google-signin';
+⟦google-login-no-id⟧GoogleSignin.configure();
+`,
+};
+FIXTURES['Expo: a bar at the lower edge, with and without room for the home line'] = {
+  'package.json': EXPO_PACKAGE({ '@react-native-google-signin/google-signin': '^16.1.0' }),
+  'app.json': JSON.stringify({ expo: { name: 'Studio', userInterfaceStyle: 'automatic', android: { predictiveBackGestureEnabled: true } } }, null, 2),
+  'app/_layout.tsx': `import { Stack } from 'expo-router';
+export default function Layout() { return <⟦header=system⟧⟦back=system⟧Stack />; }
+`,
+  'app/(tabs)/_layout.tsx': `import { Tabs } from 'expo-router';
+export default function Layout() { return <⟦tabs=drawn⟧⟦header=drawn⟧Tabs><Tabs.Screen name="basket" /></Tabs>; }
+`,
+  // the tab bar of the app stands below this one
+  'app/(tabs)/basket.tsx': String.raw`import { FlatList, StyleSheet, View } from 'react-native';
+import { Button } from '../../ui/Button';
+export default function Basket() {
+  return <View style={styles.page}><⟦list=drawn⟧FlatList data={rows} renderItem={row} /><⟦!lower-bar-no-room⟧View style={styles.bar}><Button title="Pay" onPress={pay} /></View></View>;
+}
+const styles = StyleSheet.create({ page: { flex: 1 }, bar: { padding: 8 } });
+`,
+  'app/pay.tsx': String.raw`import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button } from '../ui/Button';
+export default function Pay() {
+  return (
+    <View style={styles.page}>
+      <ScrollView><Text>Summary</Text></ScrollView>
+      ⟦lower-bar-no-room⟧<View style={styles.bar}>
+        <Button title="Pay" onPress={pay} />
+      </View>
+      {open ? <Calendar onChange={set} /> : null}
+    </View>
+  );
+}
+const styles = StyleSheet.create({ page: { flex: 1 }, bar: { paddingHorizontal: 16, paddingVertical: 8 } });
+`,
+  'app/room.tsx': String.raw`import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from '../ui/Button';
+export default function Room() {
+  const insets = useSafeAreaInsets();
+  return <View style={styles.page}><ScrollView><Text>Summary</Text></ScrollView>
+    ⟦!lower-bar-no-room⟧<View style={[styles.bar, { paddingBottom: insets.bottom + 8 }]}><Button title="Pay" onPress={pay} /></View></View>;
+}
+const styles = StyleSheet.create({ page: { flex: 1 }, bar: { padding: 8 } });
+`,
+  // room from the page, from another file, from a wrapper of the app; a bar that is no button bar; one with a part below it
+  'app/other.tsx': String.raw`import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button } from '../ui/Button';
+import { Frame } from '../ui/Frame';
+import { space } from '../theme';
+export function A() { return <View style={styles.low}><ScrollView><Text>A</Text></ScrollView>
+  ⟦!lower-bar-no-room⟧<View style={styles.bar}><Button title="Pay" onPress={pay} /></View></View>; }
+export function B() { return <View style={styles.page}><ScrollView><Text>B</Text></ScrollView>
+  ⟦!lower-bar-no-room⟧<View style={styles.far}><Button title="Pay" onPress={pay} /></View></View>; }
+export function C() { return <Frame><View style={styles.page}><ScrollView><Text>C</Text></ScrollView>
+  ⟦!lower-bar-no-room⟧<View style={styles.bar}><Button title="Pay" onPress={pay} /></View></View></Frame>; }
+export function D() { return <View style={styles.page}><ScrollView><Text>D</Text></ScrollView>
+  ⟦!lower-bar-no-room⟧<View style={styles.bar}><Text>12 pieces</Text></View></View>; }
+export function E() { return <View style={styles.page}><ScrollView><Text>E</Text></ScrollView>
+  ⟦!lower-bar-no-room⟧<View style={styles.bar}><Button title="Pay" onPress={pay} /></View><Text>Below</Text></View>; }
+const styles = StyleSheet.create({ page: { flex: 1 }, low: { flex: 1, paddingBottom: 40 }, bar: { padding: 8 }, far: { padding: 8, paddingBottom: space.home } });
+`,
+};
+FIXTURES['Expo: safe areas around all pages'] = {
+  'package.json': EXPO_PACKAGE({}),
+  'app.json': JSON.stringify({ expo: { name: 'Studio', userInterfaceStyle: 'automatic', android: { predictiveBackGestureEnabled: true } } }, null, 2),
+  'app/_layout.tsx': `import { Slot } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+export default function Layout() { return <SafeAreaView style={{ flex: 1 }}><Slot /></SafeAreaView>; }
+`,
+  'app/pay.tsx': String.raw`import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button } from '../ui/Button';
+export default function Pay() { return <View style={styles.page}><ScrollView><Text>A</Text></ScrollView>
+  ⟦!lower-bar-no-room⟧<View style={styles.bar}><Button title="Pay" onPress={pay} /></View></View>; }
+const styles = StyleSheet.create({ page: { flex: 1 }, bar: { padding: 8 } });
+`,
+};
 
 describe('finds exactly the marked lines', { concurrency: 4 }, () => {
   for (const [name, files] of Object.entries(FIXTURES)) test(name, async () => { await exact(files); });

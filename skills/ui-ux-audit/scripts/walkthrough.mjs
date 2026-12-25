@@ -22,7 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { launch, runMain, UserError } from './lib/browser.mjs';
+import { launch, resultPath, runMain, UserError } from './lib/browser.mjs';
 import { clock, ffmpeg, grab, inTurns, probe, readTranscript, seconds } from './lib/media.mjs';
 import { drawSheets } from './lib/sheet.mjs';
 
@@ -104,7 +104,7 @@ await runMain(async () => {
     console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim());
     return values.help ? 0 : 2;
   }
-  const out = path.resolve(values.out);
+  const out = resultPath(values.out);
   const { video, audio, duration } = await probe(file);
   if (!video) throw new UserError(`${file} has no picture.`);
   const info = { duration, width: video.width, height: video.height, sound: audio.length > 0 };

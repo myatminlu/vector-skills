@@ -22,7 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { launch, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
+import { launch, resultPath, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
 import { fontFaces } from './lib/fontsource.mjs';
 import { fontsUsed, LAST_RESORT } from './lib/measure.mjs';
 import { LABELS, list, markdown, page as html, PAPER, picturesBelow, PRIORITIES, turnPages } from './lib/report-page.mjs';
@@ -316,7 +316,7 @@ await runMain(async () => {
   let data;
   try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { throw new UserError(`Cannot read ${file}: ${error.message}`); }
   const folder = path.dirname(path.resolve(file));
-  const out = path.resolve(values.out ?? folder);
+  const out = resultPath(values.out ?? folder);
   const { errors, warnings } = check(data, folder);
   const strange = Object.keys(data.labels ?? {}).filter((key) => !(key in LABELS.en));
   if (strange.length) warnings.push(`labels that do not exist: ${strange.join(', ')}. --labels en prints all of them.`);

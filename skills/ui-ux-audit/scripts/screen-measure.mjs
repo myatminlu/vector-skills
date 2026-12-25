@@ -32,7 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { launch, runMain, UserError } from './lib/browser.mjs';
+import { launch, resultPath, runMain, UserError } from './lib/browser.mjs';
 import { contrast, ratioText } from './lib/color.mjs';
 import { escapeHtml } from './lib/sheet.mjs';
 
@@ -2390,6 +2390,15 @@ function describe(screen, found) {
         unclear: () => 'not measurable: uneven ground (a picture or a gradient) and no edge that stands out. Look at the enlarged part',
       }[bottom.kind](),
     );
+  // glass bars of iOS 26 stand 21 from the edge, nothing of Android stands in the area of the gesture line
+  const area = screen.whole ? (screen.safe.bottom ?? 0) : 0;
+  const low = [(bottom.kind === 'floating' || bottom.kind === 'box') && !bottom.items && bottom, ...found.boxes.filter((b) => b.width <= 100 && b.width >= 38 && b.y > H * 0.6)]
+    .find((b) => b && b.height <= 100 && H - b.y - b.height < (screen.platform === 'ios' ? Math.min(area, 19) : area - 1) && H - b.y - b.height > 0.5);
+  if (area && low)
+    lines.bottom.push(
+      `the ${low === bottom ? 'shape' : `button ${size(low, t)}`} reaches ${t(area - (H - low.y - low.height))} into the area of the ${screen.platform === 'ios' ? 'home line' : 'gesture line'} ` +
+        `(${t(area)} high): the line lies over it, and a swipe up can start on it`,
+    );
   if (bottom.kind === 'floating' && !bottom.selected && (bottom.items || bottom.byOutline))
     lines.bottom.push('no shape with a clear edge behind the selected item: a faint one is not measurable, look at the enlarged part');
   if (bottom.selected)
@@ -2686,6 +2695,7 @@ function measureArea(pic, box, scale) {
     .sort((m, n) => area(n) - area(m));
   // A filled box in the area (a button with some page around it): its writing stands on its own colour.
   const fill = boxes.find((b) => holds(box, b.px, Math.max(1.5, 1.2 * s)) && area(b) >= w * h * 0.35);
+  const control = fill && controlsOf(boxes, []).find((c) => c.what === 'switch' && c.x === fill.x && c.y === fill.y);
   const by = Math.max(2, Math.round(1.5 * s));
   const places = [[box, 0]];
   if (fill)
@@ -2712,8 +2722,8 @@ function measureArea(pic, box, scale) {
       );
     if (ink.written || inner.length) break;
   }
-  let stands = within ? fill : null;
-  if (!within && ink.written) stands = boxes.findLast((b) => holds(b.px, ink.written, 1.5) && !holds(ink.written, b.px, 2)) ?? null;
+  let stands = within || control ? fill : null;
+  if (!stands && ink.written) stands = boxes.findLast((b) => holds(b.px, ink.written, 1.5) && !holds(ink.written, b.px, 2)) ?? null;
   if (stands) {
     // the colour around the box, when it is the same on nearly all sides
     const [a, b, c, e] = stands.px;
@@ -2731,7 +2741,7 @@ function measureArea(pic, box, scale) {
     const same = spots.map((i) => spots.filter((j) => jump(pic.d, i, j) <= 6)).sort((m, n) => n.length - m.length)[0];
     stands.around = same && same.length >= spots.length * 0.7 ? [0, 1, 2].map((k) => pic.d[same[0] + k]) : null;
   }
-  return { box, ...ink, stands, within, inner, s };
+  return { box, ...ink, stands, within, inner, s, control: control ? { what: control.what, knob: control.knob } : null };
 }
 
 // ------------------------------------------------------------------------------------------------ pictures
@@ -2969,6 +2979,17 @@ function areaText(pic, screen, area) {
   const unit = unitOf(screen);
   const paper = hex(...area.ground);
   const lines = [];
+  if (area.control) {
+    // a control has no writing: its track against the page, and its knob against the track
+    const { what, knob } = area.control, track = area.stands;
+    const against = (a, b) => `${pic.soft ? 'about ' : ''}${ratioText(ratioOf(channels(a), b))}`;
+    return [
+      `A ${what}: ${t(track.px[2])} × ${t(track.px[3])} ${unit}, at ${track.px.map(Math.round).join(',')} px`,
+      `Track   ${track.color}${track.around ? `: ${against(track.color, track.around)} against ${hex(...track.around)} around it` : ''}`,
+      `Knob    ${t(knob.px[2])} × ${t(knob.px[3])} ${unit}, ${knob.color}: ${against(knob.color, channels(track.color))} against the track`,
+      '3:1 is needed for whatever shows that it is a control, and whether it is on. A switch that the system draws is not the app\'s to change.',
+    ];
+  }
   if (!area.even)
     return [
       `Not measurable: the ground is not one colour (the most common one, ${paper}, covers only ${share(area.share)}): a picture or a gradient. ` +
@@ -3265,6 +3286,7 @@ await runMain(async () => {
   if (asked.density && platform && platform !== 'android') throw new UserError('--density is for Android. For an iPhone, an iPad or a web page give --width.');
   const places = ['area', 'zoom'].flatMap((name) => (values[name] ?? []).map((text) => [`--${name}`, text]));
   if (places.length && positionals.length > 1) throw new UserError('--area and --zoom belong to one picture: name only that one.');
+  if (!values.json) resultPath(out);
 
   // One bad picture among several is named in its place, and the others are measured.
   const guard = async (file, work) => {

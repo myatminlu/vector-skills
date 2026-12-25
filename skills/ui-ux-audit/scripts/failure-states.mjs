@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { cookiesFor, launch, runCode, runMain, sleep, UserError } from './lib/browser.mjs';
+import { cookiesFor, launch, resultPath, runCode, runMain, sleep, UserError } from './lib/browser.mjs';
 import { measure, prepare } from './lib/measure.mjs';
 import { drawSheets } from './lib/sheet.mjs';
 
@@ -137,7 +137,7 @@ await runMain(async () => {
   if (unknown.length) throw new UserError(`--states takes slow, error, offline, empty and long (got ${unknown.join(', ')}).`);
   const width = Number(values.width);
   if (!(width >= 240 && width <= 3840)) throw new UserError('--width needs a number from 240 to 3840.');
-  const out = path.resolve(values.out);
+  const out = resultPath(values.out);
   fs.mkdirSync(out, { recursive: true });
   const browser = await launch({ browser: values.browser, profile: values.profile });
   try {

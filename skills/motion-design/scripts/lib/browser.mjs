@@ -16,7 +16,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
@@ -507,6 +507,13 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
 }
 
 export const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/** Where a result goes, as a full path. It belongs to the project: somebody who stands in the folder of the skill would write into the skill itself. */
+export function resultPath(file) {
+  const full = path.resolve(file), skill = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  if (`${full}${path.sep}`.startsWith(`${skill}${path.sep}`)) throw new UserError(`${file} would be written into the skill's own folder. Go to the folder of the project first, or give a full path.`);
+  return full;
+}
 
 /** Runs what somebody wrote behind --eval, and waits for what it sets off: a new page, a dialog, data. */
 export const runCode = (page, code) => page.act(() => page.evaluate(`(async()=>{${code}\n})()`)).catch((error) => { throw new UserError(`The code of --eval stopped: ${error.message.replace(/^In the page: /, '').split('\n')[0]}`); });

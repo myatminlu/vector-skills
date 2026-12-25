@@ -90,6 +90,12 @@ const choices = (width, end) => [
   at([8, end - 57, width - 16, 57], fill('#FFF', 14)), words(width / 2 - 30, end - 40, 20, 'Cancel', 'font-weight:600'),
 ].join('');
 
+/** A page with one wide button at the lower edge, `free` from it, and the line of the system. */
+const order = (width, height, free, line) => [
+  words(16, 80, 34, 'Your order'), at([16, height - free - 50, width - 32, 50], fill('#7B3F61')), words(width / 2 - 50, height - free - 36, 17, 'Pay 24.00', 'color:#FFF;font-weight:600'),
+  at([(width - line) / 2, height - 13, line, 5], fill(free < 34 ? '#FFF' : '#111')),
+].join('');
+
 const web = [
   at([0, 0, 1200, 64], 'background:#FFF;border-bottom:1px solid #DDD'), words(40, 20, 20, 'Tickets'),
   ...['One way', 'Return', 'Group'].flatMap((name, n) => [at([40 + n * 380, 120, 360, 220], 'background:#FFF;border:1px solid #D0D0D7;border-radius:12px'), words(64 + n * 380, 148, 18, name)]),
@@ -115,6 +121,10 @@ const screens = {
   choices: [402, 874, 3, '#999', words(16, 120, 34, 'Bookings') + choices(402, 840)],
   floating: [402, 874, 3, '#F2F2F7', iphone() + at([330, 719, 56, 56], fill('#EADDFF', 16)) + at([346, 735, 24, 24], fill('#21005D', 4))],
   'android copy': [360, 800, 3, '#999', words(16, 44, 22, 'Stops') + alert(360, 260) + choices(360, 776) + at([126, 786, 108, 4], fill('#1D1B20'))],
+  low: [402, 874, 3, '#F2F2F7', order(402, 874, 8, 144)],
+  free: [402, 874, 3, '#F2F2F7', order(402, 874, 42, 144)],
+  'android low': [360, 800, 3, '#FEF7FF', order(360, 800, 8, 108)],
+  'android free': [360, 800, 3, '#FEF7FF', order(360, 800, 40, 108)],
   web: [1200, 700, 1, '#F6F6F8', web],
   'it\'s ပုံ': [402, 874, 3, '#FFF', colors],
   photo: [402, 874, 3, '#FFF', photo],
@@ -182,6 +192,13 @@ describe('screen-measure.mjs', { concurrency: 4, skip }, () => {
     assert.deepEqual([android.screen.width, signs(android)], [360, { 'box in the middle': 'own', 'choices at the lower edge': 'own' }]);
   });
 
+  test('a button under the line of the system is named, one with room for it and the bars of the system are not', async () => {
+    const [low, free, now, ...rest] = await Promise.all([['low'], ['free'], ['now'], ['android low', '--density', '480'], ['android free', '--density', '480'], ['android 360']].map(([name, ...more]) => run([`${name}.png`, ...more, '--out', `lines ${name}`])));
+    assert.match(low, /reaches 26 into the area of the home line \(34 high\)/);
+    assert.match(rest[0], /reaches 16 into the area of the gesture line \(24 high\)/);
+    for (const text of [free, now, rest[1], rest[2]]) assert.doesNotMatch(text, /into the area of/);
+  });
+
   test('Android: handle, buttons or a part of the system give the scale, and without them the script says what it assumes', async () => {
     const results = await json('android 360.png', 'keys.png', 'no handle.png', 'guess.png');
     const guess = results.pop();
@@ -237,6 +254,13 @@ describe('screen-measure.mjs', { concurrency: 4, skip }, () => {
     });
   });
 
+  test('--area on a switch measures the track and the knob, and reads no letters into them', async () => {
+    const text = await run(['now.png', '--area', '300,136,76,40pt', '--out', 'switch']);
+    assert.match(text, /A switch: 63 × 28 pt/);
+    assert.match(text, /Track {3}#34C759: 2\.\d\d:1 against #FFFFFF around it\n {2}Knob {4}37 × 24 pt, #FFFFFF: 2\.\d\d:1 against the track/);
+    assert.doesNotMatch(text, /Letters|Colours/);
+  });
+
   test('several pictures: a broken one is named, the others get a table and two sheets each', async () => {
     fs.mkdirSync(path.join(tmp, 'two'));
     fs.copyFileSync(path.join(tmp, 'web.png'), path.join(tmp, 'two/plain.png'));
@@ -254,6 +278,7 @@ describe('screen-measure.mjs', { concurrency: 4, skip }, () => {
       [['nowhere.png'], /There is no file/], [['broken.png'], /not a PNG, JPG or WebP/], [['.'], /is a folder/],
       [['now.png', '--platform', 'windows'], /ios, android or web/], [['now.png', '--width', '402', '--density', '420'], /not both/], [['now.png', '--width', 'wide'], /needs a number/],
       [['now.png', '--area', '1,2,3'], /four numbers/], [['now.png', '--zoom', '5000,0,10,10'], /outside/], [['now.png', '--out', 'now.png'], /no folder/],
+      [['now.png', '--out', path.join(path.dirname(script), 'measure')], /skill's own folder/],
     ];
     for (const [args, says] of wrong) assert.match(await run(args, 2), says);
   });

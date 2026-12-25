@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { runMain, UserError } from './lib/browser.mjs';
+import { resultPath, runMain, UserError } from './lib/browser.mjs';
 import { fontFaces } from './lib/fontsource.mjs';
 
 const show = (file) => path.relative(process.cwd(), file) || '.';
@@ -47,7 +47,7 @@ await runMain(async () => {
     console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim());
     return values.help ? 0 : 2;
   }
-  const folder = path.resolve(target);
+  const folder = resultPath(target);
   if (!fs.existsSync(folder)) throw new UserError(`No folder ${show(folder)}.`);
   const list = (text) => text?.split(',').map((item) => item.trim()).filter(Boolean);
   const weights = list(values.weights)?.map(Number);
