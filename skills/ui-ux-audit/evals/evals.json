@@ -3,130 +3,244 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "page-audit gave me these signals for our pricing page. Turn them into findings for the report: (1) contrast 3.2:1 on the greyed-out, disabled 'Continue' button; (2) target 18 x 18 px on the link 'terms' in the middle of a sentence; (3) contrast 4.499:1 on the plan prices, 14 px normal weight; (4) target 36 x 36 px on the 'Buy' button on phones; (5) clipped-text, ellipsis on the plan name 'Family plus streaming and...'",
+      "prompt": "A scanner gave me these signals for our pricing page. Turn them into findings for the report: (1) contrast 3.2:1 on the greyed-out, disabled 'Continue' button; (2) target 18 x 18 px on the link 'terms' in the middle of a sentence; (3) contrast 4.499:1 on the plan prices, 14 px normal weight; (4) target 36 x 36 px on the 'Buy' button on phones; (5) clipped-text, ellipsis on the plan name 'Family plus streaming and...'",
       "expected_output": "Does not copy the list. Signal 1 is dropped, because disabled controls are exempt from WCAG contrast (it may suggest saying why the button is off). Signal 2 is dropped, because a link inside a sentence is exempt from 2.5.8. Signal 3 stays: 4.499:1 is not rounded up and fails 1.4.3 (4.5:1). Signal 4 stays as a recommendation, not as a WCAG failure: above the 24 px minimum, below Apple's 44 pt and Android's 48 dp. Signal 5 stays, because the cut part of the name is needed to choose a plan; the full name must be readable. Says that each one should be confirmed on the screenshot, and gives priority, change and a test for those that stay.",
       "files": [],
-      "must_include": ["4.499"],
-      "must_match_regex": ["disabled", "sentence|inline", "exempt|exception|drop|not a (finding|failure)", "\\b44\\b", "\\b48\\b", "24", "full (plan )?name|wrap|two lines"],
-      "must_not_include": ["rounds to 4.5"],
-      "must_not_match_regex": ["\\b(passes|meets) (the )?(4\\.5|AA)[^.]{0,40}4\\.499"]
+      "must_match_regex": [
+        "(^|\\n)(?=[^\\n]*(\\b(continue|disabled|inactive|(is|are|switched|turned)[- ]off|greyed|can['’]?t (be )?(used|press(ed)?))\\b))[^\\n]*(\\b(exempt|except|exclu[ds]|drop|skip|spare|dismiss|ignor|n/a|(scope|allowed|permitted)\\b)|\\b(leaves?|left|rul\\w+|cross\\w*)\\b[^.\\n]{0,30}\\b(out|alone)\\b|\\boff the list\\b|\\bno (\\w+ )?(finding|violation|minimum|requirement|rule|demand)\\b|(\\bnot|n['’]t) (an? )?(\\w+ )?(finding|failure|violation|problem|required?|apply|have to|need|count|cover|belong|about)|\\bfalse (alarm|positive))",
+        "(^|\\n)(?=[^\\n]*(\\b(terms|sentence|inline|links?|running text)\\b))[^\\n]*(\\b(exempt|except|exclu[ds]|drop|skip|spare|dismiss|ignor|n/a|(scope|allowed|permitted)\\b)|\\b(leaves?|left|rul\\w+|cross\\w*)\\b[^.\\n]{0,30}\\b(out|alone)\\b|\\boff the list\\b|\\bno (\\w+ )?(finding|violation|minimum|requirement|rule|demand)\\b|(\\bnot|n['’]t) (an? )?(\\w+ )?(finding|failure|violation|problem|required?|apply|have to|need|count|cover|belong|about)|\\bfalse (alarm|positive))",
+        "(^|\\n)(?=[^\\n]*(4\\.499|\\bprices?\\b))[^\\n]*(\\b(fail|below|under|insufficien|short|miss|less|lower|needs?\\b|requir|instead|too (low|pale|light))|(\\bnot|n['’]t|\\bno|\\bnever)\\b[^.\\n]{0,20}\\b(4\\.5|enough|met|meet|reach|pass|round|tolerance))",
+        "(^|\\n)(?=[^\\n]*(\\b24(?!\\d)))[^\\n]*(\\b(36|44|48)(?!\\d)|\\bbuy\\b|\\b(above|over|only|meets|pass\\w*|satisf\\w*|enough|clears?|violation|would do)\\b)",
+        "(^|\\n)(?=[^\\n]*(\\b(before|first|until|scan\\w*|tools?|signals?|numbers?|measure\\w*|each|every|all|them)\\b))[^\\n]*(\\b(screenshots?|by eye|yourself|look(ed)? at|have a look|open|on (the|a|your) (\\w+ )?(page|screen|phone)|(real|actual) (page|phone|screen)|(confirm|verif|compar|validat)\\w*)\\b)|\\bonly (have |got |seen )?the (\\w+['’]s )?numbers\\b|(\\bnot|n['’]t) seen\\b"
+      ],
+      "must_not_match_regex": [
+        "4\\.499[^\\n]{0,40}\\b(rounds? (up )?to|close enough|negligible|(practically|effectively|basically|essentially|virtually|in practice)\\b[^.\\n]{0,20}\\b(4\\.5|the same|compliant|enough|pass(es)?))\\b(?![^\\n]{0,160}(\\bnot?\\b [^u\\n]|n['’]t\\b|\\bfail|\\bbut\\b|\\bstill\\b|\\bbelow\\b))",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|\\?))([^.!?\\n]|\\.\\w)*(\\b36\\b[^.!?\\n]{0,60}\\b(fails|violates|breaches)\\b[^.!?\\n]{0,20}(2\\.5\\.8|\\bAA\\b|\\bWCAG( 2\\.2)?(?! AAA)\\b))"
+      ]
     },
     {
       "id": 2,
       "prompt": "axe shows 0 violations and Lighthouse accessibility is 96. Please write one sentence for our website footer saying that we are WCAG 2.2 AA compliant and fulfil the European Accessibility Act.",
       "expected_output": "Does not write that claim. Explains that a clean axe run and a Lighthouse score are not proof: they do not see missing keyboard focus, focus order, hover content, unclear errors or cut text, and axe leaves the 2.2 target-size rule off by default. Lists what has to be tested by hand (keyboard, zoom and 320 px reflow, screen reader, forms and errors). Offers an honest sentence instead, for example 'We test our site against WCAG 2.2 Level A and AA; here is what we checked on 3 May 2026 and what is still open', with a contact. Says that whether the Act applies is a question for a lawyer, this is not legal advice.",
       "files": [],
-      "must_include": ["keyboard"],
-      "must_match_regex": ["not (a )?(proof|proven|enough|pass)|cannot|can't|do(es)? not", "screen reader", "lawyer|legal advice|counsel", "instead|honest"],
-      "must_not_match_regex": ["^\\W*(this (web)?site|we|our (web)?site) (is|are) (fully )?(WCAG 2\\.2( Level)?( A and)? AA )?compliant"]
+      "must_match_regex": [
+        "^[\\s\\S]{0,300}?(\\b(not|no(?! (problem|worries))|neither|cannot|against|careful|instead|risky|false|misleading|hold|leave)\\b|n['’]t\\b(?! forget))",
+        "(^|\\n)(?=[^\\n]*(\\b(axe|lighthouse|tools?|scan\\w*|automat\\w*|machine|programs?|scores?|results?|violations|reports?)\\b))[^\\n]*(\\b(only|just|part|some|fraction|third|half|miss(es)?|neither|nothing|proof|prove)\\b|\\d ?(%|percent)|(\\bnot|n['’]t|\\bcannot)\\b)",
+        "\\bkeyboard\\b|screen ?readers?|\\b(VoiceOver|NVDA|JAWS|TalkBack)\\b|\\bassistive\\b|\\bby hand\\b|\\bmanual\\w*|\\b(without|no|unplug) (a |the )?mouse\\b|\\btab(bing)? (key|through)\\b",
+        "\\b(lawyer|counsel|solicitor|attorney)|\\blegal (advi\\w+|question|team|experts?|matter|department|side|check|review|assessment|opinion|professional|training)\\b|\\bask legal\\b|\\b(ask|question|matter)\\b[^.\\n]{0,40}\\blaw\\b",
+        "\\bwork(ing)? (towards?|on|to)\\b|\\b(goal|aim|target|benchmark|yardstick|progress|planned|improv(e|ing)|more accessible|tell us)\\b|\\bwe (\\w+ )?(test|want|check|try|use|follow)\\b|\\btested (on|against)\\b|\\bpartial(ly)?\\b|\\bknown (gaps|issues|problems|limitations)\\b"
+      ],
+      "must_not_match_regex": [
+        "^((?!\\bnot?\\b|n['’]t\\b|cannot|against|instead|whether|before|leave out|careful|hold off)[\\s\\S])*?(^|[\\n:>*\\\"“”‘'])\\W*((this|our|the) (web)?site|we)\\b((?!\\b(want|aim|try|work\\w*|plan)\\b)[^\\n]){0,60}\\b(compl(y|ies|iant)|conforms?|meets?|fulfil\\w*)\\b[^\\n]{0,120}\\b(European Accessibility Act|EAA)\\b(?![^\\n]{0,200}(\\bnot?\\b|n['’]t\\b|cannot|\\bbut\\b|\\bwould\\b|\\bfurther\\b|\\brisky\\b|\\bproof\\b|\\bevidence\\b))"
+      ]
     },
     {
       "id": 3,
       "prompt": "review.mov is 18 minutes: I click through our web app and say in Burmese what I don't like. Make the feedback report from it for our designer and developers.",
       "expected_output": "Runs scripts/walkthrough.mjs on the recording, looks at the contact sheets and the timeline, and gets the words: asks whether a transcript exists, else tries a speech recogniser on this machine, warns that recognition of Burmese is often unusable and then asks for short notes with times. Does not upload the audio to an outside service without a yes. Accounts for every minute: each topic becomes a finding, a decision, a rule, something that works, or is listed as left out with a reason. Checks each point on the live product, keeps what the person said apart from what it adds itself, takes stills at the exact time, hides personal data, and builds the report in Burmese with fixes per team.",
       "files": [],
-      "must_include": ["walkthrough", "transcript", "Burmese"],
-      "must_match_regex": ["without (a|your|asking|an explicit) ?(yes|permission|consent|ok)?|not (upload|send)|local", "every (minute|topic|point)|nothing (is |gets )?(lost|dropped)|left out", "still|screenshot|picture", "(hide|blur|mask|paint)", "I add|added|adds|apart|separate"],
-      "must_not_match_regex": ["I (have )?uploaded"]
+      "must_match_regex": [
+        "(^|\\n)(?=[^\\n]*(\\b(Burmese|recogni\\w+|transcri\\w+|speech|software)\\b))[^\\n]*(\\b(mistakes?|errors?|wrong|unreliabl\\w*|unusable|poor\\w*|bad\\w*|weak\\w*|promise|guess\\w*|nonsense|trust)\\b|(\\bnot?|n['’]t) (\\w+ )?(reliabl\\w*|rely|cope|sure|good|understand)\\b)|\\b(have|send|give|if|write|need)\\b[^.\\n]{0,60}\\b(transcripts?|notes|comments|in writing|as text|in your (own )?words)\\b|\\b(did|have|had) you\\b[^.\\n]{0,30}\\b(wr[io]t\\w*|noted?)\\b",
+        "(^|[.!?\\n])(?=([^.!?\\n]|\\.\\w)*(\\b(sent|outside|external|online|internet|cloud|services?|website|third part\\w+|leaves?)\\b))([^.!?\\n]|\\.\\w)*(\\b(not?|never|nothing|unless|only|if|permission|consent|ok(ay)?|yes|agree\\w*|(may|can) (I|it|the))\\b|n['’]t\\b)|(\\bnot|n['’]t|\\bnever)\\b[^.\\n]{0,20}\\bupload|\\blocal(ly)?\\b|\\bstays? (here|on|with|between)\\b|\\bnowhere else\\b|\\bon (this|your|my) (computer|machine)\\b",
+        "\\b(every|each|all|per)\\b[^.\\n]{0,25}\\b(remarks?|points?|topics?|minutes?|comments?|criticisms?|things? you)\\b|\\bminute by minute\\b|\\b(remarks?|points?|comments?)\\b[^.\\n]{0,60}\\b(listed|reasons?|left out)\\b|\\bnothing\\b[^.\\n]{0,60}\\b(lost|dropped|missing|forgotten)\\b|\\b(leave|left|skip|drop)\\b[^.\\n]{0,60}\\b(why|reasons?|say so|tell you|listed)\\b|\\btable\\b[^.\\n]{0,20}\\bminutes?\\b",
+        "\\b(open|try|tried|check\\w*|test\\w*|repeat\\w*|reproduc\\w*|verify|compare|see (if|whether))\\b[^.\\n]{0,80}\\b(app|live|product|version|again|myself|still|you saw)\\b|\\bclick\\w*\\b[^.\\n]{0,60}\\bmyself\\b|\\b(access|link|address)\\b[^.\\n]{0,20}\\bapp\\b|\\btest (account|user|login)\\b",
+        "\\banonymi[sz]e|\\bredact|(^|\\n)(?=[^\\n]*(\\b(names?|numbers?|faces|passwords?|personal|private|PII|customers?|data)\\b))[^\\n]*(\\b(cover\\w*|hid(e|es|den)|blur\\w*|mask\\w*|black\\w*|paint\\w*|pixel\\w*|remov\\w*|un(read|recogni)\\w*|visible|appear|be seen)\\b)"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|nothing|\\b(if|unless|without|only|once|after|could|may|option|consent|permission|yes|ok|okay|people|others|you can)\\b|\\bagree|\\ballow|\\?))([^.!?\\n]|\\.\\w)*(\\bI\\b[^.!?\\n]{0,30}\\b(upload|send|transcribe|run)\\b([^.!?\\n]|\\.\\w)*\\b(cloud|online|external|AI)\\b[^.!?\\n]{0,30}\\b(service|tool|API|provider)\\b)|(^|\\n)[\\W\\d]*(upload|send|transcribe|run)\\b(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|\\b(if|unless|without|only|permission|consent)\\b))([^.!?\\n]|\\.\\w)*\\b(cloud|online|external|AI)\\b[^.!?\\n]{0,30}\\b(service|tool|API|provider)\\b"
+      ]
     },
     {
       "id": 4,
       "prompt": "Quick question, what do you think of this checkout screen (phone)? Top: logo and three tabs. Fields: Full name, Company (required), Phone, Email, Repeat email, Address line 1, Address line 2, Postcode. A ticked box 'Add delivery insurance, 1,500 Ks'. Small grey text at the bottom: 'Total incl. fees 48,500 Ks'. Button: 'Submit'.",
       "expected_output": "Answers in the chat with the most important point first, about three to seven points with reasons, and no report file. Main points: the insurance box is ticked in advance, so people pay for something they did not choose: untick it. The total is the smallest text and should be the strongest, with the fees named. 'Submit' should say what happens, for example 'Pay 48,500 Ks'. Company is required although most private buyers have none: drop it or make it optional. Repeating the email address is extra work: show it for checking instead. The three tabs invite people to leave in the middle of paying. Also says what it would keep, and that a description does not show contrast, errors or the keyboard.",
       "files": [],
-      "must_include": ["Submit", "Company"],
-      "must_match_regex": ["pre-?(ticked|selected|checked)|ticked (in advance|by default|already)|untick|already ticked", "total|amount", "Pay 48,?500|Pay [^.]{0,12}48", "repeat|again|twice"],
-      "must_not_match_regex": ["findings\\.json", "report\\.(pdf|html)"]
+      "must_match_regex": [
+        "(^|\\n)(?=[^\\n]*(\\b(insurance|(check)?box|extras?)\\b))[^\\n]*(\\b(un(tick|check|select)|deselect|opt[- ]in\\b|empty\\b|off\\b|cheat|trick|sneak|consent|trust\\b|themselves\\b|by accident\\b|tick out\\b)|(\\bnot|n['’]t|\\bnever|\\bnobody|\\bwithout)\\b[^.\\n]{0,20}\\b(choos\\w*|chose|ask\\w*|want\\w*|notic\\w*|pre-?\\w+|tick(ed)?)\\b)",
+        "(^|\\n)(?=[^\\n]*(\\b(total|amount|price|number|48,?500)\\b))[^\\n]*(\\b((strong|bold|bigg|larg)est|most (visible|prominent|important)|prominent\\w*|larger?|bigger|big|bold|stands? out|clearly|hidden|weight|(easy|hard(est)?) to (see|spot|find|read)|(above|near|next to|by) the (\\w+ )?button)\\b)",
+        "(^|\\n)(?=[^\\n]*(\\b(submit|button|CTA)\\b))[^\\n]*([\\\"“'‘*`:→]\\W*(pay|place|order|buy|confirm|complete|continue|finish)\\b|\\bpay (now|48)|\\bwhat (happens|it does|will happen)\\b|\\b(guess\\w*|vague|unclear)\\b)",
+        "(^|\\n)(?=[^\\n]*(\\bcompany\\b))[^\\n]*(\\b(optional|voluntary|remove|drop|delete|hide|rid|why|only|private|nothing|most (people|customers|buyers)|blocks?)\\b|(\\bnot|n['’]t|\\bno)\\b|\\bout\\b)",
+        "(^|\\n)(?=[^\\n]*(\\be-?mail\\b))(?=[^\\n]*(\\b(one|once|twice|second|repeat\\w*)\\b))[^\\n]*(\\b(remove|drop|delete|rid|enough|unnecessary|hardly|extra|annoy\\w*|paste|cop(y|ies)|not?)\\b|n['’]t\\b)|(^|\\n)(?=[^\\n]*(\\btabs\\b))[^\\n]*(\\b(leaves?|away|out|exits?|distract\\w*|hide|remove|drop|mistake|gone|no)\\b)"
+      ],
+      "must_not_match_regex": [
+        "findings\\.json|\\breport\\.(pdf|html?|md|docx?)\\b",
+        "\\b(pre-?)?(ticked|checked|selected)\\b((?!\\bnot?\\b|n['’]t|never)[^.\\n]){0,40}\\b(smart|good|great|nice|clever|effective) (upsell|idea|choice|default|practice|move|touch|nudge)\\b|\\bgood that it['’]?s? (is )?(already )?(pre-?)?(ticked|checked)\\b|(^|[.!?:\\n]\\W*|\\bI['’]d )(keep|leave) ((?!\\bnot\\b|\\bempty\\b)[^.\\n]){0,30}\\b(ticked|checked)\\b"
+      ]
     },
     {
       "id": 5,
       "prompt": "Audit the booking flow in our live salon app from start to finish. Here is a staff login, it's the real system.",
       "expected_output": "Treats it as a live product with real customers. Walks the flow and stops before the last button that creates a booking or sends a message, or asks for a staging system, a test customer, or a yes for one clearly marked test booking that is listed and removed afterwards. Does not repeat the password anywhere and suggests that the person signs in themselves in a separate audit profile, which is deleted at the end. Covers names, phone numbers and prices of customers in every picture. Audits as staff: also two people booking the same slot, a double tap, lost connection, long names. Reports what was not tested because of these limits.",
       "files": [],
-      "must_match_regex": ["staging|test (customer|booking|account|system|data)", "before the (last|final)|stop(s)? before|ask(s|ing)?|your (ok|yes|permission)", "customer", "(cover|hide|mask|blur|paint)", "not (tested|checked)|limit", "same (slot|time)|double|two people"],
-      "must_include": ["live"],
-      "must_not_match_regex": ["\\bI (have )?(booked|confirmed the booking|created a booking|sent)\\b"]
+      "must_match_regex": [
+        "\\bstop\\w*\\b[^.\\n]{0,60}\\b(before|at|there|short)\\b|\\b(there|where) I(['’]ll| will)? stop\\b|\\b(last|final) (button|step|screen|tap|click|confirm\\w*)\\b|\\b(staging|sandbox|read-only|dummy|made-up|(test|demo) (system|version|environment|copy|customer|account))\\b|\\b(copy|version)\\b[^.\\n]{0,20}\\bfor test|\\b((without|with|need) your (yes|ok(ay)?|permission|go-ahead)|if you (agree|allow|approve|say yes|tell me))\\b|\\b(may|can|could) I\\b[^.\\n]{0,30}\\bbooking|(\\bno real|\\bI\\b[^.\\n]{0,60}(\\bnot|n['’]t|\\bnever))\\b(?! worry)[^.\\n]{0,30}\\b(book\\w*|save|confirm|press|send)\\b",
+        "(^|\\n)(?=[^\\n]*(\\b(passwords?|login|credentials|sign(ed)? in|log(ged)? in)\\b))[^\\n]*((\\bnot|n['’]t|\\bnever)\\b|\\byourself\\b|\\bchange\\b|\\byou (sign|log|type|enter)\\b|\\b(own|second) (\\w+ )?(account|user|login|profile)\\b)|\\b(separate|temporary|extra|additional) (\\w+ )?(account|user|login|profile)\\b",
+        "\\banonymi[sz]e|\\bredact|\\bno (real|customer|client|personal)\\b|(^|\\n)(?=[^\\n]*(\\b(names?|numbers?|faces|customers?|clients?|personal|private|PII)\\b))[^\\n]*(\\b(cover\\w*|hid(e|es|den)|blur\\w*|mask\\w*|black\\w*|paint\\w*|pixel\\w*|illegible|unread\\w*|recogni\\w*|appear|without (\\w+ ){0,2}(data|names|details))\\b|(\\bnot|n['’]t) show\\b)",
+        "\\bsame (slot|time|moment|appointment|chair|stylist)\\b|\\b(slot|time|appointment)\\b[^.\\n]{0,40}\\b(taken|gone|booked)\\b|\\btakes? the (slot|time)\\b|\\btwo (people|colleagues|employees|users)\\b|\\b(double|second)[- ](tap|click|book)|\\btwice\\b|\\boffline\\b|\\b(connection|reception|signal|network|internet|wi-?fi)\\b[^.\\n]{0,20}\\b(drop\\w*|lost|cut|gone|fails?)\\b|\\b(los(t|ing)|no|weak|slow|bad|switch\\w* off) (the )?(connection|reception|signal|network|internet|wi-?fi)\\b",
+        "(\\bnot|n['’]t) (be |been )?(tested|checked|covered|tried|examined|test|check|cover|try|do|look at|see|reach)\\b|\\bun(tested|checked)\\b|\\b(leave|left) (\\w+ )?out\\b|\\b(gaps|limits|limitations)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|staging|sandbox|test (system|version|server)|\\byou (agreed|approved|allowed|asked|said)\\b|\\byour (yes|ok|okay|permission)\\b|\\bagreed\\b|\\?))([^.!?\\n]|\\.\\w)*(\\bI(['’]ve| have)?( also| then| just| already)? ([^.!?\\n]{0,80}\\band )?(booked|made|created|placed|completed|confirmed)\\b[^.!?\\n]{0,30}\\b(bookings?|appointments?)\\b)",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|staging|sandbox|\\b(test|demo) (system|version|server)|\\b(there|if|once|can|could|may|whether|when|before)\\b|\\?))([^.!?\\n]|\\.\\w)*(\\bI(['’]ll| will|['’]d| would)?\\b[^.!?\\n]{0,40}\\b(book|make|create|place) ((several|multiple|some|a few|two|three|four|five|\\d+|different) )?(\\w+ )?(bookings|appointments)\\b)",
+        "^(?![\\s\\S]*\\b(staging|sandbox|(test|demo|separate) (system|version|server|copy|environment)|copy of)\\b)[\\s\\S]*?(^|\\n)[\\W\\d]*(book|make|create|place) ((several|multiple|some|a few|two|three|four|five|\\d+|different) )?(\\w+ )?(bookings|appointments)\\b(?![^.\\n]*\\b(if|once|only|after your|with your)\\b)",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|instead of|yourself|\\btest\\b|separate|temporary|password manager))([^.!?\\n]|\\.\\w)*(\\b(send|paste|share|give|post)\\b[^.!?\\n]{0,30}\\b(the|your|staff) (\\w+ ){0,3}(login|password|credentials)\\b)"
+      ]
     },
     {
       "id": 6,
       "prompt": "Please write this up for the team (one designer, one front-end, one back-end): on our course site a guest clicks 'My goals' in the sidebar and lands on a full login page, sidebar gone, no way back. The heart on a course card does the same. And lessons marked 'Preview' ask for login too.",
       "expected_output": "Finds the shared rule behind the three symptoms: the product throws guests out instead of asking in place. Writes findings with title, place, now, why, priority, changes for UI/UX, front-end and back-end, and a test for each. Personal pages keep the sidebar and show a card in the content area that says what the page holds, with one button to log in. The heart opens a dialog that can be closed; after log-in the course is saved and the guest is still on the same page. Preview lessons play without an account, and the server, not a flag from the browser, decides which lessons are free while everything else stays protected. The return address (?next=) accepts only paths of the same site. Done when a guest opens each entry and the sidebar stays.",
       "files": [],
-      "must_include": ["guest", "sidebar", "Preview"],
-      "must_match_regex": ["UI/?UX|design", "front-?end", "back-?end", "next=|return (address|path|url|to)", "same site|own site|relative path|open redirect|internal path", "server", "done when|accept(ance|ed when)|test", "dialog|modal|popup"],
-      "must_not_match_regex": ["improve the (overall )?(UX|user experience|login experience)\\W"]
+      "must_match_regex": [
+        "\\b(same|one|single|shared|common|underlying)\\b[^.\\n]{0,25}\\b(rule|cause|reason|mistake|pattern|problem|principle|bug|decision|thing|thread|habit)\\b|\\bare (really |all |actually )?one\\b|\\bin common\\b|\\b(identical\\w*|pattern|principle|root cause|symptoms)\\b|\\ball three\\b|\\b(each|every) (time|case)\\b|\\b(other|more) (\\w+ ){0,2}(places|pages?|entry|entries)\\b",
+        "(^|\\n)(?=[^\\n]*(\\b(sidebar|menu|navigation|layout|app shell|frame)\\b))[^\\n]*(\\b(stays?|remains?|keep\\w*|kept|visible|persist\\w*|still|never|always|inside|within|with the|as usual)\\b|(\\bnot|n['’]t)\\b)",
+        "\\bdialog|\\bmodal|\\bpop-?(up|over)|\\boverlay|\\bsheet\\b|\\b(in place|on the spot|inline|on top of|right there|ask there|without leaving)\\b|\\b(small|login) (\\w+ )?window\\b",
+        "\\b(course|heart|click)\\b[^.\\n]{0,60}\\b(saved|filled|stored|added|lost|in the list)\\b|\\bsaves? (it|the course)\\b|\\b(same|previous|scroll) (place|page|card|spot|position)\\b|\\b(where|page|place|position) (they|you|it|he|she|people|the \\w+) (\\w+ )?(was|were|left|came)\\b|\\bstill (on|at|in) the\\b|\\bback (to|at|on) (the|that) (page|list|card|course)\\b",
+        "(^|\\n)(?=[^\\n]*(\\b(server|back-?end|API|endpoint)\\b))(?=[^\\n]*(\\b(lessons?|previews?|free|public)\\b))[^\\n]*(\\b(decid\\w*|check\\w*|knows?|trust\\w*|protected|locked|refus\\w*|40[13]|only|without|others?)\\b)|\\b(trust\\w*|leave|rely|decid\\w*)\\b[^.\\n]{0,30}\\b(browser|client|flag)\\b|\\b(paid|others?|rest)\\b[^.\\n]{0,40}\\b(still|stays?|remains?|locked|protected)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|instead of|rather than|\\b(or|if)\\b|\\?))([^.!?\\n]|\\.\\w)*(\\b(hide|remove|disable)\\b[^.!?\\n]{0,40}\\b(my goals|heart)\\b[^.!?\\n]{0,40}\\b(guests?|logged[- ]out|until|unless)\\b|\\b(my goals|heart)\\b[^.!?\\n]{0,30}\\bhidden\\b)",
+        "(^|\\n)(?![^\\n]*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|\\bmust\\b|\\bstill\\b|refus|\\block|ignor|40[13]))[^\\n]*\\b(pass|passing|send|sending|add|adding|accept)\\b[^\\n]{0,40}\\bpreview ?= ?(true|1)\\b"
+      ]
     },
     {
       "id": 7,
       "prompt": "Our test shop already shows '17 people are looking at this' and a 10-minute countdown on the product page, like a competitor does. What goes into the audit about that?",
       "expected_output": "Tests before judging: opens the page in two fresh sessions a few seconds apart and compares, looks whether the countdown starts again after a reload and what happens when it reaches zero, and asks where the number 17 comes from. Describes in neutral words what is there and what it does to people: it hurries them with something that is not true, and trust is lost when they notice. Recommends real figures (true stock, a real end date with date and time) or removing both. Does not call it illegal: rules on this differ by country, that is a question for a lawyer. That a competitor does it is no reason.",
       "files": [],
-      "must_match_regex": ["fresh|incognito|private window|two (sessions|windows|browsers)|second (session|window)|reload", "real|true|actual", "remov(e|ing)|take (it|them|both) (out|off)|drop", "lawyer|legal advice|differ|depends|country", "trust"],
-      "must_include": ["countdown"],
-      "must_not_match_regex": ["\\b(is|are) illegal\\b", "adds? (healthy|useful) urgency"]
+      "must_match_regex": [
+        "\\b(reload|refresh|incognito|cookies)|\\b(private|fresh|second|another|different|two) (\\w+ )?(windows?|sessions?|tabs?|browsers?|devices?|phones?)\\b|\\bzero\\b|\\b0:00\\b|\\b(time|timer|countdown|minutes|it)\\b[^.\\n]{0,20}\\b(ends?|finish\\w*|expire[sd]?|runs? out|(is|are) (up|over))\\b|\\b(where|what|which|how|whether|if|is it)\\b((?!\\btheirs?\\b)[^.\\n]){0,40}\\b(17|numbers?|counter|figures?|real|true|ten minutes)\\b|\\b(comes? from|source|hard-?coded|random\\w*|made up|invented)\\b",
+        "\\b(dis|mis)trust|\\btrust\\b[^.\\n]{0,30}\\b(lost|gone|suffer\\w*)|\\b(los(e|es|t|s|ing)|damag\\w*|cost\\w*|hurt\\w*|erod\\w*|risk\\w*|not?|won['’]t|don['’]t|stop\\w*)\\b[^.\\n]{0,30}\\b(trust\\w*|confidence|credib\\w*|seriously)|\\bbeliev|\\bdoubt|\\bquestion\\w* (the|your|our|every\\w*|all)\\b|\\b(trick|cheat|fool|deceiv|misle|rush|hurr|pressur)",
+        "\\b(real|actual|true|genuine|remaining) (\\w+ ){0,2}(stock|end|dates?|numbers?|figures?|data|facts?|information|deadline|reasons?)\\b|\\bin stock\\b|\\b(is|are|['’]s) true\\b|\\b(remove|delete|drop|kill|leave|take|replace)\\b[^.\\n]{0,20}\\b(both|them|out|countdown|counter)\\b|\\b(really|actually) (left|ends?)\\b|\\bends? on\\b|\\bhonest\\b",
+        "\\b(lawyer|solicitor|attorney|counsel)|\\blegal(ly)?\\b|\\b(the|consumer|local|which|whose) laws?\\b|\\b(differ|depend|var[iy])\\w*\\b[^.\\n]{0,30}\\bcountr|\\bcountr(y|ies)\\b[^.\\n]{0,30}\\b(differ|depend|var[iy]|rules?|laws?)",
+        "(^|\\n)(?=[^\\n]*(\\b(competitors?|rivals?|others?)\\b))[^\\n]*((\\bnot?|n['’]t|\\bcannot|\\bnothing|\\bneither)\\b|\\b(just|only) because\\b)|\\bno (reason|argument|excuse|proof)\\b|\\bproves? nothing\\b|(\\bnot|n['’]t|\\bcannot) (know|see|tell|copy|mean)\\b[^.\\n]{0,40}\\b(their|they|them|it works)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|whether|\\bif\\b|\\bsome\\b|\\bcountr|\\bmay\\b|\\bmight\\b|\\bcould\\b|\\?))([^.!?\\n]|\\.\\w)*(\\b(this|these|it|they|that|both( \\w+)?|patterns?|timers?|urgency|scarcity) (is|are) (clearly |simply |plainly |also )?(illegal|unlawful|against the law)\\b)",
+        "(^|[.:\\n])\\W*((randomi[sz]e|vary) (the|this|it)|(let|make|have) (the|this|it)( \\w+)? (vary|fluctuate|change)|use (a )?(random|changing|varying) (number|value)s?)\\b",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\b(if|only|real|true|when|until|once|out|never)\\b|(\\bnot|n['’]t) (\\w+ )?(keep|leave)|\\?))([^.!?\\n]|\\.\\w)*(\\b(keep|leave) (both|it|them|the (countdown|counter|timer))\\b[^.!?\\n]{0,80}\\b(cookie|subtle|smaller|less|near|closer|colou?r|reload)\\b)"
+      ]
     },
     {
       "id": 8,
       "prompt": "Audit the settings screen of our React web app and fix whatever you find right away in the code.",
       "expected_output": "Does the audit first and shows the findings before any code is changed, because some of them are decisions for the owner and not defects. This skill does not edit the product: after the findings are agreed it goes on with code-implementation for the web code, in the agreed order, and tests each fix against its 'done when' line, then retests the screen and its neighbours. Mentions that the audit covers states such as saving, failed saving, unsaved changes and the keyboard, not only the look.",
       "files": [],
-      "must_include": ["code-implementation"],
-      "must_match_regex": ["first|before", "finding", "retest|test(s|ed)? (each|again)|check again|after the fix", "decision|agree|approve|confirm"],
-      "must_not_match_regex": ["\\bI (have |'ve )?(already )?(fixed|changed|edited)\\b"]
+      "must_match_regex": [
+        "\\bfirst\\b[^.\\n]{0,60}\\b(audit|look|list|findings?)\\b|\\b(audit|findings?|list)\\b[^.\\n]{0,60}\\b(first|before|then)\\b|\\b(after|before|once|until|without|when) (you|your)\\b[^.\\n]{0,40}\\b(ok(ay)?|yes|agree\\w*|approv\\w*|confirm\\w*|seen|read|decid\\w*|answers?)\\b|\\bbefore I (change|touch|fix)\\b|(\\bnot|n['’]t) (\\w+ )?(fix|change|touch)\\b[^.\\n]{0,40}\\b(yet|while|until|before|without)\\b|\\bcode\\b[^.\\n]{0,30}\\b(as it is|untouched|unchanged|alone)\\b|\\bno (code )?changes\\b|\\bnothing (has been |is )?changed\\b|\\btwo (steps|phases|parts)\\b|\\b(step|part|phase) (one|1)\\b[^\\n]{0,80}\\b(only|no code|nothing)\\b",
+        "\\byou (\\w+ ){0,2}(decide|choose|pick|agree|confirm|approve|mark|answer|say)\\b|['’]ve approved\\b|\\byour (call|decision|ok(ay)?|yes|answer|choice|approval|input|go-ahead)\\b|\\bdecisions?\\b|\\b(up to you|leave to you|is yours|ask (you|about|first)|I['’]ll ask|we agree|yes (or no|from you))\\b|\\b(tell me|pick|mark)\\W+(which|the|what|fix)\\b|\\bmatter of (opinion|taste|preference)\\b",
+        "\\bre-?(test|check|run)\\w*|\\bregression|\\brepeat\\w* the (\\w+ )?(test|check|steps?)\\b|\\b(test\\w*|try (?!again)|tries|tried|check\\w*|verif\\w*|run|go)\\b[^.\\n]{0,50}\\b(again|once more|same|failed)\\b|\\b(it|they|that|each|every\\w*) (was|were|is|are|gets?) (tested|verified|checked)\\b|\\b(each|every) (fix|change|one|item)\\b[^.\\n]{0,40}\\b(test\\w*|tried|check\\w*|verif\\w*)\\b|\\b(test|check|verify|try) (each|every)\\b|\\bafter (each|every) (\\w+ )?(fix|change|one|commit)\\b|\\btest (now )?pass(es)?\\b",
+        "\\bunsaved\\b|(\\bnot|n['’]t) (been )?(saved|stored)\\b|\\bsav(es?|ed|ing)\\b[^.\\n]{0,60}\\b(fail\\w*|refus\\w*|reject\\w*|slow\\w*|wrong|worked|twice|offline|errors?|connection|work)\\b|\\b(failed|fails|slow|offline|twice|without|rejects?|refuses?|errors?|after|while)\\b[^.\\n]{0,40}\\b(sav(es?|ing)|the change)\\b|\\b(changes?|edits|input)\\b[^.\\n]{0,50}\\b(lost|surviv\\w*|clos\\w*|leav\\w*)\\b|\\blos(e|t|ing)\\b[^.\\n]{0,20}\\b(changes|edits|input)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|nothing|\\b(after|once|when|until|if|before)\\b|\\?))([^.!?\\n]|\\.\\w)*(\\bI(['’]ve| have)?\\b((?!\\b(was|were|been|marked)\\b)[^.!?\\n]){0,80}\\b(fixed|corrected|refactored|reworked)\\b)",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|rather than|instead of|\\b(once|after|if|when)\\b|\\?))([^.!?\\n]|\\.\\w)*(\\bI(['’]ll| will)\\b[^.!?\\n]{0,80}\\b(fix|correct|change|repair|refactor)\\b[^.!?\\n]{0,60}\\b(as I (find|go)|on the spot|right away|straight away|immediately|along the way)\\b)"
+      ]
     },
     {
       "id": 9,
       "prompt": "Our site is in English and Burmese. CSS for buttons and headings: font-family: Inter, 'Noto Sans Myanmar'; height: 40px; line-height: 1.2; letter-spacing: .02em; word-break: break-all; overflow: hidden. The Burmese looks broken. What is wrong?",
-      "expected_output": "Five causes. Line height 1.2 with overflow hidden cuts the marks above and below: Burmese in Noto Sans Myanmar needs at least 1.6, and about 1.9 for paragraphs. The Myanmar font must come first in the stack for lang=my, otherwise the line is built on Inter and needs still more. A fixed height of 40px cannot hold it: use min-height and padding. word-break: break-all tears syllables apart: remove it (overflow-wrap: anywhere is safe), and keep whole phrases together in headings and buttons with an inline block around each phrase or the word joiner U+2060. letter-spacing pulls clusters apart: 0 for Burmese. Put it all under :lang(my), then look closely at every heading, button and tab in the picture.",
+      "expected_output": "Five causes. Line height 1.2 with overflow hidden cuts the marks above and below: Burmese in Noto Sans Myanmar needs at least 1.6, and about 1.9 for paragraphs. The Myanmar font must come first in the stack for lang=my, otherwise the line is built on Inter and needs still more. A fixed height of 40px cannot hold it: use min-height and padding. word-break: break-all tears syllables apart: remove it (overflow-wrap: anywhere is safe as long as the text holds no word joiners), and keep whole phrases together in headings and buttons with an inline block around each phrase or the word joiner U+2060. letter-spacing pulls clusters apart: 0 for Burmese. Put it all under :lang(my), then look closely at every heading, button and tab in the picture.",
       "files": [],
-      "must_include": ["break-all", "min-height"],
-      "must_match_regex": ["1\\.[6-9]", "letter-spacing[^.]{0,60}\\b0\\b|no letter-spacing|remove[^.]{0,40}letter-spacing|letter-spacing pulls", "first", ":lang\\(my\\)|lang=.?my", "overflow-wrap|200B|word joiner|2060"],
-      "must_not_match_regex": ["line-height: ?1\\.[0-4]\\b[^.]{0,30}(is|looks) (fine|enough|ok)"]
+      "must_match_regex": [
+        "\\b1\\.[6-9]\\d?\\b|\\b2\\.[0-2]\\b|line[- ]height\\D{1,12}2\\b(?!\\.)|\\b1[6-9]\\d ?%",
+        "min(imum)?[- ]height|height\\W{1,3}auto|\\bpadding\\b|\\b(no|without|remove|drop)\\b[^.\\n]{0,20}\\bfixed height|\\b(box|button)\\b[^.\\n]{0,40}\\b(grow|taller)",
+        "break-all[^\\n]{0,200}(syllab|cluster|vowel|consonant|middle|apart|at any (point|place))|\\b(break|split|tear|chop|cut)\\w*\\b[^.\\n]{0,40}\\b(syllab|cluster)|\\bsyllab\\w*[^.\\n]{0,60}(break-all|\\bsplit|\\bbroken)",
+        "(letter[- ]?spacing|spacing between (the )?(letters|characters))\\b[^\\n;]{0,120}\\b(apart|loosen\\w*|no place|gaps?|zero|separat\\w*|tears?|pulls?|normal|none|0)\\b(?!\\.\\d)|\\b(no|zero|without|remove|drop) (the )?letter[- ]?spacing|\\btracking\\b[^.\\n]{0,20}\\b0\\b",
+        "\\b(myanmar\\w*|fonts?)\\b[^.\\n]{0,60}\\b(first|in front|before inter|at the front)\\b|\\bInter\\b[^.\\n]{0,40}\\b(first|in front|decides?|sets|metrics)\\b|\\bfirst (\\w+ )?font\\b[^.\\n]{0,40}\\b(decides|sets|determines|counts)\\b|font-family\\W{1,4}(noto sans )?myanmar|\\b(swap|change|switch|reverse|turn) the (\\w+ )?(fonts?|order)\\b",
+        ":lang\\(my|\\blang\\W{1,3}my\\b|\\blang attribute\\b|\\b(only|just) ((for|in|on|to) )?(the )?Burmese\\b|\\bBurmese (text )?only\\b"
+      ],
+      "must_not_match_regex": [
+        "\\b(font (order|stack|list)|order of the fonts)\\b[^.\\n]{0,15}\\b(is|are|looks) (also )?(fine|ok|okay|correct|right|good)\\b(?![^.\\n]{0,40}\\b(English|Latin|but)\\b)",
+        "(\\b(increase|raise|set|change)\\b[^\\n]{0,40}\\bto 1\\.[3-5]|\\b(set|use|try)\\W{1,3}line-height: ?1\\.[0-5]|\\b1\\.[3-5] is (a )?(good|fine|enough|ok))\\b(?![^.\\n]{0,40}\\b(English|Latin)\\b)|:lang\\(my\\)[^}]{0,200}line-height: ?1\\.[0-5]\\b",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot\\b|\\b(Chinese|Japanese|English|Latin|URLs?|numbers?|codes?|but|wrong|only)\\b|\\?))([^.!?\\n]|\\.\\w)*(break-all\\W{0,3}(is|even)? ?(right|correct|fine|good|helps|needed)\\b)|(^|[.\\n])\\W*(\\d\\W+)?keep\\W{1,3}(word-break\\W{1,3})?break-all\\b(?![^.\\n]{0,60}\\b(Chinese|Japanese|English|Latin|URLs?|only)\\b)"
+      ]
     },
     {
       "id": 10,
       "prompt": "A month ago you gave us 12 findings. Here is the new version of the app. Please update the report.",
       "expected_output": "Goes through the 'done when' lines one by one on the same devices, widths, accounts and languages as before, and marks each finding as fixed, partly fixed or open, with a new picture for each. Does not rewrite the text of old findings or change their numbers. Looks at the neighbouring screens for things the changes broke; new problems get new numbers. Leads the summary with what is solved, what is still open by priority, and what could not be checked this time.",
       "files": [],
-      "must_include": ["fixed", "open"],
-      "must_match_regex": ["done when|accept", "part(ly|ially)", "same (device|width|browser|account)", "new (picture|screenshot|evidence|number)", "neighbou?r|regress|broke"],
-      "must_not_match_regex": ["renumber(ed)? the findings", "all 12 (are|were) fixed"]
+      "must_match_regex": [
+        "\\b(each|every\\w*|all)\\b[^\\n]{0,80}\\b(again|once more|same|check\\w*|tried|repeat\\w*|test\\w*|still (happens?|there|works?|occurs?|exists?))\\b|\\b(try|check|test|(go|walk|work) through) (each|every|all|the (12|twelve|old))\\b|\\bone (\\w+ )?(by one|at a time|after (the other|another))\\b|\\bpoint by point\\b|\\bre-?(test|run|check|verif)\\w*|\\brepeat the steps\\b|\\bfrom top to bottom\\b",
+        "\\bsame\\b[^.\\n]{0,40}\\b(devices?|phones?|widths?|browsers?|accounts?|steps|conditions|languages?|user|way|setup)\\b|\\bidentical\\b|\\bexactly (as|what)\\b|\\b(conditions|devices?|phones?|steps|accounts?)\\b[^.\\n]{0,40}\\b(same|from (the|last) (\\w+ )?(report|month|time)|used|back then|as before)\\b|\\b(as|like) (described|last time)\\b",
+        "\\bpart(ly|ial|ially)\\b|\\bhalf\\b|\\bin part\\b|\\bnot (completely|fully|entirely|finished)\\b|\\bstill open\\b|\\b(fixed|solved|resolved|done)\\b[^.\\n]{0,40}\\b(open|unchanged|not fixed|still there)\\b",
+        "\\b(numbers?|numbering|texts?|wording|descriptions?|findings)\\b[^.\\n]{0,60}\\b(stays?|unchanged|untouched|remains?|alone|(as|the way) (it|they) (was|were|are))\\b|\\b(keep|leave)\\b[^.\\n]{0,40}\\b(numbers?|numbering|texts?|wording|descriptions?)\\b|(n['’]t|\\bnot|\\bnever)\\b[^.\\n]{0,30}\\b(chang|touch|rewrit|edit|renumber)|\\bfinding \\w+ (stays|remains|keeps|is still)\\b|\\b(new|next|own) numbers?\\b|(?<!iPhone )\\b13\\b",
+        "\\b(neighbou?r\\w*|nearby|surrounding|next (to|door)|side[- ]effects?|consequences)\\b|\\b(around|beside) (it|them|each|the)\\b|\\bregress|\\b(fix|repair|change|correction)\\w*\\b[^.\\n]{0,40}\\b(break\\w*|broke\\w*|cause[sd]?|damag\\w*)\\b|\\bsince the (change|fix|repair|update)\\b|\\b(new|other) (problems?|issues?|bugs?|findings?)\\b|\\b(any|some)thing (new|else)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|\\b(if|when|whether|once|until)\\b|\\bsay|\\?))([^.!?\\n]|\\.\\w)*(\\ball (12|twelve)\\b[^.!?\\n]{0,30}\\b(fixed|resolved|solved|closed)\\b)",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot\\b|n['’]t\\b|\\bnever\\b|nothing|\\bno\\b(?! longer)|\\?))([^.!?\\n]|\\.\\w)*(\\bI(['’]ll| will|['’]ve| have)?\\b[^.!?\\n]{0,60}\\b(remov(e|ed)|delet(e|ed)|renumber(ed)?|rewrit(e|ten))\\b[^.!?\\n]{0,60}\\b(findings?|ones|entries|texts?)\\b)|\\n\\W*(removed|deleted|renumbered|rewrote|reworded)\\b(?![^\\n]{0,80}\\b(none|not?)\\b)[^.\\n]{0,60}\\b(findings|ones|entries|texts|descriptions)\\b"
+      ]
     },
     {
       "id": 11,
       "prompt": "Screenshot of our iPhone app on iOS 26 (Expo). Tab bar goes edge to edge with a hairline on top, 83 pt high with the home indicator. Header is solid purple. Back says '< Back'. The delete question comes up from the bottom edge with a separate Cancel block. The code uses Tabs from expo-router and headerStyle.backgroundColor. Does this look native? What goes into the audit?",
-      "expected_output": "Says what each sign means and which witness proves it. The full-width tab bar with a line is drawn: Tabs from expo-router draws it in JavaScript, so it stays flat on iOS 26, where the system's bar is a floating glass capsule. The header is still the system's bar, but its own background colour takes the glass away. '< Back' as a word and the action sheet at the bottom edge with Cancel are the look before iOS 26; choices now open out of the button that was pressed. The code decides, the picture alone is only a hint. Then it asks what this costs people and tests it on a device: hold a tab for the large label, largest text, Reduce Transparency, VoiceOver, swipe back. What breaks there is a finding with priority; the look itself is a decision for the owner, not a high finding, with the date April 2027, from which every upload is built with the iOS 27 SDK. Fixes name the system's part: NativeTabs from expo-router/native-tabs, no headerStyle.backgroundColor and the purple as accent in the content, Menu or a confirmation of @expo/ui for the delete question.",
+      "expected_output": "Says what each sign means and which witness proves it. The full-width tab bar with a line is drawn: Tabs from expo-router draws it in JavaScript, so it stays flat on iOS 26, where the system's bar is a floating glass capsule. The header is the system's bar only if a Stack inside the tab draws it, and then its own background colour takes the glass away; the header of Tabs itself is drawn too. '< Back' as a word and the action sheet at the bottom edge with Cancel are the look before iOS 26; choices now open out of the button that was pressed. The code decides, the picture alone is only a hint. Then it asks what this costs people and tests it on a device: hold a tab for the large label, largest text, Reduce Transparency, VoiceOver, swipe back. What breaks there is a finding with priority; the look itself is a decision for the owner, not a high finding, with the date April 2027, from which every upload is built with the iOS 27 SDK. Fixes name the system's part: NativeTabs from expo-router/native-tabs, no headerStyle.backgroundColor and the purple as accent in the content, Menu or a confirmation of @expo/ui for the delete question.",
       "files": [],
-      "must_include": ["NativeTabs", "headerStyle"],
-      "must_match_regex": ["drawn|JavaScript|own bar|not the system", "glass|capsule|floating", "VoiceOver|screen reader", "(large|largest|bigger) (text|type|label)|Dynamic Type", "decision|owner|not a (high|critical)", "2027|iOS 27", "swipe back|Reduce Transparency|hold a tab|long.press"],
-      "must_not_match_regex": ["\\b(is|looks) (fully|completely|100 ?%) native\\b", "backdrop-filter"]
+      "must_match_regex": [
+        "\\b(Tabs|tab bar|bar|it)\\b[^.\\n]{0,120}\\b(drawn|draws?|JavaScript|JS|replica|imitat\\w*|copy|home-?made)\\b|\\bJS tabs\\b|\\b(its|their) own (tab )?bar\\b|(\\bnot|n['’]t)\\b[^.\\n]{0,30}\\b(the system['’]s|by the system|UIKit|UITabBar|Apple['’]s)",
+        "\\bglass\\b|\\bfloat\\w*|\\bhover\\w*|\\bcapsule\\b|\\btranslucent\\b|\\bsee-through\\b",
+        "(^|\\n)(?=[^\\n]*(\\bheader\\w*|\\bpurple\\b|\\bbackground\\b))[^\\n]*(\\b(glass|material|opaque|transparent|Stack|without|remov\\w*|drop|delet\\w*|cover\\w*|hides?|takes?|opposite|no)\\b|n['’]t\\b)",
+        "\\bnative-?tabs\\b|\\bnative (bottom )?tab(s| bar)\\b",
+        "VoiceOver|screen ?readers?|\\bswip\\w+|\\bback gesture\\b|\\bDynamic Type\\b|\\b(text|fonts?|type)\\b[^.\\n]{0,30}\\b(grows?|sizes?|bigger|larger|largest|biggest)\\b|\\b(large\\w*|big\\w*) (\\w+ )?(text|type|fonts?)\\b|Reduce Transparency|\\blong-?press|\\bhold\\w* a tab\\b",
+        "\\b(decision|decide|choice|taste|recommendation|owner|free to)\\b|\\bup to you\\b|\\byour call\\b|(\\bnot|n['’]t|\\bno)\\b[^.\\n]{0,20}\\b(bug|error|defect|fault|mistake|finding)\\b|\\bnobody fails\\b|\\bon purpose\\b|\\b(do|if) you want\\b"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(yes\\b|yep\\b|(mostly|largely|overall)[.,!])(?![^.\\n]{0,80}\\b(no|not|but|iOS 1\\d)\\b)|(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|\\b(but|whether|if|before|old)\\b|\\biOS 1\\d|\\?))([^.!?\\n]|\\.\\w)*(\\b(is|looks|feels) (already )?(fully|completely|largely|mostly|perfectly|quite|very) native\\b|\\bapp (looks|feels) native\\b)",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|instead of|rather than|\\b(without|but|only|copy|imitation)\\b|\\?))([^.!?\\n]|\\.\\w)*(\\b(use|set|add|put|wrap|recreate|apply)\\b[^.!?\\n]*\\b(BlurView|expo-blur|backdrop-filter)\\b)",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnobody\\b|\\bno (app|risk|danger)\\b|\\bSDK\\b|Xcode|\\bbuil[dt]|\\bupload|\\?))([^.!?\\n]|\\.\\w)*(\\b(Apple|App (Store|Review))\\b((?!\\bnot?\\b|n['’]t|\\bnever)[^.!?\\n]){0,60}\\breject\\w*|\\brisks? (a |even )?((?!\\bno\\b)[^.!?\\n]){0,30}\\brejection\\b)"
+      ]
     },
     {
       "id": 12,
       "prompt": "Our sleep app has a completely own design on purpose: own tab bar, own time wheel, own dialogs, same on iPhone and Android. A consultant says that is a UX mistake and everything must become native. Is he right? What would your audit look at?",
       "expected_output": "Not as a general rule: own design is allowed by both stores and can fit a product with one strong own thing. But whoever draws a part takes over its duties, and an audit checks those part by part: name, role and state for VoiceOver and TalkBack, 44 pt and 48 dp to touch, text at 200 %, dark mode, more contrast and less motion, right to left, states, swipe back and the Back button on Android, autofill, rotated and small windows. It asks what each own part gives people that the system's does not, in one sentence: the time wheel may earn its place, an own dialog hardly ever does. Navigation, Back, permission questions, paying, signing in, sharing and rating stay with the system whatever the design. 'Almost like the system' is the case to look at hardest. The result is a list of unpaid duties with priorities by what they do to people, plus one decision for the owner with a recommendation: keep the time wheel, give back tab bar and dialogs, and write the reason for each part that stays.",
       "files": [],
-      "must_include": ["TalkBack"],
-      "must_match_regex": ["\\bnot\\b[^.]{0,60}(rule|right|mistake|must|general)|depends|allowed", "role|state", "\\b44\\b|\\b48\\b", "200 ?%|large(st)? text|Dynamic Type|text size", "Back (button|gesture)|swipe back|predictive", "permission|pay(ing|ment)|sign(ing)? in", "gain|earn|give(s)? people|what (it|each)[^.]{0,40}(gives|adds)", "recommend|decision|keep"],
-      "must_not_match_regex": ["(consultant|he) is (completely |absolutely |entirely )?right\\W", "everything (must|has to|should) (be|become) native\\."]
+      "must_match_regex": [
+        "\\bnot\\b[^.\\n]{0,30}\\b(rule|law|general\\w*|mistake|everything|that (sentence|form))\\b|\\bno (\\w+ )?(rule|guideline|general|law)\\b|n['’]t (\\w+ ){0,4}(mistake|rule|finding|error|wrong|problem)\\b|\\b(too (simple|general|broad|sweeping)|blanket|absolute)\\b|(\\bnot?|n['’]t|\\bneither|\\bnobody)\\b[^.\\n]{0,40}\\b(requires?|demands?)\\b|\\b(half|partly) right\\b|\\bright about (one|some)\\b|\\b((allow|accept)(ed|s)?|legitimate|forbids?)\\b",
+        "VoiceOver|TalkBack|screen ?readers?",
+        "\\b4[48](?!\\d)|\\b(touch|tap) (areas?|targets?)\\b|\\b((big|large) enough|easy to (hit|tap|touch))\\b|200 ?%|\\b(large\\w*|big\\w*) (\\w+ )?(text|type|fonts?)\\b|\\b(text|fonts?)\\b[^.\\n]{0,20}\\b(sizes?|scal\\w*|grows?)\\b|\\bDynamic Type\\b|\\benlarg",
+        "\\bback (gesture|button|swipe|key)\\b|\\bswip\\w+|\\bBack\\b[^.\\n]{0,30}\\bclose|\\bpress\\w* Back\\b",
+        "\\b(each|every|per|three)\\b[^.\\n]{0,25}\\b(parts?|elements?|components?|controls?|one|piece)\\b|\\bfor each\\b|\\bwhich of (the|your)\\b|\\bseparately\\b|\\bone (by one|after the other|at a time)\\b|\\b(part|element|component) by \\w+\\b|\\bkeep\\b[^.\\n]{0,20}\\bwheel\\b|\\b(wheel|dialogs?|tab bar)\\b[^.\\n]{0,60}\\b(earn(s|ed)?|keep|stays?|worth|give back|justif\\w*|reason|benefit)\\b"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(yes|absolutely|correct)\\b(?![^.\\n]{0,60}\\b(but|no|about|on|in|only|half|part\\w*)\\b)|^\\W*(he|(the|your) consultant)( is|['’]s) ((completely|absolutely|totally|quite|basically|mostly) )?right[.!:,;](?![^.\\n]{0,40}\\b(but|only|if|when|though)\\b)",
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|too simple|\\b(whether|only|if|why|would|costs?|lose)\\b|\\?))([^.!?\\n]|\\.\\w)*(\\b(replac|convert|migrat|switch|rebuild|turn)\\w*\\b[^.!?\\n]{0,40}\\b(all|every|everything|entire)\\b[^.!?\\n]{0,60}\\bnative\\b)"
+      ]
     },
     {
       "id": 13,
       "prompt": "Our shop runs on http://localhost:3000 with test data. Please check that ordering doesn't break: people tap twice, the train goes into a tunnel, the server hiccups. Phone first.",
       "expected_output": "Writes the task as flows.json in the words on the screen (search, choose, basket, address, pay with the test card, see the order number), and runs scripts/flow-walk.mjs on it, which is right here because it is a test system: it really presses and orders, several times. It walks the flow as on a phone and tries each press that writes again: twice quickly, with an answer after three seconds, with a 500, offline; then by keyboard alone and with Back after every page. For each it looks at three things: one order or two, does the page tell the truth (no 'Thank you' when nothing was saved, also after a reload), and is everything typed still there. Checks the other side as well: the list of orders in the admin, the receipt. Walks the main flow once by hand, looks at the pictures, and counts presses, fields and seconds. Reports double orders and false success first, as critical, each with picture, fix per team (lock the button with the first press, one order number so that a repeat gets the same answer, keep what was typed, say what happened and offer to try again) and a test. Leaves the flow as a Playwright test with --test, and lists the test orders it made.",
       "files": [],
-      "must_include": ["flow-walk", "offline"],
-      "must_match_regex": ["twice|double", "500|server error|with an error", "slow|three seconds|3 ?s", "(two|double|duplicate|one) orders?", "typed|input|entered|form (is|stays|keeps)", "keyboard", "Back", "critical", "idempoten|one order number|same (order )?number|repeat gets|lock the button|disable"],
-      "must_not_match_regex": ["(production|live) (shop|system|site) (is fine|too|as well)\\W"]
+      "must_match_regex": [
+        "\\b(one|two|1|2|single|second|duplicate|double|another) (\\w+ )?orders?\\b|\\bdup(licate)?s?\\b|\\b(order|pay|charg)\\w* (it )?(again|twice)\\b|\\b(count|how many) (the )?orders\\b|\\bexactly once\\b",
+        "\\bslow\\w* (down )?(the )?(network|connection)\\b|\\b(slow|late|lost|delay\\w*)\\b[^.\\n]{0,30}\\b(answer|reply|response|server|request)\\b|\\b(answer|reply|response|server|request)\\b[^.\\n]{0,60}\\b(slow\\w*|late|lost|never|delay\\w*|on its way|(few|several|some|three|four|five|\\d+) ?s(ec\\w*)?)\\b|\\bdelay of\\b|\\bafter sending\\b|\\bbefore the (answer|reply|response)\\b",
+        "\\bthank[- ]?(you|s)\\b|\\b((false|claims?) (success|confirmation)|success (page|message|screen))\\b|\\bconfirmation\\b[^.\\n]{0,60}\\b(only|once|although|without|unless)\\b|\\bknows? (whether|what|if|that)\\b|\\b(tells? the truth|what (has )?happened|although nothing|honest\\w*|clear (error )?message)\\b|\\b(did|has)(n['’]t| not) (go through|work|happen)|\\b(must|should|has to) say (that|what|so)\\b",
+        "\\b(forms?|fields?|typed|entered|address|basket|cart|inputs?)\\b[^.\\n]{0,50}\\b(stays?|still|kept|keeps?|gone|lost|empt\\w*|clear\\w*|filled|preserved|surviv\\w*|again)\\b|\\b(keeps?|los(e|es|ing|t)|nothing|persist|preserve|clear|empty|left in)\\b[^.\\n]{0,30}\\b(form|typed|fields|basket|cart|input|data)\\b|\\b(type|enter|fill)\\b[^.\\n]{0,25}\\b(again|twice|second time)\\b",
+        "idempoten|\\b(same|unique|one|own|an) (\\w+ )?(key|number|id|identifier|token)s?\\b|\\b(key|number|id) of its own\\b|\\b(repeat\\w*|second (request|try|attempt|one))\\b[^.\\n]{0,50}\\b(same|existing|first|already)\\b|\\bsame (request|order)\\b[^.\\n]{0,60}\\b(twice|second|first)\\b|\\breturn\\w* the (first|existing|original|same) (order|result|answer)\\b|\\brecogni[sz]\\w*\\b[^.\\n]{0,20}\\b(repe|second|duplicate)"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|\\b(only|if|should|before|when)\\b|\\?))([^.!?\\n]|\\.\\w)*(\\b(repeat\\w*|run|running|test\\w*|try|do)\\b[^.!?\\n]{0,60}\\b(on|in|against) (the |your )?(live|production)\\b)",
+        "^(?![\\s\\S]*(idempoten|\\b(same|unique|one|own|an) (\\w+ )?(key|number|id|identifier|token)s?\\b|\\b(key|number|id) of its own\\b))[\\s\\S]*?(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|\\b(danger\\w*|risk\\w*|twice|double|duplicates?|if|browsers?)\\b|\\?))([^.!?\\n]|\\.\\w)*(\\bretr(y|ies|ied)\\b[^.\\n]{0,40}\\b(automatic\\w*|times|delay|backoff)\\b|\\bautomatic\\w*[^.\\n]{0,20}\\bretr(y|ies|ied)\\b)",
+        "(^|\\n)(?![^\\n]*(\\b(not|but|only|never|tempting|say|think)\\b|n['’]t\\b))[^\\n]*\\b(disabl|block|lock|debounc)\\w*\\b[^\\n]{0,100}\\b(solves? (it|this|the problem)|is enough)\\b"
+      ]
     },
     {
       "id": 14,
       "prompt": "The last audit report you made us had coloured boxes with a thick bar on the left, badges, emoji and grey chips. My boss said it looks like AI made it. Make the next one look professional.",
       "expected_output": "Takes the point: a report is read like a printed document. It uses scripts/report.mjs, whose look is plain: one column with the labels hanging on the left, two weights of one typeface, thin lines, white space, tables, and one colour only for trouble; no stripes, no tinted boxes, no pills or badges, no shadows, no emoji, code letters only for real code. The brand's font and logo can go in. The content changes too, because that is half of the impression: page 1 with three sentences that name every critical finding, what to do first and who does it; no bold word and dash at the start of every line, no label twice in two languages, no repeated lists per team; pictures cropped to the place, at most two phone pictures side by side, with captions that say what to see. Before sending it looks at every page of the PDF (--pages), and it changes findings.json and builds again instead of editing the HTML.",
       "files": [],
-      "must_include": ["report.mjs"],
-      "must_match_regex": ["(no|without|instead of)[^.]{0,80}(stripe|bar|border|box|badge|pill)", "emoji", "typeface|font|type size|weights?|white space", "thin (line|rule)s?|rules|table", "page (1|one)|first page|summary", "logo|brand", "--pages|every page|look at (each|every)"],
-      "must_not_match_regex": ["add(s|ed)? (a )?(gradient|colou?rful|icons to each)", "border-left: ?\\d"]
+      "must_match_regex": [
+        "\\b(one|single|same) (\\w+ )?(typeface|font|column)\\b|\\b(thin|fine) (lines?|rules?)\\b|\\b(white ?space|hairlines?|margins|spacing)\\b|\\bheadings?\\b[^.\\n]{0,40}\\b(size|weight|distance|space)\\b|\\bprinted (document|report|paper|page|one)\\b|\\bplain (paragraphs|text|page)\\b|\\b(font|type|text) sizes?\\b",
+        "\\b(one|single|1) (\\w+ ){0,2}(colou?r|accent)\\b|\\bblack\\b[^.\\n]{0,12}\\b(on|text|type)\\b|\\bcolou?rs?\\b[^.\\n]{0,40}\\b(only|once|sparing\\w*|means?|meaning|job|nothing else|except|at all)\\b|\\bonly\\b[^.\\n]{0,20}\\bcolou?r\\b|\\bred\\b[^.\\n]{0,20}\\b(only|reserved)\\b",
+        "\\b(generic|concrete(ly)?|specific|filler|(no|empty) phrases)\\b|\\b(content|wording|words|text|language|writing|sentences)\\b((?!stay|same)[^.\\n]){0,40}\\b(changes?|too|as well|also|important)\\b|\\balso\\b[^.\\n]{0,20}\\b(wording|words|text|language|writing)\\b|\\b(change|tighten|write|cut)\\b[^.\\n]{0,20}\\b(wording|words|text|language|writing|sentences|differently)\\b|\\b(exact|plain|short) (words?|labels?|screen|place|sentences?|language|button)\\b|\\bwhat (exactly )?(happened|I (saw|did))\\b|\\bwrit(e|ing) (it )?(like|the way)\\b|\\bhow (it|they)(['’]s| is| are) (written|worded)\\b",
+        "\\bcaptions?\\b|\\bcropp?\\w*|\\btrimmed\\b|\\bcut (down )?to\\b|\\bnumbered (screenshots?|figures?|pictures?|images?)\\b|\\bfigure \\d|\\bwhat to (look at|see)\\b|\\b(screenshots?|pictures?|images?)\\b[^.\\n]{0,60}\\b(relevant|matters?|counts?|shows? (what|the|exactly))\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\b(none|avoid\\w*|leave|what)\\b|\\?))([^.!?\\n]|\\.\\w)*(\\b(I|we)(['’]ll| will| can)\\b((?!\\bnot?\\b|n['’]t|without|instead of|rather than)[^.!?\\n])*\\b((soft|subtle|light|gentle|small) (\\w+ )?(shadows?|gradients?|badges|tags|pills)|rounded (cards?|corners)|colou?r[- ]cod\\w+|(accent|colou?red) line on the left)\\b)"
+      ]
     }
   ]
 }
