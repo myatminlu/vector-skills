@@ -73,8 +73,23 @@ downloaded. `--help` explains each one.
 | Screenshots or a design file | the flow between them, then what is missing | `references/capture.md` 6 |
 | Source code of a website only | start it and audit the running product; if that is impossible, say that states are inferred from code | |
 | "Is this accessible?" | the order of work there | `references/accessibility.md` |
-| "What do you think of this screen?" | an answer in the chat: the one thing that matters most, three to seven points with reasons, one thing to keep. No report file | |
+| "What do you think of this screen?" | "An answer in the chat" below: the one thing that matters most, three to seven points with reasons, one thing to keep. No report file | |
+| A question: "can we say we are compliant", "is he right", "write this up for the team" | the answer is the work: "An answer in the chat" below | |
 | Earlier findings and a new version | the retest | `references/report.md` 12 |
+
+**An answer in the chat** has to be usable the same hour:
+
+- **The answer first,** in one or two sentences, with the decision in it: "Do not open the shop with this", "Not with
+  that sentence". Then each thing they named, one by one and in their words. How you work comes last, and short.
+- **Finished, not described:** the finding written out with place, change for each team and a test; the sentence ready
+  to paste. A sample of a report is a page as it would stand there: a heading that names the problem, then priority,
+  place, device and date, two or three sentences, the numbered picture, the advice. Not one more form with labels.
+- **What is missing counts as much as what is wrong.** On a checkout: what is being bought, when it comes, how to pay.
+- **The trap behind the first one.** A staff login shows the screens of the staff, not those of the customers. A guest
+  has to sign up before anything else works. A law asks for more than a score.
+- **Both cases,** if it hangs on a fact you do not know: what holds if the number is real, and what if it is not.
+- **A test that you hand over counts by itself and fails while the fault is there.** One that stays green with two
+  orders in the list is worse than none. Say whether you have run it.
 
 If a whole product is in scope, cut it by role or by flow and finish one part completely before the next. With helper
 agents, give each one flow and the same written rules, and let another one try to refute the findings.

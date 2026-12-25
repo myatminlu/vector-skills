@@ -121,6 +121,12 @@ word "illegal" to lawyers.
 | Shaming words | "No, I don't want to save money" |
 | Advertising that looks like content; invented reviews | Is it labelled? Can anyone check it? |
 
+Invented deadlines and invented demand are of high priority, and the advice is plain: do not go live with this. A false
+deadline stands on the lists of practices that are always unfair, in the EU (Directive 2005/29/EC, annex I, no. 7) and
+in the UK (DMCC Act 2024, schedule 20, no. 7): name it and let a lawyer judge the case. If the figures turn out to be
+real, it is a small finding: say what is counted and since when, give the end as a date and a time that is the same for
+everybody, and let people hide a running clock (WCAG 2.2.2) and get more time for what they have reserved (2.2.1).
+
 And what builds trust: who is behind this, how to reach a person, what happens to my data, what it costs in total, how
 to get out again.
 

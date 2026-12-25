@@ -148,8 +148,12 @@ and they shout at every finding equally.
 
 - The words do the work. "Critical" stands there once, in words, not as a badge, a colour and an icon.
 - No label twice in two languages, no bold word and dash at the start of every line, no heading over a single sentence.
-- The PDF is for reading, the page for clicking, the Markdown for tickets. All three come from one file: change
-  `findings.json` and build again, never the HTML.
+- The PDF is for reading and passing on, the page for clicking, the Markdown for tickets. All three come from one file:
+  change `findings.json` and build again, never the HTML. The pictures have the same numbers in all of them, so that a
+  text can say "Fig. 4".
+- Do they want to edit it in Word? Make that from the Markdown, in their own template if they have one:
+  `pandoc -f markdown-implicit_figures-tex_math_dollars report.md -o report.docx --reference-doc their-template.docx`.
+  Settle before you build which file they need, with your advice: the PDF.
 - The letters of the report are embedded. For a script without built-in choice name a font: `--font "Noto Sans Tamil"`.
 - If the owner's brand has a font and a logo, use them (`--font`, `logo`). Nothing else.
 

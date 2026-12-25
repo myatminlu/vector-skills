@@ -11,6 +11,8 @@ design file only
 - **Ask for the smallest access that shows the task:** a test account for each role, a staging address, test payment
   data. Passwords do not belong in chat or in files: let the person sign in themselves (section 3), or read them from
   the environment.
+- **Whose login is it?** A staff login shows the product of the staff. For what customers do, ask for a customer's
+  account or start as a guest, and follow the task to the place where both meet: the booking that arrives at the desk.
 - **Do not change real data.** On a live product look, open, type and stop before the last button of anything that
   sends, pays, invites, deletes or books. If the end of the task matters, ask for staging or for a yes to that one
   action.
@@ -68,7 +70,8 @@ node <this skill>/scripts/flow-walk.mjs flows.json
   books: only on a test system, or on tasks that write nothing.
 - **Long pages:** a full-page picture does not trigger what appears on scrolling. Judge such pages by scrolling with a
   real browser.
-- Session expiry, countdowns, "only 2 left": open the page twice in fresh sessions some seconds apart and compare.
+- Session expiry, countdowns, "only 2 left": open the page twice in fresh sessions some seconds apart and compare. Fresh
+  means a normal window and a private one, or two browsers: private windows of one browser often share what they store.
 
 ## 4. iPhone, iPad, Android
 

@@ -181,19 +181,21 @@ export function markdown(data, t) {
   const cell = (text) => String(text ?? '').replaceAll('|', '\\|').replaceAll('\n', '<br>');
   const items = (value, mark = '-') => list(value).map((item, i) => `${mark === '1' ? `${i + 1}.` : mark} ${item}`).join('\n');
   const text = (value) => (Array.isArray(value) && value.length > 1 ? items(value, '1') : list(value)[0]);
-  const talk = (entries) => items(list(entries).map((item) => (typeof item === 'string' ? item : item.title ? `**${item.title}** ${item.text}` : [item.quote && `“${item.quote}”`, item.time, item.text ?? item.why].filter(Boolean).join(' · '))));
-  const pictures = (evidence) => list(evidence).map((e) => `![${(e.caption ?? '').replace(/[[\]]/g, '')}](${e.file})\n\n${e.caption ?? ''}`);
+  const talk = (entries) => items(list(entries).map((item) => (typeof item === 'string' ? item : item.title ? `${item.title}: ${item.text}` : [item.quote && `“${item.quote}”`, item.time, item.text ?? item.why].filter(Boolean).join(' · '))));
+  // The same numbers as in the page and the PDF: there too the decisions come before the findings.
+  let shown = 0;
+  const pictures = (evidence) => list(evidence).map((e) => { shown += 1; return `![${(e.caption ?? '').replace(/[[\]]/g, '')}](${e.file})\n\n${t.figure} ${shown}: ${e.caption ?? ''}`; });
   const { teams } = data;
   const out = [`# ${data.title}`, list(data.summary).join('\n\n')];
   const part = (title, ...body) => { if (body.some(Boolean)) out.push(`## ${title}`, ...body); };
   part(t.order, items(list(data.order).map((step) => `**${step.name}** (${list(step.findings).join(', ')})${step.goal ? `: ${step.goal}` : ''}${step.teams ? ` ${teams.filter((team) => step.teams[team]).map((team) => `${team}: ${step.teams[team]}`).join(' ')}` : ''}`), '1'));
   part(t.decisions, ...list(data.decisions).flatMap((d) => [`**${d.id}. ${d.question}** (${t.affects}: ${list(d.findings).join(', ') || '–'})`, items(d.options), ...pictures(d.evidence)]));
-  out.push(items(list(data.about).map(([term, value]) => `${term}: **${value}**`)));
+  out.push(items(list(data.about).map(([term, value]) => `${term}: ${value}`)));
   part(t.rules, talk(data.rules));
   part(t.works, talk(data.works));
-  part(t.summary, items([...PRIORITIES.map((name) => `**${t[name]}**: ${t[`${name}Means`]}`), `${t.size}: ${['S', 'M', 'L'].map((name) => `**${name}** ${t[name]}`).join(', ')}`]),
-    [`| # | ${[t.finding, t.priority, t.size, ...teams].join(' | ')} |`, `|${'---|'.repeat(4 + teams.length)}`,
-      ...data.findings.map((f) => `| ${[f.id, `${f.title}<br>${[f.time, f.where].filter(Boolean).join(' · ')}`, t[f.priority], f.size, ...teams.map((team) => (f.fix[team] ? '✓' : ''))].map(cell).join(' | ')} |`)].join('\n'));
+  part(t.summary, items([...PRIORITIES.map((name) => `${t[name]}: ${t[`${name}Means`]}`), `${t.size}: ${['S', 'M', 'L'].map((name) => `${name} = ${t[name]}`).join(', ')}`]),
+    [`| # | ${[t.finding, t.priority, t.size, ...teams].join(' | ')} |`, `|${[4, 44, 13, 8, ...teams.map(() => 11)].map((n) => '-'.repeat(n)).join('|')}|`, // pandoc takes the widths from the dashes
+      ...data.findings.map((f) => `| ${[f.id, `${f.title} (${[f.time, f.where].filter(Boolean).join(' · ')})`, t[f.priority], f.size, ...teams.map((team) => (f.fix[team] ? '✓' : ''))].map(cell).join(' | ')} |`)].join('\n'));
   out.push(`## ${t.details}`);
   for (const f of data.findings) {
     out.push(`### ${f.id}. ${f.title}`, [`**${t[f.priority]}**`, f.time, f.where, f.size && `${t.size} ${f.size}`, f.source && t[f.source], f.confidence && t[f.confidence]].filter(Boolean).join(' · '),

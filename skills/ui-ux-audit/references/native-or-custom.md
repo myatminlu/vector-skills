@@ -115,7 +115,8 @@ Ask for framework and version first: it can decide the level by itself.
 
 **Search list for an Expo or React Native project.** Drawn: `expo-router/ui`, `js-tabs`, `tabBar=`,
 `createBottomTabNavigator`, `headerShown: false` with an own row, `<Modal transparent>`, `BlurView`, `snapToInterval`,
-`accessibilityRole="switch"` on a `View`. System: `expo-router/native-tabs`, `Stack.Toolbar`,
+`accessibilityRole="switch"` on a `View`. The header above `Tabs` is drawn with them: taking its colour away brings no
+glass, only a `Stack` inside each tab has the system's header. System: `expo-router/native-tabs`, `Stack.Toolbar`,
 `presentation: "formSheet"`, `@expo/ui`. The system's part, but changed: `headerStyle.backgroundColor` (no longer
 glass), `contentStyle` on a sheet, a colour on the tab bar. A drawn part is a question, not a fault: ask for its reason.
 

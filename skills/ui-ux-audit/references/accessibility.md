@@ -19,6 +19,10 @@ Contents: 1 What to claim · 2 Order of work · 3 The criteria · 4 Traps · 5 A
   and AA, which includes everything in 2.1 A and AA except the withdrawn 4.1.1. Which law applies, and which WCAG
   version it names, depends on the client, its sector and where its users are; this is not legal advice." Dates and
   versions in this field moved several times in 2026: look them up on the day.
+- **The European Accessibility Act asks for more than a score.** A service explains in its terms and conditions, or in a
+  document like them, how it meets the requirements (Directive (EU) 2019/882, annex V); very small firms that offer
+  services are exempt (article 4(5)). So a line in the footer proves nothing. Offer one that is true today, and say what
+  has to be tested by hand before a stronger one may stand there.
 
 ## 2. Order of work
 

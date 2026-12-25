@@ -98,6 +98,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     const html = read('shop/out/report.html');
     for (const words of ['data:image/svg', 'data:image/jpeg', 'Fig. 1', 'Done when', 'What first, and who does it', 'Said, but not a finding', '“Pay”']) assert.ok(html.includes(words), `${words} is not in the report`);
     assert.match(read('shop/out/report.md'), /- \[ \] On a slow line tap `Pay` three times/);
+    assert.match(read('shop/out/report.md'), /Fig\. 1: /);
     assert.equal(fs.readFileSync(path.join(tmp, 'shop/out/report.pdf')).subarray(0, 5).toString(), '%PDF-');
 
     const { measure, prepare } = await import(pathToFileURL(path.join(audit, 'scripts/lib/measure.mjs')));
