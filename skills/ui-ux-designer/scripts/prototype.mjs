@@ -36,6 +36,7 @@
  * it will be built with, the way out of each page and sheet, the icons, and the own parts (data-own) with what they owe.
  * Without --framework it takes the one that <html data-framework="expo"> names.
  *
+ * check, texts, tests and parts use the installed Chrome, Edge, Brave or Chromium; --browser <path> names another one.
  * Exit code of check: 0 nothing that must be fixed, 1 something must be fixed, 2 it could not run.
  */
 import { execFileSync } from 'node:child_process';
