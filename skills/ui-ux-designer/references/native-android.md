@@ -214,7 +214,7 @@ them into the block at the top of `android.css`, or leave them to the wallpaper.
 | Buttons in one row | `.segments` |
 | Slider | `<input type="range">` |
 | Strip for what plays or runs | `.strip`, between `main` and `.tabs` |
-| Group of rows, form | `.list.grouped`, `.field` in the rows |
+| Group of rows, form | `.list.grouped`, `.field` in the rows; second line of a row `<small>` |
 | Sheet, page over the page, dialog, menu | `dialog`, and `.full`, `.alert`, `.menu`; `.actions` becomes a sheet with rows |
 | Message that goes by itself | `.toast`, with one button |
 | Rail | comes by itself from 600 wide |

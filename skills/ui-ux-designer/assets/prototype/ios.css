@@ -29,6 +29,7 @@
   --glass-large: blur(15px) contrast(0.307) brightness(1.554) saturate(2.08);
   --glass-edge: inset 0 0 0 0.5px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.18)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.05), transparent), 0 4px 14px rgb(0 0 0 / 0.08);
 }
+@media (min-width: 414px) { :root[data-platform="ios"] { --layout-screen-x: 20px; } } /* the larger iPhones */
 @media (prefers-color-scheme: dark) { :root[data-platform="ios"]:not([data-theme="light"]) { --glass: blur(15px) contrast(0.68) brightness(0.98) saturate(1.6); --glass-large: blur(15px) contrast(0.66) brightness(0.83) saturate(1.7); } }
 :root[data-platform="ios"][data-theme="dark"] { --glass: blur(15px) contrast(0.68) brightness(0.98) saturate(1.6); --glass-large: blur(15px) contrast(0.66) brightness(0.83) saturate(1.7); }
 
@@ -141,6 +142,7 @@
   & .list > li { position: relative; border: 0; anchor-scope: --words; }
   & .list > li:not(:last-child)::after { content: ""; position: absolute; inset: auto 0 0; inset-inline-start: anchor(--words start, 0px); height: 0.5px; background: var(--color-border); }
   & .list .grow { anchor-name: --words; }
+  & .list small { font-size: 0.9375rem; line-height: max(1.333 * var(--script-leading, 1), var(--script-floor, 1)); }
   & .list > li > :is(a, button) { min-height: var(--row); padding-block: 11px; }
   & .list.grouped { border: 0; border-radius: var(--group-radius); background: var(--cell); }
   & .list.grouped > li:not(:last-child)::after { inset-inline-end: 16px; inset-inline-start: anchor(--words start, 16px); }

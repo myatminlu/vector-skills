@@ -17,8 +17,8 @@ skill does not edit the product. Offer the next step at the end.
 ## What you can do with it
 
 - Audit a website or web app: tasks, screens, states, accessibility, on phone and desktop, light and dark.
-- Walk whole tasks through a running site and see what breaks: pressed twice, answered late, failed, offline, by
-  keyboard, with Back.
+- Walk whole tasks through a running site and see what breaks: pressed twice, answered late, the answer
+  lost, failed, offline, by keyboard, with Back.
 - Audit an iPhone or Android app from a simulator, an emulator, a device, pictures, a recording or its source: which
   parts are the system's, which are copies, which are own design, and whether each does its duty.
 - Turn a recording of someone walking through a product into a complete report with times and stills.
@@ -121,8 +121,8 @@ text at 200 %, second language, guest). `references/capture.md` says how.
 ### 3. Walk
 
 Do the tasks as `references/tasks-and-heuristics.md` describes and write down every hesitation. Then again in a hurry,
-with wrong input, with Back in the middle, and with every press that saves, sends or pays: twice, slowly, with an error,
-offline. Follow what was typed to the person who has to read it.
+with wrong input, with Back in the middle, and with every press that saves, sends or pays: twice, slowly, with its
+answer lost, with an error, offline. Follow what was typed to the person who has to read it.
 
 *Exit when* you can say for each task where most people would give up, and why, and what happens to it when the
 connection is bad.

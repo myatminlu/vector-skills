@@ -142,6 +142,8 @@ input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
 /* Lists, cards, messages */
 .list > li { border-bottom: 1px solid var(--color-border); }
 .list > li > :is(a, button) { width: 100%; min-height: 64px; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md) 0; border: 0; background: none; color: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+/* The second line of a row. */
+.list small { display: block; color: var(--color-text-muted); font-size: 0.875rem; line-height: max(1.429 * var(--script-leading, 1), var(--script-floor, 1)); }
 /* Settings, details, forms: rows that belong together on one ground. Heading and note stand outside: .list-title, .list-note. */
 .list.grouped { overflow: clip; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
 .list.grouped > li:last-child { border-bottom: 0; }

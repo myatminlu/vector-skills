@@ -138,7 +138,7 @@ export async function launch({ browser: explicit, headed = false, profile, args 
     // that a person can see (headed) still greets Google when it starts, as every Chrome does.
     '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--disable-default-apps',
     '--disable-domain-reliability', '--disable-client-side-phishing-detection', '--metrics-recording-only', '--password-store=basic', '--use-mock-keychain',
-    '--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,OptimizationHintsFetching,OptimizationGuideModelDownloading,OptimizationTargetPrediction,CalculateNativeWinOcclusion',
+    '--disable-features=Translate,OnDemandSpellcheckInitialization,MediaRouter,DialMediaRouteProvider,OptimizationHints,OptimizationHintsFetching,OptimizationGuideModelDownloading,OptimizationTargetPrediction,CalculateNativeWinOcclusion',
     // Pages that are not in front keep their full speed, so several can work side by side.
     '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
     '--force-color-profile=srgb', '--mute-audio',

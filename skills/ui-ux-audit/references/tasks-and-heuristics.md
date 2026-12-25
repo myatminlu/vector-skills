@@ -44,17 +44,18 @@ and look the most innocent:
 |---|---|---|
 | Two quick presses | one order | two orders, two messages, paid twice |
 | An answer that takes three seconds | says at once that it works, takes no second press | nothing moves, so people press again |
+| The connection breaks after the server has it | says that it is finding out; sending again finds the first order | "failed", so people press again: two orders, or "already taken" by themselves |
 | An error from the server | says so, keeps what was typed, works when pressed again | says "Saved", and nothing is saved |
 | No connection | the same | an empty page, or typed text is gone |
 
 On a website `flow-walk.mjs` does all of this for you. Write each task as a flow in the words on the screen (`--example`
 prints one to start from) and let it walk: as on a phone, with the keyboard alone, with Back from every new page unless
-something was sent on the way to it, and each writing press again twice, slowly, with an error and offline. `flows.md`
-says for every flow what broke, what to look at and what was sent, and leads to the pictures. It really does what the
-steps say: what a flow sends last goes out up to four times, and what it sends on the way there, a sign-in or an earlier
-form, about ten times. So run it on a test system only, and write `{n}` where something may exist only once, such as
-`su-{n}@example.com`. Then look at its pictures yourself, and walk the main task once by hand: a script does not
-hesitate, and it cannot tell whether the words make sense.
+something was sent on the way to it, and each writing press again twice, slowly, with its answer lost, with an error and
+offline. `flows.md` says for every flow what broke, what to look at and what was sent, and leads to the pictures. It
+really does what the steps say: what a flow sends last goes out up to six times, and what it sends on the way there, a
+sign-in or an earlier form, about a dozen times. So run it on a test system only, and write `{n}` where something may
+exist only once, such as `su-{n}@example.com`. Then look at its pictures yourself, and walk the main task once by hand:
+a script does not hesitate, and it cannot tell whether the words make sense.
 
 If a flow is worth keeping, `--test flows.spec.ts` writes it as a Playwright test for the project, so that it is noticed
 when it breaks.

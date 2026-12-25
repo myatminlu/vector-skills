@@ -121,6 +121,7 @@
   /* Lists: no lines and no arrows. Rows of a group stand 2 apart, each on its own ground. */
   & .list > li { border: 0; }
   & .list > li > :is(a, button) { min-height: 56px; gap: 16px; padding-block: 14px; }
+  & .list > li > :is(a, button, .switch, .line):has(.grow > :is(* + *, br, small, p)) { min-height: 72px; } /* with a second line */
   & .list > li [data-icon] { color: var(--color-text-muted); }
   & .list [data-icon="chevron-right"] { display: none; }
   & .list.grouped { display: grid; gap: 2px; border: 0; border-radius: 16px; background: none; }

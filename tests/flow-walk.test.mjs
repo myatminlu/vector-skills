@@ -61,13 +61,14 @@ function app(good, t, home) {
   const tool = () => {
     main.innerHTML = `<h1 tabindex="-1">${t.ladder}</h1>${good ? `<p>${t.free}</p><button id="reserve">${t.reserve}</button>` : `<div class="button" id="reserve">${t.reserve}</div>`}<form hidden><label>${t.name}<input name="name"></label><label>${t.phone}<input name="phone"></label><button>${t.send}</button></form>`;
     const form = main.querySelector('form');
+    const key = good ? String(Math.random()) : undefined; // a second press after a lost answer is the same order
     document.getElementById('reserve').onclick = () => { form.hidden = false; };
     form.onsubmit = async (event) => {
       event.preventDefault();
       const button = form.querySelector('button');
       if (good) { button.disabled = true; say.textContent = t.sending; }
       try {
-        const { number } = await ask('POST', '/api/reservations', { name: form.name.value, phone: form.phone.value });
+        const { number } = await ask('POST', '/api/reservations', { name: form.name.value, phone: form.phone.value, key });
         main.innerHTML = `<h1>${t.ladder}</h1><p id="state">${number}</p><button id="pay">${t.pay}</button>`;
         say.textContent = t.thanks;
         document.getElementById('pay').onclick = pay;
@@ -88,7 +89,7 @@ function app(good, t, home) {
 }
 
 async function openSite() {
-  const db = { reservations: 0, notes: new Map(), written: [] };
+  const db = { reservations: new Map(), notes: new Map(), written: [] };
   const server = http.createServer((request, response) => {
     let raw = '';
     request.on('data', (part) => { raw += part; });
@@ -100,18 +101,23 @@ async function openSite() {
       const html = (text) => { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(text); };
       const json = (value) => setTimeout(() => { response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify(value)); }, 60);
       if (request.method !== 'GET') db.written.push(`${request.method} ${pathname}`);
-      if (pathname === '/api/reservations') { db.reservations += 1; return json({ number: `R-${100 + db.reservations}` }); }
+      if (pathname === '/api/reservations') {
+        const { key = `new ${db.reservations.size}` } = JSON.parse(raw);
+        if (!db.reservations.has(key)) db.reservations.set(key, 101 + db.reservations.size);
+        return json({ number: `R-${db.reservations.get(key)}` });
+      }
       if (pathname === '/api/paid') return json({ ok: true });
       if (!t) { response.writeHead(404); return response.end(); }
       if (place === 'rules') return html(page(t, `<h1>${t.rules}</h1><div class="long"></div><button onclick="document.getElementById('say').textContent = '${t.agreed}'">${t.agree}</button><p id="say" role="status"></p>${good ? '<div style="height:170px"></div>' : ''}<div class="bar">${t.cookies}</div>`));
-      // A classic form: the good one carries a number that counts only once, and both presses lead to the same page.
+      // A classic form: the good one carries a number that counts only once, so that both presses lead to the same page, and
+      // goes to another address, so that Back finds it when the connection breaks.
       if (place === 'note' && request.method === 'POST') {
         const once = good ? new URLSearchParams(raw).get('once') : `new ${db.notes.size}`;
         if (!db.notes.has(once)) db.notes.set(once, db.notes.size + 1);
         response.writeHead(303, { location: `/${side}/note/${db.notes.get(once)}` });
         return response.end();
       }
-      if (place === 'note') return html(page(t, number ? `<h1>${t.thanks}</h1>` : `<h1>${t.note}</h1><form method="post"><input type="hidden" name="once" value="${Math.random()}"><label>${t.words}<input name="words"></label><button>${t.send}</button></form>`));
+      if (place === 'note') return html(page(t, number ? `<h1>${t.thanks}</h1>` : `<h1>${t.note}</h1><form method="post"${good ? ` action="/${side}/note/send"` : ''}><input type="hidden" name="once" value="${Math.random()}"><label>${t.words}<input name="words"></label><button>${t.send}</button></form>`));
       return html(page(t, '', `<p id="say" role="status"></p><script>(${app})(${good}, ${JSON.stringify(t)}, '/${side}')</script>`));
     });
   });
@@ -176,7 +182,7 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
   });
 
   for (const [side, expected] of [
-    ['bad', { Reserve: ['5 claim', '4 records', '4 lost', '2 sees', '3 keyboard', '4 slow', '2 back', '2 focus'], Agree: ['1 stops'], Note: ['1 records'] }],
+    ['bad', { Reserve: ['5 claim', '4 records', '4 records', '4 lost', '2 sees', '3 keyboard', '4 slow', '2 back', '2 focus'], Agree: ['1 stops'], Note: ['1 records', '1 records', '1 back'] }],
     ['good', { Reserve: [], Agree: [], Note: [] }],
   ]) {
     test(side === 'bad' ? 'every planted fault is found, and nothing else' : 'the same site without the faults, in Burmese, stays silent', { skip: noBrowser }, async (context) => {
@@ -187,13 +193,16 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
       const report = read(`out ${side}/flows.md`);
       assert.deepEqual(Object.fromEntries(flows.map(({ name, findings }) => [name, findings.map(({ step, kind }) => `${step} ${kind}`)])), expected, report);
       for (const { folder, findings } of flows) for (const { pictures } of findings) for (const picture of pictures) assert.ok(picture.startsWith(folder) && fs.existsSync(path.join(tmp, `out ${side}`, picture)), picture);
-      assert.ok(fs.existsSync(path.join(tmp, `out ${side}/flows.jpg`)));
+      assert.ok(fs.readdirSync(path.join(tmp, `out ${side}`)).some((name) => /^flows(-1)?\.jpg$/.test(name)));
 
       const row = (words) => report.split('\n').find((line) => line.includes(words) && line.includes('<br>')) ?? '';
       const tests = read(`${side}.spec.mjs`);
       assert.equal(spawnSync(process.execPath, ['--check', path.join(tmp, `${side}.spec.mjs`)]).status, 0, tests);
       if (side === 'bad') {
         assert.match(row('POST /api/reservations'), /\*\*2 requests, 2 records\*\* \(R-1\d\d, R-1\d\d\).*nothing shows that it was pressed.*says "This was not sent\. Please try again\."; \*\*"Name", "Phone" are empty\*\*/);
+        assert.match(row('POST /api/reservations'), /the page says "This was not sent\. Please try again\."; \*\*pressed again, there are two records\*\* \(R-1\d\d, R-1\d\d\)/);
+        assert.match(row('POST /bad/note'), /the browser shows its own error page; \*\*Reload sends it again, there are two records\*\*/);
+        assert.match(report, /Back leads past the form after the connection was gone/);
         assert.match(row('PUT /api/paid'), /\*\*looks as if it had worked: "Paid"\*\*, gone after a reload/);
         assert.match(report, /"Free today" should stand there and does not/);
         assert.match(report, /Tab never reaches "Reserve"/);
@@ -203,6 +212,8 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
         assert.match(said, /✖ step 5: "Mark as paid"/);
       } else {
         assert.match(row('POST /api/reservations'), /one request \| shows "ပို့နေသည်…".*says "မပို့ရသေးပါ။ ထပ်စမ်းကြည့်ပါ။"; what was typed stays; pressing again sends it/);
+        assert.match(row('POST /api/reservations'), /pressed again, one record \(R-1\d\d\)/);
+        assert.match(row('POST /good/note'), /Reload sends it again, one record/);
         assert.match(row('POST /good/note'), /2 requests, one record \(\/good\/note\/\d+\).*after Back what was typed is still there/);
         assert.match(report, /every page came back as it was left/);
         assert.match(tests, /getByRole\("button", \{ name: "ကြိုတင်ယူမည်", exact: true \}\)/);

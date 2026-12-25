@@ -726,7 +726,8 @@ const nextNumber = () => { lastNumber = Math.max(lastNumber + 1, Date.now() % 10
  *
  * What a write is, is decided here: a request by script or a form that is neither GET, HEAD nor OPTIONS and goes to the
  * site itself. setMode() says what happens to it: 'go' it is sent, 'hold' it waits for release(), 'keep' it is never sent
- * and never answered, 'error' it is answered with a 500 and never sent, 'offline' there is no connection at all. `first`
+ * and never answered, 'error' it is answered with a 500 and never sent, 'offline' there is no connection at all, and 'lose'
+ * it is sent, the server does it, and the answer is lost on its way back (once, then the mode is 'go' again). `first`
  * marks the visitor who learns what the page writes by itself, while nobody presses anything: that is nobody's doing and
  * stays out of everything.
  */
@@ -741,6 +742,7 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
   const told = [];
   const files = [];
   let mode = 'go';
+  let losing = null; // the kind of request whose answer is to be lost, or null for the first one
   let turning = null; // Back, Forward or Reload of the browser is at work
   let asked = false; // a reload would have sent a form again
   let moving = false;
@@ -786,6 +788,7 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
     if (event.responseStatusCode !== undefined || event.responseErrorReason) {
       const write = writes.findLast((item) => item.id === networkId);
       if (write) { write.ms = Date.now() - write.at; Object.assign(write, await answerOf(page, event)); }
+      if (write?.cut && ![307, 308].includes(write.status)) return page.call('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' });
       return go();
     }
     // The page was the answer to a form. Back takes it from the memory of the browser, or shows a page of its own; a reload would send the form again.
@@ -820,6 +823,7 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
         body: Buffer.from(write.form ? '<!doctype html><title>500</title><h1>500</h1><p>This page comes from flow-walk.mjs in the place of the server\'s own error page.</p>' : '{"statusCode":500,"error":"Internal Server Error"}').toString('base64'),
       });
     }
+    if (mode === 'lose' && (!losing || key === losing)) { write.cut = true; mode = 'go'; }
     return send(write);
   };
 
@@ -887,9 +891,10 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
     pace: quiet, // ms of rest after everything that is done
     get page() { return page; },
     set hands(value) { busyHands = value; },
-    async setMode(next) {
+    async setMode(next, key = null) {
       if ((mode === 'offline') !== (next === 'offline')) await page.call('Network.emulateNetworkConditions', { offline: next === 'offline', latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       mode = next;
+      losing = key;
     },
     /** Sends what was held, one after the other with `gap` ms between them. */
     release: async (gap = 0) => { for (const [i, write] of held.splice(0).entries()) { if (i && gap) await sleep(gap); await send(write).catch(() => { write.lost = true; }); } },

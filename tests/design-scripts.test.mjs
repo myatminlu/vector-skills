@@ -309,7 +309,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       };
       const [ios, android] = [await look('ios'), await look('android')];
       assert.deepEqual([ios.size, ios.glass, ios.row], [[44, 44], true, '52px']);
-      assert.deepEqual([android.size, android.glass, android.row], [[48, 48], false, '56px']);
+      assert.deepEqual([android.size, android.glass, android.row], [[48, 48], false, '72px'], 'a row with a second line');
       assert.notEqual(ios.icon, android.icon);
       // A grey accent must not turn the page pink.
       assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('[data-screen=book]')).backgroundColor), /^oklch\(0\.984 0 /);

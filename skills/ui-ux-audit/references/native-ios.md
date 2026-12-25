@@ -247,7 +247,7 @@ the system also adds "Ask Siri" to menus by itself.
 | Large title that shrinks | `<header class="top large">` with `h1`; buttons first |
 | Signs that share a capsule | `<div class="group">` around the `.icon-button`s; the main one outside, with `.main` |
 | Tab that stands apart | class `alone` on the link in `.tabs` |
-| Grouped list, form | `.list.grouped`, with `.field` in the rows; title `.list-title`, explanation `.list-note` |
+| Grouped list, form | `.list.grouped`, with `.field` in the rows; second line of a row `<small>`; title `.list-title`, explanation `.list-note` |
 | Strip above the tab bar | `.strip`, between `main` and `.tabs` |
 | Slider | `<input type="range">` |
 | Sheet, full sheet, alert, menu, choices | `dialog`, and `.full`, `.alert`, `.menu`, `.actions` |

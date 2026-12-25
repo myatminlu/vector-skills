@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Walks a task through a running website the way a person does: presses the words on the screen, fills in the fields, looks
- * where that leads. Then the same again with everything going wrong: pressed twice, a slow answer, a server that refuses,
- * no connection, the keyboard alone, the Back button.
+ * where that leads. Then the same again with everything going wrong: pressed twice, a slow answer, a lost answer, a server
+ * that refuses, no connection, the keyboard alone, the Back button.
  *
- * IT REALLY DOES WHAT THE STEPS SAY, SEVERAL TIMES. A flow that reserves a ladder reserves up to four of them, and what it
- * sends on the way there, a sign-in or an earlier form, goes out about ten times. It belongs on a test system with test data,
+ * IT REALLY DOES WHAT THE STEPS SAY, SEVERAL TIMES. A flow that reserves a ladder reserves up to six of them, and what it
+ * sends on the way there, a sign-in or an earlier form, goes out about a dozen times. It belongs on a test system with test data,
  * never on a shop that is open. When the address is not localhost, a private network or a name like "staging", it stops and
  * asks for --yes.
  *
@@ -591,6 +591,48 @@ async function reallyTwice(context) {
   } finally { await visitor.close(); }
 }
 
+/**
+ * The server does it, and its answer is lost on the way back, as in a lift or a tunnel. The page cannot know now what has
+ * happened. Then the line is there again and people press once more. This writes, and a good server sees that the second is the same.
+ */
+async function answerLost(context) {
+  const { setup, flow, record, i, picture, own, quiet = QUICK } = context;
+  const visitor = await replay(context, i);
+  const move = movesAgain(flow, record)[i];
+  const at = visitor.writes.length;
+  const main = own.writes.findLast((write) => marksOf(write).size) ?? own.writes.at(-1);
+  try {
+    const out = {};
+    let dialogs;
+    await make(visitor, move, async (target, go) => {
+      out.before = await visitor.look();
+      dialogs = visitor.page.dialogs.length;
+      await visitor.setMode('lose', main.key);
+      await visitor.act(go, { quiet: Math.max(quiet, 300) });
+    });
+    const cut = visitor.writes.slice(at).find((write) => write.cut);
+    if (!cut) return out;
+    out.form = cut.form;
+    const more = () => visitor.writes.slice(visitor.writes.indexOf(cut) + 1).some(({ key }) => key === cut.key);
+    out.after = await rest(visitor, out.before);
+    for (let left = 15; !out.form && left > 0 && !more() && !grown(out.before, out.after).some(tellsThem) && visitor.page.dialogs.length === dialogs; left -= 1) {
+      await visitor.pause(200);
+      out.after = await visitor.look();
+    }
+    out.dialogs = visitor.page.dialogs.slice(dialogs);
+    out.picture = await keep(visitor, setup, flow.folder, `${picture}-lost`);
+    // The error page of the browser offers one thing: Reload, and that sends the form once more.
+    if (out.form) { await visitor.act(() => visitor.page.call('Page.reload')); out.again = more() ? 'reload' : 'nothing'; } else out.again = more() ? 'alone' : await pressAgain(visitor, move, quiet, visitor.writes.length);
+    if (['sent', 'alone', 'reload'].includes(out.again)) {
+      await visitor.act(async () => {}, { quiet: Math.max(quiet, 300) });
+      out.end = await rest(visitor, out.after);
+      out.picture = await keep(visitor, setup, flow.folder, `${picture}-lost-again`);
+    }
+    out.writes = visitor.writes.slice(at);
+    return out;
+  } finally { await visitor.close(); }
+}
+
 /** The answer does not come. What does the page show after a second and a half, and does it take another press? */
 async function answeredLate(context) {
   const { setup, flow, record, i, picture } = context;
@@ -786,6 +828,20 @@ function numbersOf(one, other) {
   const at = a.length === b.length ? a.findIndex((line, i) => line !== b[i] && line.replace(/\d+/g, '0') === b[i].replace(/\d+/g, '0')) : -1;
   return at < 0 ? null : [a[at], b[at]];
 }
+/** Two good answers to the same request: { two: [id, id], at }, { one: id }, { fine: why } when it does no harm, or { said: [line, line] | null } when nobody can tell from here. */
+function oneOrTwo([first, second], own) {
+  const [a, b] = [first, second].map(marksOf);
+  const before = marksOf(own.writes.find(({ key }) => key === first.key) ?? {});
+  const [differ] = [...a].filter(([at, value]) => b.has(at) && b.get(at) !== value).sort(([x], [y]) => /id$/i.test(y) - /id$/i.test(x));
+  if (differ) return { two: [differ[1], b.get(differ[0])], at: differ[0] };
+  const one = [...a].find(([at, value]) => b.get(at) === value && before.has(at) && before.get(at) !== value);
+  if (one) return { one: one[1] };
+  const typed = own.before.fields.filter((field) => !field.choice && field.value && field.kind !== 'password');
+  const setting = own.after.born !== own.before.born && typed.length > 0 && typed.every(({ key, value }) => own.after.fields.find((field) => field.key === key)?.value === value); // the next page shows it in the same fields
+  if (setting || /^(PUT|DELETE)$/.test(first.method) || (first.method === 'PATCH' && first.body === second.body)) return { fine: 'the same change twice' };
+  if (first.status !== second.status) return { fine: `and the server tells them apart (${first.status}, then ${second.status})` };
+  return { said: numbersOf(first.answer, second.answer) };
+}
 /** Two sessions of one person do no harm. */
 const SIGN_IN = /\/(sign-?in|log-?in|sessions?|auth|authenticate|authorize|token|oauth2?)(\/|$)/i;
 
@@ -810,7 +866,7 @@ function judgeTwice(held, real, own, record) {
   const unclear = (cell, detail) => ({ cell, fault: { kind: 'twice', title: `two quick presses send ${request} ${n === 2 ? 'twice' : `${n} times`}`, detail, picture: real?.picture } });
   if (own.writes.some((write) => write.failed || write.status >= 400)) return { cell: `${n} requests, and the server refuses both` };
   if (SIGN_IN.test(first.path)) return { cell: `${n} requests; signing in twice does no harm` };
-  if (!real || real.impossible) return unclear(`**${n} requests**; the answers were not seen`, `How the server answers two of them could not be tried: ${real?.impossible ?? 'the flow did not get that far'}.${real?.at === undefined ? '' : ` ${USED_UP}`} See to it that the second is refused or known for the same.`);
+  if (!real || real.impossible) return unclear(`**${n} requests**; the answers were not seen`, `How the server answers two of them could not be tried: ${real?.impossible ?? 'the flow did not get that far'}.${real?.at === undefined ? '' : ` ${USED_UP}`} See to it that the server refuses the second or takes both for one.`);
   const sent = real.writes.find(({ key }) => key === first.key);
   const answers = real.writes.filter((write) => sameWrite(write, sent));
   if (answers.length < 2) return { cell: 'one request' }; // alone and slowly the page was quick enough
@@ -824,22 +880,49 @@ function judgeTwice(held, real, own, record) {
     if (first.form && bad[0] === answers[1]) return { cell: `${cell}; **people see the refusal**`, fault: { kind: 'twice', title: 'pressed twice, people see a refusal although it worked', detail: `The browser shows only the answer to the last of two forms. The server took the first and answered the second with ${bad[0].status}. Let it lead both to the same page.`, picture: real.picture } };
     return alarm ? { cell: `${cell}; **the page shows the refusal**`, fault: { kind: 'twice', title: 'pressed twice, the page shows a refusal although it worked', detail: `The server took the first and refused the second, and the page says ${quote(alarm.text, 120)}.`, picture: real.picture } } : { cell };
   }
-  const [a, b] = good.map(marksOf);
-  const before = marksOf(own.writes.find(({ key }) => key === first.key) ?? {});
-  const differ = [...a].filter(([at, value]) => b.has(at) && b.get(at) !== value).sort(([x], [y]) => /id$/i.test(y) - /id$/i.test(x));
-  if (differ.length) {
-    const [at, value] = differ[0];
-    return { cell: `**${n} requests, ${good.length} records** (${value}, ${b.get(at)})`, fault: { kind: 'records', title: 'two quick presses make two records', detail: `Both ${request} were answered ${[...new Set(good.map(({ status }) => status))].join(' and ')}, one ${at === 'location' ? `leads to ${value}` : `with ${quote(value)}`}, the other ${at === 'location' ? `to ${b.get(at)}` : `with ${quote(b.get(at))}`}. Let the first press switch the button off, and let the server know the second for the same.`, picture: real.picture } };
+  const { two: both, at, one, fine, said } = oneOrTwo(good, own);
+  if (both) {
+    const [left, right] = both.map((mark) => (at === 'location' ? mark : `with ${quote(mark)}`));
+    return { cell: `**${n} requests, ${good.length} records** (${both.join(', ')})`, fault: { kind: 'records', title: 'two quick presses make two records', detail: `Both ${request} were answered ${[...new Set(good.map(({ status }) => status))].join(' and ')}, one ${at === 'location' ? 'leads to ' : ''}${left}, the other ${at === 'location' ? 'to ' : ''}${right}. Let the first press switch the button off, and give the form a key that counts only once, so that the server sees that the second is the same.`, picture: real.picture } };
   }
-  const one = [...a].find(([at, value]) => b.get(at) === value && before.has(at) && before.get(at) !== value);
-  if (one) return { cell: `${n} requests, one record (${one[1]})` };
-  const typed = own.before.fields.filter((field) => !field.choice && field.value && field.kind !== 'password');
-  const setting = own.after.born !== own.before.born && typed.length > 0 && typed.every(({ key, value }) => own.after.fields.find((field) => field.key === key)?.value === value); // the next page shows it in the same fields
-  if (setting || /^(PUT|DELETE)$/.test(first.method) || (first.method === 'PATCH' && good[0].body === good[1].body)) return { cell: `${n} requests, the same change twice` };
-  if (good[0].status !== good[1].status) return { cell: `${n} requests, and the server tells them apart (${good.map(({ status }) => status).join(', then ')})` };
-  const said = numbersOf(good[0].answer, good[1].answer);
+  if (one) return { cell: `${n} requests, one record (${one})` };
+  if (fine) return { cell: `${n} requests, ${fine}` };
   if (said) return unclear(`**${n} requests**, answered with different numbers (${quote(said[0], 50)}, ${quote(said[1], 50)})`, `The server took both. One answer says ${quote(said[0], 100)}, the other ${quote(said[1], 100)}: that looks like two records.`);
-  return unclear(`**${n} requests**, both answered ${good[0].status}${a.has('location') ? ` to ${a.get('location')}` : ''}`, `The server took both, with the same answer (${good[0].status}${a.has('location') ? ` to ${a.get('location')}` : ''}). Whether there are two records now cannot be seen from here: look on the server.`);
+  const where = marksOf(good[0]).has('location') ? ` to ${marksOf(good[0]).get('location')}` : '';
+  return unclear(`**${n} requests**, both answered ${good[0].status}${where}`, `The server took both, with the same answer (${good[0].status}${where}). Whether there are two records now cannot be seen from here: look on the server.`);
+}
+
+/** The answer was lost although the server had done it: { cell, fault }. What did the page say, and what did the next press make? */
+function judgeLost(run, own) {
+  if (run.impossible) return { cell: `not tried: ${run.impossible}` };
+  if (!run.writes) return { cell: 'not tried: this time the press sent nothing' };
+  const cut = run.writes.find((write) => write.cut);
+  if (!cut.status || cut.status >= 400) return { cell: `not tried: the server refused it this time (${cut.status ?? 'no answer'}). ${USED_UP}` };
+  const said = run.dialogs[0] ?? grown(run.before, run.after).find(tellsThem)?.text;
+  const says = run.form ? 'the browser shows its own error page' : said ? `the page says ${quote(said, 80)}` : 'the page says nothing';
+  if (!['sent', 'alone', 'reload'].includes(run.again)) return { cell: `${says}; ${{ nothing: 'a second press sends nothing', off: 'the button is switched off', covered: 'something lies over the button', gone: 'the button is gone' }[run.again]}` };
+  const then = { alone: 'the page sends it again by itself', reload: 'Reload sends it again', sent: 'pressed again' }[run.again];
+  const people = { alone: then, reload: 'people reload', sent: 'people press again' }[run.again];
+  const story = `The server had done it, only its answer did not arrive, as in a lift or a tunnel. ${capital(says)}.`;
+  const cure = 'Give the first press a key that stays the same until it has worked, and let the server answer the second with what the first has made.';
+  const pairs = run.writes.flatMap((write, k) => { const first = run.writes.slice(0, k).find(({ key, status }) => key === write.key && status && status < 400); return first ? [[first, write]] : []; });
+  const seen = pairs.map(([first, second]) => ({ first, second, ...(second.status && second.status < 400 ? oneOrTwo([first, second], own) : { refused: second.status ?? 'no answer' }) }));
+  const twin = seen.find((pair) => pair.two);
+  if (twin) return { cell: `${says}; **${then}, there are two records** (${twin.two.join(', ')})`, fault: { kind: 'records', title: `the answer is lost, ${people}, and there are two records`, detail: `${story} The first ${twin.first.method} ${twin.first.path} had made ${quote(twin.two[0])}, the second made ${quote(twin.two[1])}. ${cure}`, picture: run.picture } };
+  const no = seen.find((pair) => pair.refused);
+  if (no) {
+    const known = new Set(fresh(own.before, own.after).map(({ text }) => same(text)));
+    const alarm = grown(run.before, run.end).find((line) => tellsThem(line) && !known.has(same(line.text)));
+    const cell = `${says}; ${then}, the server refuses it (${no.refused})`;
+    return alarm ? { cell: `${cell}, **and the page says ${quote(alarm.text, 80)}**`, fault: { kind: 'twice', title: `the answer is lost, ${people}, and it is refused although it had worked`, detail: `${story} The second one was answered ${no.refused}, and the page says ${quote(alarm.text, 120)}. ${cure}`, picture: run.picture } } : { cell };
+  }
+  const one = seen.find((pair) => pair.one);
+  if (one) return { cell: `${says}; ${then}, one record (${one.one})` };
+  const [other] = seen;
+  if (!other) return { cell: `${says}; ${then}, but something else than before` };
+  if (other.fine) return { cell: `${says}; ${then}, ${other.fine}` };
+  if (other.said) return { cell: `${says}; **${then}**, answered with another number (${quote(other.said[0], 50)}, ${quote(other.said[1], 50)})`, fault: { kind: 'twice', title: `the answer is lost, ${people}, and the server answers with another number`, detail: `${story} The first answer says ${quote(other.said[0], 100)}, the second ${quote(other.said[1], 100)}: that looks like two records. ${cure}`, picture: run.picture } };
+  return { cell: `${says}; **${then}**, both answered ${other.first.status}`, fault: { kind: 'twice', title: `the answer is lost, and ${{ alone: then, reload: then, sent: 'a second press sends it again' }[run.again]}`, detail: `${story} The server took both with the same answer (${other.first.status}). Whether there are two records now cannot be seen from here: look on the server. ${cure}`, picture: run.picture } };
 }
 
 /** What shows people that they pressed while no answer comes, or null. */
@@ -885,8 +968,10 @@ function saysOf({ before, after, waiting: early = [] }, waits = []) {
   const words = news.filter((line) => !line.control && !waiting.has(same(line.text)) && is.get(plain(line.text)) > (was.get(plain(line.text)) ?? 0)); // a clock says nothing
   return { news, lines: [...words.filter(tellsThem), ...words.filter((line) => !tellsThem(line))] };
 }
+/** After a refused form, Back came to another page than the one with the form. */
+const leadsPast = (run) => !/^chrome-error:/.test(run.back.url) && placeOf(run.back.url) !== placeOf(run.before.url);
 /** Said in plain sight, nothing lost, and it can be sent again: nothing to look at twice. */
-const wellRefused = (run) => (run.form ? !lostFields(run.before, run.back).length
+const wellRefused = (run) => (run.form ? !lostFields(run.before, run.back).length && !leadsPast(run)
   : (run.dialogs.length > 0 || saysOf(run).lines.some((line) => tellsThem(line) && line.seen)) && !lostFields(run.before, run.after).length && ['sent', 'alone', undefined].includes(run.again));
 
 /** A refusal or a lost connection: { cell, faults }. What is new here and after the real success too is a claim, not a message. */
@@ -897,6 +982,11 @@ function judgeRefusal(run, own, kind, waits) {
   const had = filledIn(before);
   if (run.form) {
     const lost = lostFields(before, run.back);
+    // A form with the address of its own page: the browser puts the error in its place, and Back leads past it.
+    if (leadsPast(run)) return {
+      cell: `leads to ${kind === 'error' ? 'the error page of your server: look at that by hand' : 'the error page of the browser'}; Back leads past the form`,
+      faults: had ? [{ kind: 'back', words: [], detail: 'The form is sent to its own address, so the browser puts the error in its place. Back leads to the page before it, and what was typed is gone; only Reload sends it once more. Sent to another address, the form stays where Back finds it, filled in.', pictures: [run.pictureBefore, run.picture] }] : [],
+    };
     return {
       cell: `leads to ${kind === 'error' ? 'the error page of your server: look at that by hand' : 'the error page of the browser'}; after Back ${/^chrome-error:/.test(run.back.url) ? 'the browser asks whether an earlier form shall be sent again' : lost.length ? `**${saysLost(lost)}**` : had ? 'what was typed is still there' : 'the page is there again'}`,
       faults: lost.length ? [{ kind: 'lost', words: lost, detail: 'The form was sent as a page, and it is empty when people go back to it. They have to do it all again.', pictures: [run.pictureBefore, run.picture] }] : [],
@@ -975,7 +1065,7 @@ function sayRefusals(step, name, read, say) {
     const [now, past] = WHEN[twin ? 'both' : fault.when];
     const title = {
       claim: () => (fault.to ? `it goes on to ${fault.to} as after a success although ${now}` : `the page shows ${some(fault.words)}${fault.as ?? ''} although ${now}`), unsaid: () => `the page shows ${some(fault.words)}${fault.as ?? ''} although ${now}`, half: () => `${some(fault.words)} still ${fault.words.length > 1 ? 'look' : 'looks'} done although ${now}`,
-      silent: () => `no message when ${now}`, lost: () => `${saysLost(fault.words)} after ${past}`, stuck: () => `it cannot be sent again after ${past}`,
+      silent: () => `no message when ${now}`, lost: () => `${saysLost(fault.words)} after ${past}`, back: () => `Back leads past the form after ${past}`, stuck: () => `it cannot be sent again after ${past}`,
       machine: () => `the message is written for machines when ${now}: ${quote(fault.words[0], 80)}`, 'message-outside': () => `the message stands outside the window when ${now}: ${quote(fault.words[0], 80)}`,
     }[fault.kind]();
     say(fault.kind, step, `${quote(name)}: ${title}`, `${fault.detail}${twin && typeof twin.words[0] === 'string' && twin.words[0] !== fault.words[0] ? ` Without a connection: ${some(twin.words, 1)}.` : ''}`, [...new Set([...fault.pictures, ...(twin?.pictures ?? [])].filter(Boolean))]);
@@ -1220,6 +1310,16 @@ async function runFlow(browser, setup, flow, { trouble, keyboard, back }, tell) 
     const quick = await pair(QUICK);
     pairs.set(i, quick.impossible && quick.at !== undefined ? await pair(SLOW) : quick);
   }
+  // The answer to a press gets lost, and the same is pressed again. This writes too.
+  const lost = new Map();
+  for (const [i, { as }] of tries) {
+    const own = ownOf(i);
+    if (as || own.writes.some((write) => SIGN_IN.test(write.path)) || !own.writes.every(({ status }) => status && status < 400)) continue;
+    tell(`step ${moves[i].step.n}: the answer is lost, then pressed again`);
+    const once = (quiet) => attempt(() => answerLost({ ...context, record, own, i, picture: pictureOf(i), quiet }));
+    const quick = await once(QUICK);
+    lost.set(i, quick.impossible && quick.at !== undefined ? await once(SLOW) : quick);
+  }
 
   const rows = [];
   for (const [i, { as, twice, slow, error, offline }] of [...tries].sort(([a], [b]) => a - b)) {
@@ -1231,18 +1331,19 @@ async function runFlow(browser, setup, flow, { trouble, keyboard, back }, tell) 
     if (as) { row.as = as; continue; }
     const pair = judgeTwice(twice, pairs.get(i), own, record);
     const late = judgeLate(slow, !pair.fault && !pair.cell.startsWith('not tried'));
-    for (const { fault } of [pair, late]) if (fault) say(fault.kind, step, `${quote(name)}: ${fault.title}`, fault.detail, fault.picture ? [fault.picture] : []);
+    const cut = lost.has(i) ? judgeLost(lost.get(i), own) : { cell: 'not tried' };
+    for (const { fault } of [pair, late, cut]) if (fault) say(fault.kind, step, `${quote(name)}: ${fault.title}`, fault.detail, fault.picture ? [fault.picture] : []);
     const waits = [...(error.waiting ?? []), ...(slow.during ? grown(slow.before, slow.during).map(({ text }) => text) : [])];
     const read = { error: judgeRefusal(error, own, 'error', waits), offline: judgeRefusal(offline, own, 'offline', waits) };
     sayRefusals(step, name, read, say);
     const seen = (cell, picture) => (picture ? `${cell} [picture](${picture})` : cell);
-    Object.assign(row, { twice: seen(pair.cell, pairs.get(i)?.picture ?? twice.picture), slow: seen(late.cell, slow.picture), error: seen(read.error.cell, error.picture), offline: seen(read.offline.cell, offline.picture) });
+    Object.assign(row, { twice: seen(pair.cell, pairs.get(i)?.picture ?? twice.picture), slow: seen(late.cell, slow.picture), lost: seen(cut.cell, lost.get(i)?.picture), error: seen(read.error.cell, error.picture), offline: seen(read.offline.cell, offline.picture) });
   }
   const untried = trouble ? record.flatMap((own, i) => (own.writes.length && !own.picture ? own.writes.map(({ method, path: to }) => `${method} ${to} (step ${moves[i].step.n})`) : [])) : [];
   for (const [name, round] of Object.entries(rounds)) {
     if (round.impossible) { rounds[name] = { stopped: { why: `${capital(round.impossible)}.` }, findings: [], tabs: 0, tried: name === 'back' ? [] : 0 }; continue; }
     const wrote = record.slice(0, (round.stopped?.at ?? 0) + 1).some((own) => own.writes.some(({ sent }) => sent));
-    if (round.stopped) round.stopped.why = `${round.stopped.why}.${wrote ? ` ${USED_UP}` : ''}`;
+    if (round.stopped) round.stopped.why = `${round.stopped.why}.${wrote && !/\(429\)/.test(round.stopped.why) ? ` ${USED_UP}` : ''}`;
     for (const item of [...round.findings, ...(name === 'keyboard' ? judgeFocus(round, record) : [])]) {
       const twin = findings.find((other) => other.title === item.title);
       if (!twin) findings.push({ ...item, part: name }); else if (twin.step !== item.step) twin.also = [...new Set([...(twin.also ?? []), item.step])];
@@ -1256,7 +1357,7 @@ async function runFlow(browser, setup, flow, { trouble, keyboard, back }, tell) 
 // ------------------------------------------------------------------------------------------------ what is written
 
 /** What the end of a picture's name means. */
-const SHOWN = { left: 'before Back', 'then-back': 'Back at the end', back: 'after Back', before: 'before the press', twice: 'pressed twice', slow: `${WAITING / 1000} s without an answer`, error: 'the server refuses', 'error-back': 'refused, then Back', 'error-reloaded': 'that page reloaded', offline: 'no connection', 'offline-back': 'no connection, then Back', 'offline-reloaded': 'that page reloaded' };
+const SHOWN = { left: 'before Back', 'then-back': 'Back at the end', back: 'after Back', before: 'before the press', twice: 'pressed twice', slow: `${WAITING / 1000} s without an answer`, lost: 'the answer is lost', 'lost-again': 'the answer lost, then pressed again', error: 'the server refuses', 'error-back': 'refused, then Back', 'error-reloaded': 'that page reloaded', offline: 'no connection', 'offline-back': 'no connection, then Back', 'offline-reloaded': 'that page reloaded' };
 const shownIn = (file) => Object.entries(SHOWN).filter(([end]) => file.endsWith(`-${end}.png`)).sort(([a], [b]) => b.length - a.length)[0]?.[1] ?? 'after the step';
 const cellOf = (text) => String(text).replaceAll('|', '\\|').replace(/\s+/g, ' ');
 const sumOf = ({ steps, presses, fields, characters, scrolls, seconds }) => `${plural(steps, 'step')}, ${plural(presses, 'press', 'presses')}, ${plural(fields, 'field')}, ${plural(characters, 'character')}, ${plural(scrolls, 'scroll')}, about ${seconds} s for somebody who knows the way`;
@@ -1317,8 +1418,8 @@ function writeReport(data) {
     if (!own.length) out.push('', flow.findings.length ? 'Nothing broke and nothing stood out, except with the keyboard: see below.' : 'Nothing broke and nothing stood out.');
     const { untried = [] } = flow;
     if (flow.trouble.length) {
-      out.push('', '### When it goes wrong', '', '| Step | Pressed twice | The answer takes long | The server refuses (500) | No connection |', '| --- | --- | --- | --- | --- |',
-        ...flow.trouble.map((row) => `| ${row.step}, ${cellOf(quote(row.name, 40))}${row.sends.map((sends) => `<br>${sends}`).join('')} | ${row.as ? `the same press as in ${row.as}: see there | | | ` : [row.twice, row.slow, row.error, row.offline].map(cellOf).join(' | ')} |`));
+      out.push('', '### When it goes wrong', '', '| Step | Pressed twice | The answer takes long | The answer is lost | The server refuses (500) | No connection |', '| --- | --- | --- | --- | --- | --- |',
+        ...flow.trouble.map((row) => `| ${row.step}, ${cellOf(quote(row.name, 40))}${row.sends.map((sends) => `<br>${sends}`).join('')} | ${row.as ? `the same press as in ${row.as}: see there | | | | ` : [row.twice, row.slow, row.lost ?? 'not tried', row.error, row.offline].map(cellOf).join(' | ')} |`));
     }
     if (untried.length) out.push('', `The page sent ${untried.join(', ')} by itself, without a press. What it shows when that is refused was not tried: do it by hand.`);
     if (flow.keyboard) {
@@ -1446,7 +1547,7 @@ ${body.join('\n\n')}
 // ------------------------------------------------------------------------------------------------ start
 
 /** A quiet sheet: white paper, plain numbers, one red for what was found. */
-const SHEET = 'body{background:#fff;color:#1d1f23;padding:24px}h1{font-weight:600;margin-bottom:20px}main{gap:28px 20px}main:not(.own) img{border-radius:0;outline:1px solid #c9ccd1}figcaption{padding:8px 0}b{background:none;padding:0;margin-right:8px;font-weight:600}i{color:#a61b1b}';
+const SHEET = 'i{color:#a61b1b}';
 
 function viewOf(text) {
   const [, width, height] = text.match(/^(\d{3,4})x(\d{3,4})$/) ?? [];
@@ -1520,7 +1621,7 @@ await runMain(async () => {
   tell(`the steps of ${plural(flows.length, 'flow')} are really done on ${[...new Set(addresses.map((address) => new URL(address).host || 'this machine'))].join(' and ')}${values.trouble || values.keyboard || values.back ? ', several times each' : ''}`);
 
   // Without this switch the first text field that is used makes Chrome ask for a spelling dictionary.
-  const browser = await launch({ browser: values.browser, profile: values.profile, args: ['--disable-features=Translate,OnDemandSpellcheckInitialization,MediaRouter,DialMediaRouteProvider,OptimizationHints,OptimizationHintsFetching,OptimizationGuideModelDownloading,OptimizationTargetPrediction,CalculateNativeWinOcclusion'] });
+  const browser = await launch({ browser: values.browser, profile: values.profile });
   try {
     if (values.profile) await carry(browser, setup, values.profile);
     const results = [];
