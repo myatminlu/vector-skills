@@ -5,7 +5,7 @@ html, body { margin: 0; height: 100%; }
 body { overflow: hidden; }
 #stage { position: absolute; left: 0; top: 0; width: calc(var(--w, 1920) * 1px); height: calc(var(--h, 1080) * 1px); overflow: hidden; container-type: size; transform-origin: 0 0; }
 #stage * { box-sizing: border-box; }
-/* render-motion.mjs --transparent */
+/* A film without a ground, to be laid over something else. */
 [data-transparent] #stage { background: none !important; }
 
 /* Something comes up from behind an edge: put it into a .mask and move it by y: ['140%', 0]. The little room above and below keeps

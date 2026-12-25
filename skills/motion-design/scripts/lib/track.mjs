@@ -7,15 +7,36 @@ import { prepare } from './measure.mjs';
 /** Runs inside the page and leaves window.__track behind. */
 function install() {
   if (window.__track) return;
-  const skip = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'META', 'BR', 'NOSCRIPT', 'defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'filter', 'stop', 'symbol', 'animate', 'animateTransform', 'animateMotion', 'set']);
+  const skip = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'META', 'BR', 'NOSCRIPT', 'script', 'style', 'title', 'desc', 'metadata', 'defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'filter', 'stop', 'symbol', 'animate', 'animateTransform', 'animateMotion', 'set']);
   const items = [];
   const known = new Map(); // element → its item
   const roots = () => { const list = [document.body]; for (const root of list) for (const el of root.querySelectorAll('*')) if (el.shadowRoot) list.push(el.shadowRoot); return list; };
   const cut = (box, by) => [Math.max(box[0], by[0]), Math.max(box[1], by[1]), Math.min(box[2], by[2]), Math.min(box[3], by[3])];
   const area = (box) => Math.max(0, box[2] - box[0]) * Math.max(0, box[3] - box[1]);
   const edges = (r) => [r.left, r.top, r.right, r.bottom];
-  /** The rectangle around what a clip-path leaves; url() and path() count as whole. */
-  const leftBy = (value, box) => {
+  /** Where the four corners of a box from getBBox() are drawn. */
+  const cornersBy = (m, { x, y, width, height }) => [[x, y], [x + width, y], [x + width, y + height], [x, y + height]].map(([a, b]) => [m.a * a + m.c * b + m.e, m.b * a + m.d * b + m.f]);
+  /** What a <clipPath> lets through of an element of an SVG, as a box. null = cannot be said: then the element counts as whole. */
+  const windowOf = (el, id) => {
+    const clip = el.getRootNode().querySelector(`clipPath[id="${CSS.escape(id)}"]`);
+    const own = clip && el instanceof SVGGraphicsElement && el.getScreenCTM();
+    if (!own) return null;
+    let space = new DOMMatrix([own.a, own.b, own.c, own.d, own.e, own.f]);
+    if (clip.clipPathUnits.baseVal === 2) { const { x, y, width, height } = el.getBBox(); space = space.translate(x, y).scale(width, height); } // shares of its own box
+    const points = [];
+    for (const part of [clip, ...clip.children]) {
+      const { translate, rotate, scale, transform } = getComputedStyle(part);
+      if ([translate, rotate, scale].some((value) => value !== 'none')) return null;
+      const place = transform === 'none' ? space : space.multiply(new DOMMatrix(transform));
+      if (part === clip) space = place; else if (part.getBBox) points.push(...cornersBy(place, part.getBBox()));
+    }
+    const [x, y] = [0, 1].map((i) => points.map((point) => point[i]));
+    return points.length ? [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)] : null;
+  };
+  /** The rectangle around what a clip-path leaves; path() counts as whole. */
+  const leftBy = (el, value, box) => {
+    const [, id] = value.match(/^url\("?#(.+?)"?\)/) ?? [];
+    if (id) return windowOf(el, id);
     const [, shape, inside] = value.match(/^(inset|polygon|circle|ellipse)\((.*)\)/) ?? [];
     if (!shape) return null;
     const [w, h] = [box[2] - box[0], box[3] - box[1]];
@@ -55,6 +76,22 @@ function install() {
     const matrix = el instanceof SVGElement ? el.getScreenCTM?.() : null;
     const grown = matrix ? Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c)) : el.offsetWidth && el.offsetHeight ? Math.sqrt(area(box) / (el.offsetWidth * el.offsetHeight)) : 1;
     return parseFloat(style.fontSize) * grown;
+  };
+  /** How everything around it and it itself turn and scale a thing. null = in space, where nobody knows its corners. */
+  const turnBy = (before, { rotate, scale, transform }) => {
+    if (rotate === 'none' && scale === 'none' && transform === 'none') return before;
+    if (!before || /matrix3d/.test(transform) || rotate.includes(' ')) return null;
+    const [x, y = x] = scale === 'none' ? [1] : scale.split(' ').map(Number);
+    return before.multiply(new DOMMatrix().rotate(parseFloat(rotate) || 0).scale(x, y)).multiply(new DOMMatrix(transform));
+  };
+  /** Its corners, when it stands at an angle. The box around a square that turns hardly moves, its corners do. Else: nothing, its box says it. */
+  const cornersOf = (el, box, turn) => {
+    const inside = el instanceof SVGGraphicsElement && el.localName !== 'svg';
+    const m = inside ? el.getScreenCTM() : turn;
+    if (!m || (Math.abs(m.b) + Math.abs(m.c) < 0.001 * (Math.abs(m.a) + Math.abs(m.d)) && m.a > 0 && m.d > 0)) return [];
+    const [w, h] = [el.offsetWidth ?? el.clientWidth, el.offsetHeight ?? el.clientHeight]; // an <svg> knows only the second
+    const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    return cornersBy(inside ? m : { a: m.a, b: m.b, c: m.c, d: m.d, e: x, f: y }, inside ? el.getBBox() : { x: -w / 2, y: -h / 2, width: w, height: h }).flat();
   };
   const alphaOf = (color) => Number(color.match(/^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/)?.slice(1).find(Boolean) ?? 1);
   const solid = (el) => {
@@ -110,7 +147,7 @@ function install() {
       const shown = style.display !== 'none' && style.visibility === 'visible';
       const box = edges(el.getBoundingClientRect());
       const opacity = shown ? up.opacity * Number(style.opacity) : 0;
-      const left = style.clipPath === 'none' ? null : leftBy(style.clipPath, box);
+      const left = style.clipPath === 'none' ? null : leftBy(el, style.clipPath, box);
       const clip = left ? cut(up.clip, left) : up.clip;
       // What moves by itself, not because the thing around it moves.
       const drive = { translate: style.translate, scale: style.scale, rotate: style.rotate, transform: style.transform, opacity: style.opacity, 'clip-path': style.clipPath, filter: style.filter, 'offset-distance': style.offsetDistance, 'stroke-dashoffset': item.svg ? style.strokeDashoffset : '' };
@@ -127,8 +164,10 @@ function install() {
       item.drive = drive;
       item.written = written;
       const visible = opacity > 0.04 && area(cut(box, clip)) > 0;
-      const now = [...box.map((v) => Math.round(v * 10) / 10), Math.round(Number(style.opacity) * 100) / 100, visible ? 1 : 0];
-      if (now.some((value, i) => value !== item.last[i])) { boxes.push([item.id, ...now]); item.last = now; }
+      const turn = turnBy(up.turn, style);
+      const tenth = (v) => Math.round(v * 10) / 10;
+      const now = [...box.map(tenth), Math.round(Number(style.opacity) * 100) / 100, visible ? 1 : 0, ...cornersOf(el, box, turn).map(tenth)];
+      if (now.length !== item.last.length || now.some((value, i) => value !== item.last[i])) { boxes.push([item.id, ...now]); item.last = now; }
       const look = [style.color, style.backgroundColor, style.borderTopColor, style.boxShadow, el.src, el.value, el.checked, el.paused, [...el.childNodes].map((node) => (node.nodeType === 3 ? node.data : '')).join('')].join('|');
       if (item.look !== undefined && item.look !== look) looks.push(item.id);
       item.look = look;
@@ -154,10 +193,9 @@ function install() {
         blocks.set(item.block, block);
       }
       const inner = style.overflow === 'visible' ? clip : cut(clip, box);
-      for (const child of el.children) visit(child, { opacity, clip: inner });
-      if (el.shadowRoot) for (const child of el.shadowRoot.children) visit(child, { opacity, clip: inner });
+      for (const child of [...el.children, ...el.shadowRoot?.children ?? []]) visit(child, { opacity, clip: inner, turn });
     };
-    for (const child of document.body.children) visit(child, { opacity: 1, clip: view });
+    for (const child of document.body.children) visit(child, { opacity: 1, clip: view, turn: new DOMMatrix() });
     // A text cut into strips is several copies in one place, each with a part of it in sight. Together they are one text: the first.
     const strips = new Map();
     for (const [el, b] of blocks) if (b.seen && b.seen < 0.85) {
@@ -194,7 +232,13 @@ function install() {
   window.__track = {
     sample,
     animations: collect,
-    names: () => items.map(({ name, drives, el }) => ({ name, drives: [...drives], up: known.get(el.parentElement)?.id ?? -1 })),
+    /** paints: there is something of its own to see, it does not only hold other things together. */
+    names: () => items.map(({ name, drives, el }) => {
+      const { backgroundColor, backgroundImage } = getComputedStyle(el);
+      const ground = !(el instanceof SVGElement) && (alphaOf(backgroundColor) > 0.04 || backgroundImage !== 'none');
+      const paints = ground || !el.childElementCount || [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim());
+      return { name, drives: [...drives], up: known.get(el.parentElement)?.id ?? -1, paints };
+    }),
     /** All texts there were, as far as someone is meant to read them. first, last = in their place; counts = its number goes on after it. */
     texts: () => [...says].flatMap(([block, texts]) => {
       const lang = block.closest('[lang]')?.lang ?? '';
@@ -225,7 +269,7 @@ export async function follow(page) {
 /** Goes to a time (ms) and says what has changed since the last call. */
 export const step = (page, time, ticks = 1) => page.evaluate(async (t, n) => { await window.__clock.to(t, n); return window.__track.sample(); }, time, ticks);
 
-/** Collects the samples of all frames into one track for each element: { name, drives, frames: [[left, top, right, bottom, opacity, seen]] }. */
+/** Collects the samples of all frames into one track for each element: { name, drives, paints, frames: [[left, top, right, bottom, opacity, seen, and x, y of four corners when it is turned]] }. */
 export function gather(samples, names) {
   const tracks = names.map((item) => ({ ...item, frames: [] }));
   const current = [];
@@ -237,6 +281,7 @@ export function gather(samples, names) {
 }
 
 const REST = 0.35; // pixels in one frame that nobody sees
+const movesItself = ({ drives }) => drives.some((name) => name !== 'opacity' && name !== 'filter');
 
 /**
  * The movements of the elements that move by themselves: [{ name, from, to (frames), travel, way, largest, at, share, over, steps, path }].
@@ -247,7 +292,7 @@ const REST = 0.35; // pixels in one frame that nobody sees
 export function movementsOf(tracks) {
   const found = [];
   for (const [id, track] of tracks.entries()) {
-    if (!track.drives.some((name) => name !== 'opacity' && name !== 'filter')) continue;
+    if (!movesItself(track)) continue;
     const { frames } = track;
     const steps = frames.map((now, f) => {
       const before = frames[f - 1];
@@ -292,6 +337,37 @@ export function movementsOf(tracks) {
     return false;
   };
   return found.filter((move) => !carried(move)).sort((a, b) => a.from - b.from || b.travel - a.travel);
+}
+
+/**
+ * How far things go from one frame to the next, at the corner that goes farthest: the middle of a thing that turns hardly moves, its corners
+ * do. What one movement carries belongs together. The fastest first: [{ name, step (pixels), at (frame), size (longer and shorter side of all
+ * it carries) }]. A single step with a rest before and after it is a cut and does not count.
+ */
+export function fastest(tracks) {
+  const carriers = new Map(); // what moves by itself → the things one can see in it
+  tracks.forEach((track, id) => {
+    if (!track.paints) return;
+    let up = id;
+    while (up >= 0 && !movesItself(tracks[up])) up = tracks[up].up;
+    const carrier = up < 0 ? id : up;
+    if (carriers.has(carrier)) carriers.get(carrier).push(track); else carriers.set(carrier, [track]);
+  });
+  const corners = (p) => (p.length > 6 ? [0, 1, 2, 3].map((k) => [p[6 + 2 * k], p[7 + 2 * k]]) : [[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]]);
+  const stepInto = (frames, f) => {
+    const [before, now] = [frames[f - 1], frames[f]];
+    if (now === before || !before?.[5] || !now?.[5]) return 0;
+    const last = corners(before);
+    return Math.max(...corners(now).map(([x, y], k) => Math.hypot(x - last[k][0], y - last[k][1])));
+  };
+  return [...carriers].map(([id, things]) => {
+    const steps = Array.from({ length: Math.max(...things.map(({ frames }) => frames.length)) }, (_, f) => Math.max(...things.map(({ frames }) => stepInto(frames, f))));
+    const step = Math.max(0, ...steps.filter((_, f) => Math.max(steps[f - 1] ?? 0, steps[f + 1] ?? 0) > REST));
+    const at = steps.indexOf(step);
+    const boxes = things.map(({ frames }) => frames[at]).filter((box) => box?.[5]);
+    const side = (k) => Math.max(0, ...boxes.map((box) => box[k + 2])) - Math.min(...boxes.map((box) => box[k]));
+    return { name: tracks[id].name, step, at, size: [side(0), side(1)].sort((x, y) => y - x) };
+  }).filter(({ step }) => step > REST).sort((x, y) => y.step - x.step);
 }
 
 /**

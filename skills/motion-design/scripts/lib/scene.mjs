@@ -2,6 +2,7 @@
  * Opens a page with the clock of clock.js in it, asks it what it is (size, length, beats), and takes its frames.
  * Used by render-motion.mjs and motion-check.mjs.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -56,9 +57,12 @@ export function pageAt(target) {
   return { file: path.resolve(name), rest };
 }
 
+/** A page that is filled by a drawing. Used as a picture file, an SVG that moves runs by a clock of its own that nobody can steer. */
+const pageAround = (file) => `<!doctype html><html lang="en"><meta charset="utf-8"><title>${path.basename(file).replace(/[<&]/g, '')}</title><style>html,body{margin:0;height:100%}svg{display:block;width:100%;height:100%}</style>${fs.readFileSync(file, 'utf8').replace(/^[^]*?(?=<svg)/i, '')}`;
+
 /**
  * Gives a page an http address, because module scripts, fetch() and reading pixels do not work from file://. Only files below the
- * folder you work in are handed out; for a page somewhere else, only the folder above it.
+ * folder you work in are handed out; for a page somewhere else, only the folder above it. The target may also be an SVG.
  */
 export async function serve(target) {
   if (/^(https?|data|about):/i.test(target)) return { url: target, close: () => {} };
@@ -72,6 +76,10 @@ export async function serve(target) {
     const relative = path.relative(root, wanted);
     if (!wanted || relative.startsWith('..') || path.isAbsolute(relative) || !fs.existsSync(wanted) || fs.statSync(wanted).isDirectory()) {
       response.writeHead(404).end();
+      return;
+    }
+    if (wanted === file && /\.svg$/i.test(file)) {
+      response.writeHead(200, { 'content-type': TYPES.html, 'cache-control': 'no-store' }).end(pageAround(file));
       return;
     }
     const size = fs.statSync(wanted).size;
@@ -96,12 +104,20 @@ export async function serve(target) {
 
 // ------------------------------------------------------------------------------------------------ opening
 
-/** True when a picture file holds several frames, which play by the browser's own clock. */
-function moves(bytes, type) {
-  if (type === 'image/gif') return bytes.indexOf('NETSCAPE2.0') > 0 || bytes.toString('latin1').split('\x21\xf9\x04').length > 2;
-  if (type === 'image/webp') return bytes.subarray(0, 64).includes('ANIM');
-  if (type === 'image/png' || type === 'image/apng') return bytes.subarray(0, 200).includes('acTL');
-  return type === 'image/avif' && bytes.subarray(4, 32).includes('avis');
+/**
+ * Does a picture file move? Then it runs by the browser's own clock, not by that of the page. null = it is still, otherwise { forever, calm }:
+ * it goes on without end, and it asks itself whether the visitor wants less motion, which only an SVG can.
+ */
+function ownMovement(bytes, type) {
+  const turns = (mark, skip, read) => bytes[read](bytes.indexOf(mark) + mark.length + skip); // 0 = without end
+  if (type === 'image/svg+xml') {
+    const text = bytes.toString('utf8');
+    return /@keyframes|<(animate|set)\b/i.test(text) ? { forever: /\binfinite\b|repeat(Count|Dur)\s*=\s*["']indefinite/.test(text), calm: /prefers-reduced-motion/.test(text) } : null;
+  }
+  if (type === 'image/gif') return bytes.includes('NETSCAPE2.0') ? { forever: turns('NETSCAPE2.0', 2, 'readUInt16LE') === 0 } : bytes.toString('latin1').split('\x21\xf9\x04').length > 2 ? { forever: false } : null;
+  if (type === 'image/webp') return bytes.subarray(0, 64).includes('ANIM') ? { forever: turns('ANIM', 8, 'readUInt16LE') === 0 } : null;
+  if (type === 'image/avif') return bytes.subarray(4, 32).includes('avis') ? { forever: true } : null;
+  return bytes.subarray(0, 200).includes('acTL') ? { forever: turns('acTL', 4, 'readUInt32BE') === 0 } : null;
 }
 
 /**
@@ -111,7 +127,7 @@ function moves(bytes, type) {
 function describe() {
   const film = window.stage?.film;
   if (film) return { stage: true, ...film.info() };
-  const timings = document.getAnimations().map((animation) => animation.effect?.getComputedTiming()).filter(Boolean);
+  const timings = window.__clock.animations().map((animation) => animation.effect?.getComputedTiming()).filter(Boolean);
   const turns = timings.filter((timing) => timing.endTime === Infinity).map((timing) => timing.duration * (/alternate/.test(timing.direction) ? 2 : 1));
   const longest = Math.max(...turns);
   const together = Array.from({ length: 12 }, (_, i) => longest * (i + 1)).find((time) => turns.every((turn) => Math.abs(time / turn - Math.round(time / turn)) < 0.001));
@@ -121,12 +137,13 @@ function describe() {
 
 /**
  * A page at time 0 with everything loaded. view: { width, height, scale, transparent, reducedMotion, colorScheme, mobile, shape }.
- * The result has scene (what it says about itself), to(ms, ticks, look), shot() → PNG, and warnings [].
+ * The result has scene (what it says about itself), to(ms, ticks, look), shot() → PNG, warnings [], and animated [{ name, forever, calm }],
+ * the picture files that move by themselves. These keep real time, from openedAt on.
  */
 export async function openScene(browser, url, view = {}) {
   const page = await browser.newPage(view);
   const pictures = [];
-  page.on('Network.responseReceived', ({ requestId, response }) => { if (/^image\/(gif|webp|a?png|avif)$/.test(response.mimeType)) pictures.push({ requestId, type: response.mimeType, url: response.url }); });
+  page.on('Network.responseReceived', ({ requestId, response }) => { if (/^image\/(gif|webp|a?png|avif|svg\+xml)$/.test(response.mimeType)) pictures.push({ requestId, type: response.mimeType, url: response.url }); });
   await page.addInitScript(`${CLOCK}\nwindow.__view=${JSON.stringify({ shape: view.shape, width: view.width, height: view.height, transparent: !!view.transparent })};
     new MutationObserver((_, watch) => {
       const { dataset } = document.documentElement ?? {};
@@ -136,6 +153,7 @@ export async function openScene(browser, url, view = {}) {
       watch.disconnect();
     }).observe(document, { childList: true });`);
   await page.goto(url, { settle: 150 });
+  page.openedAt = Date.now();
   if (view.transparent) await page.call('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   const missing = await page.evaluate(() => window.__clock.ready());
   const tidy = (text) => { try { return decodeURIComponent(text.replace(/http:\/\/127\.0\.0\.1:\d+\//g, '')); } catch { return text; } };
@@ -147,9 +165,14 @@ export async function openScene(browser, url, view = {}) {
   if (known.length && url.startsWith('http://127.0.0.1')) known[known.length - 1] += ` (files are looked for below ${process.cwd()}: start the command in the folder that holds everything the page uses)`;
   page.missing = known;
   page.warnings = (await page.evaluate(() => window.__clock.outside())).map((what) => `The renderer cannot steer ${what}: it runs in real time and will look different in every run.`);
+  page.animated = [];
   for (const { requestId, type, url: address } of pictures) {
     const answer = await page.call('Network.getResponseBody', { requestId }).catch(() => null);
-    if (answer && moves(Buffer.from(answer.body, answer.base64Encoded ? 'base64' : 'latin1'), type)) page.warnings.push(`${decodeURIComponent(address.split('/').at(-1))} is an animated picture and runs by its own clock. Use a film (<video>) or separate frames in its place.`);
+    const own = answer && ownMovement(Buffer.from(answer.body, answer.base64Encoded ? 'base64' : 'latin1'), type);
+    if (!own) continue;
+    const name = address.startsWith('data:') ? 'A picture written into the page' : decodeURIComponent(address.split('/').at(-1));
+    page.animated.push({ name, ...own });
+    page.warnings.push(`${name} moves by itself, by its own clock. ${type === 'image/svg+xml' ? 'Write the drawing into the page, <svg> … </svg>, in its place.' : 'Use a film (<video>) or separate frames in its place.'}`);
   }
   page.scene = await page.evaluate(describe);
   /** Moves time on. look = false leaves out films, for frames nobody takes a picture of. */
@@ -172,10 +195,13 @@ function enoughRoom(folder, bytes) {
   if (bytes * 1.5 > bavail * bsize) throw new UserError(`The frames need about ${(bytes / 1e9).toFixed(1)} GB in ${os.tmpdir()}, and ${((bavail * bsize) / 1e9).toFixed(1)} GB are free. Make room, or take a shorter part.`);
 }
 
+/** The pixels of a PNG as r, g, b, a, each the average of `size` × `size` of its own. Multiplied with the opacity, because the colour of what one can see through says nothing. */
+const pixelsOf = async (png, size = 1) => (await ffmpeg(['-v', 'error', '-f', 'image2pipe', '-i', '-', '-vf', `format=rgba,premultiply=inplace=1${size > 1 ? `,scale=ceil(iw/${size}):ceil(ih/${size}):flags=area` : ''},format=rgba`, '-f', 'rawvideo', '-'], { input: png })).stdout;
+
 /** Share of the picture that is clearly different, 0 to 1. The average of 4 × 4 pixels, because after a movement an edge may lie a tenth of a pixel elsewhere. */
-async function difference(a, b) {
+export async function difference(a, b) {
   if (a.equals(b)) return 0;
-  const [first, second] = await Promise.all([a, b].map(async (png) => (await ffmpeg(['-v', 'error', '-f', 'image2pipe', '-i', '-', '-vf', 'format=rgba,scale=ceil(iw/4):ceil(ih/4):flags=area', '-f', 'rawvideo', '-'], { input: png })).stdout));
+  const [first, second] = await Promise.all([a, b].map((png) => pixelsOf(png, 4)));
   if (first.length !== second.length) return 1;
   let count = 0;
   for (let i = 0; i < first.length; i += 4) if (Math.abs(first[i] - second[i]) + Math.abs(first[i + 1] - second[i + 1]) + Math.abs(first[i + 2] - second[i + 2]) + Math.abs(first[i + 3] - second[i + 3]) > 24) count += 1;
@@ -225,4 +251,74 @@ export async function takeFrames(open, { times, before = [], folder, pages = Mat
     }
   }
   return { pages: count, repeats: true };
+}
+
+// ------------------------------------------------------------------------------------------------ standing still
+
+/** How many pixels differ at all, how many by more than 8 of 255, and how much the one that differs most. */
+function differing(a, b) {
+  const found = { any: 0, plain: 0, most: 0 };
+  for (let i = 0; i < a.length; i += 4) {
+    const step = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]), Math.abs(a[i + 3] - b[i + 3]));
+    if (!step) continue;
+    found.any += 1;
+    if (step > 8) found.plain += 1;
+    if (step > found.most) found.most = step;
+  }
+  return found;
+}
+
+/**
+ * Do two pictures, given as pixels, show the same? A browser draws some edges a shade differently from frame to frame, also when everything
+ * stands (measured in 1920 x 1080: up to 40 pixels by up to 42 of 255, and a thousand by 1). What fades slowly changes far more of them, and
+ * what blinks changes them by more.
+ */
+function same(a, b) {
+  const { any, plain, most } = differing(a, b);
+  return most <= 64 && any <= b.length / 2000 && plain <= Math.max(10, b.length / 80_000);
+}
+
+/** The same for two PNG files. */
+export const standsStill = async (one, other) => one.equals(other) || same(...await Promise.all([one, other].map((png) => pixelsOf(png))));
+
+/**
+ * When nothing moves any more until the end, one picture, the last one, stands for all frames from there on. settled: the frame in which
+ * the last move ends, when the page says so; before it only a picture that comes again in the rest belongs to it. Returns the number of
+ * the first frame of the rest, or null when there is none.
+ */
+export async function holdRest({ folder, count }, settled = 0) {
+  const file = (i) => path.join(folder, frameName(i));
+  const last = fs.readFileSync(file(count - 1));
+  const target = await pixelsOf(last);
+  const judged = new Map(); // the same two or three pictures come again and again
+  const stands = async (i) => {
+    const picture = fs.readFileSync(file(i));
+    if (picture.equals(last)) return true;
+    const key = createHash('sha1').update(picture).digest('hex');
+    if (!judged.has(key) && i >= settled) judged.set(key, same(await pixelsOf(picture), target));
+    return judged.get(key) ?? false;
+  };
+  let from = count - 1;
+  while (from > 1 && await stands(from - 1)) from -= 1;
+  if (count - from < 3) return null;
+  for (let i = from; i < count - 1; i += 1) {
+    fs.rmSync(file(i));
+    try { fs.linkSync(file(count - 1), file(i)); } catch { fs.copyFileSync(file(count - 1), file(i)); }
+  }
+  return from;
+}
+
+/**
+ * Does the picture jump by a part of a pixel when it comes to rest? That happens when the finished drawing takes the place of the parts
+ * that have moved and does not lie exactly on them. In the frame before, almost nothing changes any more; then thousands of pixels at the
+ * edges change at once, while each patch of 8 x 8 pixels stays nearly the same. Returns { pixels, most, before } or null.
+ */
+export async function jumpIntoRest({ folder }, rest) {
+  if (rest < 2) return null;
+  const pictures = [rest - 2, rest - 1, rest].map((i) => fs.readFileSync(path.join(folder, frameName(i))));
+  const [a, b, c] = await Promise.all(pictures.map((png) => pixelsOf(png)));
+  const [before, into] = [differing(a, b), differing(b, c)];
+  if (into.plain < Math.max(20, a.length / 40_000, before.plain * 4)) return null;
+  const [rough, end] = await Promise.all(pictures.slice(1).map((png) => pixelsOf(png, 8)));
+  return differing(rough, end).most > 40 ? null : { pixels: into.plain, most: into.most, before: before.plain };
 }

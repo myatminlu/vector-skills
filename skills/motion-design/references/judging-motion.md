@@ -21,7 +21,8 @@ One screenshot of the end proves nothing about the movement. Neither does "the c
 6. **One frame at full size.** `render-motion.mjs scene.html --to still --from 1.57` at the fastest moment, at a moment when two things are
    close to each other, and at the end. Look at edges, letters, overlaps, and what sticks out of the picture.
 7. **Every frame**, only where a doubt is left: `--from 3.6 --until 4.4 --every`.
-8. **The grounds**, when it is transparent: `<name>-grounds.jpg`, the finished picture on white, grey and black.
+8. **The grounds**, when it is transparent: `<name>-grounds.jpg`, the finished picture on white, grey and black, and below it the
+   softest edges of the finished film at 200 %, also on a busy ground. No dark or light rim may stand there.
 
 Change one thing, render again, compare with the picture from before (keep it: `--out motion/v2`). Two or three rounds are normal for a good film,
 one is suspicious, six mean that the idea does not carry.
@@ -58,6 +59,9 @@ Messages that are not in this table say themselves what helps.
 | --- | --- | --- |
 | Does more than a quarter of its way in one frame, so it pops | 300 ms and a steep curve, fine at 120 Hz, at 30 fps three pictures | 500 to 900 ms, right across the picture up to 1.4 s; `out` or `inOut`; or 60 fps. Wanted for a hit |
 | Jumps farther than its own size | something small and fast on a long way | slower, larger, or `--blur 12`, or leave a trail that you draw |
+| Large and fast, so … one sees single pictures | a big shape travels or turns more than about 40 px in a frame | more time, a shorter way, or `--blur 12` |
+| Stops dead, from full speed to nothing | `fall` or `in` without anything after it | let it settle in 3 to 5 frames (`references/stage-and-render.md`, section 4) |
+| The end does not stand still (a finished file) | pressed too hard, or every frame of the rest was drawn anew | render it here: one picture is held from the last move to the end |
 | … can be read for 0.8 s and needs about 2.3 s | text arrives late, or leaves too early | fewer words first; then more time. Never smaller type |
 | Too much to read in the time | several texts at once | take away, or one after the other |
 | … can never be read | it is always moving, cut or covered | look at that row; often one text lies under another |
@@ -73,13 +77,15 @@ Messages that are not in this table say themselves what helps.
 | Interrupted …, … jumps … px in one frame | the new movement starts from the end of the old one | start from the current value: transitions, `assets/spring.js` |
 | … goes on for … ms before answering the second action | that action waits in a queue | cancel or redirect what runs |
 | With "reduce motion" switched on, … still moves | libraries, view transitions and films do not ask by themselves | `references/interface-motion.md`, section 6 |
+| … still moves. A picture that moves needs a still one beside it | an animated GIF, WebP or SVG in an `<img>` | `<picture>`: `references/formats-and-delivery.md`, section 3 |
 | With "reduce motion" switched on, … is not there | it starts invisible and waits for its entrance | the finished state is the normal style; movement is added to it |
 
 Words that a script writes are followed too. Typed words are one text, each new caption in the same place is another one, and a number that
 counts is judged from its end. One or two words that stand for less than 0.4 s before the next ones come are not judged: look at them yourself.
 
-"Pops" and "jumps" are measured at the edges of the box around a thing. For something that turns or that changes its shape inside its box, look at the
-frames before you believe the number.
+"Pops" and "jumps" are measured at the edges of the box around a thing. For something that turns or that changes its shape inside
+its box, look at the frames before you believe the number. "Fastest" and "Large and fast" are measured at its corners, wherever it
+turns. What waits behind an edge does not count until it comes into sight.
 
 ## 4. Faults that no script reports
 

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { sleep, UserError } from './browser.mjs';
-import { frameName, openScene } from './scene.mjs';
+import { difference, frameName, openScene, standsStill } from './scene.mjs';
 import { follow, gather, movementsOf, readable, step } from './track.mjs';
 
 export const at = (seconds) => `${seconds.toFixed(2)} s`;
@@ -80,7 +80,7 @@ export async function record(page, { fps, seconds, from = 0, ends = false, steps
     if (pictures && i % 2 === 0) {
       const picture = await page.shot();
       fs.writeFileSync(path.join(pictures, frameName(i / 2)), picture);
-      if (i <= actedAt || !before) before = picture; else altered ||= !picture.equals(before);
+      if (i <= actedAt || !before) before = picture; else altered ||= !await standsStill(picture, before);
     }
     while (queue.length && queue[0].due <= i * gap) {
       const { item, again } = queue.shift();
@@ -116,16 +116,17 @@ async function goesOn(page, time) {
   await step(page, time, 10);
   const one = await page.shot();
   const { boxes } = await step(page, time + 100, 6);
-  return { changes: !one.equals(await page.shot()), boxes };
+  return { changes: !await standsStill(one, await page.shot()), boxes };
 }
 
-export async function judgeInterface(found, { browser, url, page, view, run, moves, moved, fps, steps, seconds, warnings }) {
+export async function judgeInterface(found, { quiet, url, page, view, run, moves, moved, fps, steps, seconds }) {
   const { animations, samples, always, actedAt, interruptedAt } = run;
   const endless = animations.filter((animation) => animation.endless && animation.duration > 0 && !animation.loader && !animation.byScroll);
   const crossing = animations.filter(crosses);
   if (crossing.length) found.facts.push(`View transition: ${several([...new Set(crossing.map((animation) => animation.target.match(/\((.+)\)/)?.[1]))])}, ${Math.max(...crossing.map((animation) => animation.end ?? 0))} ms. Its movement is only in the pictures`);
 
-  const later = await judgeLoops(found, { page, run, endless, warnings });
+  const later = await judgeLoops(found, { page, run, endless });
+  if (page.animated.length) found.facts.push(`${several(page.animated.map(({ name }) => name))} move${page.animated.length === 1 ? 's' : ''} by a clock of its own, so its times in the pictures are wrong. Check the file by itself: motion-check.mjs ${page.animated[0].name}`);
 
   // ---- how long, and how soon
   if (steps.length) {
@@ -153,7 +154,7 @@ export async function judgeInterface(found, { browser, url, page, view, run, mov
   for (const track of run.tracks) for (const prop of track.drives) if (LAYOUT.test(prop)) note(track.name, prop);
   for (const [prop, targets] of slow) found.look.push(`${prop} is animated on ${several(targets, 3)}: the browser works out the whole layout again in every frame. Use transform and opacity; a box that opens may use grid-template-rows on a small part of the page.`);
 
-  await judgeCalm(found, { browser, url, page, view, run, steps, seconds, moved: moved || moves.length + animations.length > 0 });
+  await judgeCalm(found, { quiet, url, page, view, run, steps, seconds, moved: moved || moves.length + animations.length > 0 });
 }
 
 /** The second action comes while the first movement is still going on. Rows of a list do the same: one line for all of them. */
@@ -198,11 +199,13 @@ const STOPS = /pause|stop|animat|motion|ရပ်|လှုပ်ရှားမ
 const filmsOf = (page) => page.evaluate(() => [...document.querySelectorAll('video')].filter((el) => (el.autoplay || !el.paused) && !el.controls && (el.loop || el.duration > 5)).map((el) => `the film ${(el.currentSrc || el.src).split('/').at(-1)}`));
 
 /** What still moves after five seconds, and is there a way to stop it? */
-async function judgeLoops(found, { page, run, endless, warnings }) {
+async function judgeLoops(found, { page, run, endless }) {
+  // The time of the page runs much faster here than that of a picture that moves by itself.
+  if (page.animated.length) await sleep(page.openedAt + 5200 - Date.now());
   const later = await goesOn(page, run.end + 5200);
   const films = await filmsOf(page);
   const control = (await page.evaluate(() => [...document.querySelectorAll('button,[role=button],[role=switch],input[type=checkbox],summary')].map((el) => (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.textContent).replace(/\s+/g, ' ').trim()))).find((name) => STOPS.test(name));
-  const pictures = warnings.filter((text) => /animated picture/.test(text)).map((text) => text.split(' is an animated')[0]);
+  const pictures = page.animated.filter(({ forever }) => forever).map(({ name }) => name);
   let loops = [...new Set([...endless.map((animation) => nameIn(animation.target, 40)), ...films, ...pictures])];
   if (!loops.length && later.changes && !run.animations.some((animation) => animation.loader)) loops = later.boxes.length ? [...new Set(later.boxes.map(([id]) => nameIn(run.names[id]?.name ?? 'something new', 40)))] : ['Something drawn by a script'];
   if (!loops.length) return later;
@@ -212,12 +215,34 @@ async function judgeLoops(found, { page, run, endless, warnings }) {
   return later;
 }
 
-/** The same page for people who asked for less motion. */
-async function judgeCalm(found, { browser, url, page, view, run, steps, seconds, moved }) {
-  const calm = await openScene(browser, url, { ...view, reducedMotion: true });
+/** The pictures with a still one beside them for people who asked for less motion: which file each one shows, and where on the page. */
+const pairsOf = (page) => page.evaluate(() => [...document.querySelectorAll('picture > img')].filter((el) => el.parentElement.querySelector('source[media*="prefers-reduced-motion"]')).map((el) => {
+  const { x, y, width, height } = el.getBoundingClientRect();
+  return { file: el.currentSrc.split('/').at(-1), clip: { x: x + scrollX, y: y + scrollY, width, height } };
+}));
+
+/** What such a picture looks like when its movement is over must be its still one: the last picture of a logo is the approved file. */
+async function judgeRest(found, page, calm) {
+  const still = await pairsOf(calm);
+  for (const [i, { file, clip }] of (await pairsOf(page)).entries()) {
+    if (!still[i] || still[i].file === file || !clip.width || !clip.height) continue;
+    const rest = await page.screenshot({ clip });
+    await sleep(200);
+    if (!rest.equals(await page.screenshot({ clip }))) continue; // it goes on without end
+    const share = await difference(rest, await calm.screenshot({ clip: still[i].clip }));
+    if (share > 0.0005) found.look.push(`At rest ${file} is not what ${still[i].file} shows, the still picture beside it: ${share < 0.01 ? 'less than 1' : Math.round(share * 100)} % of it is different. A logo comes to rest as the approved file. Often a part has a transform of its own, and transform-origin shifts it: put a <g> around it and move that.`);
+  }
+}
+
+/** The same page for people who asked for less motion. quiet: opens a browser that has this setting, see below. */
+async function judgeCalm(found, { quiet, url, page, view, run, steps, seconds, moved }) {
+  // Not only emulated in the page: Chrome hands its own setting on to an SVG that is used as a picture, but not an emulated one.
+  const browser = await quiet();
   try {
+    const calm = await openScene(browser, url, { ...view, reducedMotion: true });
     const again = await record(calm, { fps: 30, seconds, steps, settle: 1500 });
     const late = await goesOn(calm, again.end + 1000);
+    await judgeRest(found, page, calm);
     const before = await contentOf(page, run.end + 5300);
     const after = await contentOf(calm, again.end + 1100);
     // A thin bar that shows how far the page is scrolled moves with the finger and may stay.
@@ -230,7 +255,9 @@ async function judgeCalm(found, { browser, url, page, view, run, steps, seconds,
     const small = names.filter((name) => travel.get(name) <= 24 && !running.some((animation) => animation.target === name && animation.endless));
     const large = names.filter((name) => !small.includes(name)).map((name) => nameIn(name, 40));
     large.push(...await filmsOf(calm));
-    if (!names.length && !large.length && late.changes && !after.animations.some((animation) => animation.loader || !MOVES.test(animation.props.join()))) large.push('something drawn by a script or an animated picture');
+    const pictures = calm.animated.filter((picture) => !picture.calm).map(({ name }) => name);
+    if (pictures.length) found.wrong.push(`With “reduce motion” switched on, ${several(pictures)} still move${pictures.length === 1 ? 's' : ''}. A picture that moves needs a still one beside it: <picture><source media="(prefers-reduced-motion: reduce)" srcset="still.svg"><img src="${pictures[0]}" …></picture>.`);
+    if (!names.length && !large.length && !pictures.length && late.changes && !after.animations.some((animation) => animation.loader || !MOVES.test(animation.props.join()))) large.push('something drawn by a script');
     if (large.length) found.wrong.push(`With “reduce motion” switched on, ${several(large)} still move${large.length === 1 ? 's' : ''}. Put the movement into @media (prefers-reduced-motion: no-preference), ask matchMedia for it in a script, or show a short fade instead.`);
     if (small.length) found.look.push(`With “reduce motion” switched on, ${several(small.map((name) => nameIn(name, 40)))} still move${small.length === 1 ? 's' : ''} a little (up to 24 px). That is fine when it explains something, such as a switch.`);
 
@@ -243,8 +270,8 @@ async function judgeCalm(found, { browser, url, page, view, run, steps, seconds,
       return seen && !other?.seen && !(control && STOPS.test(what)); // “Pause” may say “Play” there
     }).map(({ what }) => `“${short(what, 40)}”`);
     if (lost.length) found.wrong.push(`With “reduce motion” switched on, ${several(lost)} ${lost.length === 1 ? 'is' : 'are'} not there. Without the movement everything must stand where it would have arrived.`);
-    if (!names.length && !large.length && !lost.length && !running.length) found.facts.push(`Reduced motion: nothing moves${moved ? '' : ' (nothing moved before either)'}${compared ? ', and all content is there' : '. Whether all content is there shows a run without --interrupt'}`);
+    if (!names.length && !large.length && !pictures.length && !lost.length && !running.length) found.facts.push(`Reduced motion: nothing moves${moved ? '' : ' (nothing moved before either)'}${compared ? ', and all content is there' : '. Whether all content is there shows a run without --interrupt'}`);
   } finally {
-    await calm.close();
+    await browser.close();
   }
 }

@@ -8,6 +8,7 @@
  *   node render-motion.mjs scene.html --shape wide,story --to mp4,gif
  *   node render-motion.mjs badge.html --size 512x512 --transparent --to webm,hevc,webp,mov
  *   node render-motion.mjs http://localhost:5173/intro --seconds 4     any page: CSS, Web Animations, canvas, GSAP, Motion, Lottie …
+ *   node render-motion.mjs logo.svg --to frames --every                an SVG that moves by itself fills the picture
  *   node render-motion.mjs title.html --list people.json --transparent --to mov     one film for each entry of a list
  *
  * What     --to <list>       mp4 (default) · webm · mov (ProRes, for editing) · hevc (transparent, for Safari) · gif · webp · apng ·
@@ -22,17 +23,19 @@
  * Time     --seconds <n> · --fps <n> (default 30) · --loop    a scene made with assets/stage says all three itself
  *          --from <s> · --until <s>    only this part
  *          --times <n>       plays the loop n times in mp4, webm and mov, for places that do not repeat a film
- *          --blur <n>        motion blur out of n pictures for each frame, 8 to 16; takes n times as long
+ *          --blur <n>        motion blur out of n pictures for each frame, 8 to 16; takes several times as long
  * Sound    --sound <file>    music or voice under the whole film; cues in the scene that have a file are mixed in as well
  *          --clicks          a tick at every cue, to check by ear that sound and picture agree
  * Rest     --every           also a sheet of every single frame · --pages <n> pages side by side (default up to 4)
  *          --out <dir> (default motion) · --name <name> · --browser <path>
  *
  * Writes the films, and look/<name>-overview.jpg (the whole length), -moves.jpg (each movement in steps and as one picture),
- * -timing.png (moves, change in each frame, sound) and, when it is transparent, -grounds.jpg (on white, grey and black). With
- * several shapes each file has its shape in the name, and one that is not the scene's first has it also when it is made alone:
- * scene-story.mp4. Reads every file back and compares each frame with the page.
- * Exit code 1: something is missing or a file is not what it should be. Needs ffmpeg and Chrome, Edge, Brave or Chromium.
+ * -timing.png (moves, change in each frame, sound) and, when it is transparent, -grounds.jpg (on white, grey and black, and its
+ * softest edges at 200 %). With several shapes each file has its shape in the name, and one that is not the scene's first has it
+ * also when it is made alone: scene-story.mp4. When nothing moves any more until the end, one picture is held there. Reads every
+ * file back and compares each frame with the page.
+ * Exit code 1: something is missing or a file is not what it should be. Needs Chrome, Edge, Brave or Chromium, and ffmpeg with
+ * ffprobe, for a transparent mov version 7 or newer. FFMPEG_PATH and FFPROBE_PATH name others than the installed ones.
  *
  * It cannot see whether the movement is good. That is what the pictures are for, and in the end a person who watches it.
  */
@@ -45,7 +48,7 @@ import { cannot, encode, FORMATS, mixSound, NAMES, readWith } from './lib/encode
 import { beatsIn, groundsSheet, lookSheets, measureChange, pngSize, sectionsOf, sheetsInto, soundShape, timingSheet } from './lib/look.mjs';
 import { fontsUsed, LAST_RESORT } from './lib/measure.mjs';
 import { ffmpeg, tools } from './lib/media.mjs';
-import { allFrames, calledAs, errorsOf, frameName, openScene, pageAt, serve, shapeOf, takeFrames, workFolder } from './lib/scene.mjs';
+import { allFrames, calledAs, errorsOf, frameName, holdRest, jumpIntoRest, openScene, pageAt, serve, shapeOf, takeFrames, workFolder } from './lib/scene.mjs';
 
 const show = (file) => { const near = path.relative(process.cwd(), file); return near.startsWith('..') ? file : near || '.'; };
 const weight = (file) => { const { size } = fs.statSync(file); return size > 1e6 ? `${(size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1e3))} KB`; };
@@ -83,7 +86,7 @@ function read() {
 function nameOf(target) {
   const bare = /^https?:/i.test(target) ? decodeURI(new URL(target).pathname) : pageAt(target).file;
   const [last = 'film', folder] = bare.split(/[\\/]/).filter(Boolean).reverse();
-  const base = last.replace(/\.x?html?$/i, '');
+  const base = last.replace(/\.(x?html?|svg)$/i, '');
   return (/^(index|scene)$/i.test(base) && folder && !/:/.test(folder) ? folder : base).replace(/[<>:"|?*#%]/g, '-');
 }
 
@@ -236,6 +239,9 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
       if (!taken.repeats) notes.add('Two runs of this page do not look alike (something in it depends on how fast it is drawn), so one page took all frames in one go. Check them more closely.');
       if (o.blur) place = await blend(place, count, o.blur, rate, o.transparent);
       const frames = { folder: place, fps: rate, count, ...pixels };
+      // A scene knows when its last move ends, unless it paints by itself. The pictures say the rest.
+      const end = scene.draws ? 0 : Math.max(0, ...scene.moves.map((move) => move.start + move.spread + move.seconds)) - from;
+      frames.rest = await holdRest(frames, Math.ceil(end * rate - 0.001));
       sets.set(rate, frames);
       return frames;
     };
@@ -250,6 +256,9 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
     const holes = empty.flatMap((kind, i) => (kind && i > start && i < end ? [i] : []));
     if (start >= 0 && holes.length) notes.add(`Empty frames in the middle of the film: ${holes.length}, the first at ${(holes[0] / fps).toFixed(2)} s.`);
     if (o.transparent && !(await seesThrough(master))) problems.push('Nothing is transparent: something paints the whole ground. Take the background away from html, body and the outermost element when html has data-transparent.');
+
+    const jump = master.rest && await jumpIntoRest(master, master.rest);
+    if (jump) notes.add(`The picture jumps by a part of a pixel when it comes to rest at ${(from + master.rest / fps).toFixed(2)} s: ${jump.pixels} pixels change at once by up to ${jump.most} of 255, in the frame before it were ${jump.before}. What takes the place of the moving parts there does not lie exactly on them: give both whole pixels for left, top, width and height.`);
 
     const moment = Math.max(0, Math.min(Math.round(((scene.still ?? seconds) - from) * fps), master.count - 1)); // when everything is there
     if (o.list && !o.formats.includes('still')) {
@@ -289,10 +298,8 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
       const { problems: wrong } = await encode(format, { frames, file, transparent: o.transparent, repeat: loop, widest: o.small ?? 800, sound: sound?.file });
       problems.push(...wrong.map((text) => `${show(file)}: ${text}`));
       if (o.transparent && FORMATS[format].alpha === 'hard') notes.add('A gif knows no half transparency: soft edges, shadows and glows are cut off hard. webp and apng keep them.');
-      // Up to version 6.1 a code at the end of the transparency is missing. Most players forgive it, the decoder in Apple's chips does not.
-      if (o.transparent && format === 'mov' && tools().version[0] < 7) notes.add(`A transparent mov made with ffmpeg ${tools().version.join('.')} may show a solid ground in editors on newer Macs. Render it with ffmpeg 7 or newer, or send --to frames as well.`);
       if (wrong.unseen) notes.add(`This ffmpeg cannot read the transparency of ${format} back. Open the file in Safari on a coloured page and look.`);
-      console.log(`${show(file)}  ${wrong.size.join('x')}, ${+frames.fps.toFixed(3)} fps, ${frames.count} frames, ${(frames.count / frames.fps).toFixed(2)} s, ${weight(file)}${FORMATS[format].small ? (loop ? ', repeats for ever' : ', plays once') : sound ? `, sound at ${sound.loudness.toFixed(1)} LUFS, peak ${sound.peak.toFixed(1)} dB` : ', no sound'}`);
+      console.log(`${show(file)}  ${wrong.size.join('x')}, ${+frames.fps.toFixed(3)} fps, ${frames.count} frames, ${(frames.count / frames.fps).toFixed(2)} s, ${weight(file)}${FORMATS[format].small ? (loop ? ', repeats for ever' : ', plays once') : sound ? `, sound at ${sound.loudness.toFixed(1)} LUFS, peak ${sound.peak.toFixed(1)} dB` : ', no sound'}${wrong.change === undefined ? '' : `; the last ${frames.count - frames.rest} frames: largest change ${wrong.change} of 255`}`);
     }
 
     // ---- pictures to judge it by. Of a list only the first film gets them, the others move in the same way.
@@ -303,7 +310,9 @@ async function render(browser, { o, url, name, folder, look, sheetsToo }) {
       const sheets = await lookSheets(browser, { source, sections, change, beats, folder: look, name: called, ...pixels, area, clear: o.transparent, every: o.every, zero: from });
       sheets.push(await timingSheet(browser, { folder: look, name: called, seconds: length, fps, loop, beats, moves: scene.moves, cues: scene.cues.filter((cue) => cue.at >= from && cue.at < until), change, sound: sound && await soundShape(sound.file, length), zero: from }));
       if (o.transparent) {
-        const { sheet, lost } = await groundsSheet(browser, { image: path.join(master.folder, frameName(moment)), folder: look, name: called });
+        const made = ['mov', 'webm'].find((format) => o.formats.includes(format)); // these two can be read back with their transparency
+        const film = made ? { ...source, args: [...(made === 'webm' ? ['-c:v', 'libvpx-vp9'] : []), '-i', path.join(folder, `${called}${FORMATS[made].ending}`)] } : source;
+        const { sheet, lost } = await groundsSheet(browser, { image: path.join(master.folder, frameName(moment)), film, at: change.indexOf(Math.max(...change)), zero: from, folder: look, name: called });
         sheets.push(sheet);
         for (const [ground, share] of lost) if (share > 0.4) notes.add(`On ${ground} ${Math.round(share * 100)} % of the picture can hardly be seen: look at ${show(path.join(look, sheet))}. A logo needs its version for such a ground. A panel behind words may disappear like this.`);
       }
@@ -318,7 +327,7 @@ await runMain(async () => {
   const o = read();
   if (!o) return 0;
   tools(); // says at once when ffmpeg is missing
-  const left = o.formats.map((format) => ({ format, why: cannot(format) })).filter(({ why }) => why); // and what it cannot write
+  const left = o.formats.map((format) => ({ format, why: cannot(format, o.transparent) })).filter(({ why }) => why); // and what it cannot write
   o.formats = o.formats.filter((format) => !left.some((item) => item.format === format));
   if (!o.formats.length) throw new UserError(left[0].why);
   const folder = path.resolve(o.out ?? 'motion');
@@ -400,5 +409,5 @@ function repeated(frames, times) {
     const [from, to] = [path.join(frames.folder, frameName(i % frames.count)), path.join(folder, frameName(i))];
     try { fs.linkSync(from, to); } catch { fs.copyFileSync(from, to); }
   }
-  return { ...frames, folder, count: frames.count * times, small: undefined };
+  return { ...frames, folder, count: frames.count * times, rest: null, small: undefined };
 }

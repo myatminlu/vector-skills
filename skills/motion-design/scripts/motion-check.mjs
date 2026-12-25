@@ -12,6 +12,7 @@
  *                                                      stop, and whether everything is there for people who asked for less motion
  *   node motion-check.mjs page.html --do "click #menu" --interrupt 120
  *                                                      what an action sets off, and what happens when it comes again after 120 ms
+ *   node motion-check.mjs logo.svg                     an SVG that moves by itself, as a film that fills the picture
  *   node motion-check.mjs icon.json --for web,ios,android        what the players of a Lottie file will not show
  *
  * Film:    --from <s> · --until <s>    only this part of a film or scene, for long ones; the times printed are those of the whole
@@ -24,7 +25,7 @@
  * Rest:    --out <dir> (default motion/check) · --browser <path>
  *
  * Writes <name>-overview.jpg, -moves.jpg, -timing.png and, for a page, -spacing.png. Exit code 1: something must be fixed.
- * Needs ffmpeg and Chrome, Edge, Brave or Chromium.
+ * Needs ffmpeg with ffprobe (FFMPEG_PATH and FFPROBE_PATH name others than the installed ones) and Chrome, Edge, Brave or Chromium.
  *
  * It measures; it does not see whether a movement is beautiful, has weight or tells the story, and stripes that shimmer are not
  * found. Look at the pictures, and let a person watch it once at full size and speed.
@@ -36,13 +37,13 @@ import { parseArgs } from 'node:util';
 import { launch, runMain, UserError } from './lib/browser.mjs';
 import { findFlashes } from './lib/flash.mjs';
 import { at, judgeInterface, nameIn, readSteps, record, several, short } from './lib/interface.mjs';
-import { beatsIn, lookSheets, measureChange, movements, sectionsOf, STILL, timingSheet } from './lib/look.mjs';
+import { beatsIn, largestChange, lookSheets, measureChange, movements, sectionsOf, STILL, timingSheet } from './lib/look.mjs';
 import { findPlayer, inspect, playerPage, readLottie } from './lib/lottie.mjs';
 import { textContrast } from './lib/measure.mjs';
 import { probe, tools } from './lib/media.mjs';
 import { allFrames, calledAs, errorsOf, frameName, openScene, pageAt, serve, shapeOf, takeFrames, workFolder } from './lib/scene.mjs';
 import { alike, spacingSheet } from './lib/spacing.mjs';
-import { movementsOf, readable } from './lib/track.mjs';
+import { fastest, movementsOf, readable } from './lib/track.mjs';
 
 const show = (file) => { const near = path.relative(process.cwd(), file); return near.startsWith('..') ? file : near || '.'; };
 
@@ -117,6 +118,13 @@ async function judgeFrames(browser, { source, width, height, loops, film, record
     const stands = change.length / fps - (runs.at(-1)?.to ?? 0) / fps; // the still end
     const end = part.ends ? `${when(change.length / fps - stands)} to ${when(change.length / fps)}` : `the last ${at(stands)}`;
     found.facts.push(`Rests: ${several([...rests.map(([a, b]) => `${when(a / fps)} to ${when(b / fps)}`), ...(stands >= 0.4 && runs.length ? [end] : [])], 6) || 'none longer than 0.4 s'}`);
+    // A third of a second later: until then the last movement creeps to its end, and the compression makes up for what it left out.
+    const from = change.length - Math.floor((stands - 0.3) * fps);
+    if (source.squeezed && runs.length && stands >= 0.6) {
+      const most = await largestChange(source, { from, width, height, transparent: clear });
+      found.facts.push(`Still end: ${most > 2 ? `from frame to frame single pixels change by up to ${most} of 255` : 'it really stands, no pixel changes by more than 2 of 255'}`);
+      if (most > 24) found.look.push(`The end does not stand still: until the last frame single pixels change by up to ${most} of 255. The film is pressed too hard, or its frames were drawn anew each time. Use one picture for the whole rest, with a key frame where it begins; render-motion.mjs does that.`);
+    }
 
     if (loops) {
       const beside = [change[1], change.at(-1)];
@@ -231,14 +239,30 @@ function describeMovement(move, fps, zero = 0) {
 /** What was measured as bars for the timing picture, for scenes that paint with draw() and for any other page. */
 const asRows = (moves, fps) => moves.slice(0, 12).map((move) => ({ what: `${nameIn(move.name, 40)} · ${Math.round(move.travel)} px`, count: 1, start: part.from + move.from / fps, seconds: (move.to - move.from) / fps, spread: 0, ease: '', props: {} }));
 
-/** Movement of a film: is each frame close enough to the one before? */
-function judgeSteps(moves, fps, { width, height }) {
+/** Movement of a film: is each frame close enough to the one before, and does it come to rest softly? */
+function judgeSteps(moves, tracks, fps, { width, height }) {
   const pops = moves.filter((move) => move.travel > width * 0.04 && move.share > 0.25 && move.largest > Math.min(width, height) * 0.02 && move.to - move.from > 1);
   const sizeAt = (move) => { const box = move.boxes[move.at - move.from]; return Math.max(box[2] - box[0], box[3] - box[1], 24); };
   const far = moves.filter((move) => !pops.includes(move) && move.largest > sizeAt(move) * 1.1 && move.largest > width * 0.03);
   const list = (some, tell) => several(some.sort((a, b) => b.share - a.share).map((move) => `${nameIn(move.name)} (${tell(move)} at ${when(move.at / fps)})`), 3);
   if (pops.length) found.look.push(`Does more than a quarter of its way in one frame, so it pops: ${list(pops, (move) => `${Math.round(move.share * 100)} %, ${Math.round(move.largest)} px`)}. At ${fps} fps give it more time, or a calmer start than an interface curve has.`);
   if (far.length) found.look.push(`Jumps farther than its own size from one frame to the next, so the eye sees several of it: ${list(far, (move) => `${Math.round(move.largest)} px`)}. Slow it down, or render with --blur 12.`);
+
+  // Our own working rule for films of 24 to 30 frames a second, in a picture whose shorter side is 1080: a large shape goes up to 40 px in
+  // one frame, and what comes to rest was already slower than 20.
+  const unit = Math.min(width, height) / 1080;
+  const speeds = fastest(tracks);
+  if (speeds.length) found.facts.push(`Fastest: a corner of ${nameIn(speeds[0].name)}, ${Math.round(speeds[0].step)} px in one frame at ${when(speeds[0].at / fps)}`);
+  if (fps > 30 || Math.min(width, height) < 400) return; // what is so small stands in a page and does not fill a screen
+  const fast = speeds.filter(({ name, step, size }) => step > 40 * unit && size[0] > 160 * unit && size[1] > 50 * unit && ![...pops, ...far].some((move) => move.name === name));
+  if (fast.length) found.look.push(`Large and fast, so at ${fps} fps one sees single pictures: ${several(fast.map(({ name, step, at: frame }) => `${nameIn(name)} (${Math.round(step)} px in one frame at ${when(frame / fps)})`), 3)}. Up to ${Math.round(40 * unit)} px look like movement here. Give it more time or a shorter way, or render with --blur 12.`);
+  const dead = moves.filter(({ id, to, steps }) => {
+    const [before, last] = steps.slice(-2);
+    // It may stop between two frames: then the last step is a part of the one before it.
+    const speed = steps.length > 1 && before >= 0.9 * (steps.at(-3) ?? 0) ? Math.max(before, last) : last;
+    return steps.length > 1 && speed >= 20 * unit && tracks[id].frames[to + 1]?.[5];
+  });
+  if (dead.length) found.look.push(`Stops dead, from full speed to nothing: ${several(dead.map((move) => `${nameIn(move.name)} (${Math.round(Math.max(...move.steps.slice(-2)))} px in one frame, then none, at ${when(move.to / fps)})`), 3)}. What lands settles: a few pixels too far and back within 3 to 5 frames, or a small tilt.`);
 }
 
 /**
@@ -307,7 +331,7 @@ async function checkPage(browser, target, o, folder, name) {
     await first.close();
     if (broken) throw new UserError(broken);
     found.wrong.push(...missing);
-    const film = scene.stage || o.film;
+    const film = scene.stage || o.film || /\.svg$/i.test(target);
     const shape = asked ? shapeOf(asked, scene.shapes) : film ? shapeOf(Object.keys(scene.shapes)[0] ?? 'wide', scene.shapes) : { name: '', width: 1280, height: 800 };
     const called = calledAs(name, shape, scene);
     const view = { width: shape.width, height: shape.height, shape: scene.stage ? shape.name : undefined, mobile: !film && shape.width < 600 };
@@ -353,12 +377,12 @@ async function checkPage(browser, target, o, folder, name) {
     if (moves.length) sheets.push(await spacingSheet(browser, { folder, name: called, moves, fps, first: Math.round(part.from * fps), width: shape.width, height: shape.height, ground: path.join(temp, frameName((film ? run.samples.length : Math.ceil(run.samples.length / 2)) - 1)) }));
 
     if (film) {
-      judgeSteps(moves, fps, shape);
+      judgeSteps(moves, run.tracks, fps, shape);
       const texts = inPart(run, readable(run.samples, run.texts, fps, Math.min(shape.width, shape.height) * 0.02));
       judgeTexts(texts, { seconds, loops, ...shape });
       await judgeContrast(browser, () => openScene(browser, server.url, view), texts);
     } else {
-      await judgeInterface(found, { browser, url: server.url, page, view, run, moves, moved: run.moved, fps, steps, seconds, warnings });
+      await judgeInterface(found, { quiet: () => launch({ browser: o.browser, args: ['--force-prefers-reduced-motion'] }), url: server.url, page, view, run, moves, moved: run.moved, fps, steps, seconds });
     }
     await page.close();
     return sheets;
@@ -463,7 +487,7 @@ await runMain(async () => {
   const browser = await launch({ browser: o.browser });
   let sheets;
   try {
-    const check = isUrl || /\.x?html?$/i.test(bare) ? checkPage : /\.(json|lottie)$/i.test(bare) ? checkLottie : checkFilm;
+    const check = isUrl || /\.(x?html?|svg)$/i.test(bare) ? checkPage : /\.(json|lottie)$/i.test(bare) ? checkLottie : checkFilm;
     if (check === checkLottie && (o.from || o.until)) throw new UserError('--from and --until are for films. A Lottie file is checked as a whole.');
     sheets = await check(browser, check === checkPage ? target : bare, o, folder, name);
   } finally {

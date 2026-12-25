@@ -265,6 +265,8 @@
   let started = false;
   window.__clock = {
     get now() { return now; },
+    /** All that run or are still to come. Held still, one that waits for its delay is not in document.getAnimations(). */
+    animations: () => [...new Set([...document.getAnimations(), ...held.keys()])],
     /** look = false leaves films and SVG animation where they are, for a moment nobody takes a picture of. */
     async to(time, ticks = 1, look = true) {
       started = true;

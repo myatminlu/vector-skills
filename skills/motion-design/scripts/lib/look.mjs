@@ -76,6 +76,19 @@ export async function measureChange(source) {
   return { change, still, empty, seam: before ? apart(before, first) : 0, hard, area };
 }
 
+/**
+ * What a film does that should stand still: the largest change of a single pixel from one frame to the next, from frame `from` on, in
+ * steps of 255. At full size, because it happens at the edges and is gone in a small picture.
+ */
+export async function largestChange(source, { from, width, height, transparent = false }) {
+  let [most, before] = [0, null];
+  await rawFrames([...source.args, '-fps_mode', 'passthrough', '-vf', `${source.grid ?? ''}select=gte(n\\,${from}),format=rgba${transparent ? ',premultiply=inplace=1' : ''}`], width * height * 4, (frame) => {
+    if (before && !frame.equals(before)) for (let i = 0; i < frame.length; i += 1) most = Math.max(most, Math.abs(frame[i] - before[i]));
+    before = Buffer.from(frame);
+  });
+  return most;
+}
+
 /** Below this, two frames look the same: a 160th of the picture has hardly changed. */
 export const STILL = 0.004;
 
@@ -250,19 +263,42 @@ export async function lookSheets(browser, { source, sections, change, beats = []
   return names;
 }
 
+const PIECE = [256, 144]; // shown at 200 % in a row of three
+
+/** Where a see-through picture has its softest edges: left and top of the piece with the most pixels that are neither solid nor empty. */
+async function softest(image) {
+  const { width, height } = pngSize(image);
+  const [across, down, w, h] = [width, height, ...PIECE].map((side) => Math.ceil(side / 16));
+  const { stdout } = await ffmpeg(['-v', 'error', '-i', image, '-vf', `format=rgba,alphaextract,lut=y='if(between(val,16,239),255,0)',scale=${across}:${down}:flags=area,format=gray`, '-f', 'rawvideo', '-']);
+  let [most, place] = [-1, [0, 0]];
+  for (let y = 0; y <= Math.max(0, down - h); y += 1) for (let x = 0; x <= Math.max(0, across - w); x += 1) {
+    let sum = 0;
+    for (let row = y; row < Math.min(down, y + h); row += 1) for (let i = x; i < Math.min(across, x + w); i += 1) sum += stdout[row * across + i];
+    if (sum > most) [most, place] = [sum, [x * 16, y * 16]];
+  }
+  return place;
+}
+
 /**
- * name-grounds: a transparent picture on white, grey and black, because nobody knows on what it will lie. Also returns on which of
- * them how much of it is lost: the share of what is opaque and has a contrast below 2:1 to the ground.
+ * name-grounds: a transparent picture on white, grey and black, because nobody knows on what it will lie. Below it the softest edges of the
+ * frame in which most moves, at 200 % and read from the finished film (a source): a dark or light rim shows there. Also returns on which
+ * ground how much is lost: the share of what is opaque and has a contrast below 2:1 to it.
  */
-export async function groundsSheet(browser, { image, folder, name }) {
+export async function groundsSheet(browser, { image, film, at, zero = 0, folder, name }) {
   const grounds = { white: 255, grey: 128, black: 0 };
   const { stdout } = await ffmpeg(['-v', 'error', '-i', image, '-vf', 'scale=480:-2:flags=area,format=rgba', '-f', 'rawvideo', '-']);
   const light = (value) => (value / 255 <= 0.04045 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4);
   const seen = [];
   for (let i = 0; i < stdout.length; i += 4) if (stdout[i + 3] > 200) seen.push(0.2126 * light(stdout[i]) + 0.7152 * light(stdout[i + 1]) + 0.0722 * light(stdout[i + 2]) + 0.05);
   const lost = Object.entries(grounds).map(([ground, value]) => [ground, seen.filter((one) => Math.max(one, light(value) + 0.05) / Math.min(one, light(value) + 0.05) < 2).length / (seen.length || 1)]);
-  const css = Object.values(grounds).map((value, i) => `figure:nth-child(${i + 1}) img{background:rgb(${value} ${value} ${value})}`).join('');
-  const [sheet] = await sheetsInto(browser, { folder, name: `${name}-grounds`, title: `${name} · on white, grey and black`, columns: 3, css, cells: lost.map(([ground]) => ({ image, badge: ground })) });
+  const scratch = workFolder();
+  const whole = (await pick(film, [at], path.join(scratch, 'whole'), 1e5)).get(at);
+  const [x, y] = await softest(whole);
+  const piece = (await pick(film, [at], path.join(scratch, 'piece'), 1e5, `crop=min(${PIECE[0]}\\,iw):min(${PIECE[1]}\\,ih):${x}:${y}:exact=1,`)).get(at);
+  const busy = 'repeating-linear-gradient(105deg,#e9e2d0 0 18px,#7d8f69 18px 44px,#31424f 44px 62px,#c08a5a 62px 94px)'; // light, dark and coloured, as a photo is
+  const css = ['#fff', '#808080', '#000', '#fff', busy, '#000'].map((ground, i) => `figure:nth-child(${i + 1}) img{background:${ground}${i > 2 ? ';image-rendering:pixelated' : ''}}`).join('');
+  const cells = [...lost.map(([ground]) => ({ image, badge: ground })), ...['white', 'busy', 'black'].map((ground) => ({ image: piece, badge: `${ground}, 200 %`, text: `${(zero + at / film.fps).toFixed(2)} s, the softest edges` }))];
+  const [sheet] = await sheetsInto(browser, { folder, name: `${name}-grounds`, title: `${name} · on white, grey and black`, columns: 3, css, cells });
   return { sheet, lost };
 }
 

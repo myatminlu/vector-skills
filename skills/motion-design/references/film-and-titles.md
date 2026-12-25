@@ -65,8 +65,10 @@ time for every text of a scene.
 
 At every moment one thing moves because of the idea. Others support it, a little later and smaller, or stand still.
 
-- **Overlap.** The next movement starts when about two thirds of the last one are over. Waiting for the full stop each time makes
-  a film limp; starting everything together makes it noise.
+- **Overlap.** Small things start when about two thirds of the last one are over. Waiting for the full stop each time makes a film
+  limp; starting everything together makes it noise. Two large movements never run side by side: the next one, and the name of a
+  logo above all, begins in the last 3 or 4 frames of the one before. If there is a second that you would warn people about, calm
+  it.
 - **Rest.** Before and after the most important moment, at least 0.4 s in which nothing moves. The picture that people should
   remember stands for 1.5 to 2 s at the end.
 - **Wind-up.** A step back of about a tenth of the way, 0.2 to 0.3 s, says "now". Once in a film, for the thing that leads.

@@ -11,7 +11,8 @@ import zlib from 'node:zlib';
 
 import { farthest, inkDistance } from '../skills/graphic-design/scripts/lib/ink.mjs';
 import { findBrowser, launch } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
-import { readTranscript } from '../skills/ui-ux-audit/scripts/lib/media.mjs';
+import { readTranscript, tools } from '../skills/ui-ux-audit/scripts/lib/media.mjs';
+import { oldHeads } from '../skills/motion-design/scripts/lib/encode.mjs';
 import { unitsOf } from '../skills/video-editing/scripts/lib/words.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -339,6 +340,161 @@ ${pair(100, 0.03)}${pair(500, 0.08)}${pair(900, 0.15)}
     lottie.layers[0].ks.r = { a: 0, k: 0, x: 'var $bm_rt; $bm_rt = time * 90;' };
     write('spin.json', JSON.stringify(lottie));
     assert.match(await run(motion('motion-check.mjs'), ['spin.json', '--out', 'tick'], 1), /uses an expression\. Not shown by the player for iOS, Android/);
+  });
+
+  /** A small film made with the stage: what stands on it, and its moves. */
+  const scene = (name, { size = [640, 360], seconds = 2, css = '', body, moves }) => {
+    fs.cpSync(path.join(skill('motion-design'), 'assets/stage'), path.join(tmp, name), { recursive: true });
+    return write(`${name}/scene.html`, `<!doctype html><html lang="en"><meta charset="utf-8"><title>${name}</title><link rel="stylesheet" href="stage.css">
+<style>#stage { background: #fff; color: #222; } svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } ${css}</style>
+<div id="stage">${body}</div><script src="stage.js"></script>
+<script>const film = stage({ seconds: ${seconds}, fps: 25, shapes: { wide: [${size}] } }); ${moves}</script></html>`);
+  };
+  /** The pixels of a film or picture: [r, g, b, a] of each frame one after the other. */
+  const pixels = (name, reader = []) => execFileSync('ffmpeg', ['-v', 'error', ...reader, '-i', name, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { cwd: tmp, maxBuffer: 2 ** 30 });
+
+  test('on the stage a move goes on from where a thing is, and every part keeps the place its drawing gives it', { skip: browser }, async () => {
+    const page = scene('places', {
+      css: '#middle { position: absolute; left: 50%; top: 20px; width: 100px; height: 20px; translate: -50% 0; }',
+      body: '<b id="middle"></b><svg viewBox="0 0 640 360"><rect id="plain" x="20" y="200" width="60" height="40"/><path id="mirrored" transform="matrix(-1 0 0 1 400 0)" d="M100 100h80v40h-80z"/><path id="line" d="M20 300h200" stroke="#222"/></svg><svg viewBox="0 0 100 20" preserveAspectRatio="none" style="width: 400px; height: 20px"><path id="stretched" d="M0 10h100" stroke="#222" vector-effect="non-scaling-stroke"/></svg>',
+      moves: `film.move('#plain', { at: 0, for: 1, x: [0, 100], ease: 'linear' });
+        film.move('#plain', { at: 0.5, for: 0.5, x: ['now', 0], ease: 'linear' });
+        film.move('#middle', { at: 0, for: 1, y: [40, 0] });
+        film.move('#mirrored', { at: 0, for: 1, rotate: [90, 0], scale: [0.5, 1] });
+        film.move('#line, #stretched', { at: 0, for: 1, draw: [0, 1], ease: 'linear' });
+        film.move('#middle', { at: 0.5, for: 0.25, reveal: [0, 1] });`,
+    });
+    const chrome = await launch();
+    try {
+      const tab = await chrome.newPage({ width: 640, height: 360 });
+      const see = async (question) => {
+        await tab.goto(`${pathToFileURL(path.join(tmp, page)).href}?plain${question}`, { settle: 100 });
+        return tab.evaluate(() => {
+          document.querySelector('#stage').style.transform = 'none';
+          const { film } = window.stage;
+          const middle = (id) => { const { x, y, width, height } = document.querySelector(id).getBoundingClientRect(); return [x + width / 2, y + height / 2].map(Math.round).join(); };
+          const drawnTo = (id, y) => { const line = document.querySelector(id); return [10, 30, 45, 55, 75, 95].filter((x) => line.isPointInStroke(new DOMPoint(line.getBBox().x + (x / 100) * line.getBBox().width, y))).at(-1); };
+          return { transparent: film.transparent, ground: getComputedStyle(document.querySelector('#stage')).backgroundColor, at: Object.fromEntries([0, 0.5, 0.75, 1.5].map((t) => { film.seek(t); return [t, { plain: middle('#plain'), middle: middle('#middle'), mirrored: middle('#mirrored'), dash: document.querySelector('#line').style.strokeDasharray, drawn: [drawnTo('#line', 300), drawnTo('#stretched', 10)], cut: document.querySelector('#middle').style.clipPath }]; })) };
+        });
+      };
+      const { transparent, ground, at } = await see('');
+      assert.deepEqual([0, 0.5, 0.75, 1.5].map((t) => at[t].plain), ['50,220', '100,220', '75,220', '50,220']);
+      assert.deepEqual([at[0].middle, at[1.5].middle], ['320,70', '320,30'], 'translate: -50% in the CSS keeps its place');
+      assert.deepEqual([at[0].mirrored, at[0.5].mirrored, at[1.5].mirrored], ['260,120', '260,120', '260,120'], 'a part with a transform of its own turns around its middle');
+      assert.match(at[0.5].dash, /^0\.5/);
+      assert.equal(at[1.5].dash, 'none', 'a line that is drawn is a plain line again');
+      assert.deepEqual([at[0.5].drawn, at[1.5].drawn], [[45, 45], [95, 95]], 'half of a line is half of it, also when its drawing is stretched');
+      assert.equal(at[0].cut, 'inset(50%)', 'before it opens, not even a hairline of it is there');
+      assert.deepEqual([transparent, ground], [false, 'rgb(255, 255, 255)']);
+      const clear = await see('&transparent');
+      assert.deepEqual([clear.transparent, clear.ground], [true, 'rgba(0, 0, 0, 0)']);
+    } finally {
+      await chrome.close();
+    }
+  });
+
+  test('the rest of a film is one picture, a jump into it is named, and so is an end that does not stand still', { skip: both }, async () => {
+    const drawing = '<circle cx="80" cy="100" r="70" fill="#24407a"/><rect x="180" y="40" width="200" height="120" rx="12" fill="#c4553d"/>';
+    const film = (name, width) => scene(name, {
+      css: `svg { left: 100px; top: 60px; width: 400px; height: 200px; } #file { width: ${width}px; } p { position: absolute; left: 60px; top: 280px; margin: 0; font: 700 30px Arial, "Liberation Sans", "DejaVu Sans"; }`,
+      body: `<svg id="parts" viewBox="0 0 400 200">${drawing}</svg><svg id="file" viewBox="0 0 400 200" preserveAspectRatio="none">${drawing}</svg><p>Slow Boat, bread and river water</p>`,
+      moves: `film.move('#parts *', { at: 0, for: 0.7, y: [60, 0] }); film.move('p', { at: 0, for: 0.7, x: [-200, 0] });
+        film.move('#parts', { at: 0.8, for: 0, opacity: [1, 0] }); film.move('#file', { at: 0.8, for: 0, opacity: [0, 1] });`,
+    });
+    const good = await run(motion('render-motion.mjs'), [film('rest', 400), '--to', 'mp4', '--out', 'rest/out']);
+    assert.match(good, /the last 3\d frames: largest change 0 of 255/);
+    assert.doesNotMatch(good, /jumps by a part of a pixel/);
+    const hashes = execFileSync('ffmpeg', ['-v', 'error', '-i', 'rest/out/rest.mp4', '-f', 'framemd5', '-'], { cwd: tmp, encoding: 'utf8' }).split('\n').filter((line) => /^\d/.test(line)).map((line) => line.split(',').at(-1).trim());
+    assert.equal(hashes.length, 50);
+    assert.equal(new Set(hashes.slice(-28)).size, 1, 'the encoder goes on changing a picture that stands');
+    assert.match(await run(motion('render-motion.mjs'), [film('jump', 400.6), '--to', 'mp4', '--out', 'jump/out']), /The picture jumps by a part of a pixel when it comes to rest at 0\.80 s/);
+
+    // A box moves for a second. Then everything stands, but for 40 pixels that change their grey in every frame.
+    const box = (spot, name) => make('-f', 'lavfi', '-i', 'color=white:s=1280x720:r=25:d=2.4', '-f', 'lavfi', '-i', 'color=navy:s=160x160:r=25:d=2.4', '-f', 'lavfi', '-i', 'color=0xb4b4b4:s=20x2:r=25:d=2.4',
+      '-filter_complex', `[0][1]overlay=x='100+400*min(t,1)':y=200[a];[a][2]overlay=x=200:y=600:enable='${spot}'`, '-pix_fmt', 'yuv420p', name);
+    box('gt(t,1)*lt(mod(n,2),1)', 'rest/uneasy.mp4');
+    box('0', 'rest/calm.mp4');
+    assert.match(await run(motion('motion-check.mjs'), ['rest/uneasy.mp4', '--out', 'rest/check']), /The end does not stand still/);
+    assert.match(await run(motion('motion-check.mjs'), ['rest/calm.mp4', '--out', 'rest/check']), /Still end: it really stands/);
+  });
+
+  test('a transparent film for an editor says version 1 in every head, and its colour goes on under the soft edge', { skip: both }, async () => {
+    fs.mkdirSync(path.join(tmp, 'clear'));
+    write('clear/disc.html', `<!doctype html><html lang="en"><meta charset="utf-8"><title>Disc</title><style>body { margin: 0; } i { position: absolute; left: 60px; top: 60px; width: 100px; height: 100px; border-radius: 50%; background: #d4401c; animation: go .8s linear; } @keyframes go { from { transform: translateX(40px); } }</style><i></i></html>`);
+    const args = ['clear/disc.html', '--size', '240x220', '--transparent', '--fps', '25', '--seconds', '0.6', '--out', 'clear'];
+    const { version } = tools();
+    if (version[0] < 7) {
+      assert.match(await run(motion('render-motion.mjs'), [...args, '--to', 'mov'], 2), /transparent ProRes with two faults.+Take ffmpeg 7 or newer/);
+      assert.match(await run(motion('render-motion.mjs'), [...args, '--to', 'mov,webm,apng', '--small', '120'], 1), /Must be fixed: mov was left out/);
+    } else {
+      assert.match(await run(motion('render-motion.mjs'), [...args, '--to', 'mov,webm,apng', '--small', '120']), /every file has all its frames/);
+      assert.equal(await oldHeads(path.join(tmp, 'clear/disc.mov')), 0);
+    }
+    // Black, which a browser leaves under everything it has not painted, must not get into the edges.
+    for (const [file, reader] of [['clear/disc.webm', ['-c:v', 'libvpx-vp9']], ['clear/disc.png', []]]) {
+      const data = pixels(file, reader);
+      let [count, off] = [0, 0];
+      for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 16 && data[i + 3] <= 160) { count += 1; off += Math.max(Math.abs(data[i] - 0xd4), Math.abs(data[i + 1] - 0x40), Math.abs(data[i + 2] - 0x1c)); }
+      assert.ok(count > 500 && off / count < 8, `${file}: the colour of ${count} pixels at the edge is ${(off / count).toFixed(1)} of 255 off`);
+    }
+    // The number behind "icpf" and the length of the head: whatever this ffmpeg writes, it is read frame by frame.
+    make('-f', 'lavfi', '-i', 'color=red:s=64x64:r=25:d=0.2,format=yuva444p10le', '-c:v', 'prores_ks', '-profile:v', '4444', 'clear/heads.mov');
+    const film = fs.readFileSync(path.join(tmp, 'clear/heads.mov'));
+    const heads = [];
+    for (let at = film.indexOf('icpf'); at >= 0; at = film.indexOf('icpf', at + 4)) heads.push(at + 6);
+    assert.equal(heads.length, 5);
+    for (const [old, all] of [[0, heads], [2, heads.slice(1, 3)]]) {
+      for (const at of all) film.writeUInt16BE(old ? 0 : 1, at);
+      fs.writeFileSync(path.join(tmp, 'clear/heads.mov'), film);
+      assert.equal(await oldHeads(path.join(tmp, 'clear/heads.mov')), old);
+    }
+  });
+
+  test('motion-check.mjs names what is large and fast or stops dead, and says nothing about what is still hidden', { skip: both }, async () => {
+    const check = (name, settles) => run(motion('motion-check.mjs'), [scene(name, {
+      size: [1280, 720], seconds: 1.8,
+      css: '#leaf { position: absolute; left: 700px; top: 120px; width: 400px; height: 400px; background: #c4553d; } #stone { position: absolute; left: 60px; top: 440px; width: 60px; height: 60px; background: #24407a; }',
+      body: '<svg viewBox="0 0 1280 720"><clipPath id="edge"><path d="M60 60h500v100h-500z"/></clipPath><g clip-path="url(#edge)"><path id="letter" d="M80 80h60v80h-60z"/></g></svg><i id="leaf"></i><i id="stone"></i>',
+      moves: `film.move('#leaf', { at: 0.1, for: 0.8, rotate: [${settles ? 20 : 90}, 0], ease: 'inOut' });
+        film.move('#stone', { at: 0.1, for: 0.5, y: [-360, ${settles ? 6 : 0}], ease: 'fall' }); ${settles ? "film.move('#stone', { at: 0.6, for: 0.2, y: ['now', 0], ease: 'inOut' });" : ''}
+        film.move('#letter', { at: 0.2, for: 0.6, y: [900, 0], ease: 'out' });`,
+    }), '--out', `${name}/check`]);
+    const hard = await check('hard', false);
+    assert.match(hard, /Fastest: a corner of #leaf, (?:5\d|6\d|7\d) px in one frame/);
+    assert.match(hard, /Large and fast, so at 25 fps one sees single pictures: #leaf/);
+    assert.match(hard, /Stops dead, from full speed to nothing: #stone/);
+    const soft = await check('soft', true);
+    assert.doesNotMatch(soft, /Large and fast|Stops dead/);
+    // Most of its 900 px it goes behind the edge, where nobody sees it.
+    assert.doesNotMatch(hard + soft, /Fastest: a corner of #letter|(?:Large and fast|Jumps farther)[^\n]*#letter/);
+  });
+
+  test('a logo that moves by itself: at rest it is the still file, and it stands still for people who asked for less motion', { skip: both }, async () => {
+    const wing = (id, own) => `<path id="${id}" ${own} d="M104 20 C120 4 160 0 180 10 C176 50 130 60 104 56 Z" fill="#8a3b2a"/>`;
+    const mirror = 'transform="matrix(-1 0 0 1 200 0)"';
+    const file = (name, inside, style = '') => write(`mark/${name}.svg`, `<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 70" width="200" height="70"><title>Moth</title>${style && `<style>${style}</style>`}${inside}</svg>`);
+    const folds = (query) => `${query} { #left, #right { transform-origin: 100px 35px; animation: fold 1s 0.2s ease-in-out; } @keyframes fold { 40% { transform: scaleX(0.4); } } }`;
+    const asks = folds('@media (prefers-reduced-motion: no-preference)');
+    file('mark', wing('right', '') + wing('left', mirror));
+    file('shifted', wing('right', '') + wing('left', mirror), asks);
+    file('moving', `${wing('right', '')}<g id="left">${wing('l', mirror)}</g>`, asks);
+    file('careless', `${wing('right', '')}<g id="left">${wing('l', mirror)}</g>`, folds('@media all'));
+    const still = '<source media="(prefers-reduced-motion: reduce)" srcset="mark.svg">';
+    const page = (name, ...pictures) => write(`mark/${name}.html`, `<!doctype html><html lang="en"><meta charset="utf-8"><title>${name}</title><body>${pictures.map(([src, beside]) => `<picture>${beside ? still : ''}<img src="${src}.svg" width="200" height="70" alt=""></picture>`).join('')}</body></html>`);
+
+    const good = await run(motion('motion-check.mjs'), [page('good', ['moving', true]), '--out', 'mark/check']);
+    assert.match(good, /Reduced motion: nothing moves, and all content is there/);
+    assert.doesNotMatch(good, /At rest/);
+    const bad = await run(motion('motion-check.mjs'), [page('bad', ['shifted', true], ['careless', false]), '--out', 'mark/check'], 1);
+    assert.match(bad, /At rest shifted\.svg is not what mark\.svg shows/);
+    assert.match(bad, /With “reduce motion” switched on, careless\.svg still moves\. A picture that moves needs a still one beside it/);
+    assert.doesNotMatch(bad, /does not stop/);
+
+    // As a file of its own it is a film as long as its animation, and the name in <title> is not a text that somebody has to read.
+    const alone = await run(motion('motion-check.mjs'), ['mark/moving.svg', '--out', 'mark/check']);
+    assert.match(alone, /moving\.svg · 1920x1080 · 1\.20 s/);
+    assert.match(alone, /#right +\d+ px there and back/);
+    assert.doesNotMatch(alone, /Moth/);
   });
 
   // ---- video-editing

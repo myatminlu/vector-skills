@@ -19,9 +19,11 @@ The number that tells is the **largest step**: how much of its whole way a thing
 | Film: `inOut` in 800 ms | 15 % | 14 % | 12 % | 6 % | 3 % | goes from here to there |
 | Film: `snap` in 800 ms | 29 % | 28 % | 24 % | 13 % | 6 % | arrives with a jerk, short ways only |
 
-Our own working rule for films: **no step larger than a quarter of the way, and none larger than the thing itself.** Beyond that the eye
-sees several of it, or a jump. Then slow it down, choose a calmer start, or render with `--blur 12`. A blow, a stamp, a cut may break
-the rule: they are over before one looks.
+Our own working rule for films: **no step larger than a quarter of the way, and none larger than the thing itself.** Beyond that
+the eye sees several of it, or a jump. A large shape has a second limit, because its edges are seen one by one: about 40 px in one
+frame at 24 to 30 fps, in a picture whose shorter side is 1080, measured at the corner that goes farthest. `motion-check.mjs`
+names that corner. Then slow it down, shorten the way, choose a calmer start, or render with `--blur 12`. A blow, a stamp, a cut
+may break the rule: they are over before one looks.
 
 See it before you believe it: `node easing.mjs standard out inOut --plot` draws where the thing is in every frame.
 
@@ -34,7 +36,7 @@ Ask what happens to the thing, not what looks smooth.
 | arrives and stays | `out` | `0, 0, 0, 1` or a spring without bounce | it had speed before we saw it |
 | leaves for good | `in` | `0.3, 0, 1, 1` | nobody waits for it, so it gets faster |
 | goes from here to there | `inOut` | `0.2, 0, 0, 1` or a spring | it starts and stops before our eyes |
-| falls, is thrown, hits | `fall` down, `rise` up | not needed | weight: speed grows evenly, the stop is hard |
+| falls, is thrown, hits | `fall` down, `rise` up, then it settles | not needed | weight: speed grows evenly until it lands |
 | is held or thrown by a finger | | a spring that takes over the speed of the finger | any curve would begin at zero |
 | changes colour or opacity | `linear`, short | `linear` or `0.2, 0, 0, 1`, never with bounce | overshoot in colour is a flicker |
 | turns or runs without end | `linear` | `linear` | every other curve limps once in each round |
@@ -81,12 +83,15 @@ Our own working rules for 24 to 30 fps:
 - Letters or parts one after the other: 0.03 to 0.1 s apart. When they do not move but appear at once, take whole frames
   (`each: 2 / 30`); otherwise two come in the same picture and the next one waits, which looks uneven.
 - Heavy things start slowly and stop late; light ones start at once and are easily thrown back.
+- Nothing goes from 20 px in one frame to none in the next. What lands takes 3 to 5 frames more: a few pixels too far and back, a
+  small tilt, or a ground that gives way (`references/stage-and-render.md`, section 4).
 - Look at the strip and count. "A bit slower" is a guess; "eight frames instead of five" can be tried.
 
 ## 5. Springs
 
 A spring has no length, it has a character. Two numbers that people understand: **length as felt** and **bounce**. SwiftUI, Motion
-(`visualDuration`) and `assets/stage` use them, everything else is converted:
+(`visualDuration`) and `assets/stage` use them (in a scene leave out `for`: it presses the whole swing, until it rests, into that
+length). Everything else is converted:
 
 stiffness = (2π ÷ length)² · damping ratio = 1 − bounce · damping = 2 × ratio × √stiffness (mass 1)
 
@@ -123,7 +128,7 @@ Traps, all of them met in practice:
 | sluggish | an interface that starts slowly (`ease-in`, `ease-in-out`), or takes more than 400 ms | start fast: `0, 0, 0, 1`; shorten |
 | nervous | several things with the same length at the same time, or bounce on everything | let one lead, the others later and smaller; bounce 0 |
 | cheap, like a slide show | everything fades and slides up by the same 20 px | give each thing its reason and direction, or let it stand |
-| weightless | even speed, no reaction of the surroundings | `fall`, a hard stop, what is hit gives way |
+| weightless | even speed, no reaction of the surroundings | `fall`, a short landing, what is hit gives way |
 | like rubber | bounce on something hard or large | bounce 0 and a small nudge of what is hit |
 | mechanical | equal distances in time, equal lengths, straight ways | put one beat out of the row, use arcs, vary by a few frames |
 | jerky, although it runs at full speed | steps too large for the frame rate | section 1 |

@@ -36,12 +36,14 @@ node <this skill>/scripts/motion-check.mjs page.html --do "click #menu" --interr
 node <this skill>/scripts/easing.mjs snappy standard 0.33,1,0.68,1 --plot
 ```
 
-These draw the beats as still pictures, render the films with sheets to judge them by, measure a film, measure an interface that is
-interrupted, and compare curves. `<this skill>` is the folder this file lies in; the references leave the path out. Run the commands
-from the folder of the job: results go to `motion/`, and each command says which pictures to open next. They need Node 20 or newer,
-ffmpeg, and an installed Chrome, Edge, Brave or Chromium. Nothing is installed or downloaded. Exit code 1 means that something must be
-fixed, 2 that the command was wrong. `--help` explains each one. A film of a minute takes one to two minutes: start it in the background,
-or take a part of it with `--from 20 --until 30`.
+These draw the beats as still pictures, render the films with sheets to judge them by, measure a film, measure an interface that
+is interrupted, and compare curves. `<this skill>` is the folder this file lies in; the references leave the path out. Run the
+commands from the folder of the job: results go to `motion/`, and each command says which pictures to open next. They need Node 20
+or newer, ffmpeg with ffprobe, and an installed Chrome, Edge, Brave or Chromium. Nothing is installed or downloaded. A transparent
+MOV needs ffmpeg 7 or newer; `FFMPEG_PATH` and `FFPROBE_PATH` name other copies than the installed ones. Exit code 1 means that
+something must be fixed, 2 that the command was wrong. `--help` explains each one. A film of a minute takes one to two minutes:
+start it in the background, or take a part of it with `--from 20 --until 30`. Motion blur and a transparent MOV take several times
+as long: then one shape for each command.
 
 Without a browser or without ffmpeg you can still write the scene or the interface code. Then nobody has seen it move: say so.
 
@@ -51,8 +53,8 @@ Without a browser or without ffmpeg you can still write the scene or the interfa
    slides up, glows or bounces, there is no idea yet.
 2. **Storyboard before animation.** Draw each beat as a finished still and look at them side by side. If the person is there, show
    them and wait for a yes. A wrong story is cheap now and expensive later.
-3. **One thing leads.** In each beat one thing moves, the others support it or stand still. The rest is part of the design: it is where
-   people read.
+3. **One thing leads.** In each beat one thing moves, the others support it or stand still. The next large movement begins when
+   the last one comes to rest. The rest is part of the design: it is where people read.
 4. **You have not seen it until you have opened the pictures.** After every render open the overview, the moves and the timing, and
    `motion-check.mjs` with its spacing. "The code is correct" says nothing about how it moves.
 5. **Text gets its time.** Words divided by 3 in seconds, counted from the moment when they stand still; for a price, a date, a condition or an
@@ -193,8 +195,9 @@ numbers, one frame at full size. Change one thing at a time. Fix each "Must be f
 ### 5. Hand over
 
 Render the final formats, check the finished files once more, and put them into one folder with the scene. Tell the person, in
-this order: what it is and the idea in one sentence, the files and where each belongs, two or three seconds at which they should
-look or listen because only they can judge them, and what is still open (words, rights, sounds, devices that were not tried).
+this order: what it is and the idea in one sentence, the files with one line for each (where it belongs), two or three seconds at
+which they should look or listen because only they can judge them, and what is still open (words, rights, sounds, programs and
+devices that were not tried). What else belongs into that message: `references/formats-and-delivery.md`, section 7.
 
 **Exit when** they could use the files tomorrow without asking you anything.
 
@@ -203,6 +206,8 @@ look or listen because only they can judge them, and what is still open (words, 
 - **Everything fades in and slides up by 20 px.** This is what no idea looks like. Rule 1.
 - **The curve of an app in a film.** Half of the way in one frame: it pops. `motion-check.mjs` names it.
 - **Judging the end picture.** It is always right. The faults are at one third of the way.
+- **It falls and stops dead.** Let it settle in 3 to 5 frames. `motion-check.mjs` names this too, and what is too fast for its
+  size.
 - **A film made with a screen recorder or with `setInterval`.** Other frames in every run. Use the renderer.
 - **A spring copied with its numbers from another library.** The same numbers mean something else there. `easing.mjs` converts them.
 - **`ease` in a loop, or its first frame drawn twice.** It limps at the seam.
@@ -217,7 +222,8 @@ look or listen because only they can judge them, and what is still open (words, 
 
 - [ ] The idea can be said in one sentence and would be wrong for somebody else.
 - [ ] Every shape and every format was rendered, opened and checked, and the sheets of the last version were looked at.
-- [ ] Every text can be read in its time, the last picture stands long enough, and the first one is not empty.
+- [ ] Every text can be read in its time, the last picture stands long enough, and the first one is not empty (a transparent film
+      may begin with nothing).
 - [ ] No flashes; loops close and end or can be stopped; with reduced motion everything is there and nothing travels.
 - [ ] Interfaces: answers at once, was interrupted and reversed, works with the keyboard, is over in 400 ms or has a reason.
 - [ ] Names, prices, dates and licences have a source. The scene and its fonts go with the films.

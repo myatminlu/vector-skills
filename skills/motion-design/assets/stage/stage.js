@@ -20,18 +20,23 @@
  *
  * What moves: a CSS selector, an element, or a list of them.
  * at     seconds, a beat, or a beat with a distance: 'drop', 'drop+0.2', 'out-0.1'; film.time('drop+0.2') gives it in seconds
- * for    seconds (a spring brings its own length; 0 = at once)
+ * for    seconds; 0 = at once. A spring brings its own length: without "for" it runs as it feels, with it the whole swing is stretched
+ *        or squeezed to that length
  * each   seconds between one element and the next; from: 'first' | 'last' | 'middle'
  * ease   linear · out (arrive) · in (leave) · inOut (go from here to there) · snap (arrive fast) · fall · rise · back (a little too far) ·
  *        [x1, y1, x2, y2] · 'spring(0.5, 0.3)' = length as felt, bounce 0 to 1
- * What can move, always as [from, to]: x, y (px, %, or cqw/cqh/cqmin = hundredths of the stage), scale, scaleX, scaleY, rotate,
+ * What can move, always as [from, to]; 'now' as the first value = from where the move before has brought it, also when that is not over
+ *        yet: x, y (px, %, or cqw/cqh/cqmin = hundredths of the stage), scale, scaleX, scaleY, rotate,
  *        opacity, blur, reveal (0 to 1, with side: 'left' | 'right' | 'top' | 'bottom' | 'middle'), draw and undraw (0 to 1 of an
  *        SVG line), number (with format), color, background, fill, stroke, and any '--variable'.
  * Several moves of the same thing on one element follow each other; between them it stays where the last one left it. Things turn and
  * grow around their middle, also parts of an SVG, unless CSS gives them a transform-origin.
  *
  * Many versions of one scene (names, prices, languages): <b data-from="name">Longest name</b> takes its words from the address,
- * scene.html?name=…, and render-motion.mjs --list people.json makes a film for each entry. "lang" sets the language of the page.
+ * scene.html?name=…. "lang" sets the language of the page.
+ *
+ * One scene for a film with its ground and for one without, to be laid over something else: film.transparent is true for the second, and
+ * CSS finds it with [data-transparent]. In a browser: scene.html?transparent.
  *
  * Opened in a browser, the page plays itself: space = play and stop, ← → = one frame, shift + ← → = from beat to beat.
  */
@@ -89,20 +94,62 @@
     middle: (cut) => `inset(-30% ${cut / 2}% -30% ${cut / 2}%)`,
   };
 
+  /** What the moves of one property come to at a time. 'now' at the start of a move = what the ones before it have come to by then. */
+  function valueAt(moves, t) {
+    const i = Math.max(0, moves.findLastIndex((move) => move.begins <= t));
+    const { values: [from, to], mix, begins, ends, easing } = moves[i];
+    if (from === 'now' && !i) throw new Error("stage: a move from 'now' needs one before it that says where the thing is.");
+    return mix(from === 'now' ? valueAt(moves.slice(0, i), begins) : from, to, easing(ends > begins ? clamp((t - begins) / (ends - begins)) : t >= begins ? 1 : 0));
+  }
+
+  /**
+   * A part of an SVG would turn and grow around the corner of the drawing. Like everything else it gets its own middle. One that has a
+   * transform of its own, as drawing programs write it, must also stay where that puts it: this is why it is moved there and back.
+   */
+  function ownMiddle(el) {
+    if (!el.ownerSVGElement || getComputedStyle(el).transformOrigin !== '0px 0px') return;
+    const own = el.transform?.baseVal.consolidate()?.matrix;
+    if (own) {
+      const { x, y, width, height } = el.getBBox();
+      const middle = new DOMPoint(x + width / 2, y + height / 2);
+      const there = middle.matrixTransform(own);
+      el.style.translate = `${there.x - middle.x}px ${there.y - middle.y}px`;
+      el.style.transform = `translate(${-there.x}px, ${-there.y}px) matrix(${own.a}, ${own.b}, ${own.c}, ${own.d}, ${own.e}, ${own.f}) translate(${middle.x}px, ${middle.y}px)`;
+    }
+    Object.assign(el.style, { transformBox: 'fill-box', transformOrigin: 'center' });
+  }
+
+  /** Where the CSS has put an element with translate, for example -50% 0. The way it moves is added to that. */
+  const homeOf = (el) => { const { translate } = getComputedStyle(el); return translate === 'none' ? null : translate.match(/calc\((?:[^()]|\([^()]*\))*\)|\S+/g); };
+
+  /**
+   * What a line has to say about its length, so that 1 is all of it. One that keeps its width when its drawing is stretched
+   * (vector-effect: non-scaling-stroke) has its dashes counted in pixels: it would stop somewhere on the way. Slow, so ask once.
+   */
+  function wholeLine(el) {
+    if (getComputedStyle(el).vectorEffect !== 'non-scaling-stroke') return 1;
+    const [length, toPixels] = [el.getTotalLength(), el.getCTM()];
+    const points = Array.from({ length: 101 }, (_, i) => el.getPointAtLength((length * i) / 100).matrixTransform(toPixels));
+    return length / points.slice(1).reduce((sum, { x, y }, i) => sum + Math.hypot(x - points[i].x, y - points[i].y), 0);
+  }
+
   function apply(el, v, extra) {
     const { style } = el;
-    if ('x' in v || 'y' in v) style.translate = `${v.x ?? 0} ${v.y ?? 0}`;
+    if ('x' in v || 'y' in v) style.translate = [v.x ?? 0, v.y ?? 0].map((way, i) => (extra.home ? `calc(${extra.home[i] ?? '0px'} + ${withUnit(way)})` : way)).join(' ');
     if ('scale' in v || 'scaleX' in v || 'scaleY' in v) style.scale = `${(v.scale ?? 1) * (v.scaleX ?? 1)} ${(v.scale ?? 1) * (v.scaleY ?? 1)}`;
     if ('rotate' in v) style.rotate = `${v.rotate}deg`;
     if ('opacity' in v) style.opacity = clamp(v.opacity);
     if ('blur' in v) style.filter = v.blur > 0.02 ? `blur(${v.blur}px)` : 'none';
-    if ('reveal' in v) style.clipPath = REVEAL[extra.side ?? 'left']((1 - v.reveal) * 105 - 5);
+    // At 0 nothing at all is left. Cut exactly at its edge, a hairline of it would stand there.
+    if ('reveal' in v) style.clipPath = v.reveal > 0 ? REVEAL[extra.side ?? 'left']((1 - v.reveal) * 105 - 5) : 'inset(50%)';
     if ('draw' in v || 'undraw' in v) {
       const [start, end] = [clamp(v.undraw ?? 0), clamp(v.draw ?? 1)];
-      el.setAttribute('pathLength', 1);
+      const [there, whole] = [end - start > 0.0005, start <= 0 && end >= 1];
       // A line of no length still draws its round ends.
-      style.visibility = end - start > 0.0005 ? 'visible' : 'hidden';
-      style.strokeDasharray = `${Math.max(0, end - start)} 2`;
+      style.visibility = there ? 'visible' : 'hidden';
+      if (there && !whole) el.setAttribute('pathLength', extra.length ??= wholeLine(el));
+      // Drawn to its end it is a plain line again: as one long dash its edges come out a shade different.
+      style.strokeDasharray = whole ? 'none' : `${Math.max(0, end - start)} 2`;
       style.strokeDashoffset = -start;
     }
     if ('number' in v) el.textContent = (extra.format ?? ((n) => Math.round(n).toLocaleString('en')))(v.number);
@@ -168,6 +215,7 @@
     document.documentElement.dataset.shape = shape;
     // One scene for many names: scene.html?name=…&lang=my puts the words into <b data-from="name">.
     if (address.has('lang')) document.documentElement.lang = address.get('lang');
+    if (address.has('transparent')) document.documentElement.dataset.transparent = '';
     for (const el of root.querySelectorAll('[data-from]')) {
       if (address.has(el.dataset.from)) el.textContent = address.get(el.dataset.from);
       if (!el.closest('[dir]')) el.dir = 'auto';
@@ -183,13 +231,13 @@
       return beat.at + Number(String(distance).replace(/\s/g, ''));
     };
 
-    const tracks = new Map(); // element → { extra, props: name → [{ from, to, start, end, ease }] }
+    const tracks = new Map(); // element → { extra, props: name → [{ values, mix, begins, ends, easing }] }
     const drawings = [];
     const cues = [];
     const rows = [];
 
     const film = {
-      seconds, fps, loop, shape, width, height, time,
+      seconds, fps, loop, shape, width, height, time, transparent: 'transparent' in document.documentElement.dataset,
 
       move(target, options) {
         const { at = 0, each = 0, from = 'first', ease = 'out', side, format, ...props } = options;
@@ -202,10 +250,11 @@
         const last = elements.length - 1;
         const place = { first: (i) => i, last: (i) => last - i, middle: (i) => Math.abs(i - last / 2) }[from];
         elements.forEach((el, i) => {
-          if (!tracks.has(el)) tracks.set(el, { extra: {}, props: {} });
+          if (!tracks.has(el)) {
+            ownMiddle(el);
+            tracks.set(el, { extra: { home: homeOf(el) }, props: {} });
+          }
           const track = tracks.get(el);
-          // Parts of an SVG would turn and grow around the corner of the drawing. Like everything else they get their own middle.
-          if (el.ownerSVGElement && !el.hasAttribute('transform') && getComputedStyle(el).transformOrigin === '0px 0px') Object.assign(el.style, { transformBox: 'fill-box', transformOrigin: 'center' });
           if (side) track.extra.side = side;
           if (format) track.extra.format = format;
           for (const [name, values] of Object.entries(props)) {
@@ -275,11 +324,7 @@
         film.t = t;
         for (const [el, { extra, props }] of tracks) {
           const now = {};
-          for (const [name, moves] of Object.entries(props)) {
-            const move = moves.findLast((item) => item.begins <= t) ?? moves[0];
-            const length = move.ends - move.begins;
-            now[name] = move.mix(...move.values, move.easing(length > 0 ? clamp((t - move.begins) / length) : t >= move.begins ? 1 : 0));
-          }
+          for (const [name, moves] of Object.entries(props)) now[name] = valueAt(moves, t);
           apply(el, now, extra);
         }
         for (const paint of drawings) paint({ t, part: film.part, film });

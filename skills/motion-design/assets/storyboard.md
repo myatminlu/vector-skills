@@ -16,4 +16,6 @@
 **Not in it.** <what was left out on purpose>
 **Open.** <words, prices, dates, rights that somebody still has to confirm>
 
-Agreed on <date> by <role>. The beats go with the same names into `stage({ beats })`; `render-motion.mjs --board` draws the pictures for this table.
+Agreed on <date> by <role>.
+
+<!-- For whoever builds it, delete this line: the beats go with the same names into `stage({ beats })`; `render-motion.mjs --board` draws the pictures for this table. -->

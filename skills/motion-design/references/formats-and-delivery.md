@@ -40,9 +40,19 @@ The renderer avoids them and reads every file back. Whoever encodes the frames i
 - **`-framerate` stands before `-i`.** Otherwise ffmpeg reads 25 pictures a second, and 3 s become 3.6 s.
 - **Transparency gets lost without an error** in AV1, in older HEVC encoders, and when ffmpeg reads a WebM without `-c:v libvpx-vp9`
   before the `-i`. Always look at the finished file on a coloured ground. This is what `--to hevc` refuses to do with an ffmpeg that cannot.
-- **A solid ground instead of a transparent one, on a Mac.** ffmpeg up to 6.1 leaves out a code at the end of ProRes transparency (read in its
-  source). The decoder in Apple's chips then shows everything as solid. Render with ffmpeg 7 or newer; the renderer says so. If it
-  still happens in Premiere 26, switch off hardware decoding in its settings (reports in Adobe's forum, autumn 2026), or send `--to frames`.
+- **A solid ground instead of a transparent one, on a Mac.** ffmpeg up to 6.1 writes transparent ProRes with two faults (read in
+  its source): an old version number in the head of each frame, and no closing code at the end of the transparency. Players
+  forgive it, editors on newer Macs were reported to show everything as solid. So the renderer makes this file only with ffmpeg 7
+  or newer, and tests the head of every frame. For a film from somewhere else these two commands must print `00 01`:
+  `o=$(grep -obUa icpf film.mov | head -1 | cut -d: -f1)` and `od -An -tx1 -j$((o+6)) -N2 film.mov`. At `00 00` encode it again
+  from its frames. (422 HQ, which has no transparency, says `00 00` and is right.)
+- **Another ffmpeg for one command, without installing it:** `python3 -m pip install --target tools imageio-ffmpeg`, then put
+  `FFMPEG_PATH=$(ls tools/imageio_ffmpeg/binaries/ffmpeg-*)` before the command. `FFPROBE_PATH` names an ffprobe in the same way;
+  that package has none, and an older one will do.
+- **A dark rim around transparent things.** A browser leaves black under everything it has not painted. A format that keeps one
+  colour for four pixels mixes it into the soft edges, and so does whoever scales colour and opacity apart (measured in a WebP: 13
+  of 255 on average, and 2 when the colour goes on beyond the edge). The filter for it is `COLOUR_BEYOND` in
+  `scripts/lib/encode.mjs`.
 - **Safari shows no transparent WebM** (its release notes up to 27.3, December 2026). It needs HEVC.
 - **GIF knows only "there" and "not there".** Soft shadows and glows on nothing get hard edges, and a white seam where the drawing was cut out on
   white. It counts in hundredths of a second: 50, 25, 20 and 10 frames a second are exact. 30 becomes 0.03, 0.04, 0.03 s: right in total, a little
@@ -81,8 +91,26 @@ A loop that starts by itself needs a button, and must not start for people who a
 Two pictures, because the one before the film must not jump when it starts, and the one that stays must say everything: `--to still --from 0` makes the
 first, `--to still` the finished one. A film that looks finished in every picture needs only one.
 
-A logo in a header has no room for a button. It plays one round of less than 5 seconds, rests on its last picture, and plays again when somebody
-comes to it. The same video, without `loop`:
+A logo in a header has no room for a button. It is complete from the first moment, moves once for about two seconds, rests, and
+may play again when somebody comes to it. Width and height stand in the code, so that nothing shifts while it loads. The lightest
+form for flat shapes is an SVG that moves by its own CSS, with the still file for people who asked for less motion:
+
+```html
+<a href="/" aria-label="Slow Boat, home"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="logo.svg">
+  <img src="logo-moving.svg" width="256" height="72" alt="">
+</picture></a>
+```
+
+The `<source>` line is not optional. An SVG in an `<img>` may ask for the setting itself, but Chrome tells it only once, when it
+is loaded, and an emulated setting, as in a test, never reaches it; one that does not ask moves for everybody. Written into the
+page, an SVG follows the setting like everything else, and weighs on every page anew. How the drawing is prepared:
+`references/logo-and-brand-motion.md`, section 4.
+
+Give its weight twice, beside that of the still logo: as a file (`wc -c < logo-moving.svg`) and as it travels, because servers
+compress SVG (`gzip -9c logo-moving.svg | wc -c`).
+
+With soft light, a photograph or many parts it is a film. The same video as above, without `loop`:
 
 ```html
 <a href="/" aria-label="Slow Boat, home"><video id="mark" muted playsinline poster="mark-still.png" width="256" height="72">…the two sources…</video></a>
@@ -169,8 +197,20 @@ code. Its animated export writes films, GIF, SVG and Lottie of top-level frames 
 angular gradients turn into pictures, and shadows stay as they were in the first frame. **From you to them:** a cubic curve goes in with its four numbers, a spring with stiffness, damping and mass 1.
 
 **An editor.** Transparent MOV in the frame rate of the project, longer than needed at both ends, the sound as a file of its own
-(`--sound` only for the preview), and one line: "The name stands from 0.8 to 4.2 s and may be cut anywhere in between." No WebM: Premiere does
-not open it without an extra plug-in (found by search, December 2026).
+(`--sound` only for the preview), and a few lines: "The first five frames fade in. The name stands from 0.8 to 4.2 s and may be
+cut anywhere in between, and the last frame can be held as long as you like." No WebM: Premiere does not open it without an extra
+plug-in (found by search, December 2026).
+
+The colours in the MOV are not multiplied with the opacity (straight, "unmatted"), and they go on for a few pixels beyond every
+soft edge, so that no rim appears when the clip is made smaller or larger. What an editor may see all the same:
+
+| They see | It is | What helps |
+| --- | --- | --- |
+| a dark or light rim | the program takes the colours for multiplied | the setting of the clip, to "straight". Resolve: Clip Attributes, Alpha Mode. Premiere: Modify, Interpret Footage. Final Cut Pro: Info inspector, settings view, Alpha Handling (names found by search, December 2026: check) |
+| the whole ground black | the transparency was not read at all, so straight or not makes no difference | is it set to be ignored there? Otherwise the numbered PNG files |
+
+`--to mov,frames` writes both, and the PNG files hang on no codec. When nobody could try the client's program, send them unasked,
+and say in the message what to do when the ground is black.
 
 ## 6. Licences
 
@@ -188,11 +228,17 @@ Read in the packages, December 2026; the current text decides. Say it in the han
 
 ## 7. What you hand over
 
-One folder: the films, a cover, the source scene with its fonts, and a line for each file. Names that say what they are:
-`lower-third-dark-1920x1080-25fps-6s.mov`. Tell the person
+One folder: the films, a cover, and the source scene with its fonts. In its comments stand the idea and where to change words,
+colours and times, nothing about your tools. Short names that say what they are: `lower-third-dark-1920x1080-25fps.mov`. Tell the
+person
 
-- what is in which file and where it is meant to go,
+- what is in which file and where it is meant to go: one line for each, by its name, without the folders of your machine. In one
+  sentence, why a file is another one than they asked for: the MP4 that every program reads cannot be transparent, so the film to
+  lay over others is a MOV,
+- for a timeline: the frame rate it has to be set to, whether the first frames fade in, that the last one can be held, the moments
+  for sound, and on which grounds the film can be seen,
 - at which second to look, and what you could not judge from still frames (`references/judging-motion.md`),
+- which programs, browsers and devices were not tried,
 - what is not theirs: fonts, music, libraries with conditions,
 - where people tap: nothing in a film can be tapped, and under an Instagram post an address is plain text for most accounts. The link goes
   into the profile, and what people should copy stays on the picture long enough,
@@ -200,8 +246,10 @@ One folder: the films, a cover, the source scene with its fonts, and a line for 
 
 ## 8. Limits of the platforms
 
-Most of this comes from search results, not from the pages themselves, and platforms change it without notice. Checked in December 2026.
-**Before you deliver, the platform's current page decides.** Our own rule for everything upright: nothing important in the top 14 % and the lowest 25 %.
+Most of this comes from search results, not from the pages themselves, and platforms change it without notice. Checked in December
+2026. **Before you deliver, the platform's current page decides.** Our own rule for everything upright: nothing important in the
+top 14 % and the lowest 25 %. A logo also keeps 130 of the 1080 pixels free on both sides, because apps lay their buttons over the
+right edge. Tell the client, who will otherwise ask why it is not larger.
 
 | Place | What was found |
 | --- | --- |
@@ -216,6 +264,7 @@ Most of this comes from search results, not from the pages themselves, and platf
 ## Before it leaves
 
 - [ ] The renderer said "Checked: every file …", and `motion-check.mjs` was run on the **finished** file, too.
-- [ ] Transparent files were looked at on a light and on a dark ground (`look/<name>-grounds.jpg`).
+- [ ] Transparent files were looked at on light, dark and busy grounds, and at 200 % the soft edges have no rim
+      (`look/<name>-grounds.jpg`).
 - [ ] The first frame can stand alone. A loop has no jump, or it ends within 5 seconds, or it has a button.
 - [ ] Size, length, weight and free zones agree with the current page of the platform.

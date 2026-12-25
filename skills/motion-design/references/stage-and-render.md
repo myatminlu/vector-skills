@@ -47,7 +47,12 @@ film.move('#ball', { at: 'throw', for: 0.9, x: ['-40cqw', 0], ease: 'linear' });
 film.move('#ball', { at: 'throw', for: 0.45, y: [0, '-34cqh'], ease: 'rise' });
 film.move('#ball', { at: 'throw+0.45', for: 0.45, y: ['-34cqh', 0], ease: 'fall' });
 
-// Weight: flat for a moment when it lands, then back (CSS: transform-origin: 50% 100%). 'land' is a beat at throw + 0.9.
+// A landing that settles: 6 px too far (of 1080), then back within five frames. 'now' takes a thing from wherever the move before has
+// brought it, also in the middle of that move. For something light: ease: 'spring(0.4, 0.15)', without for.
+film.move('#mark', { at: 'drop', for: 0.5, y: ['-30cqh', '0.55cqh'], ease: 'fall' });
+film.move('#mark', { at: 'drop+0.5', for: 0.17, y: ['now', 0], ease: 'inOut' });
+
+// Weight, for what may be bent: flat for a moment when it lands, then back (CSS: transform-origin: 50% 100%). 'land' = throw + 0.9.
 film.move('#ball', { at: 'land', for: 0.07, scaleY: [1, 0.72], scaleX: [1, 1.16], ease: 'rise' });
 film.move('#ball', { at: 'land+0.07', for: 0.25, scaleY: [0.72, 1], scaleX: [1.16, 1], ease: 'inOut' });
 
@@ -67,6 +72,10 @@ film.move(film.split('h1', 'letters'), { at: 'type', for: 0, each: 2 / 30, opaci
 // A picture is uncovered, and inside its frame it comes to rest.
 film.move('#photo', { at: 'show', for: 0.8, reveal: [0, 1], side: 'left', ease: 'inOut' });
 film.move('#photo img', { at: 'show', for: 1.4, scale: [1.15, 1], ease: 'out' });
+
+// One scene, two films. With its ground it begins as a picture, because the first frame is what people see before they press play. Without
+// one (--transparent) it lies over another film, begins with nothing and fades in. CSS sees the same as [data-transparent].
+if (film.transparent) film.move('#mark', { at: 0, for: 5 / film.fps, opacity: [0, 1], ease: 'linear' });
 
 // Camera: everything that belongs to the place lies in one #world. Near layers move farther than distant ones, all from one variable:
 //   #hills { translate: calc(var(--cam, 0) * -3cqw) 0 }   #ground { translate: calc(var(--cam, 0) * -12cqw) 0 }
@@ -154,9 +163,9 @@ Run the commands in the folder that holds everything the page uses. Results go t
 | to judge a movement quickly | `node render-motion.mjs scene.html --from 1.2 --until 2.4 --every` |
 | the film in all shapes | `node render-motion.mjs scene.html --shape wide,square,story` |
 | to hear whether sound and picture agree | `node render-motion.mjs scene.html --clicks` |
-| a transparent lower third or sticker | `node render-motion.mjs scene.html --transparent --to mov,webm,hevc,webp` |
+| a transparent lower third or sticker | `node render-motion.mjs scene.html --transparent --to webm,hevc,webp`; for an editor `--to mov,frames` |
 | the best picture as a still, or another one as a cover | `node render-motion.mjs scene.html --to still`, or `--to still --from 3.2` |
-| fast movement without a strobe | `--blur 12`: twelve pictures for each frame, half a frame of shutter; takes twelve times as long |
+| fast movement without a strobe | `--blur 12`: twelve pictures for each frame, half a frame of shutter; takes about four times as long |
 | four times the pixels | `--scale 2`; for 4K better than a stage of 3840 pixels, because the design stays the same |
 | a page of the project | `node render-motion.mjs http://localhost:5173/intro --seconds 4 --size 1280x720` |
 
@@ -178,7 +187,9 @@ A page that has to fetch something says when it is ready: `window.motionReady = 
 | "window.motionReady did not resolve" | it waits for a timer, and time stands still | wait for the loading itself, not for a delay |
 | "… did not load" | the file lies above the folder you started in, or the address is wrong | start in the folder that holds everything |
 | "Two runs of this page do not look alike" | something counts frames or real time | take positions from the time; the film is still right, but look closely |
-| "The renderer cannot steer …" | a web worker, sound made in the page, a frame from another site, an animated GIF | draw it in the page itself; turn a GIF into a film and use `<video>` |
+| "The renderer cannot steer …", "… moves by itself" | a web worker, sound made in the page, a frame from another site, an animated GIF or SVG file | draw it in the page itself, write the SVG into it; turn a GIF into a film and use `<video>` |
+| "mov was left out", "writes transparent ProRes with two faults" | ffmpeg older than 7 | another ffmpeg for this one command: `references/formats-and-delivery.md`, section 2 |
+| "The picture jumps by a part of a pixel when it comes to rest" | the finished drawing takes the place of the parts that moved, and does not lie exactly on them | whole pixels for `left`, `top`, `width` and `height` of both |
 | "Nothing is transparent" | body, html or a wrapper paints a ground | `[data-transparent] body { background: none }` |
 | A font is another one than expected | the file did not load, or has no such letters | read the line "Fonts:", check `src` and `unicode-range` |
 | Flickering hairlines between parts | edges meet on half a pixel | let them overlap by one or two pixels |

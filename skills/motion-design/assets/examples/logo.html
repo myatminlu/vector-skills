@@ -7,8 +7,10 @@
   Idea      Books and letters stand on the same shelf. The name arrives, bumps into the last book, and that one leans on the others:
             a library where nothing has to stand straight.
   Reason    Every movement is caused by the one before it. Nothing fades in, nothing glows, and the last picture is the logo itself.
-  Look at   how the book falls (slow, then faster, then a hard stop), how the row gives way by a few pixels when it is hit, and how
-            long everything rests at the end.
+  Look at   how a book lands (slow, then faster, then the whole shelf gives way by five pixels and comes back), how the row yields when it
+            is hit, and how long everything rests at the end.
+  Blur      Books and name are fast, 80 to 140 pixels from one frame to the next. Render it with motion blur, twelve pictures for each
+            frame, or one sees single books in the air.
 -->
 <link rel="stylesheet" href="../stage/stage.css">
 <style>
@@ -46,9 +48,9 @@
     beats: {
       shelf: [0, 'A piece of shelf becomes the whole one'],
       books: [0.25, 'Four books are put on it, one after the other'],
-      bump: [1.6, 'The name runs into the last book'],
-      lean: [1.9, 'It leans on the others, and they give way a little'],
-      rest: [2.6, 'The logo. Nothing moves any more'],
+      bump: [1.75, 'The name runs into the last book'],
+      lean: [2.05, 'It leans on the others, and they give way a little'],
+      rest: [2.75, 'The logo. Nothing moves any more'],
     },
     still: 'rest+0.4',
   });
@@ -57,12 +59,19 @@
   // A piece of it is there from the first frame: that frame is what people see before the film plays.
   film.move('#shelf', { at: 'shelf', for: 0.45, scaleX: [0.12, 1], ease: 'inOut' });
 
-  // Things that are put down speed up and stop at once. Each lands on its own beat, 0.14 s apart.
-  film.move('.book', { at: 'books', for: 0.42, each: 0.14, y: ['-62cqh', 0], ease: 'fall' });
-  for (const i of [0, 1, 2, 3]) film.cue(`book ${i + 1} lands`, { at: `books+${0.42 + i * 0.14}` });
+  // Things that are put down speed up. Each lands on its own beat, 0.16 s apart, and nothing stops dead: the shelf gives way under it and
+  // comes back within five frames. 'now' takes it from wherever the book before has left it.
+  film.move('.book', { at: 'books', for: 0.48, each: 0.16, y: ['-62cqh', 0], ease: 'fall' });
+  film.move('#logo', { at: 0, for: 0, y: [0, 0] });
+  for (const i of [0, 1, 2, 3]) {
+    const lands = film.time('books') + 0.48 + i * 0.16;
+    film.move('#logo', { at: lands, for: 0.05, y: ['now', u(0.4)], ease: 'rise' });
+    film.move('#logo', { at: lands + 0.05, for: 0.12, y: ['now', 0], ease: 'inOut' });
+    film.cue(`book ${i + 1} lands`, { at: lands });
+  }
 
-  // The name still has speed when it hits the book, and springs back to where it belongs.
-  film.move('#name', { at: 'bump-0.5', for: 0.5, x: ['110cqw', u(-2.9)], ease: [0.3, 0.45, 0.7, 0.85] });
+  // The name comes when the books stand. It still has speed when it hits the last one, and springs back to where it belongs.
+  film.move('#name', { at: 'bump-0.55', for: 0.55, x: ['110cqw', u(-2.9)], ease: [0.3, 0.45, 0.7, 0.85] });
   film.move('#name', { at: 'bump', for: 0.4, x: [u(-2.9), 0], ease: 'out' });
   film.cue('bump', { at: 'bump' });
 
