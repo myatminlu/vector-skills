@@ -23,7 +23,7 @@
     padding: max(var(--edge), var(--safe-top)) max(var(--edge), var(--safe-right)) max(var(--edge), var(--safe-bottom)) max(var(--edge), var(--safe-left)); }
   h1, p { margin: 0; }
   h1 { grid-area: line; font-size: calc(var(--u) * 8.3); font-weight: 900; line-height: 1.5; }
-  .what { grid-area: what; color: var(--bowl); font-size: calc(var(--u) * 5.6); font-weight: 900; line-height: 1.6; }
+  .what { grid-area: what; color: var(--bowl); font-size: calc(var(--u) * 5.6); font-weight: 900; line-height: 1.6; padding-top: calc(var(--u) * 1.2); }
   .where { grid-area: where; }
   span { white-space: nowrap; }
   .six { grid-area: six; width: 100%; height: 100%; min-width: 0; min-height: 0; }
@@ -31,10 +31,11 @@
 
   /* 4:5 and 3:4: picture above, the line below it at full width. */
   main { grid: "where six" 1fr "line line" auto "what what" auto / 36% 1fr; }
+  [data-shape="portrait"] h1 { padding-top: calc(var(--u) * 1.6); }
 
   /* 1:1 has no height to give away: only the line stays below, everything else moves beside the picture. */
   [data-shape="square"] main { grid: "where six" 1fr "what six" auto "line line" auto / 37% 1fr; }
-  [data-shape="square"] .what { padding-bottom: calc(var(--u) * 2); }
+  [data-shape="square"] .what { padding-bottom: calc(var(--u) * 4); }
   [data-shape="square"] .what span { display: block; }
 
   /* Wide: the numeral takes the whole height, the words two lines beside it. Link cards and thumbnails stand next to a
@@ -43,13 +44,13 @@
   [data-shape="landscape"] .six { width: auto; height: min(var(--h) - var(--u) * 8, var(--u) * 49); align-self: end; }
   [data-shape="landscape"] h1 { font-size: calc(var(--u) * 8.4); align-self: end; }
   [data-shape="landscape"] h1 span:last-child { display: block; }
-  [data-shape="landscape"] .what { font-size: calc(var(--u) * 4.8); }
+  [data-shape="landscape"] .what { font-size: calc(var(--u) * 4.5); padding-top: calc(var(--u) * 2.4); }
   [data-shape="landscape"] .where, [data-format^="display"] .where { display: none; }
 
   /* 9:16 is read from the top. The bowl may go where the app puts its buttons, the words may not. */
   [data-shape="tall"] main { position: relative; grid: "line" auto "what" auto "where" auto / 1fr; align-content: start; box-sizing: border-box; padding-top: calc(var(--safe-top) + var(--u) * 1.4); }
   [data-shape="tall"] .where { padding-top: calc(var(--u) * 1.6); }
-  [data-shape="tall"] .six { grid-area: auto; position: absolute; right: var(--edge); bottom: 3.6%; width: auto; height: 60.6%; }
+  [data-shape="tall"] .six { grid-area: auto; position: absolute; right: var(--edge); bottom: 3.6%; width: auto; height: 57%; }
 
   /* Google puts its own headline and button beside the picture of a responsive ad: here only the picture stays. */
   [data-format^="gads"] main { grid: 1fr / 1fr; place-items: center; align-content: stretch; }

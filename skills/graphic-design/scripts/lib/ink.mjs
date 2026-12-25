@@ -6,20 +6,27 @@
 import { contrast, over, parseColor } from './color.mjs';
 import { decodePng } from './image.mjs';
 
-/** Takes the ink off the page and puts it back. Shadows and outlines stay: they are part of what is behind the letters. */
-const toggleInk = (page, off) => page.evaluate((hide) => {
+// Whose words are these? Latin letters, letters of any other script, or, like a price in figures, everybody's: ''.
+const OWN = ['\\p{Script=Latin}{2}', '[^\\p{Script=Latin}\\p{Script=Common}\\p{Script=Inherited}]'];
+const readerOf = (text) => { const [latin, other] = OWN.map((own) => new RegExp(own, 'u').test(text)); return latin === other ? '' : latin ? 'Latin' : 'other'; };
+
+/** Takes the ink off the page, all of it or only that of one reader, and puts it back. Shadows and outlines stay: they are part of what is behind the letters. An outline in the colour of the letters only makes them fatter, so it goes with them. */
+const toggleInk = (page, off, reader = '') => page.evaluate((hide, only, own) => {
   if (!hide) { for (const el of document.querySelectorAll('[data-ink-off]')) { const old = el.getAttribute('data-ink-off'); if (old) el.setAttribute('style', old); else el.removeAttribute('style'); el.removeAttribute('data-ink-off'); } return; }
-  const list = [document.body, ...document.querySelectorAll('body *')].filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()));
-  const looks = list.map((el) => { const { fill, webkitTextFillColor, backgroundClip } = getComputedStyle(el); return { fill: el instanceof SVGElement ? fill : webkitTextFillColor, clipped: backgroundClip === 'text' }; });
+  const wordsOf = (el) => [...el.childNodes].filter((node) => node.nodeType === 3).map((node) => node.data).join(' ');
+  const mine = (text) => { const [latin, other] = own.map((one) => new RegExp(one, 'u').test(text)); return latin !== other && (only === 'Latin') === latin; };
+  const list = [document.body, ...document.querySelectorAll('body *')].filter((el) => wordsOf(el).trim() && (!only || mine(wordsOf(el))));
+  const looks = list.map((el) => { const { fill, stroke, webkitTextFillColor, webkitTextStrokeColor, backgroundClip } = getComputedStyle(el); const [inside, outline] = el instanceof SVGElement ? [fill, stroke] : [webkitTextFillColor, webkitTextStrokeColor]; return { fill: inside, fatter: outline === inside, clipped: backgroundClip === 'text' }; });
   list.forEach((el, i) => {
     el.setAttribute('data-ink-off', el.getAttribute('style') ?? '');
     const none = /^none$|^transparent$|^rgba\(.*, 0\)$/.test(looks[i].fill);
     const set = (key, value) => el.style.setProperty(key, value, 'important');
     if (el.closest('[data-decor]')) { set(el instanceof SVGElement ? 'fill' : '-webkit-text-fill-color', looks[i].fill); return; } // an ornament is part of the ground
     if (looks[i].clipped) set('background', 'none');
-    if (el instanceof SVGElement) set(none ? 'stroke' : 'fill', 'transparent'); else { set('-webkit-text-fill-color', 'transparent'); set('text-decoration-color', 'transparent'); if (none) set('-webkit-text-stroke-color', 'transparent'); }
+    const outlineToo = none || looks[i].fatter;
+    if (el instanceof SVGElement) { if (!none) set('fill', 'transparent'); if (outlineToo) set('stroke', 'transparent'); } else { set('-webkit-text-fill-color', 'transparent'); set('text-decoration-color', 'transparent'); if (outlineToo) set('-webkit-text-stroke-color', 'transparent'); }
   });
-}, off);
+}, off, reader, OWN);
 
 /** Shows nothing but the texts with these numbers in data-solo, black on white, however they are turned or set. */
 const soloInk = (page, numbers) => page.evaluate((only) => {
@@ -31,8 +38,8 @@ const soloInk = (page, numbers) => page.evaluate((only) => {
   document.head.append(style);
 }, numbers);
 
-/** The pictures of a board that everything here is read from. `lines` come from readText. */
-export async function inkPictures(page, board, detail, lines) {
+/** The pictures of a board that everything here is read from. `lines` come from readText. With `twice` a piece in two scripts is also taken as somebody sees it who reads only one of them. */
+export async function inkPictures(page, board, detail, lines, twice = false) {
   const look = async () => {
     const { data } = await page.call('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: true, clip: { x: board.x, y: board.y, width: board.width, height: board.height, scale: 1 } }, 60_000);
     const png = Buffer.from(data, 'base64');
@@ -42,6 +49,13 @@ export async function inkPictures(page, board, detail, lines) {
   await toggleInk(page, true);
   const bare = await look();
   await toggleInk(page, false);
+  const readers = [];
+  const has = (reader) => lines.some(({ text }) => readerOf(text) === reader);
+  if (twice && has('Latin') && has('other')) for (const [reader, hidden] of [['other', 'Latin'], ['Latin', 'other']]) {
+    await toggleInk(page, true, hidden);
+    readers.push({ reader, png: (await look()).png, words: lines.map(({ text }) => text.trim()).filter((text) => readerOf(text) !== hidden) });
+    await toggleInk(page, false);
+  }
   // Lines that a canvas could not draw are photographed alone. The box of a turned line reaches over its neighbours, so
   // lines whose boxes meet never share a photograph.
   const apart = (a, b) => a.x > b.x + b.width || b.x > a.x + a.width || a.y > b.y + b.height || b.y > a.y + a.height;
@@ -56,7 +70,7 @@ export async function inkPictures(page, board, detail, lines) {
     for (const line of group) line.alone = maskFrom({ solo, detail }, line);
   }
   if (groups.length) await soloInk(page, null);
-  return { full, bare, detail };
+  return { full, bare, detail, readers };
 }
 
 const at = ({ width, channels, data }, x, y) => { const i = (y * width + x) * channels; return { r: data[i] / 255, g: data[i + 1] / 255, b: data[i + 2] / 255, a: 1 }; };
@@ -143,6 +157,13 @@ export function seeInk(pictures, line) {
   const { x, y, w, h, bits, solid } = mask;
   const ink = line.colour && parseColor(line.colour);
   const meantAt = (behind) => over({ ...ink, a: ink.a * line.see }, behind);
+  // Letters with an outline of another colour stand on that outline, so white on white can be right.
+  const ring = ink && line.ring && parseColor(line.ring.colour);
+  const arrives = !ring ? (px, py) => differs(pictures, px, py) : (px, py) => {
+    if (px < 0 || py < 0 || px >= full.width || py >= full.height) return false;
+    const [real, meant] = [at(full, px, py), meantAt(at(bare, px, py))];
+    return Math.max(Math.abs(real.r - meant.r), Math.abs(real.g - meant.g), Math.abs(real.b - meant.b)) < 0.1;
+  };
   const letters = line.cells.map(([text, left, right, top, bottom]) => ({ text, x: (left + right) / 2, y: (top + bottom) / 2, left, right, all: 0, seen: 0, ratios: [], spots: [], strength: new Uint32Array(41) }));
   const nearest = (px, py) => letters.reduce((best, letter) => { const far = line.upright ? Math.max(letter.left - px, px - letter.right, 0) : Math.hypot(letter.x - px, letter.y - py); return far < best.far ? { far, letter } : best; }, { far: Infinity, letter: letters[0] }).letter;
   const columns = line.upright ? Array.from({ length: w }, (_, i) => nearest((x + i + 0.5) / detail, 0)) : null;
@@ -151,15 +172,15 @@ export function seeInk(pictures, line) {
     if (!(bits[i >> 3] & (1 << (i & 7)))) continue;
     const [px, py] = [x + (i % w), y + Math.floor(i / w)];
     const letter = columns?.[i % w] ?? nearest((px + 0.5) / detail, (py + 0.5) / detail);
-    const here = differs(pictures, px, py);
+    const here = arrives(px, py);
     all += 1;
     letter.all += 1;
-    if (here || differs(pictures, px - 1, py) || differs(pictures, px + 1, py) || differs(pictures, px, py - 1) || differs(pictures, px, py + 1)) { seen += 1; letter.seen += 1; }
+    if (here || arrives(px - 1, py) || arrives(px + 1, py) || arrives(px, py - 1) || arrives(px, py + 1)) { seen += 1; letter.seen += 1; }
     if (px < 0 || py < 0 || px >= full.width || py >= full.height) continue;
     const behind = at(bare, px, py);
     if (ink) {
       const meant = meantAt(behind);
-      letter.ratios.push(contrast(meant, behind));
+      letter.ratios.push(Math.max(contrast(meant, behind), ring ? contrast(meant, ring) : 0));
       letter.spots.push(i);
       // How much of the wanted colour arrives? 1 when nothing lies above the words.
       const real = at(full, px, py);

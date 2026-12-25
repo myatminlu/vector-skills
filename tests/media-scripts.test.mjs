@@ -70,6 +70,21 @@ describe('scripts of the graphic, motion and video skills', { concurrency: 3 }, 
     assert.match(bad, /1\.55:1/);
   });
 
+  test('render.mjs sees a covered digit, a veil over the words, and texts that run into each other', { skip: browser }, async () => {
+    write('faults/page.html', `<!doctype html><html lang="en"><meta charset="utf-8"><title>Faults</title>
+<style>body { margin: 0; width: var(--w); height: var(--h); background: #fff; color: #1a1a1a; font: 700 60px/1.5 Arial, "Liberation Sans", "DejaVu Sans"; }
+p { position: absolute; left: 120px; margin: 0; } i { position: absolute; inset: 0; background: #d62b34; } .price { display: flex; }</style>
+<p style="top: 120px">Free bread for <i style="inset: auto; width: 1.15em; height: 1.4em"></i>50 guests</p>
+<p style="top: 360px">Every Friday<i style="background: rgb(255 255 255 / .75)"></i></p>
+<p class="price" style="top: 600px"><span>Coffee</span><span>1200</span></p>
+<p class="price" style="top: 840px; transform: rotate(-2deg)"><span>Tea</span><span>800</span></p></html>`);
+    const found = await run(graphic('render.mjs'), ['faults/page.html', '--for', 'ig-portrait', '--out', 'faults'], 1);
+    assert.match(found, /"50" in ".*50 guests" cannot be made out/);
+    assert.match(found, /"Every Friday" has .+ A see-through layer lies above the words/);
+    assert.match(found, /"Coffee" and "1200" stand \d+ px apart/);
+    assert.match(found, /"Tea" and "800" stand \d+ px apart/);
+  });
+
   test('mark-sheet.mjs accepts the example mark and sees a drawing that is cut off', { skip: browser }, async () => {
     await run(graphic('mark-sheet.mjs'), [path.join(skill('graphic-design'), 'assets/logo/mark.svg'), '--out', 'mark']);
     write('mark/wide.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><path d="M10 20H190V80H10Z" fill="#0a5c4a"/><path d="M180 30H260V70H180Z" fill="#0a5c4a"/></svg>');
@@ -85,6 +100,10 @@ describe('scripts of the graphic, motion and video skills', { concurrency: 3 }, 
     assert.match(await run(graphic('preflight.mjs'), ['print/ink/flyer-a5.pdf', '--print', '--for', 'a5', '--out', 'print/k']), /148\.00 x 210\.00 mm/);
     await run(graphic('render.mjs'), ['print/flyer.html', '--size', '1080x1350', '--out', 'print']);
     assert.match(await run(graphic('preflight.mjs'), ['print/flyer-1080x1350.png', '--for', 'story', '--out', 'print/story'], 1), /story needs 1080 x 1920/);
+    // A post in the folder of the poster is still held against its network when the folder is checked for print.
+    fs.mkdirSync(path.join(tmp, 'print/both'));
+    fs.copyFileSync(path.join(tmp, 'print/flyer-1080x1350.png'), path.join(tmp, 'print/both/flyer-story.png'));
+    assert.match(await run(graphic('preflight.mjs'), ['print/both', '--print', '--out', 'print/both/sheet'], 1), /story needs 1080 x 1920/);
   });
 
   // ---- motion-design

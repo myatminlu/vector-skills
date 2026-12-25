@@ -24,7 +24,7 @@ part of the picture may be used. Read the part about rights **before** you use a
 | Program | Give | What stays editable | Traps |
 | --- | --- | --- | --- |
 | Illustrator, Affinity, Inkscape, CorelDRAW | The outlined SVG for logos and drawings; the PDF for whole pages | Shapes and colours. Text only in the PDF or the live SVG, with the font installed | SVG has no CMYK: assign the ink values there. CSS layout does not exist in it |
-| Figma | SVG by drag and drop, or the MCP server (below) | It becomes layers of vectors | `<pattern>` and markers are left out on import, according to its help page |
+| Figma | SVG by drag and drop, or the MCP server (below) | It becomes layers of vectors | Users report that `<pattern>` and markers get lost on import: compare the result with your picture |
 | Canva | Outlined SVG for logos and shapes, PNG for whole pieces | Colours of an SVG with few flat fills | Its help page asks for less than 3 MB, 150 to 200 px width, no live text, no gradients |
 | PowerPoint, Google Slides, Word | PNG with clear ground, two to three times the size; PowerPoint also takes SVG | Nothing, or shapes after conversion | Match the size of their file before you draw a cover: 13.333 x 7.5 in is the usual wide one |
 | Website | SVG for logos, PNG, JPEG or WebP for the rest | – | `og:image` needs a full address and a new name after each change |
@@ -52,14 +52,15 @@ and their order change. What stays the same:
 
 Ask of every part: *Who made it? What may I do with it? Can I prove it in two years?* If one answer is missing, it does not go into the
 piece. What stands here is orientation, checked December 2026, not legal advice; the licence on the day of download decides, so keep a copy.
+What is marked * was read in search results only, not on the page itself: open the source before you rely on it.
 
 ### Pictures
 
 | Source | Usually fine | Not covered |
 | --- | --- | --- |
 | The client's own photos | When the photographer agreed to **this** use in writing | A wedding photo by a professional; pictures from the client's supplier |
-| Free stock (Unsplash, Pexels) | Editorial and commercial use as a picture | **Recognisable people, brands, works of art and some buildings are not cleared for advertising.** Not for logos |
-| Paid stock | Ads and print up to a limit (Shutterstock standard: under 500,000 copies or impressions; Adobe Stock standard: 500,000 copies, views on the web without limit) | Logos and trademarks; goods for sale need the extended licence |
+| Free stock (Unsplash, Pexels) | Editorial and commercial use as a picture | **Recognisable people, brands, works of art and some buildings are not cleared for advertising***. Not for logos |
+| Paid stock | Ads and print up to a limit (Shutterstock standard: under 500,000 copies or impressions*; Adobe Stock standard: 500,000 copies, no limit on websites and in social media, but under 500,000 viewers in e-mail, mobile ads and broadcast*) | Logos and trademarks; goods for sale need the extended licence |
 | Elements and templates of design apps | Posts, flyers | A logo of one's own: others have the same element |
 | Found through a picture search | Never | Everything. Also with the name of the photographer below it |
 | Maps, logos of partners, screenshots, quotes, song lines | With the owner's rules or permission | "It is only small" is no permission |
@@ -71,12 +72,12 @@ person with a quote.
 **Generated pictures.** Allowed when the client agrees and the terms of the tool and the plan allow commercial use. Never: a real person, the
 style of a living artist, a known character, a brand, or a scene that readers will take for a photo of the client's shop, dish, room or
 result. Without your own work on it such a picture has hardly any protection: the US Copyright Office does not see prompts alone as authorship
-(January 2025), so a competitor may use the same. Write down tool, plan, date and what you changed.
+(January 2025*), so a competitor may use the same. Write down tool, plan, date and what you changed.
 
 **Labels for generated pictures.** In the EU, Article 50 of the AI Act has asked since August 2026 for a visible notice on
-deepfakes, and generators must mark their pictures in a machine-readable way, the older ones since 2 December 2026. Other
-countries have laws of their own. Google Ads has a setting for it since July 2026, Meta shows "AI info" when it finds the
-marks. Do not remove such marks from the file. Whoever publishes answers for it: tell them which picture it concerns.
+deepfakes, and generators must mark their pictures in a machine-readable way, the older ones since 2 December 2026*. Other
+countries have laws of their own. Google Ads has a setting for it since July 2026*, Meta shows "AI info" when it finds the
+marks*. Do not remove such marks from the file. Whoever publishes answers for it: tell them which picture it concerns.
 
 ### Words, claims, names
 
@@ -105,5 +106,4 @@ Steam texture   generated, <tool>, 4 Dec       terms of the paid plan          l
 - [ ] `preflight.mjs <folder>` has nothing to fix, and its open notes are in the message.
 - [ ] Live version and outlined version are both there; fonts only where the licence allows it.
 - [ ] The rights list has no empty field.
-- [ ] MISSING does not stand anywhere in the finished pieces.
 - [ ] The first lines of the message say what is open, what the client must decide, and what was not done.

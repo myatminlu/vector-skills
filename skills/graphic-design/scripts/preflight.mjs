@@ -9,7 +9,8 @@
  *   node preflight.mjs logo.svg                                 will this SVG look the same on another computer?
  *
  * Options
- *   --print             rules for paper: boxes, bleed, inks, resolution, smallest type and lines
+ *   --print             rules for paper: boxes, bleed, inks, resolution, smallest type and lines. A picture named after a
+ *                       screen format (poster-story.png) keeps the rules of that format
  *   --mm <w>x<h>        trimmed size it must have (or --for a5)        --bleed <mm>  default 3 (or as in sizes.json)
  *   --safe <mm>         smallest distance of words to the cut, default 3
  *   --max-ink <%>       total ink the paper takes, default 300; the printer's number wins
@@ -21,6 +22,8 @@
  * Exit code: 0 nothing to fix, 1 something must be fixed, 2 it could not run.
  *
  * It cannot read words inside PNG, JPEG and WebP files: whether they are legible and right you must see on the sheet.
+ * It notices when a picture was enlarged earlier: artwork from about twice its size, photos from about three times, and
+ * only up to 2600 pixels. Look at larger ones at 100%.
  * It is not a certified PDF/X check, it does not measure the ink inside photos, and it cannot know the printer's own rules.
  * Their template, their profile and their proof decide.
  */
@@ -33,7 +36,7 @@ import { parseArgs } from 'node:util';
 
 import { enoughPpi, format, isFlat, placeholder, TABLE } from './lib/artwork.mjs';
 import { launch, runMain, sleep, UserError } from './lib/browser.mjs';
-import { decodePng, encodePng, readImage, svgText } from './lib/image.mjs';
+import { crispest, decodePng, encodePng, readImage, svgText } from './lib/image.mjs';
 import { aboutPdf, apply, blankPdf, glyphShape, isWhite, MM, openPdf, walkPage } from './lib/pdf.mjs';
 import { drawHtml } from './lib/review.mjs';
 import { svgFaults, svgInk } from './lib/svg-copy.mjs';
@@ -96,17 +99,25 @@ function checkPicture(info, form, { print, paper, distance }, say) {
   if (form.alpha === '32' && info.alpha === 'used') say('warn', 'It is see-through in places. The store shows its own ground there, light or dark: fill the square.');
 }
 
-/** A picture as the browser opens it, small. null when it cannot be opened. */
+/** A picture as the browser opens it: small, and its middle pixel by pixel. null when it cannot be opened. */
 async function glance(browser, file, { width, height }, folder) {
   const zoom = Math.min(1, 600 / Math.max(width, height));
   const box = { x: 0, y: 0, width: Math.max(1, Math.round(width * zoom)), height: Math.max(1, Math.round(height * zoom)) };
-  const page = await browser.newPage({ width: box.width, height: box.height });
+  const page = await browser.newPage({ width: 1200, height: 1200 });
   try {
     const html = path.join(folder, 'glance.html');
     fs.writeFileSync(html, `<!doctype html><body style="margin:0"><img src="${pathToFileURL(path.resolve(file)).href}" style="display:block;width:${box.width}px;height:${box.height}px">`);
     await page.goto(html, { settle: 0 });
     const opens = await page.evaluate(() => document.images[0].decode().then(() => true, () => false));
-    return opens ? decodePng(await page.screenshot({ clip: box, transparent: true })) : null;
+    if (!opens) return null;
+    const small = decodePng(await page.screenshot({ clip: box, transparent: true }));
+    const middle = await page.evaluate(() => {
+      const [{ style, naturalWidth: w, naturalHeight: h }] = document.images;
+      Object.assign(style, { width: 'auto', height: 'auto', maxWidth: 'none', position: 'absolute', left: `${Math.min(0, Math.round((1200 - w) / 2))}px`, top: `${Math.min(0, Math.round((1200 - h) / 2))}px` });
+      document.body.style.overflow = 'hidden';
+      return { x: 0, y: 0, width: Math.min(w, 1200), height: Math.min(h, 1200) };
+    });
+    return { small, middle: decodePng(await page.screenshot({ clip: middle })) };
   } finally {
     await page.close();
   }
@@ -391,11 +402,14 @@ await runMain(async () => {
   if (values.for && values.mm) throw new UserError('Use --for or --mm, not both.');
   const asked = values.for || values.mm ? format({ name: values.for, mm: values.mm, bleed, distance }) : null;
   const print = !!values.print || !!asked?.mm;
-  const other = [];
+  const [other, working] = [[], []];
   const files = positionals.flatMap((name) => {
     if (!fs.existsSync(name)) throw new UserError(`No such file: ${name}`);
     if (!fs.statSync(name).isDirectory()) { if (!['font', 'html'].includes(readImage(name).kind)) return [name]; other.push(name); return []; }
-    const inside = fs.readdirSync(name, { withFileTypes: true }).filter((one) => one.isFile() && !one.name.startsWith('.') && !/-(review|overview)\.jpg$|-mark-sheet\.png$|^type-sheet\.jpg$/.test(one.name)).map((one) => one.name).sort();
+    const all = fs.readdirSync(name, { withFileTypes: true }).filter((one) => one.isFile() && !one.name.startsWith('.')).map((one) => one.name).sort();
+    const ours = /(^|-)(review|overview)\.jpg$|-mark-sheet\.png$|^type-sheet\.jpg$/;
+    working.push(...all.filter((one) => ours.test(one)));
+    const inside = all.filter((one) => !ours.test(one));
     const known = inside.filter((one) => /\.(png|jpe?g|webp|gif|svg|pdf|ico)$/i.test(one));
     other.push(...inside.filter((one) => !known.includes(one)));
     return known.map((one) => path.join(name, one));
@@ -417,7 +431,8 @@ await runMain(async () => {
       const facts = info.width ? [`${info.width} x ${info.height}`, info.kind, info.colour + (info.bits > 8 ? ` ${info.bits} bit` : ''), { used: 'see-through', unused: 'alpha channel, unused' }[info.alpha], info.profile, info.animated && 'animated', kb(info.bytes)] : [info.kind, kb(info.bytes)];
       console.log(`→ ${show(file)}  ${facts.filter(Boolean).join(', ')}${form && !values.for && !values.mm ? `  [${form.key}]` : ''}`);
       const paper = asked?.mm ?? (form?.mm && info.kind === 'pdf' ? form.mm : null);
-      const rules = { print: print || (info.kind === 'pdf' && !!form?.mm), paper, bleed: bleed ?? asked?.bleed ?? form?.bleed ?? 3, safe, maxInk, distance: distance ?? form?.distance ?? 0.4 };
+      // One folder often holds the poster and its posts: with --print a post is still held against its network.
+      const rules = { print: info.kind === 'pdf' ? print || !!form?.mm : print && (!form || !!form.mm), paper, bleed: bleed ?? asked?.bleed ?? form?.bleed ?? 3, safe, maxInk, distance: distance ?? form?.distance ?? 0.4 };
       try {
         const ending = path.extname(file).slice(1).toLowerCase().replace('jpeg', 'jpg');
         if (info.whole === false) say('fault', 'The file breaks off before its end, as after a stopped download. Get it again.');
@@ -454,7 +469,12 @@ await runMain(async () => {
         } else if (info.width) {
           checkPicture(info, form, { ...rules, paper: asked?.mm ?? form?.mm ?? null }, say);
           const seen = await glance(browser, file, info, temp);
-          if (!seen) { if (info.whole) say('fault', 'It cannot be opened: the file is damaged.'); } else if (isFlat(seen)) say('fault', seen.channels === 4 ? 'It shows nothing: every pixel is see-through.' : 'The picture is one flat colour. Is something missing?');
+          if (!seen) { if (info.whole) say('fault', 'It cannot be opened: the file is damaged.'); } else if (isFlat(seen.small)) say('fault', seen.small.channels === 4 ? 'It shows nothing: every pixel is see-through.' : 'The picture is one flat colour. Is something missing?');
+          else {
+            // The full picture of a camera is a little soft everywhere, so only smaller ones are judged.
+            const edge = Math.max(info.width, info.height) <= 2600 ? crispest(seen.middle) : null;
+            if (edge >= 1.7) say('warn', `Nothing in it is crisp: even the sharpest edges run over ${edge.toFixed(1)} pixels. It looks enlarged from a smaller picture: ask for the original, or export the artwork again at this size.`);
+          }
         } else if (info.kind === 'ico') {
           const [odd, square] = [info.sizes.filter(([w, h]) => w !== h), info.sizes.map(([w]) => w)];
           if (odd.length) say('fault', `It holds ${odd.map((pair) => pair.join(' x ')).join(', ')} px. An icon for tabs is square.`);
@@ -464,10 +484,10 @@ await runMain(async () => {
         // One bad file must not hide what is wrong with the others.
         if (info.whole !== false) say('fault', `It cannot be read. ${error.message.split('\n')[0]}`);
       }
-      if (/^(png|jpg|webp|gif|svg)$/.test(info.kind)) cells.push({ image: file, badge: bad.length ? '✖' : '✓', text: `${path.basename(file)} · ${info.width ? `${info.width} x ${info.height}, ` : ''}${kb(info.bytes)}`, note: bad.length ? `${bad[0].split(/[.:] /)[0].replace(/[.:]$/, '')}${bad.length > 1 ? ` and ${bad.length - 1} more` : ''}` : undefined });
+      if (/^(png|jpg|webp|gif|svg)$/.test(info.kind)) cells.push({ image: file, text: `${path.basename(file)}\n${info.width ? `${info.width} x ${info.height}, ` : ''}${kb(info.bytes)}`, note: bad.length ? `${bad[0].split(/[.:] /)[0].replace(/[.:]$/, '')}${bad.length > 1 ? ` and ${bad.length - 1} more` : ''}` : undefined });
     }
     if (cells.length) {
-      const names = await drawSheets(browser, { folder: out, name: 'preflight', title: 'Finished files', cells, columns: Math.min(5, Math.max(3, cells.length)), rows: 5, clear: true, css: 'img{max-height:560px;object-fit:contain}b{background:#2f8f5b}figure:has(i) b{background:#e5007a}' });
+      const names = await drawSheets(browser, { folder: out, name: 'preflight', title: 'Finished files', cells, columns: Math.min(5, Math.max(3, cells.length)), rows: 5, clear: true, css: 'body{background:#d4d4d0;color:#1c1c1a;padding:22px}main:not(.own) img{width:auto;max-height:560px;border-radius:0}figcaption{white-space:pre-line}i{color:#c0021b}' });
       sheets.push(...names.map((name) => path.join(out, name)));
       if (cells.some(({ image }) => !/\.svg$/i.test(image))) console.log(`→ words inside pictures are not read here: whether they are right, large enough and stand out from their ground, look at ${sheets.slice(-names.length).map(show).join(', ')}`);
     }
@@ -475,6 +495,7 @@ await runMain(async () => {
     await browser.close();
     fs.rmSync(temp, { recursive: true, force: true });
   }
+  if (working.length) console.log(`→ made for looking only, do not send along: ${working.slice(0, 8).join(', ')}${working.length > 8 ? ` and ${working.length - 8} more` : ''}`);
   if (other.length) console.log(`→ not looked at: ${other.slice(0, 8).join(', ')}${other.length > 8 ? ` and ${other.length - 8} more` : ''}`);
   if (sheets.length) console.log(`→ look at ${sheets.map(show).join(', ')}`);
   console.log(faults ? `✖ ${faults} to fix${warnings ? `, ${warnings} to look at` : ''} in ${many(files.length, 'file')}` : `✓ ${many(files.length, 'file')}: nothing that must be fixed${warnings ? `, ${warnings} to look at` : ''}`);

@@ -71,7 +71,7 @@ leaf. Those are off the table for this job. Then take the routes one by one, two
 | The word | Does a letter, a number or the word itself look like the thing, or can it do what it says? | "broken" is broken, and the tape that mends it carries the date |
 | The object | Which thing of this trade is nearly a sign already? Which small part of it is enough? | Bakers sign a loaf with cuts; three of them make an E |
 | The use | What do people do with the piece: swipe, fold, tear off, hang, stick on? | One noodle runs through all five cards of a carousel, so you swipe to see where it goes |
-| The moment | What happens a second before, or after? | The queue at six in the dark; the empty plate |
+| The moment | What happens a second before, or after? | The queue at six in the dark; the way home with a whole nursery on one motorbike |
 | The complaint | What do people say while it is not solved? | "Radio. Hums, but not the songs." |
 | The one fact | Is a number or a sentence so good that it needs nothing else? | "6:00" as large as the sheet |
 | The other document | Which form does this world use every day: ticket, receipt, label, timetable, school report? | A concert as a weather forecast |
@@ -79,6 +79,12 @@ leaf. Those are off the table for this job. Then take the routes one by one, two
 
 Go through all of them, because the first three ideas are usually the default in other clothes. Type the real words into
 `scripts/type-sheet.mjs` while you think: the Burmese numeral, the steam over a bowl, was found by looking at a type sheet.
+
+**Two routes together beat one.** For a night market of plants the moment gave the picture (people ride home with far too much) and
+the other document gave the words their place: a motorbike has a number plate, so the plate says when (`assets/scene/`). Ask of every
+picture which thing in it carries letters in real life, a plate, a price tag, a shop sign, a ticket, a stamp, and put the most
+important fact there. The fact is then seen with the picture and needs no line of its own. A book fair can go all the way: the three
+days are three volumes, the hall is a thin book, the price hangs on a card, and there is no block of text left (`assets/figure/`).
 
 **Strike out** what must be explained, what needs a photo nobody has, what makes the joke larger than the subject, what
 laughs at the reader, what lives from a pun the second language does not have, and what reminds you of an existing brand.
@@ -103,7 +109,8 @@ colour, no texture, no second round on any of them.
 node <this skill>/scripts/render.mjs sketches.html --size 420x594      # the overview shows all three side by side
 ```
 
-What it reports about stand-in fonts and edges does not matter at this stage; you want the overview.
+What it reports about stand-in fonts and edges does not matter at this stage; you want the overview. It also shows each sketch without
+its words. Say what you see there. If it is not the subject, that direction lives from its headline, and you know it now.
 
 Show the picture with one sentence for each and one recommendation: *I would take "Broken", because your problem is that people
 think it is not worth it, and this one starts with exactly that.* If nobody is there to choose, choose, say why in one
@@ -139,7 +146,6 @@ another brand: describe the property you need instead.
 ## Before you go on
 
 - [ ] The message fits in one sentence, and the client has seen it.
-- [ ] Every fact comes from the client or says MISSING.
 - [ ] The words are cut, sorted and approved, in every language, in the `copy` block.
 - [ ] The default is written down, and the chosen idea is something else.
 - [ ] The idea can be told in one sentence without words of style.

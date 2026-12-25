@@ -15,9 +15,12 @@ Write one sentence for each view, about what is there, not about what you meant.
 | **Squint** | What is seen first, second, third? | The first thing is a button, a corner, a pattern; or there is no first |
 | **As people see it** | Can I read all of it without trying? | You read it only because you know it |
 | **Tiny** | What is it about? | You could not say it to somebody who does not know the job |
+| **Without words** | Which noun comes to mind first? | It is not the one from your idea: then the drawing is wrong, not the viewer |
+| **Only one language** | Does this reader learn what, when, where and for how much? | A fact stands only in the other language. Whoever reads both never sees it |
 | **Grey** | Does the order hold? | Two things become equal, a word disappears |
 | **Colour-blind** | Is something said by hue alone? | A series, a warning or a link is gone |
 | **Marked** | Is everything inside? | A frame runs along the cut, a word lies under a button |
+| **By size** | Is this the order of importance in the brief? | Something nobody asked for is larger than what people act on |
 | **Weakest text** | Are the letters clean? | Coloured fringes, filled eyes of e and a, marks that touch |
 | **Overview** | One family, each on its own? | One piece looks like another one squeezed |
 | **Beside others** (`--beside`) | Would I stop here? | It disappears, or it could be theirs |
@@ -25,8 +28,8 @@ Write one sentence for each view, about what is there, not about what you meant.
 Then read the words once **backwards**, line by line: names, dates, prices, addresses. And once as the person from the brief: *What
 is it? Why should I care? What do I do now?* Those three answers in that order.
 
-**Fix the worst thing first, then render again.** Small corrections before a large one are lost work. Two rounds are the minimum,
-three are normal. Stop when the last round only changed things that nobody but you would see.
+**Fix the worst thing first, then render again.** Small corrections before a large one are lost work. Three rounds are normal. Stop
+when the last round only changed things that nobody but you would see.
 
 ## One poster, four rounds
 
@@ -42,10 +45,12 @@ The starter in `assets/poster/` came to be like this, and most jobs go the same 
 
 The checks found the two touching texts. That the break could not be seen, no script reported. Only looking did.
 
-Another job, the same lesson. A library that now opens on Sundays too was drawn as seven spines on a shelf, one for each day. The first
-version passed every check and looked like a bar chart. Two bands on each spine, a board under them and the new book leaning on
-the others made it a shelf, even at 200 px. So when you open the tiny picture, write down the first noun that comes to mind. If it is
-not the one from your idea, the drawing is wrong, not the viewer.
+Three more jobs, the same lesson. A library that now opens on Sundays too was drawn as seven spines on a shelf, one for each day. It
+passed every check and looked like a bar chart, until each spine had two bands, a board lay under them and the new book leaned on
+the others. The heap of plants in `assets/scene/` was a bouquet as long as all leaves came out of one point; with a pot under each
+plant it became a load. Both faults are plain in the picture without words and invisible to whoever drew it. The book fair in
+`assets/figure/` was nearly finished when one language was covered for the first time: English readers got the weekdays but no date,
+Burmese readers the date but no hours. The repair was not smaller type but another order of the facts on the books.
 
 ## Common faults and what repairs them
 
@@ -113,7 +118,7 @@ reason and another way, when it becomes unreadable, untrue or unlawful; for ever
 ## Finished?
 
 - [ ] The sheet of every piece was opened, and there is a sentence for squint, real size and tiny.
-- [ ] At least two rounds, and the largest fault of the last one is gone.
+- [ ] The largest fault of the last round is gone.
 - [ ] Nothing is there because there was room for it.
 - [ ] The words were compared with the brief (`--copy`) and read by a person.
 - [ ] The message to the client names the open points before it names the files.

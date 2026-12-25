@@ -30,7 +30,7 @@ paper, K100 text, fonts embedded, one PDF with one page for each side. And say t
 | Poster, flyer, cover, few flat colours | `render.mjs --type pdf` with `--ink` | Everything from HTML and SVG, flat colours and type in real CMYK or spot, trim and bleed box |
 | The shop converts RGB, digital print, many photos | `render.mjs --type pdf` without `--ink` | The honest RGB file. Only after the shop has said that it converts |
 | Cards, forms, menus, long text, CMYK photos | Typst, `assets/print/card.typ` | Exact millimetres, CMYK throughout. No spot colours, no PDF/X |
-| The shop insists on PDF/X | Affinity (free since autumn 2025 with a free Canva account), InDesign or Scribus | They embed the profile. Of Affinity's presets, "PDF (press ready)" has bleed, the three PDF/X ones have it switched off* |
+| The shop insists on PDF/X | Affinity (free since autumn 2025 with a free Canva account*), InDesign or Scribus | They embed the profile. Of Affinity's presets, "PDF (press ready)" has bleed, the three PDF/X ones have it switched off* |
 | PDF/X without a desktop program | WeasyPrint with `device-cmyk()` | It worked in our test, but it also put the PDF/X label on a file with RGB pictures, without a warning. Preflight it |
 | Packaging | The shop's template in Illustrator or Affinity; you deliver the artwork as SVG or PDF | The cut line is theirs. Never draw your own |
 
@@ -47,7 +47,8 @@ node <this skill>/scripts/render.mjs poster.html --for a3 --copy brief.md --revi
 node <this skill>/scripts/preflight.mjs artwork/poster-a3.pdf --print
 ```
 
-A plain gradient between two named colours changes with them. Photos, shadows and gradients that fade out, repeat or turn round
+Many inks are easier to keep in the brief, one per line in a block that begins with ` ```ink `: then it is `--ink brief.md`. A plain
+gradient between two named colours changes with them. Photos, shadows and gradients that fade out, repeat or turn round
 a point stay RGB, and it says so. The same red then stands on the sheet twice, once from your ink values and once from the printer's
 conversion, and the two do not match: redraw such a piece flat. The file is not PDF/X and carries no output profile.
 
@@ -123,7 +124,6 @@ people walking past. `render.mjs` prints how far every size carries. For officia
   3.6875, 3.6875 and 3.625 in*. On the back the order is reversed. In a zigzag fold all panels are equal.
 - No word and no face across a fold. Heavier paper must be scored before it is folded (US printers say from 80 lb text, about
   120 g*; ask), and dark areas crack along the fold.
-- Stapled booklets have pages in multiples of four. Count before you write.
 - Glue areas, windows, holes and lips stay empty. Cut and fold lines lie on their own layer as spot colours, named as the shop
   names them, and are never mixed into the artwork.
 - Large formats: a PDF page ends at 5.08 m. Build at 1:10 and write the scale into the file name; pictures then need ten times
@@ -137,7 +137,7 @@ people walking past. `render.mjs` prints how far every size carries. For officia
 | Flyer | Front: one reason. Back: what, when, where, how. It is read in the hand, at 40 cm |
 | Poster | Three distances: from across the street one thing, from 3 m what and when, from 1 m the rest |
 | Menu | The dish names lead, prices stand in one quiet column (figures of equal width), in short groups under clear headings. Prices change: put them on an insert or a separate layer. Ask who names allergens |
-| Label | What the law demands comes first: get the list and the smallest letter sizes from the client. For food in the EU the x-height is at least 1.2 mm, 0.9 on packs under 80 cm²; in the US 1/16 in on the lowercase o. The bar code comes from the owner of the number |
+| Label | What the law demands comes first: get the list and the smallest letter sizes from the client. For food in the EU the x-height is at least 1.2 mm, 0.9 on packs under 80 cm²*; in the US 1/16 in on the lowercase o*. The bar code comes from the owner of the number |
 | Roll-up | The lowest strip disappears in the foot: ask how much. People stand in front of it, so name and line go to the top and nothing that matters below the knee |
 | Shop sign | The name and one word what it is. Test at the real distance with a printed strip |
 
@@ -147,11 +147,21 @@ about a tenth of the distance on a wall: 20 cm if people stand 2 m away*. A shor
 this command is one vector shape and becomes K100 with `--ink "#000000=K100"`:
 
 ```bash
-npx --yes qrcode@1.5.4 --type svg --error H --qzone 4 --output qr.svg "https://example.org/repair"
+npx --yes qrcode@1.5.4 --type svg --error H --qzone 4 --output qr.svg "https://example.org/repair" < /dev/null
 ```
 
-Read the code back **from the finished file**, with a phone or a program, and once more from the printed proof. Use an address the client
-controls, not one of a free redirect service that can end.
+Without `< /dev/null` (Windows: `< NUL`) it waits for ever when another program started the shell. Use an address the client controls,
+not one of a free redirect service that can end. Then read the code back **from the finished file**, saved as a PNG, and once more with
+a phone from the printed proof:
+
+```bash
+npm install --silent --prefix ./qr-reader jsqr@1.4.0
+node --input-type=module -e '
+  import fs from "node:fs"; import jsqr from "./qr-reader/node_modules/jsqr/dist/jsQR.js";
+  import { decodePng, withChannels } from "<this skill>/scripts/lib/image.mjs";
+  const { data, width, height } = withChannels(decodePng(fs.readFileSync(process.argv[1])), 4);
+  console.log(jsqr(new Uint8ClampedArray(data), width, height)?.data ?? "nobody can read this code");' flyer-a5.png
+```
 
 ## Typst
 

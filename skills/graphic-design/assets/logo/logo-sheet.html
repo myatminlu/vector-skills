@@ -12,7 +12,7 @@
     node <this skill>/scripts/render.mjs logo-sheet.html --for slide --type pdf
   The files for the client come from the SVGs in this folder, text as outlines. The colour is one attribute, fill, at the
   start of the file: for the white and the black version copy the file and change it there.
-    node <this skill>/scripts/render.mjs logo-side.svg --type svg --out files        (again for logo-stack.svg)
+    node <this skill>/scripts/render.mjs logo-side.svg logo-stack.svg mark.svg --type svg,pdf,png --scale 3 --out files
     node <this skill>/scripts/render.mjs icons.html --for apple-icon,web-icons,android-icon --out icons
     node <this skill>/scripts/render.mjs icons.html --for favicon --type ico --out icons
 -->

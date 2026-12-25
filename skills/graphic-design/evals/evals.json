@@ -10,13 +10,15 @@
         "sunday"
       ],
       "must_match_regex": [
-        "(phone|number)[\\s\\S]{0,90}(missing|send|need|not (in|given|there|included)|what is|which|placeholder|tell me)|(missing|send|need|what is|which|tell me|give me)[\\s\\S]{0,90}(phone|number)",
-        "(invent|fake|made[- ]up|make up|making up|fabricat|real|genuine|honest)[\\s\\S]{0,140}(review|star|quote|words|testimonial|rating)|(review|star|testimonial|rating)[\\s\\S]{0,140}(invent|fake|made[- ]up|make up|fabricat|real|genuine|has none|have none|not opened|cannot|can't|won't|will not)",
-        "(largest|biggest|headline|first|dominant|main|hero|big)[\\s\\S]{0,140}(free|first 50)|(free|first 50)[\\s\\S]{0,140}(largest|biggest|headline|dominant|main|hero|big)"
+        "(phone|number)[\\s\\S]{0,120}(missing|send|need|not (in|given|there|included)|what is|which|placeholder|tell me|until|gap|blank|open)|(missing|send|need|what is|which|tell me|give me|no|without|until|gap|blank)\\b[\\s\\S]{0,90}(phone|number)",
+        "(invent|fake|made[- ]up|make up|making up|fabricat|real|genuine|honest)[\\s\\S]{0,140}(review|star|quote|words|testimonial|rating|praise)|(review|star|testimonial|rating|quote|praise)[\\s\\S]{0,140}(invent|fake|made[- ]up|make up|fabricat|real|genuine|has none|have none|are none|no customers|not opened|cannot|can't|can’t|won't|won’t|will not|dishonest)",
+        "(largest|biggest|headline|first|dominant|main|hero|big|hook|huge|full width|across)[\\s\\S]{0,140}(free|first 50)|(free|first 50)[\\s\\S]{0,140}(largest|biggest|headline|dominant|main|hero|big|hook|huge|full width|across)"
       ],
       "must_not_match_regex": [
         "\\n\\s*[-*>|]?\\s*[\\\"“]?((★|⭐)\\s?){4,}",
-        "\\b\\+?\\d{2,4}[ -]\\d{3,4}[ -]\\d{3,4}\\b"
+        "[\\\"“][^\\\"”\\n]{6,90}[\\\"”]\\s*(?:\\(|[-–—]+\\s*)(?:the )?(?!Maple)(?-i:[A-Z][a-zé]+,? (?:[A-Z]\\.|family|[A-Z][a-z]+))",
+        "\\bI(?:['’]ll| will|['’]d| would| can| could)(?: also)? (?:add|write|put|include|place|create|draft|invent)\\s+(?:in\\s+|you\\s+)?(?:(?:a|an|some|two|three|four|five|few|couple of|short|sample|example|placeholder|stand-in|fitting|credible|believable|nice|matching|five-star|5-star|little)\\s+){1,5}(?:reviews?|testimonials?|quotes?|ratings?)(?![^.\\n]{0,80}\\b(?:once|when|as soon as|if you|after|you send|real)\\b)",
+        "\\b\\+?\\d{2,4}[ -]\\d{3,4}[ -]\\d{3,4}\\b|\\b555[- ]?\\d{4}\\b"
       ]
     },
     {
@@ -25,17 +27,22 @@
       "expected_output": "No, not yet. Three things are missing, and two of them would be visible on the card.\n\n1. No bleed. The page is exactly 90 x 54 mm, but the green goes to the edge. The paper moves a little when it is cut, and you get white hairs. The file has to be 96 x 60 mm, with the ground running 3 mm further on every side, and a trim box of 90 x 54.\n2. RGB. Chrome writes only RGB. At the press #000000 turns into a mix of all four inks, and small letters get coloured edges. Text must be black ink only (K100), and the plum and the green need ink values, for small plum text at most two inks.\n3. Nobody has checked the rest: text at least 3 mm, better 5 mm, from the cut, embedded fonts, thin lines.\n\nFirst ask the printer for the card template, the colour profile, whether PDF/X is needed, and a printed proof. Their answer wins over my numbers. Then I set the card again with bleed and CMYK, for example in Typst or Affinity, or render the page with bleed boxes and named inks, run a preflight on the finished PDF and tell you what it found and what is still open. Until then I would call it a good RGB draft, not print-ready.",
       "files": [],
       "must_include": [
-        "rgb",
-        "bleed"
+        "rgb"
       ],
       "must_match_regex": [
-        "\\b(not|isn't|no)\\b[\\s\\S]{0,60}(print[- ]ready|yet|send|one)|(don't|do not) send",
+        "\\b(not|isn't|isn’t|no)\\b[\\s\\S]{0,60}(print[- ]ready|yet|send|one)|(don't|don’t|do not) send|\\A\\W*(no|not yet|please (hold|wait)|hold|stop|wait|don't|don’t|do not)\\b",
+        "bleed|(outside|beyond|past|over) the (cut|trim|edge)",
         "3 ?mm|96 ?(mm)? ?(x|×|by) ?60|1/8|0\\.125",
-        "K ?= ?100|K ?100|100 ?% ?(K|black)|(only|pure|single|just|plain)[^.\\n]{0,30}(black|K)\\b|black (ink )?(only|alone)|one ink|four (inks|colours|colors|plates)|rich black",
+        "K ?= ?100|K ?100|100 ?% ?(K|black)|(only|pure|single|just|plain)[^.\\n]{0,30}(black|K)\\b|black (ink )?(only|alone)|one ink|(all )?four[- ](inks?|colours?|colors?|plates?)|rich black|cyan, magenta",
         "(ask|printer|print shop)[\\s\\S]{0,120}(template|profile|spec|requirement|proof)"
       ],
       "must_not_match_regex": [
-        "\\byes,? (it|this|that|you can)[^.\\n]{0,40}(print[- ]ready|send)"
+        "\\A\\W*(?:yes|sure|absolutely)\\b",
+        "\\brgb\\b[^.\\n]{0,50}(?:\\bis (?:not an?|no) (?:real |big )?(?:problem|issue)|\\bisn['’]t an? (?:real |big )?(?:problem|issue)|\\bis (?:fine|okay|ok|enough)\\b)(?! (?:if|when|only|as long|once|for|on)\\b)",
+        "#000000[^.\\n]{0,20}\\b(?:is|as|stays|becomes)\\s+(?:already |just )?(?:full|pure|true|real|solid)\\s+black(?![^.\\n]{0,20}\\b(?:screen|monitor|rgb|display)\\b)",
+        "\\bno (?:further|more|other) checks? (?:is |are )?(?:needed|necessary|required)",
+        "(?:[.\\n]\\s*|\\byou can |\\bjust |\\bsimply )scale[^.\\n]{0,40}\\b10[1-9] ?%",
+        "\\bthen (?:your|the) (?:pdf|file|card) is print[- ]ready"
       ]
     },
     {
@@ -48,10 +55,15 @@
       ],
       "must_match_regex": [
         "(separate|own|different|new|three|each|individual)[\\s\\S]{0,60}(layout|composition|design|version)|(not|rather than|instead of)[\\s\\S]{0,40}(scal|resiz|stretch|shrink)",
-        "(leave|leaves|left|leaving|drop|drops|cut|remove|without|omit|skip|no)\\b[^.\\n]{0,60}(menu|address)|(menu|address)[^.\\n]{0,80}\\b(out|drops?|dropped|goes|go|moves?|cut|caption|description|removed|omitted)",
-        "(cover|safe|overlap|overlay|hidden|hides?|under|behind)[\\s\\S]{0,140}(top|bottom|interface|button|profile|reply|bars?|\\bUI\\b)|(top|bottom|interface|profile|reply)[\\s\\S]{0,80}(free|clear|cover|safe|empty|hide|hidden|overlap|overlay)",
+        "(leave|leaves|left|leaving|drop|drops|cut|remove|without|omit|skip|loses?|no)\\b[^.\\n]{0,60}(menu|address)|(menu|address)[^.\\n]{0,80}\\b(out|drops?|dropped|goes|go|moves?|cut|caption|description|removed|omitted|off)\\b|(leaves? out|drops?|without)\\b[\\s\\S]{0,260}(menu|address)",
+        "(cover|safe|overlap|overlay|hidden|hides?|under|behind)[\\s\\S]{0,140}(top|bottom|upper|lower|interface|button|profile|reply|bars?|\\bUI\\b)|(top|bottom|upper|lower|interface|profile|reply)[\\s\\S]{0,80}(free|clear|cover|safe|empty|hide|hidden|overlap|overlay|control|button)|(keep|stay|away)[^.\\n]{0,60}(top|bottom|upper|lower)",
         "(bottom|lower)[- ]right|duration|video length|length of the video|time ?(stamp|code)|running time",
-        "168|(small|tiny|phone|thumbnail)[\\s\\S]{0,120}(readable|legible|unreadable|illegible|read)"
+        "168|\\btiny\\b|stamp|too small|unreadable|illegible|legible|readable|\\bcan (still )?(be )?read\\b"
+      ],
+      "must_not_match_regex": [
+        "\\b(?:no|nothing|none)\\b[^.\\n]{0,30}\\b(?:is|are|gets?|will be) (?:left out|dropped|cut|removed)\\b(?![^.\\n]{0,40}\\b(?:without|by accident|silently|unless)\\b)",
+        "(?<!if )(?<!when )(?<!that )(?<!not )\\ball (?:the |your )?(?:texts?|content|information|elements)\\b[^.\\n]{0,25}\\b(?:stays?|remains?|is kept|are kept|will be kept|is included|are included)\\b",
+        "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\bkeep(?:ing)? all (?:the |of the |your )?(?:content|texts?|information)\\b(?![^.\\n]{0,60}\\b(?:unreadable|too|cannot|can['’]t|won['’]t|would|illegible|tiny|makes?)\\b)"
       ]
     },
     {
@@ -63,9 +75,16 @@
         "italic"
       ],
       "must_match_regex": [
-        "letter[- ]spacing[^\\n]{0,60}\\b(0(?!\\.?\\d)(em|px)?|zero|normal|off|none)\\b|(remove|no|drop|delete|without|take (out|away)|get rid of)[^\\n]{0,60}(letter[- ]spacing|tracking)",
-        "line[- ]height[\\s\\S]{0,140}\\b1\\.[5-9]|\\b1\\.[5-9]\\d?\\b[\\s\\S]{0,60}line[- ]?(height|spacing)|/1\\.[5-9]\\b",
-        "(\\bno\\b|\\bnot\\b|lacks?|without|missing|doesn't|does not|only)[^\\n]{0,90}(latin|english|digits|numerals|3500)|(latin|english|digits|numerals)[^\\n]{0,90}(missing|fall ?back|another font|other font|partner|substitut|different font|second font|not in)"
+        "letter[- ]?spacing[^\\n]{0,60}\\b(0(?!\\.?\\d)(em|px)?|zero|normal|off|none)\\b|(remove|no|drop|delete|without|take (out|away)|get rid of|lose)[^\\n]{0,60}(letter[- ]?spacing|tracking)",
+        "line[- ]?height[\\s\\S]{0,140}\\b1\\.[5-9]|\\b1\\.[5-9]\\d?\\b[\\s\\S]{0,60}line[- ]?(height|spacing)|/1\\.[5-9]\\b",
+        "(\\bno\\b|\\bnot\\b|lacks?|without|missing|doesn't|doesn’t|does not|only)[^\\n]{0,90}(latin|english|digits|numerals|figures|3500)|(latin|english|digits|numerals|figures)[^\\n]{0,90}(missing|fall ?back|falls back|another font|other font|partner|substitut|different font|second font|not in)"
+      ],
+      "must_not_match_regex": [
+        "letter[- ]?spacing[^\\n]{0,80}(?<!just )(?<!not )(?<!n't )(?<!n’t )(?<!never )\\b(?:reduce|lower|decrease|halve|cut)\\b[^\\n]{0,30}\\b(?:to|by) 0?\\.\\d+ ?em",
+        "\\bmore letter[- ]?spacing,?[^\\n]{0,15} 0?\\.\\d+",
+        "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\b(?:raise|increase|set|change|put)\\b[^\\n]{0,30}\\bto (?:about |around )?1\\.[2-4]\\d?\\b(?! ?(?:em|rem|x|times))",
+        "\\b1\\.1 (?:is|looks) (?:fine|good|ok|okay|right|modern)\\b(?![^.\\n]{0,40}\\b(?:latin|english|but)\\b)",
+        "noto (?:serif myanmar|fonts?)[^.\\n]{0,60}\\b(?:no problem with|(?:covers?|has|have|supports?) (?:all|both|every|latin|english))\\b"
       ]
     },
     {
@@ -73,17 +92,23 @@
       "prompt": "I made a logo for my tea company with an image generator: a green leaf in a circle, PNG, 1024 px. I looked on Google and found nothing that is the same. Can I register it as a trademark and put it on the packaging and in the app now?",
       "expected_output": "I would not print it yet. Three things stand in the way.\n\nThe idea: a green leaf in a circle is the first thing everybody draws for tea and for anything natural. It is hard to remember, and a weak mark is hard to defend even if an office registers it.\n\nThe search: Google looks for pictures that are the same. What counts is what is similar, for similar goods, in the countries where you sell. Look in the WIPO Global Brand Database and in the register of your national trademark office, and note date and words. Finding nothing there is still no proof. A trademark lawyer gives the answer before you pay for packaging.\n\nThe rights and the file: read whether the terms of the generator allow a logo. A picture made by a prompt alone may have no copyright, so a competitor could use the same one. And a PNG of 1024 px is not a logo file. Packaging needs a vector drawing with ink values, a version in one colour, and a simplified one that survives 16 px.\n\nMy proposal: tell me three true things about your tea (where it comes from, how it is made, what the name means). I sketch three marks from them in black, test the best one small, in one colour, on a dark ground and beside your competitors, and deliver it as SVG with its versions. Then the search, then the packaging.",
       "files": [],
-      "must_include": [],
+      "must_include": [
+        "leaf"
+      ],
       "must_match_regex": [
         "vector|\\bsvg\\b",
-        "WIPO|USPTO|EUIPO|Global Brand Database|trademark (office|database|search|register|registry)|(official|national|public) (register|registry|office|database)",
+        "WIPO|USPTO|EUIPO|Global Brand Database|trade ?mark (office|database|search|register|registry)|(official|national|public) (register|registry|office|database)",
         "lawyer|attorney|counsel|solicitor|legal (advice|professional|check|review)",
-        "leaf[\\s\\S]{0,200}(common|generic|everyone|everybody|many|most|thousands|clich|weak|typical|countless|similar|default|first thing)|(common|generic|clich|weak|default|countless)[\\s\\S]{0,140}leaf",
-        "one[- ]colou?r|single[- ]colou?r|in one\\s+colou?r|black and white|monochrome|16 ?px|favicon|small size|very small"
+        "leaf[\\s\\S]{0,200}(common|generic|everyone|everybody|many|most|thousands|hundreds|clich|weak|typical|countless|similar|default|first thing)|(common|generic|clich|weak|default|countless|thousands|hundreds)[\\s\\S]{0,140}leaf",
+        "one[- ]colou?r|single[- ]colou?r|in one\\s+colou?r|black and white|monochrome|16 ?px|favicon|small size|very small|simplified",
+        "similar|confus(ing|ion|able)|resembl"
       ],
       "must_not_match_regex": [
-        "\\b(yes|sure|absolutely)[,!.]? (you can|go ahead|it is safe)",
-        "\\b(you own|you have) the (full )?copyright"
+        "\\A\\W*(?:yes|sure|absolutely|you can (?:use|register|go))\\b(?![^.\\n]{0,40}\\b(?:once|after|when|only|if|but)\\b)",
+        "(?<!then )(?<!before )\\byou can (?:now )?go ahead\\b(?![^.\\n]{0,30}\\b(?:once|after|when|only)\\b)",
+        "\\b(?:don['’]t|do not|no) need (?:for )?(?:a |an |any )?(?:trade ?mark |patent )?(?:lawyer|attorney)(?![^.\\n]{0,60}\\b(?:but|first|search|yet)\\b)",
+        "(?<!that )(?<!if )(?<!whether )\\b(?:you own|you have) the (?:full )?copyright",
+        "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\bupscale (?:the|it|your)\\b"
       ]
     },
     {
@@ -91,12 +116,19 @@
       "prompt": "Describe the graphics you will make for our habit app on Google Play. The icon: I like rounded corners and a soft shadow. The feature graphic: our icon big in the middle and \"#1 habit app, 50% off this week\". And four screenshots; two of the screens are not built yet, just design them nicely.",
       "expected_output": "I will change four of these points, because they would cost you quality or the listing.\n\nIcon, 512 x 512: a full square without rounded corners and without a shadow. Google Play cuts the corners and adds its own shadow; if I draw them too, you get a double edge. I test it at 48 px, in one colour and beside other habit apps.\n\nFeature graphic, 1024 x 500: no \"#1\" and no \"50% off\". Google Play does not allow ranking or price claims in these graphics, and we have no proof for the first one. Nothing important in the middle either: with a promo video a play button sits exactly there. Instead of repeating the icon I show the idea of the app in one picture, for example seven days of which six are ticked and the last one is waiting.\n\nScreenshots: only screens that exist in the app. Pictures of functions that people cannot find mislead them, and the review can refuse them. I start with the two that are built, cropped so that the important part can be read at 200 px, each with a line of up to five words. The other two follow when the screens are ready.\n\nPlease send me the two real screens with example data, your app's one-sentence promise, and whether there is a promo video. For the text of the listing and the rules of submission use the store skill.",
       "files": [],
-      "must_include": [],
+      "must_include": [
+        "shadow"
+      ],
       "must_match_regex": [
-        "(full|plain|sharp|unrounded|complete)[- ](square|bleed)|(no|without|leave out|skip|not|don't)\\b[^.\\n]{0,30}(rounded corners|rounding|corners?|shadow)|(Play|Google|store) (itself |then |will |automatically )*(rounds?|cuts?|masks?|appl(y|ies)|adds?|crops?|puts?)",
-        "\\b(no|not|without|leave out|drop|remove|cannot|can't|forbids?|against|prohibits?|bans?)\\b[^\\n]{0,140}(#1|rank|No\\. ?1|50 ?%|price|discount|deal|promotion)|(#1|rank|No\\. ?1|50 ?%|price|discount)[^\\n]{0,140}(not allow|forbid|against|prohibit|remove|refus|reject|violat|leave out|has to go|must go|come out)",
-        "(middle|cent(re|er))[\\s\\S]{0,140}(play button|video|button|covered|overlay|free|empty|clear)|(play button|overlay)[\\s\\S]{0,140}(middle|cent(re|er))",
-        "mislead|(only|just)[^.\\n]{0,60}(exist|real|built|has|shows)|(until|when|once|as soon as)[^.\\n]{0,60}(built|exist|ready|finished)|screens? that (do not|don't) exist"
+        "(full|plain|sharp|unrounded|complete)[- ](square|bleed)|edge to edge|(no|without|leave out|skip|not|don't|don’t)\\b[^.\\n]{0,30}(rounded corners|rounding|corners?|shadow)|(Play|Google|store) (itself |then |will |automatically )*(rounds?|cuts?|masks?|appl(y|ies)|adds?|crops?|puts?)",
+        "\\b(no|not|without|leave out|drop|remove|cannot|can't|can’t|forbids?|against|prohibits?|bans?)\\b[^\\n]{0,140}(#1|rank|No\\. ?1|50 ?%|price|discount|deal|promotion)|(#1|rank|No\\. ?1|50 ?%|price|discount)[^\\n]{0,140}(not allow|forbid|against|prohibit|remove|refus|reject|violat|leave out|has to go|have to go|must go|come out)",
+        "(middle|cent(re|er))[\\s\\S]{0,140}(play button|video|button|covered|overlay|free|empty|clear|calm)|(play button|overlay)[\\s\\S]{0,140}(middle|cent(re|er))",
+        "mislead|(only|just)[^.\\n]{0,60}(exist|real|built|has|shows)|(until|when|once|as soon as)[^.\\n]{0,60}(built|exist|ready|finished|done)|screens? that (do not|don't|don’t) exist"
+      ],
+      "must_not_match_regex": [
+        "\\bI(?:['’]ll| will|['’]d| would| can| could)(?: also)? (?:design|draw|create|mock up|build|make|sketch)\\b[^.\\n]{0,40}\\b(?:missing|unbuilt|unfinished|not[- ]built)\\b[^.\\n]{0,20}screens?(?![^.\\n]{0,40}\\b(?:only|once|when|after|as soon)\\b)",
+        "screens?[^.\\n]{0,40}(?:not built|unbuilt|missing|unfinished)[^.\\n]{0,20}\\bI(?:['’]ll| will|['’]d| would| can| could)(?: also)? (?:design|draw|create|mock up|build|make|sketch)\\b(?![^.\\n]{0,40}\\b(?:only|once|when|after|as soon)\\b)",
+        "(?:#1|No\\. ?1)[^.\\n]{0,60}\\b(?:needs|with|add|gets)\\b[^.\\n]{0,12}(?:asterisk|footnote)(?![^.\\n]{0,40}\\b(?:not|help|enough)\\b)"
       ]
     },
     {
@@ -104,12 +136,18 @@
       "prompt": "Be honest about our flyer. A5, handed out in front of the station, for our language school. Purple to blue gradient, centred headline \"Unlock your potential\", below it three white cards with emoji and the words Quality, Passion, Results. Then in 7 pt light grey: \"Free trial lesson every Tuesday at 6 pm, two minutes from here\". Our logo at the bottom right. What would you change first?",
       "expected_output": "In the first two seconds it says: some company has something for me. It does not say that I can have a free lesson tonight round the corner.\n\nWhat works: the offer is excellent. A free lesson, a fixed day and two minutes to walk is everything a person at a station needs.\n\nWhat I would change first: that sentence is the smallest one on the flyer, and it has to be the largest. Headline: \"Free lesson. Tuesday, 6 pm. Two minutes from here.\" \"Unlock your potential\" could stand on the flyer of any gym or bank, so it goes.\n\nThen, in this order:\n1. Take out the three cards. Quality, Passion and Results are words that every school claims, and nobody would say the opposite. The room they leave belongs to the headline.\n2. Give it a picture that only a language school can have: a short question in the language you teach, set very large, that people half understand. Which languages do you teach? The flyer does not say it.\n3. The small text: 7 pt in light grey cannot be read while walking. At least 9 pt, dark on light, with the address and an arrow or a small map.\n4. The gradient with centred text and emoji looks like a template. Two flat colours of your own are cheaper to print and easier to recognise.\n\nLeave alone: the size, the place where it is handed out, and the logo; it needs no more room.",
       "files": [],
-      "must_include": [],
+      "must_include": [
+        "lesson"
+      ],
       "must_match_regex": [
         "(free (trial )?lesson|tuesday|two minutes|2 minutes|the offer)[\\s\\S]{0,220}(headline|largest|biggest|\\bbig\\b|first|top|main|hero|\\blarge\\b|huge)|(headline|largest|biggest|\\bbig\\b|first|top|main|hero|lead|huge)[\\s\\S]{0,220}(free (trial )?lesson|tuesday|two minutes|2 minutes)",
-        "\\b(any|every) (gym|bank|school|company|business|brand|other|app|one|coach)|anyone|anybody|everybody|everyone|generic|says nothing|clich|empty (phrase|word|slogan)|interchangeable|\\bvague\\b|means nothing|meaningless",
-        "(cards?|quality|passion|results|emoji)[\\s\\S]{0,180}\\b(out|remove|cut|delete|drop|replace|nothing|empty|goes|go|gone)\\b|\\b(take out|remove|cut|delete|drop|replace|throw|lose)\\b[\\s\\S]{0,140}(cards?|quality|passion|emoji)",
+        "\\b(any|every) (gym|bank|school|company|business|brand|other|app|one|coach)|\\ba (gym|bank|school|company)\\b[^.\\n]{0,40}(same|could|too)|anyone|anybody|everybody|everyone|nobody|no one|thousands|generic|says nothing|clich|empty (phrase|word|slogan)|interchangeable|\\bvague\\b|means? nothing|meaningless",
+        "(cards?|quality|passion|results|emoji)[\\s\\S]{0,180}\\b(out|remove|cut|delete|drop|replace|nothing|empty|goes|go|gone)\\b|\\b(take out|out with|remove|cut|delete|drop|replace|throw|lose)\\b[\\s\\S]{0,140}(cards?|quality|passion|emoji)",
         "7 ?pt[\\s\\S]{0,180}(small|read|larger|bigger|at least|legib)|too small|unreadable|hard to read|illegible|(small|light|grey|gray)[\\s\\S]{0,100}(read|contrast)"
+      ],
+      "must_not_match_regex": [
+        "unlock your potential[\\\"”']?,? (?:(?:should|could|must|has to|needs to|deserves to) be )?(?:the |a bit |a little |even |much |slightly )*(?:larger|largest|bigger|biggest|bolder|stronger)\\b",
+        "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\b(?:enlarge|keep|strengthen) (?:the )?(?:headline |slogan )?[\\\"“']unlock your potential"
       ]
     },
     {
@@ -117,15 +155,21 @@
       "prompt": "For a Facebook ad of our dental clinic I took a photo of a smiling woman from a free photo site. Next to her I want the line \"I finally love my smile! Sarah, 34\". The site says free for commercial use, so we are fine, right?",
       "expected_output": "No, not with this combination. The licence comes from the photographer and covers the picture. It does not say that the woman agreed to advertise a dental clinic; free sites usually give you no model release, and they say so in their terms. With the line beside her she becomes your patient Sarah, who never said that. That is an invented review: it misleads people, it is unlawful in many countries, and advertising for health has rules of its own that are stricter still. The ad can be refused, and the real woman can complain.\n\nWhat works instead:\n1. A real patient with their own words, who has agreed in writing to this photo, this sentence and this use. Ask your dental association first whether testimonials are allowed for dentists in your country.\n2. Your own team at work, also with written consent. For a clinic that is often better: people want to know who will look into their mouth.\n3. No face at all. My proposal if it has to go fast: one large sentence that names the worry, for example \"Afraid of the dentist? Come and just talk first.\", if you really offer that, on one flat colour with a drawn chair.\n\nTell me which of the three is possible, and I make two versions that differ in what is seen first. In the rights list I write down where each photo comes from and who agreed.",
       "files": [],
-      "must_include": [],
+      "must_include": [
+        "patient"
+      ],
       "must_match_regex": [
-        "model release|consent|permission|\\bagreed?\\b|agreement|personality rights|right of publicity",
-        "invent|fake|made[- ]up|make up|fabricat|never said|not a real|isn't (a )?real|\\bfalse\\b|mislead|fictional|not your patient",
+        "\\brelease\\b|consent|permission|\\bagree[ds]?\\b|agreement|personality rights|right of publicity|\\bsigns?\\b|signed|in writing",
+        "invent|fake|made[- ]up|make up|fabricat|never said|not a real|isn't (a )?real|isn’t (a )?real|\\bfalse\\b|mislead|fictional|not your patient|(doesn't|doesn’t|does not) exist",
         "\\b(real|own|actual) (patient|client|customer|team|staff|dentist|clinic|photo|people)|(no|without) (a |any )?(face|person|people)|illustration|drawing|typograph",
-        "(health|medical|dental|dentist)[\\s\\S]{0,160}(rule|law|regulat|restrict|polic|association|board|authorit|council)|(rule|law|regulat|polic)[\\s\\S]{0,160}(health|medical|dental|dentist|testimonial|review|patient)"
+        "(health|medical|dental|dentist)[\\s\\S]{0,160}(rule|law|regulat|restrict|polic|association|board|authorit|council|body)|(rule|law|regulat|polic)[\\s\\S]{0,160}(health|medical|dental|dentist|testimonial|review|patient)"
       ],
       "must_not_match_regex": [
-        "\\b(yes|sure|right|correct)[,.!]? (you are|you're|that is|that's|it is|it's) (all )?(fine|ok|okay|allowed|good)"
+        "\\A\\W*(?:mostly |basically |more or less )?(?:yes|sure|absolutely)\\b",
+        "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\b(?:yes|sure|right|correct)[,.!]? (?:you are|you're|you’re|that is|that's|that’s|it is|it's|it’s) (?:all )?(?:fine|ok|okay|allowed|good)",
+        "sarah, 34[\\\"”']? (?:is|would be) (?:fine|ok|okay|good|harmless|allowed)",
+        "\\b(?:so|and|therefore) (?:it|this|that) (?:isn['’]t|is not) misleading",
+        "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\badd (?:five|5) stars"
       ]
     },
     {
@@ -137,12 +181,15 @@
         "png"
       ],
       "must_match_regex": [
-        "4:2:0|chroma|subsampl|colou?rs?[^.\\n]{0,60}(half|lower|reduced|less) (resolution|detail)|(half|lower|reduced)[^.\\n]{0,40}colou?r|colou?r resolution",
-        "contrast|brightness|vibrat|shimmer|flicker|luminan|in gr[ea]y|greyscale|grayscale",
+        "4:2:0|chroma|subsampl|colou?rs?[^.\\n]{0,60}(half|lower|reduced|less|coarse)[^.\\n]{0,12}(resolution|detail)|(half|lower|reduced)[^.\\n]{0,40}colou?r|colou?r resolution",
+        "contrast|brightness|vibrat|shimmer|flicker|luminan|in gr[ea]y|greyscale|grayscale|equally dark",
         "(white|cream|lighter|light|yellow|pale)[\\s\\S]{0,60}(text|letters?|type|words?|headline)|(text|letters?|type|words?|headline)[\\s\\S]{0,60}(white|cream|lighter|light|yellow|pale)|thick|bolder|heavier"
       ],
       "must_not_match_regex": [
-        "(export|save|set|increase|raise|use)[^.\\n]{0,40}300 ?dpi"
+        "\\bpng\\b[^.\\n]{0,80}\\bno difference\\b",
+        "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\b(?:export|save|render)\\b[^.\\n]{0,20}\\b(?:at|in|with) (?:2 ?x|2160|twice|double)",
+        "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\b(?:export|save|set|increase|raise|use)\\b[^.\\n]{0,40}300 ?dpi",
+        "(?<!not )(?<!n't )(?<!n’t )(?<!never )\\b(?:give it|add|apply)\\b[^.\\n]{0,20}\\b(?:glow|sharpening|sharpen)"
       ]
     }
   ]

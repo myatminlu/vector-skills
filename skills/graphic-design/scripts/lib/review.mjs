@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { tallScript } from './measure.mjs';
 import { escapeHtml } from './sheet.mjs';
 
 // What a person without green or red receptors sees (Machado, Oliveira and Fernandes 2009), the numbers Chrome uses too.
@@ -72,8 +73,8 @@ function overlay({ board, trim, inside, faults, lines }, form) {
   return `<svg class="over" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">${parts.join('')}</svg>`;
 }
 
-/** One piece: marked, as large as people see it, tiny, without its words, squinted at, grey, for colour-blind eyes, and its weakest text. */
-export async function reviewSheet(browser, file, { picture, wordless, result, form, title, beside = [], clear = false }) {
+/** One piece: marked, as large as people see it, tiny, without its words, squinted at, grey, for colour-blind eyes, its weakest text, and one language at a time. */
+export async function reviewSheet(browser, file, { picture, wordless, readers = [], result, form, title, beside = [], clear = false }) {
   const { board, lines, trim } = result;
   const link = (name) => pathToFileURL(path.resolve(name)).href;
   const src = link(picture);
@@ -110,7 +111,7 @@ export async function reviewSheet(browser, file, { picture, wordless, result, fo
     if (rank) rank.words.push(line.text.trim()); else ranks.push({ size: line.size, words: [line.text.trim()] });
   }
   const brief = (words) => { const text = [...new Set(words)].join(' · '); return text.length > 70 ? `${text.slice(0, 68)}…` : text; };
-  if (ranks.length > 1) cells.push(`<div class="ranks"><b>By size.</b> Is this the order of importance in the brief?<ol>${ranks.slice(0, 8).map(({ size, words }) => `<li><b>${Math.round((100 * size) / ranks[0].size)}%</b> ${escapeHtml(brief(words))}</li>`).join('')}</ol></div>`);
+  if (ranks.length > 1) cells.push(`<div class="ranks"><b>By size.</b> Is this the order of importance in the brief?<ol>${ranks.slice(0, 8).map(({ size, words }) => `<li><b>${Math.round((100 * size) / ranks[0].size)}%</b>${escapeHtml(brief(words))}</li>`).join('')}</ol></div>`);
   const weakest = lines.map((line) => ({ ...line, ink: line.ink ?? line.drawn })).filter(({ ink, contrast: ratioOf }) => ink && ratioOf).sort((a, b) => Math.min(a.contrast / 4.5, a.shown / 12) - Math.min(b.contrast / 4.5, b.shown / 12)).slice(0, 3);
   const crops = weakest.map((line) => {
     const { ink, spot } = line;
@@ -122,6 +123,11 @@ export async function reviewSheet(browser, file, { picture, wordless, result, fo
     return figure(w, `<div class="crop" style="width:${w}px;height:${h}px"><img src="${src}" style="width:${board.width * zoom}px;left:${-start(ink.x, ink.width, spot?.x, w)}px;top:${-start(ink.y, ink.height, spot?.y, h)}px"></div>`, `${clear ? '' : `${line.contrast.toFixed(1)}:1, `}${form.mm ? `${Math.round(line.size * 7.5) / 10} pt` : `${Math.round(line.shown)} px as seen`}${zoom < usual ? `, here at ${Math.round(zoom * 100)}%` : ''}`);
   });
   if (crops.length) cells.push(`<div class="crops"><b>Weakest text, ${form.mm ? 'twice life size' : 'pixel by pixel'}.</b> Are the letters clean?${crops.join('')}</div>`);
+  // A fact that stands in one language only is invisible to whoever reads both.
+  for (const { reader, picture: alone, words } of clear ? [] : readers) {
+    const name = reader === 'Latin' ? 'Latin letters' : words.map(tallScript).find(Boolean) ?? 'the other script';
+    cells.push(figure(tiny, image(tiny, '', link(alone)), `<b>Only ${name}.</b> What, when, where, how much: is all of it here?<div style="margin-top:5px">${escapeHtml([...new Set(words)].join(' · '))}</div>`));
+  }
   if (beside.length) {
     const own = image(200);
     const others = beside.map((other) => `<img src="${link(other)}" style="width:200px;height:${Math.round(200 / Math.min(1.6, Math.max(0.7, ratio)))}px">`);
@@ -133,7 +139,8 @@ export async function reviewSheet(browser, file, { picture, wordless, result, fo
 /** Every format of a job in one picture, to see whether they are one family and none is only a crop. Nothing is enlarged. */
 export function overviewSheet(browser, file, { title, cells }) {
   const wide = cells.filter(({ ratio }) => ratio > 1.4).length; // several wide pieces stand two or three in a row
-  const [most, tall] = [wide > 6 ? 470 : wide > 1 ? 717 : 1456, cells.length > 4 ? 340 : 520];
+  const row = (1450 - 22 * (cells.length - 1)) / cells.reduce((sum, { ratio }) => sum + ratio, 0); // so high that all stand in one row
+  const [most, tall] = [wide > 6 ? 470 : wide > 1 ? 717 : 1456, cells.length > 4 ? 340 : row > 400 ? Math.min(520, row) : 520];
   return drawHtml(browser, file, `<h1>${escapeHtml(title)}</h1><main style="align-items:${cells.some(({ wordless }) => wordless) ? 'flex-start' : 'flex-end'}">${cells.map(({ picture, wordless, words, ratio, high }) => {
     const height = Math.min(tall, high, (ratio > 1.4 ? most : 1456) / ratio);
     const image = (name, share) => `<img src="${pathToFileURL(path.resolve(name)).href}" style="width:${Math.round(height * ratio * share)}px">`;

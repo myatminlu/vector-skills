@@ -21,8 +21,8 @@ Fill in what is known. Write MISSING where only the client knows, and ask for al
 
 ## Words
 
-The lines in the block are approved, letter for letter: names, dates, prices, numbers. `render.mjs --copy brief.md` compares
-them with the artwork, so it reads this block only. One line per line of thought, every language in it.
+The lines in the block are approved, word for word and digit for digit. `render.mjs --copy brief.md` compares them with the
+artwork and reads this block only. One line per line of thought, every language in it.
 
 ```copy
 <headline>

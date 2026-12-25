@@ -17,6 +17,7 @@ the larger half of the work.
 ## What you can do with it
 
 - Take a wish ("we need a poster") to an idea, a layout and finished files, also with half a brief.
+- Draw the picture for it, from one object to a person or a whole scene, without photographs.
 - Draw a logo that survives 16 px, one colour and a dark ground, with its versions, icons and presentation.
 - Turn one idea into real layouts for post, story, square, thumbnail, link card, ads and paper.
 - Make a PDF with bleed, trim box, CMYK or spot colours, and say honestly what it is not.
@@ -58,8 +59,8 @@ call it finished.
    render. A wrong date in good type is a wrong date.
 7. **Several sizes are several layouts.** Same idea, type and colours; other places, crops, line breaks and fewer words. Look at
    each one.
-8. **You have no photographs, so plan without them.** Type, one drawn object, a pattern or a diagram carry most jobs. The
-   client's own photos are next. Bought or generated ones need a source, a licence line and the client's yes.
+8. **You have no photographs, so plan without them.** Type, one drawn object, a whole drawn scene, a pattern or a diagram carry
+   most jobs. The client's own photos are next. Bought or generated ones need a source, a licence line and the client's yes.
 9. **Say what a file is, not what it should be.** "Print-ready" is the printer's word. You report format, bleed, colours, what
    the preflight found and what nobody has checked. The printer's template and profile win over every rule here.
 10. **It is your own.** Not in the style of a living artist, not close to an existing brand, no stock element in a logo.
@@ -81,9 +82,26 @@ call it finished.
 | Burmese, Thai, Khmer, Arabic, Hindi, two languages; choosing or buying a font | Before you choose the type | `references/scripts-and-fonts.md` |
 | "It looks generic", "what do you think of it?", unclear feedback; every review round | Look, name the one thing that stops it, repair it | `references/critique.md` |
 | A photo, stock or generated picture; work in Figma, Illustrator, Affinity, Canva; delivery | Before you use it, and before you send | `references/handoff-and-rights.md` |
+| A question: "which of these colours", "what do I tell the printer", "can we use this picture" | The answer is the work: "An answer in the chat" below | the file in this table that it belongs to |
 
 `assets/sizes.json` is the one table for sizes, safe areas and limits, with source and date for each. Platforms change them; for
 an important job open the page behind `source` on the day.
+
+**An answer in the chat,** when somebody asks for an opinion, an idea, a colour or a file for the printer, has to be usable the
+same hour:
+
+- **The answer first,** in one or two sentences, honest and kind: "Do not print it yet, two things cost you the evening."
+  Then each thing they named, one by one. How you work comes last, or not at all.
+- **Finished, not described.** An idea is a picture in words, its headline and its place on the sheet, so that somebody could
+  draw it. A correction has sizes, gaps and colours as values, or is the repaired code, whole. A message to the printer is
+  written so that it can be sent.
+- **Calculate, and show the sum:** contrast, millimetres with bleed, pixels at the printed size, how tall the letters are for
+  people who stand ten metres away.
+- **What is missing counts as much as what is wrong:** the day of the week, the entrance, the price, whom to call.
+- **What nobody named and what comes next:** the licence of the picture, the mark on a dark ground, the same piece in the
+  story, the language that needs taller lines.
+- **Both cases,** if it hangs on something you were not told: what holds if the printer converts, and what if not.
+- Our scripts only for people who are going to run them.
 
 ## How a page is built
 
@@ -116,6 +134,7 @@ One HTML file is the artwork. It is opened once for each format and told which o
 
 - **The page gets** `data-format` (the name) and `data-shape` (`tall`, `portrait`, `square`, `landscape`, `banner`) on `<html>`,
   `data-print` for paper, and `--w`, `--h`, `--bleed` (0 on screens), `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left`.
+  A3 and the 4:5 post are both `portrait`: a rule for one of them begins with `[data-print]` or `[data-format="ig-portrait"]`.
 - **The page can say** `data-artboard="front"` on several pieces in one file (cards, sides, boards), `data-decor` on letters that
   are only ornament, `data-keep` on a logo, button or code that must stay in the safe area.
 - **Units:** `--u` for everything. Not `vw` or `vh`, they mean the window. Fine lines and exact measures for paper go into an inline
@@ -129,7 +148,9 @@ Good starting points stand in `assets/`; copy the folder, keep the mechanics, re
 
 | Starter | Shows |
 | --- | --- |
-| `assets/poster/poster.html` | One composition for all upright paper sizes, bleed, two blacks, CMYK, a brief with approved words |
+| `assets/poster/poster.html` | A headline that is the picture: one composition for all upright paper sizes, bleed, two blacks, CMYK, a brief with approved words |
+| `assets/scene/market.html` | A drawn scene from a few small functions, for a poster, a post and a story, Burmese and English; the picture carries a part of the facts |
+| `assets/figure/fair.html` | A drawn person, the same three pieces: every line of the brief stands on a thing in the picture, so there is no text block |
 | `assets/social/social.html` | A set in Burmese: four real layouts in one file, and what each of them leaves out |
 | `assets/social/carousel.html` | One drawing across five cards, so that there is a reason to swipe |
 | `assets/logo/logo-sheet.html`, `assets/logo/icons.html` | A presentation in seven boards; every icon format from one mark |
@@ -143,13 +164,13 @@ Look at what exists, then ask what is left in one message: who sees it and what 
 not do it yet, the exact words, where and how large, what exists, who prints it. Copy `assets/brief.template.md` and fill it in.
 Cut the words to what stops people, what they need, how to act. Check every weekday against its date.
 
-**Exit when** the message is one sentence, every fact comes from the client or says MISSING, and the words are in the `copy` block.
+**Exit when** the message is one sentence, every gap is marked, and the words are in the `copy` block.
 
 ### 2. Idea
 
-Write down the default and leave it out. Go through the routes in `references/brief-and-concept.md`, sketch three directions grey and
-fast that differ in what is seen first, and look at them side by side at 200 px. Show them with one recommendation. If nobody can
-answer, take yours, say why, and go on.
+Write down the default and leave it out. Go through the routes in `references/brief-and-concept.md` and try to join two of them. Sketch
+three directions, grey and fast, that differ in what is seen first, and look at them side by side, once without their words. Show them
+with one recommendation. If nobody can answer, take yours, say why, and go on.
 
 **Exit when** the idea can be told in one sentence without words of style, and would not fit the competitor.
 
@@ -169,12 +190,11 @@ everything else in one size between them. Break headlines by hand.
 
 ### 5. Look and correct
 
-Render with `--review`, open the sheet, and write one honest sentence for each view: squint, as people see it, tiny, grey
-(`references/critique.md` has the questions). Fix the worst thing first and render again. If it is correct but dull, do not
-decorate: `references/composition-type-colour.md` says what to try instead.
+Render with `--review`, open the sheet, and write one honest sentence for each view: as people see it, tiny, without words, squint,
+grey, and in two languages each one alone (`references/critique.md` has the questions). Fix the worst thing first and render again.
+If it is correct but dull, do not decorate: `references/composition-type-colour.md` says what to try instead.
 
-**Exit when** the squint view shows the message, two rounds are done, and you can name the largest fault of the last round and how it
-was repaired.
+**Exit when** the squint view shows the message, and you can name the largest fault of the last round and how it was repaired.
 
 ### 6. The other sizes
 
@@ -184,8 +204,9 @@ Go back to the composition for each shape. Decide what each one leaves out. Begi
 
 ### 7. Check the files
 
-`render.mjs … --copy` for the words, `preflight.mjs` for the files, `--print` for paper, `mark-sheet.mjs` for marks. Read a QR code back
-from the finished file. A person who speaks the language reads the finished picture.
+`render.mjs … --copy` for the words, `preflight.mjs` for the files, `--print` for paper, `mark-sheet.mjs` for marks. `preflight.mjs` cannot
+read words that are already a picture: whether they are right and stand out you see on its sheet. Read a QR code back from the finished
+file. A person who speaks the language reads the finished picture.
 
 **Exit when** nothing must be fixed, and what is only noted is in your message.
 
@@ -215,25 +236,21 @@ written down on the way:
 
 ## Anti-patterns
 
-- Starting with colours and a layout, and looking for the idea afterwards.
-- The machine look: purple gradient, cream with an elegant serif, centred headline with button, three equal cards, emoji, glow.
-- Filling a gap in the layout with an invented review, award, number or address.
+- The machine look: a coloured bar at one side of a box, tinted boxes with a border of the same colour, badges and pills, a small
+  spaced line in capitals above every heading, 01/02/03 on things without an order, a row of four figures, three equal cards, purple
+  gradient, cream with an elegant serif, emoji, glow.
+- Filling a gap in the layout with something: an invented review, a second logo, an ornament.
 - "Here is your poster" after a render that nobody opened.
-- One layout scaled to all sizes. A poster as a profile picture.
-- Small type because "there is enough space in the file".
 - Letter spacing, slant or tight lines on Burmese, Arabic, Thai, Khmer or Hindi.
-- Calling an RGB file from the browser CMYK or print-ready; converting the black text to four inks.
+- Black text in four inks.
 - Letting a picture generator draw words, or a face that readers will take for a customer.
 - Three proposals that differ in colour. Ten rounds of small corrections on a wrong idea.
 - Telling the client that a logo is unique or protected because a search found nothing.
 
 ## Definition of done
 
-- [ ] The idea is one sentence, belongs to this client, and is seen in the squint view.
-- [ ] Every piece was opened at the size people see and at 200 px; at least two rounds were made.
-- [ ] `render.mjs` and `preflight.mjs` have nothing to fix on the files that are delivered.
-- [ ] The words match the approved copy; every language was read by somebody who speaks it, or the message says that nobody has.
-- [ ] No invented fact, no MISSING in a finished piece, no font that was replaced.
-- [ ] Every font, photo and generated part stands in the rights list.
-- [ ] For paper: the printer's answers or your assumptions are written down, and the message says what the file is and is not.
+- [ ] The idea is one sentence, belongs to this client, and is seen in the squint view and at 200 px.
+- [ ] `render.mjs` and `preflight.mjs` have nothing to fix on the files that are delivered, and every one of them was opened.
+- [ ] Every language was read by somebody who speaks it, or the message says that nobody has.
+- [ ] Every font, photo and generated part stands in the rights list; for paper, so do the printer's answers or your assumptions.
 - [ ] Finished files, editable source and notes are in one folder with clear names.

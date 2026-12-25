@@ -8,8 +8,10 @@ other scripts, and nothing on the screen warns you.
 
 - **The words come from somebody who writes the language.** You may set them, shorten them together with that person, or draft
   them. A draft is marked as one until a native speaker has read it on the finished picture, not in a table.
-- **One language leads.** It is larger and comes first; the other follows complete, in its own block. Do not alternate line by line.
-  The same number of points does not look equally large: `type-sheet.mjs` says at how many percent the second font looks the same.
+- **One language leads.** It is larger and comes first; the other follows complete, in a block or column of its own, so that each can
+  be read without the other. The review sheet shows both readings ("Only Burmese", "Only Latin letters"): look there for the date,
+  the hour or the price that stands in one language only.
+- **The same number of points does not look equally large.** `type-sheet.mjs` says at how many percent the second font looks the same.
 - **Every language gets its own line breaks**, and often its own layout. Burmese and Thai lines are longer and need more height
   than the English one that the layout was drawn for. Draw with the longest and tallest language first.
 - Ask which figures are wanted: ၆, 6, ๖, ٦. In prices and telephone numbers habits differ from place to place.
@@ -77,7 +79,7 @@ font: Fontsource cuts a family into parts (latin, latin-ext, myanmar …), and o
 ## Text to outlines
 
 ```bash
-node <this skill>/scripts/render.mjs logo.svg --type svg          # logo-outlined.svg, compared with the original pixel by pixel
+node <this skill>/scripts/render.mjs logo.svg --type svg,pdf      # artwork/logo.svg and logo.pdf, compared with the original pixel by pixel
 ```
 
 Outline what leaves the house and must never change: logos, icon layers, SVG for other programs, a line for a cutter. Do **not**

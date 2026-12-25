@@ -212,7 +212,7 @@ export function compareWords(approved, runs) {
 export function reportWords(approved, pieces, say) {
   const results = pieces.map(({ key, runs }) => ({ key, ...compareWords(approved, runs) }));
   const several = results.length > 1;
-  const quote = (text) => `"${text.length > 90 ? `${text.slice(0, 88)}…` : text}"`;
+  const quote = (text, most = 90) => `"${text.length > most ? `${text.slice(0, most - 2)}…` : text}"`;
   const group = (items) => [...items.reduce((all, { key, says, also }) => all.set(says, { also, keys: [...(all.get(says)?.keys ?? []), key] }), new Map())];
   const where = (keys) => (several ? ` in ${keys.join(', ')}` : '');
   let clean = true;
@@ -228,7 +228,7 @@ export function reportWords(approved, pieces, say) {
     if (nowhere && !those('short').length) fault(`${quote(line)} is missing${several ? ' in every piece' : ''}`);
     else if (those('missing').length) { const keys = those('missing').map(({ key }) => key).join(', '); without.set(keys, [...(without.get(keys) ?? []), line]); }
   });
-  for (const [keys, lines] of without) say('warn', `${keys} ${keys.includes(',') ? 'leave' : 'leaves'} out ${lines.length === results[0].lines.length ? 'all words' : lines.map((line) => quote(line.slice(0, 42))).join(', ')}`);
+  for (const [keys, lines] of without) say('warn', `${keys} ${keys.includes(',') ? 'leave' : 'leaves'} out ${lines.length === results[0].lines.length ? 'all words' : lines.map((line) => quote(line, 60)).join(', ')}`);
   const extra = new Map(results.flatMap((result) => result.extra.map(({ text, words }) => [text, words])));
   for (const [text, words] of extra) fault(`${words.join('').length >= text.replace(/\s/g, '').length - 1 ? quote(text) : `${quote(text)}: ${words.slice(0, 5).map((word) => `"${word}"`).join(', ')}`} ${words.length > 1 ? 'are' : 'is'} not in the approved words`);
   return { clean, without: without.size > 0 };

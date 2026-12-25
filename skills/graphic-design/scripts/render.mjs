@@ -10,7 +10,8 @@
  *   node render.mjs --list                                                     every format and set in assets/sizes.json
  *
  * Options
- *   --review            one sheet per piece: marked, as people see it, tiny, squinted at, grey, colour-blind, weakest text
+ *   --review            one sheet per piece: marked, as people see it, tiny, without words, squinted at, grey, colour-blind,
+ *                       by size, weakest text, and of two languages each one alone
  *   --copy <file>       the approved words, one line for what belongs together; compares them word for word, digit for digit
  *   --beside <a,b,…>    pictures it will be seen next to, on the review sheet
  *   --type <t,…>        png, jpg, webp, pdf, svg or ico. Without it: PDF for paper, else PNG, or JPEG when PNG is too heavy
@@ -21,6 +22,7 @@
  *   --distance <m>      how far away a printed piece is read (default from sizes.json)
  *   --bleed <mm>, --safe <mm>   default 3 and 3
  *   --ink <colour=ink>  PDF only, repeatable: "#1a2b3c=C90 M70 Y30 K40", "#17191b=K100", "#c8a24a=spot:PANTONE 871 C/C20 M36 Y79 K8"
+ *                       or a file with one of them in each line; in a brief it is the block that begins with ```ink
  *   --out <dir>         default artwork        --browser <path>
  *
  * The page learns its format from <html data-format data-shape data-print> and from --w --h --bleed --safe-top/right/bottom/
@@ -68,7 +70,15 @@ function readInks(entries, paper) {
     inks.set('#000000', { cmyk: [0, 0, 0, 1], own: true }); // small black type must not be made of four inks
     inks.set('#ffffff', { cmyk: [0, 0, 0, 0], own: true });
   }
-  for (const entry of entries) {
+  const all = entries.flatMap((entry) => {
+    if (entry.includes('=')) return [entry];
+    if (!fs.existsSync(entry)) throw new UserError(`--ink "${entry}" is neither an ink such as "#17191b=K100" nor a file.`);
+    const text = fs.readFileSync(entry, 'utf8');
+    const rows = (text.match(/^```ink[^\n]*\n([\s\S]*?)^```/m)?.[1] ?? text).split(/\r?\n/).filter((row) => /^\s*\S+\s*=/.test(row));
+    if (!rows.length) throw new UserError(`${entry} holds no line such as #17191b=K100.`);
+    return rows;
+  });
+  for (const entry of all) {
     const [, colour, ink] = entry.match(/^\s*([^=]+?)\s*=\s*(.+)$/) ?? [];
     const [, spot, mix] = ink?.match(/^spot:([^/]+)\/(.+)$/i) ?? [null, undefined, ink];
     const parts = Object.fromEntries([...(mix ?? '').matchAll(/([CMYK])\s*(\d+(?:\.\d+)?)/gi)].map(([, letter, value]) => [letter.toUpperCase(), Number(value) / 100]));
@@ -270,7 +280,7 @@ await runMain(async () => {
       let words_ = 0;
       if (approved) words.push({ key: clean([jobs.length > 1 && stem, !form.mark && form.key].filter(Boolean).join('-') || stem), runs: await page.evaluate(readRuns) });
       for (const board of page.boards) {
-        const result = await inspect(page, board, { detail });
+        const result = await inspect(page, board, { detail, twice: review && !form.mark });
         words_ += result.lines.length;
         const name = clean([stem, form.mark ? '' : form.key, board.name].filter(Boolean).join('-'));
         const measure = paper ? `${form.mm.join(' x ')} mm${form.bleed ? ` + ${form.bleed} mm bleed` : ''}` : `${form.width} x ${form.height}`;
@@ -290,9 +300,10 @@ await runMain(async () => {
         result.faults.forEach(({ level, text }, i) => say(level, i + 1, text));
         const wordless = result.wordless && path.join(temp, `${name}-wordless.png`);
         if (wordless) fs.writeFileSync(wordless, result.wordless);
+        const readers = result.readers.map(({ reader, png, words: read }) => { const alone = path.join(temp, `${name}-${reader}.png`); fs.writeFileSync(alone, png); return { reader, picture: alone, words: read }; });
         if (review) {
           const sheet = path.join(out, `${name}-review.jpg`);
-          await reviewSheet(browser, sheet, { picture, wordless, result, form, title: `${path.basename(file)} · ${[form.name ?? form.key, board.name].filter(Boolean).join(' · ')}`, beside, clear });
+          await reviewSheet(browser, sheet, { picture, wordless, readers, result, form, title: `${path.basename(file)} · ${[form.name ?? form.key, board.name].filter(Boolean).join(' · ')}`, beside, clear });
           sheets.push(sheet);
         }
         // Two to four pieces in one page are sketches or sides: does each of them show its subject?

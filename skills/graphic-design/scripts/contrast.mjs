@@ -13,6 +13,7 @@
  * Shared by several skills in this collection: edit the copy in skills/ui-ux-audit/ and run
  * `python3 scripts/validate-skills.py --sync`.
  */
+import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 
 import { contrast, fitContrast, parseColor, ratioText, toHex } from './lib/color.mjs';
@@ -27,9 +28,13 @@ try {
   process.exit(2);
 }
 const { values, positionals } = options;
-if (values.help || positionals.length === 0) {
-  console.log(usage);
-  process.exit(values.help ? 0 : 2);
+if (values.help) {
+  console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').match(/\/\*\*\n([\s\S]*?)\n \*\n \* Shared by/)[1].replace(/^ \* ?/gm, ''));
+  process.exit(0);
+}
+if (positionals.length === 0) {
+  console.error(usage);
+  process.exit(2);
 }
 const need = Number(values.need);
 if (!(need >= 1 && need <= 21)) {

@@ -63,6 +63,7 @@ Do not add. Find the sentence that fits and do what stands beside it.
 | It looks like a web page | Out with buttons, cards and icons. Let something leave the page, turn something |
 | Too many boxes | Remove all frames and grounds, put back only the one that hurts |
 | Neat but silent | Picture and headline are equally loud. Make one three times as large as the other |
+| Picture above, words below, strangers to each other | Let them meet once, on purpose: a wheel stands in the gap of the headline, a tape across the word carries the date |
 | Colour everywhere | One ground, one ink. The accent in a single place |
 | There is room left over | Enlarge the main thing until the rest is a margin. Never fill room with a pattern |
 | The photo is weak | Use a third of it: a hand, an eye, the edge of the bread |
@@ -70,10 +71,19 @@ Do not add. Find the sentence that fits and do what stands beside it.
 
 ### The default look of machines
 
-These are worn out. Each can be right, but only with a reason from the brief: a purple to blue gradient; cream paper with an
-elegant serif and one rust-red accent; a centred headline with a grey line and a button below it; three equal cards with
-icons; the same rounded corner on everything; emoji as icons; glow, glass and floating 3D shapes; words such as "elevate",
-"unlock", "discover", "premium". **Three of them in one piece: start again at the idea, not at the colours.**
+People have seen these so often that they stop looking. Each can be right, but only with a reason from the brief.
+
+- **Boxes.** A coloured bar at one side of a box; a tinted box with a border of the same colour; three equal cards with icons;
+  the same rounded corner on everything.
+- **Labels.** Badges and pills; a small spaced line in capitals above every heading; 01, 02, 03 before things that have no order;
+  a row of four large figures.
+- **Colour and light.** Purple to blue; near-black with one neon green; cream paper with an elegant serif and a rust-red accent;
+  glow, glass and floating 3D shapes.
+- **Order and words.** Everything on the middle axis with a grey line and a button below; emoji as icons; "elevate", "unlock",
+  "discover", "premium".
+
+What they do is done better by size, space and weight: a heading that is large needs no label above it, and what stands apart
+needs no box. **Three of them in one piece: start again at the idea, not at the colours.**
 
 ## Type
 
@@ -115,7 +125,7 @@ A place to start, all of them under open licences on Fontsource (looked up in De
 | Signs | ’ and “ ” (or the ones of the language), – between numbers, × for dimensions, a no-break space between number and unit |
 | Figures | Lining figures beside capitals; figures of equal width in price lists (`font-variant-numeric: lining-nums tabular-nums`) |
 | Ligatures | Off in codes, addresses and spaced words: "ff" in #ff9a56 becomes one sign otherwise (`font-variant-ligatures: none`) |
-| Small text | 45 to 75 letters in a line, not lighter than 400, and at least 500 when it is light on dark in print |
+| Small text | Not lighter than 400, and at least 500 when it is light on dark in print |
 
 ## Colour
 
@@ -126,9 +136,9 @@ easy to defend and easy to extend.
 - **Three roles:** a ground (most of the surface), an ink for words, one accent for the one place the eye should go to. Tints
   of these before a fourth colour.
 - **Unequal amounts.** About 75, 20 and 5%. Three equal thirds fight.
-- The ground makes the mood. If a palette does not work, change the ground and keep the rest: the same layout on white, on a
-  dark one and on a strong middle tone. The middle tone is the one people forget, and it carries dark ink well (the poster's
-  green has 9:1).
+- The ground makes the mood. Try it early: the same rough layout on four grounds, as four `data-artboard` sections in one file, side
+  by side in the overview. White, a dark one and two strong middle tones. The middle tones are the ones people forget, and they
+  carry dark ink well (the poster's green has 9:1).
 - The ink need not be black: a very dark version of a colour already there holds the page together.
 - Contrast is measured, not felt: `node <this skill>/scripts/contrast.mjs "#17191b" "#a3c2ae"`. Text needs 4.5:1, or 3:1 when
   it is seen at 24 px or more (19 px when bold). In print there is no such rule, but the numbers are a good guide.
@@ -151,10 +161,34 @@ Drawing in SVG so that it holds:
 - Draw it once as a `<symbol>` and use it everywhere, so that a correction reaches every piece.
 - Do not trace a photo or another drawing.
 
-**With the person's photos**
+**When one object is not enough: a scene.** A heap of plants, a full table, a street. It needs patience, not a drawing program, and
+`assets/scene/` shows how forty leaves become one picture:
+
+- **Functions instead of paths.** A `<script>` in the page may draw. A leaf is one function with length, width, turn and bend; the
+  heap is a list of calls from the back to the front. Moving one plant is changing one number.
+- **Light chooses the colours.** Decide which lamp is on and give everything two or three tones by its distance from it: near is
+  light, far is nearly the ground. That gives depth without one gradient, and a reason for every colour.
+- **One cut.** Where shapes overlap, a line in the colour of the ground parts them, the same width everywhere.
+- **Leave out what the night, the edge or the reader can add.** The motorbike in the starter is a lamp, a plate, two feet and
+  two mirrors; everybody sees the rest.
+- **Name every thing as it is called there.** Not a cactus but the prickly pear beside that road, not a pot but the black nursery
+  bag. The general version is what makes a drawing look like stock.
+- **Tilt the whole thing** by five to eight degrees when it should be alive, and let it leave the sheet on one side.
+- **One small thing for the second look**, away from the centre: the eyes of the rider in the mirror. One, not five.
+- **Let the things carry the words.** Every line that stands on something in the picture, a spine, a plate, a card on a cord, is one
+  line less in the text block.
+- After each round look at the picture without words and say what else it could be. In the starter a row of red leaves was
+  meant to stand in the tail light, and everybody saw hearts.
+
+**A person** is looked at first, and then people look where the face looks: let it look at the words. The face in `assets/figure/` is
+about thirty shapes, one half drawn and mirrored; the light in the eyes is not mirrored, it lies on the same side in both. A hand
+that holds something is easier to believe than an empty one, and an arm comes from an elbow at the side, not straight up like a
+post. The edge of the sheet cuts between two joints: between lip and chin or below the chin, never exactly at chin, wrist or knee.
+
+**With the client's photos**
 
 - Ask for the original files. Pictures that went through a chat app have usually lost most of their pixels; `render.mjs` says when
-  a picture is enlarged, and `preflight.mjs` how large it can be printed.
+  your layout enlarges a picture. `preflight.mjs` says how large it can be printed, and often that somebody enlarged it before you.
 - Look at every one, then take one, not a collage. It has one clear subject, light from one side, and a calm part for words.
 - Crop hard and decide where the person looks: into the page, towards the words.
 - Pictures from different sources become a set through the same crop, the same light and the same treatment. Two tones work
@@ -167,8 +201,9 @@ Drawing in SVG so that it holds:
 ```
 
 - **Words on a photo:** first move them to a calm part, then crop differently, then darken the edge under them with a gradient
-  (`linear-gradient(to top, rgb(0 0 0 / .7), transparent 45%)`). A box behind the words is the last resort. The check reads
-  the real pixels behind each line and reports the weakest part, so believe it over your eye.
+  (`linear-gradient(to top, rgb(0 0 0 / .7), transparent 45%)`). It lies between photo and words, so give the words the higher
+  `z-index`. A box behind the words is the last resort. The check measures the finished pixels at the weakest letter and says
+  where that is. If it and your eye disagree, open that place at full size and find out why before you change anything.
 - For print, blend modes and filters stay RGB. Render the finished picture alone as PNG at 300 ppi and place that.
 
 Generated and bought pictures, consent and licences: `references/handoff-and-rights.md`. Never let a picture generator draw
@@ -177,7 +212,7 @@ words, and never a face that is meant to be a real person.
 ## Diagrams and infographics
 
 - The headline is the finding, not the topic: "Most guests come by bus", not "How our guests travel".
-- One statement for each picture. Bars start at zero and are sorted by size. Label the bars directly instead of a legend.
+- One statement for each picture. Label the bars directly instead of a legend.
 - One colour for what matters, grey for the rest. Several series: also differ in shape or label, because colour alone fails
   for many readers. A set that stays apart for colour-blind readers: #E69F00 #56B4E9 #009E73 #0072B2 #D55E00 #CC79A7.
 - Pictures that show amounts grow by area, not by height: twice as much is 1.41 times as tall.
@@ -190,5 +225,5 @@ words, and never a face that is meant to be a real person.
 - [ ] The empty space is on purpose and in one place.
 - [ ] The typeface was chosen from a sheet with the real words, and there is a sentence why.
 - [ ] The palette has an origin, the accent stands in one place.
-- [ ] None of the worn-out looks is there without a reason.
+- [ ] None of the worn-out looks is there without a reason; picture and words meet somewhere.
 - [ ] Line breaks were looked at in every format.

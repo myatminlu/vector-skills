@@ -200,6 +200,31 @@ function chunk(name, data) {
   return Buffer.concat([length, body, crc]);
 }
 
+/**
+ * Over how many pixels the crispest edges of a picture run: 1 to 1.6 as exported or photographed, about 2 when it was made
+ * twice as large afterwards, whatever the program. null when it has too few strong edges to say.
+ */
+export function crispest({ width, height, channels, data }) {
+  const light = new Float32Array(width * height);
+  for (let i = 0, at = 0; i < light.length; i += 1, at += channels) light[i] = channels < 3 ? data[at] : 0.299 * data[at] + 0.587 * data[at + 1] + 0.114 * data[at + 2];
+  const edges = [];
+  // An edge is a run that only gets lighter or only darker. Its height divided by its steepest step is its width.
+  const walk = (start, step, count) => {
+    for (let [i, rise, steepest] = [1, 0, 0]; i <= count; i += 1) {
+      const change = i < count ? light[start + i * step] - light[start + (i - 1) * step] : 0;
+      if (rise && change * rise <= 0) {
+        if (Math.abs(rise) >= 48) edges.push(Math.abs(rise) / steepest);
+        [rise, steepest] = [0, 0];
+      }
+      rise += change;
+      steepest = Math.max(steepest, Math.abs(change));
+    }
+  };
+  for (let y = 0; y < height; y += 2) walk(y * width, 1, width);
+  for (let x = 0; x < width; x += 2) walk(x, width, height);
+  return edges.length < 200 ? null : edges.sort((a, b) => a - b)[Math.floor(edges.length * 0.02)];
+}
+
 /** Changes RGB to RGBA or back. Going back lays the picture on `ground`, white unless said otherwise. */
 export function withChannels({ width, height, channels, data }, wanted, ground = [255, 255, 255]) {
   if (channels === wanted) return { width, height, channels, data };

@@ -94,29 +94,36 @@ Show **one** proposal in this depth, not three. Two others may be on one page be
 
 | File | For | How |
 | --- | --- | --- |
-| `name-side`, `name-stack`, `name-mark`, `name-small`, each in colour, `-white`, `-black`, as SVG | Everything that takes SVG; editing | `render.mjs logo-side.svg --type svg`: the text becomes outlines and the copy is compared with the original |
-| The same as PDF | Printers, sign makers | `render.mjs logo-side.svg --type pdf --ink "#5b1a3a=C0 M80 Y0 K75"` |
-| PNG, clear ground, about 2000 px wide | Word, slides, chat | `render.mjs logo-side.svg --transparent --scale 3` |
-| Icon set | Website, phone, networks | Below |
+| `name-side`, `name-stack`, `name-mark`, `name-small`, each in colour, `-white`, `-black`, as SVG | Everything that takes SVG; editing | The command below. The text becomes outlines, and each copy is compared with its original |
+| The same as PDF | Printers, sign makers, cutters | The same command. It is made of outlines too, so nobody needs the font |
+| PNG, clear ground, about 2000 px wide | Word, slides, chat | The same command; the real size stands in the name |
+| Icon set | Website, phone, networks | Further below |
 | Source with live text and the font's licence | Whoever continues the work | The folder you worked in |
 | One page of rules | Everybody | The boards as PDF: `render.mjs logo-sheet.html --for slide --type pdf` |
 
-Name them so that a stranger picks the right one: `example-bakery-side-white.svg`. No "final", no "new2". Then
-`preflight.mjs files`, which finds live text, linked files and missing sizes.
+Name the sources so that a stranger picks the right one, `example-bakery-side-white.svg`, because every file keeps the name of its
+source. No "final", no "new2". One call makes the whole set, the second one checks it:
+
+```bash
+node <this skill>/scripts/render.mjs example-bakery-*.svg --type svg,pdf,png --scale 3 --ink "#5b1a3a=C0 M80 Y0 K75" --out files
+node <this skill>/scripts/preflight.mjs files        # finds live text, linked files, holes and missing sizes
+```
 
 ## Is it free to use?
+
+What is marked * was read in search results only, not on the page itself: open the source before you rely on it.
 
 - Look at the neighbours first: the same trade in the same town, the app stores, a picture search. Close neighbours are the
   real risk and the easiest to find.
 - WIPO's Global Brand Database can be searched by picture, free of charge, **by a person in the browser**; its terms forbid
-  automated queries. National registers are not all in it, so the national one is a second search.
+  automated queries*. National registers are not all in it, so the national one is a second search.
 - **What the search says:** "I found nothing close there on this day." **What it does not say:** that the mark can be
   registered, that nobody uses it unregistered, or that nobody will object. Only a trademark lawyer can clear a name.
-- In many countries the first to file has the right, not the first to use it; in Myanmar since April 2023. Tell the client to
+- In many countries the first to file has the right, not the first to use it; in Myanmar since April 2023*. Tell the client to
   file early if the name matters.
 - Drawings from stock libraries, logo templates and design apps are sold to everybody and cannot become a mark of one's own.
 - A mark that came out of a picture generator alone has weak protection: the US Copyright Office does not see prompts as
-  authorship (report of January 2025). Draw it, and keep the sketches with their dates.
+  authorship (report of January 2025*). Draw it, and keep the sketches with their dates.
 - The font must allow use in a logo. The SIL Open Font License does; other licences differ (`references/handoff-and-rights.md`).
 
 For the hand-over: *I looked for similar marks in … on … and found none that is close. This is not a legal check. Before you put money
@@ -143,7 +150,7 @@ node <this skill>/scripts/preflight.mjs icons
 | Place | What is different |
 | --- | --- |
 | Apple | Square, no see-through part. For the dark, clear and tinted looks deliver layers for Icon Composer: SVG on a canvas of 1024, text as outlines, numbered from back to front, at most four groups, **without** blur, shadow, shine or the mask. A flat picture is taken too, but then the system splits it by itself |
-| Google Play | 512 px, 32-bit PNG, cut with a radius of 30%. Nothing about ranking, prices or installing |
+| Google Play | 512 px, 32-bit PNG, cut with a radius of 30%. Fill the square: where it is see-through, the store shows its own ground. Nothing about ranking, prices or installing |
 | Android home screen | Two layers of 108 dp and a one-colour one. The form stays in the middle circle of 66 dp, so it is **not** the Play icon again |
 | Website, installed | One "maskable" picture whose form stays within 80% of the width, on a full ground |
 | Browser tab | 16 px, light or dark tab: the small drawing without margin, and with its openings filled if they carry the idea |

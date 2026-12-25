@@ -151,11 +151,14 @@ function readText(index, scale) {
       if (own.rotate !== 'none') matrix = new DOMMatrix(`rotate(${own.rotate})`).multiply(matrix);
     }
     const grow = Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c)) * (svg ? 1 : el.currentCSSZoom ?? 1);
-    const upright = Math.abs(matrix.b) + Math.abs(matrix.c) < 0.01 * grow && matrix.a > 0 && matrix.d > 0 && !el.closest('textPath') && !/vertical|sideways/.test(style.writingMode);
+    // upright: a canvas can draw it. flat: turned by four degrees at most, so its neighbours on the row are still neighbours.
+    const turned = matrix.a > 0 && matrix.d > 0 && !el.closest('textPath') && !/vertical|sideways/.test(style.writingMode) ? (Math.abs(matrix.b) + Math.abs(matrix.c)) / grow : Infinity;
+    const [upright, flat] = [turned < 0.01, turned < 0.14];
     // Colour: a plain fill can be calculated with, anything else is read from the picture.
     const paint = svg ? style.fill : style.webkitTextFillColor;
     const outline = svg ? style.stroke !== 'none' && parseFloat(style.strokeWidth) > 0 : parseFloat(style.webkitTextStrokeWidth) > 0;
     const empty = /^none$|^transparent$|^rgba\(.*, 0\)$/.test(paint);
+    const edge = svg ? style.stroke : style.webkitTextStrokeColor;
     let see = svg ? Number(style.fillOpacity) : 1;
     let odd = !/^(rgb|color\(srgb)/.test(paint) || empty || style.backgroundClip === 'text';
     let limit = null;
@@ -182,9 +185,9 @@ function readText(index, scale) {
       if (!line || (upright && Math.abs(box.top - line.top) > box.height * 0.4)) {
         line = { text: '', cells: [], owner: el, left: box.left, right: box.right, top: box.top, bottom: box.bottom };
         lines.push(Object.assign(line, {
-          el: el.localName + (el.classList[0] ? `.${el.classList[0]}` : ''), block: blocks.indexOf(block), solo: owners.indexOf(el), upright, svg, see, colour: odd ? null : paint, limit,
+          el: el.localName + (el.classList[0] ? `.${el.classList[0]}` : ''), block: blocks.indexOf(block), solo: owners.indexOf(el), upright, flat, svg, see, colour: odd ? null : paint, limit,
           size: parseFloat(style.fontSize) * grow, asked: parseFloat(style.fontSize), weight: Number(style.fontWeight), italic: style.fontStyle !== 'normal', family: style.fontFamily, stretch: style.fontStretch, direction: style.direction, caps: style.fontVariantCaps, features: style.fontKerning,
-          spacing: style.letterSpacing === 'normal' ? 0 : parseFloat(style.letterSpacing) * grow, height: parseFloat(style.lineHeight) / parseFloat(style.fontSize) || null, upper: style.textTransform, outline: outline && empty, hidden: empty && !outline && style.backgroundClip !== 'text',
+          spacing: style.letterSpacing === 'normal' ? 0 : parseFloat(style.letterSpacing) * grow, height: parseFloat(style.lineHeight) / parseFloat(style.fontSize) || null, upper: style.textTransform, outline: outline && empty, ring: outline && !empty && edge !== paint ? { colour: edge, width: parseFloat(svg ? style.strokeWidth : style.webkitTextStrokeWidth) * grow } : null, hidden: empty && !outline && style.backgroundClip !== 'text',
           // A canvas cannot draw these: alternates, axes set by hand, and old or lining figures (which only matter where there are figures).
           figures: style.fontVariantNumeric, plain: [style.fontFeatureSettings, style.fontVariationSettings, style.fontVariantLigatures, style.fontVariantAlternates, style.fontVariantEastAsian, style.fontVariantPosition].every((value) => !value || value === 'normal'), words: style.wordSpacing,
         }));
@@ -333,15 +336,16 @@ const short = (text) => { const one = text.replace(/\s+/g, ' ').trim(); return `
 
 /**
  * Checks one board. Returns { lines, faults: [{ level: 'fault' | 'warn', text, box, line }], fonts, sizes, … }.
- * `detail` is how many pixels per CSS pixel are looked at; 2 for paper, where small text is the rule.
+ * `detail` is how many pixels per CSS pixel are looked at; 2 for paper, where small text is the rule. `twice` adds what
+ * people see who read only one of two scripts.
  */
-export async function inspect(page, board, { detail = 1 } = {}) {
+export async function inspect(page, board, { detail = 1, twice = false } = {}) {
   const { form } = page;
   const index = page.boards.indexOf(board);
   await page.setView({ scale: detail });
   const { lines, decor, generated, keep, pictures } = await page.evaluate(readText, index, detail);
   for (const { mask } of lines) if (mask) mask.bits = Buffer.from(mask.bits, 'base64');
-  const seen = await inkPictures(page, board, detail, lines);
+  const seen = await inkPictures(page, board, detail, lines, twice);
 
   const faults = [];
   const add = (level, topic, line, text, box = line?.ink ?? line?.box) => faults.push({ level, topic, text, box });
@@ -363,6 +367,7 @@ export async function inspect(page, board, { detail = 1 } = {}) {
   for (const line of lines) {
     line.shown = line.size * form.seen;
     line.script = tallScript(line.text);
+    if (line.ring && line.ring.width * form.seen < 1.5) line.ring = null; // half of it lies inside the letters
     const ink = seeInk(seen, line);
     Object.assign(line, { drawn: ink.drawn, visible: ink.visible, contrast: ink.contrast, spot: ink.spot, slips: ink.lost || ink.visible < 0.85 ? 0 : ink.slips ?? 0 });
     const box = line.ink ?? line.box;
@@ -425,7 +430,7 @@ export async function inspect(page, board, { detail = 1 } = {}) {
 
   // Two texts side by side with less than a word space between them read as one: "Coffee1200". Single letters are set by hand.
   const inkOf = (line) => line.ink ?? line.drawn;
-  const row = form.mark ? [] : lines.filter((line) => line.upright && inkOf(line) && (/\d/.test(line.text) || [...line.text.trim()].length > 1)).sort((a, b) => inkOf(a).x - inkOf(b).x);
+  const row = form.mark ? [] : lines.filter((line) => line.flat && inkOf(line) && (/\d/.test(line.text) || [...line.text.trim()].length > 1)).sort((a, b) => inkOf(a).x - inkOf(b).x);
   row.forEach((a, i) => {
     for (const b of row.slice(i + 1)) {
       const [p, q, small, large] = [inkOf(a), inkOf(b), Math.min(a.size, b.size), Math.max(a.size, b.size)];
@@ -515,7 +520,7 @@ export async function inspect(page, board, { detail = 1 } = {}) {
   const order = { fault: 0, warn: 1 };
   faults.sort((a, b) => order[a.level] - order[b.level]);
   const once = faults.filter(({ text }, i) => faults.findIndex((other) => other.text === text) === i);
-  return { board, lines, unsure: lines.length - drawn.length, faults: once, fonts, decor, generated, keep, pictures, trim, inside, wordless: lines.length && !isFlat(seen.bare) ? seen.bare.png : null };
+  return { board, lines, unsure: lines.length - drawn.length, faults: once, fonts, decor, generated, keep, pictures, trim, inside, wordless: lines.length && !isFlat(seen.bare) ? seen.bare.png : null, readers: seen.readers };
 }
 
 /** One colour from edge to edge. */
