@@ -65,6 +65,13 @@ async function readPrototype(page, index) {
   if (!info.screens.length) throw new UserError(`${show(index)} has no element with data-screen.`);
   // A prototype with an older shell.js knows one device for all its screens.
   for (const screen of info.screens) screen.device ??= info.device;
+  // Each flow has a result, a picture and a test of its own, all under its name.
+  const names = new Set();
+  for (const flow of info.flows) {
+    const { name } = flow;
+    for (let i = 2; names.has(flow.name); i += 1) flow.name = `${name} (${i})`;
+    names.add(flow.name);
+  }
   return info;
 }
 
@@ -336,8 +343,8 @@ function sheetsOf({ info, groups, found, work, flows }) {
       ? walked.record.flatMap((entry, k) => {
         const next = walked.record[k + 1];
         const words = next && arrow(next.action || next.pressed?.map(({ name }) => name).join(', '));
-        const picture = (shot, text, note) => ({ image: at(`${walked.folder}/${shot.file}`), wide: shot.wide, text, note });
-        return [picture(entry.shot, label(steps[k], k), next?.filled ? undefined : words), ...(next?.filled ? [picture(next.filled, `${k + 1}. filled in`, words)] : [])];
+        const picture = (shot, text, note) => (shot ? [{ image: at(`${walked.folder}/${shot.file}`), wide: shot.wide, text, note }] : []); // a step that failed has none
+        return [...picture(entry.shot, label(steps[k], k), next?.filled ? undefined : words), ...picture(next?.filled, `${k + 1}. filled in`, words)];
       })
       : steps.flatMap((step, k) => cell(`${groups.find(({ device }) => device === step.device)?.main.name}/${step.name}-${step.state}.jpg`, label(step, k), { wide: step.device === 'desktop', note: arrow(step.action) }));
     const all = cells.length > 0 && cells.every(({ wide }) => wide);

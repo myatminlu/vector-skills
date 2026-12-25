@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { fileOf, PARTS_OF_CSS, readElements, says, unquoted } from './markup.mjs';
+
 export const hash = (...parts) => createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 12);
 
 /** Runs inside the page: index.html cut into its screens, each with the words that only it uses, and what they all share. */
@@ -44,10 +46,28 @@ const ownFiles = (folder) => fs.readdirSync(folder, { withFileTypes: true }).fla
   return entry.isFile() ? [file] : [];
 });
 
+/** Style sheets, pictures and fonts that lie beside this folder: what the page names, and what the sheets it uses name. */
+function besides(folder, index, html) {
+  const seen = new Set();
+  const look = (names, from) => {
+    for (const name of names.filter((one) => one && !/^([a-z][\w+.-]*:|\/\/|#)/i.test(one))) {
+      const file = fileOf(name, from);
+      if (seen.has(file) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) continue;
+      seen.add(file);
+      if (/\.css$/i.test(file)) look(namesIn(fs.readFileSync(file, 'utf8')), file);
+    }
+  };
+  const namesIn = (css) => [...css.matchAll(PARTS_OF_CSS)].map(({ groups }) => unquoted(groups.imports ?? groups.url));
+  const elements = readElements(html);
+  look([...elements.flatMap((el) => [says(el, 'href'), says(el, 'src')]), ...elements.filter(({ name }) => name === 'style').flatMap(({ start, end }) => namesIn(html.slice(start, end)))], index);
+  return [...seen].filter((file) => path.relative(folder, file).startsWith('..')).sort();
+}
+
 /** Gives the stamp of a screen in one language: its own lines and words, all other files, this check and the browser. */
 export async function stampsFor({ page, browser, folder, index, except }) {
-  const { shared, screens } = await page.evaluate(cutUp, fs.readFileSync(index, 'utf8'));
-  const files = [...filesIn(path.dirname(fileURLToPath(import.meta.url))), ...filesIn(folder, except).filter((file) => file !== index)];
+  const html = fs.readFileSync(index, 'utf8');
+  const { shared, screens } = await page.evaluate(cutUp, html);
+  const files = [...filesIn(path.dirname(fileURLToPath(import.meta.url))), ...filesIn(folder, except).filter((file) => file !== index), ...besides(folder, index, html)];
   const common = hash(shared, browser.version, files.map((file) => [path.basename(file), createHash('sha1').update(fs.readFileSync(file)).digest('hex')]));
   return Object.assign((screen, lang) => hash(common, screens[screen]?.html, screens[screen]?.words[lang]), { common });
 }

@@ -91,16 +91,22 @@ async function drawnOn(platforms, { sheets, styles, marks }, css, { light: { col
   try {
     const page = await browser.newPage({ width: 400, height: 800 });
     await page.goto('about:blank', { settle: 0 });
-    await page.evaluate((text, attributes) => {
+    const use = (files, more = []) => page.evaluate((text, attributes) => {
       for (const [name, value] of attributes) document.documentElement.setAttribute(name, value);
-      document.head.appendChild(document.createElement('style')).textContent = text;
-    }, [css, ...[...sheets, ...missing].map((file) => fs.readFileSync(file, 'utf8')), ...styles].join('\n'), marks);
+      (document.querySelector('style') ?? document.head.appendChild(document.createElement('style'))).textContent = text;
+    }, [css, ...files.map((file) => fs.readFileSync(file, 'utf8')), ...more].join('\n'), marks);
     const read = (platform, theme) => page.evaluate(readStyles, { platform, theme, ...names });
+    // What a system brings stands in its own sheet. A value that a sheet of the design sets for it belongs to the product.
+    const all = [...sheets, ...missing];
+    await use(all.filter((file) => /^(ios|android)\.css$/.test(path.basename(file))));
+    const theirs = {};
+    for (const platform of platforms) theirs[platform] = (await read(platform, 'light')).written;
+    await use(all, styles);
     const { written: plain } = await read(null, 'light');
     const drawn = {};
     for (const platform of platforms) {
       const light = await read(platform, 'light');
-      drawn[platform] = { light, dark: await read(platform, 'dark'), brings: new Set(Object.keys(plain).filter((name) => light.written[name] !== plain[name])) };
+      drawn[platform] = { light, dark: await read(platform, 'dark'), brings: new Set(Object.keys(plain).filter((name) => light.written[name] !== plain[name] && light.written[name] === theirs[platform][name])) };
     }
     return drawn;
   } finally {
@@ -119,13 +125,15 @@ const MATERIAL = /(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\n)?export const material = \{
 const IMPORT = "import { Platform } from 'react-native';\n";
 
 const weight = (number) => (number >= 700 ? 'bold' : number >= 600 ? 'semibold' : number >= 500 ? 'medium' : 'regular');
-const row = (pairs) => `{ ${pairs.map(([name, code]) => `${name}: ${code}`).join(', ')} }`;
+/** A name as it stands in front of a colon: "seat-free" and "2xl" need quotes. */
+const key = (name) => (/^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(name) ? name : `'${name}'`);
+const row = (pairs) => `{ ${pairs.map(([name, code]) => `${key(name)}: ${code}`).join(', ')} }`;
 function colour(value) {
   const { r, g, b, a } = typeof value === 'string' ? parseColor(value) : value;
   return a < 1 ? `'rgba(${[r, g, b].map((x) => Math.round(x * 255)).join(', ')}, ${Number(a.toFixed(3))})'` : `'${toHex({ r, g, b })}'`;
 }
 /** Two sets of colours, `rows` gives those of one theme. */
-const themed = (rows) => `{\n${['light', 'dark'].map((theme) => `  ${theme}: {\n${rows(theme).map(([name, code]) => `    ${name}: ${code},`).join('\n')}\n  },`).join('\n')}\n} as const;`;
+const themed = (rows) => `{\n${['light', 'dark'].map((theme) => `  ${theme}: {\n${rows(theme).map(([name, code]) => `    ${key(name)}: ${code},`).join('\n')}\n  },`).join('\n')}\n} as const;`;
 
 /** One value, or one for each system where they differ. The last system stands for all others. */
 function oneFor(values) {
@@ -145,7 +153,7 @@ function partsOf(drawn, tokens, left) {
     palette: `const palette = ${themed((theme) => names(colours).map((name) => [name, each((seen) => colour(seen[theme].colours[name]))]))}`,
     Spacing: `export const Spacing = ${row([...tokens.group('space')].map(([name, { value }]) => [name, value.value]))} as const;`,
     Radius: `export const Radius = ${row(names(corners).map((name) => [name.replace('radius.', ''), each((seen) => seen.light.corners[name])]))} as const;`,
-    TypeScale: `export const TypeScale: Record<TypeVariant, TypeSpec> = {\n${names(texts).map((name) => `  ${name}: ${each((seen) => text(seen.light.texts[name]))},`).join('\n')}\n};`,
+    TypeScale: `export const TypeScale: Record<TypeVariant, TypeSpec> = {\n${names(texts).map((name) => `  ${key(name)}: ${each((seen) => text(seen.light.texts[name]))},`).join('\n')}\n};`,
   };
 }
 
@@ -205,7 +213,7 @@ export async function themeTs({ tokens, themes, css, file, head, platforms, prot
   const drawn = { ...(systems.length ? await drawnOn(systems, prototype, css, plain) : {}), ...(systems.length && systems.length === platforms.length ? {} : { web: plain }) };
   const brought = Object.keys({ ...plain.light.colours, ...plain.light.corners }).filter((name) => Object.values(drawn).every(({ brings }) => brings.has(name)));
   const [palette, corners] = ['palette', 'Radius'].map((part) => old.match(SHAPES[part])?.[0] ?? '');
-  const kept = brought.filter((name) => new RegExp(`\\b${name.replace('radius.', '')}:`).test(name.startsWith('radius.') ? corners : palette));
+  const kept = brought.filter((name) => new RegExp(`\\b${name.replace('radius.', '')}'?:`).test(name.startsWith('radius.') ? corners : palette));
   const left = brought.filter((name) => !kept.includes(name));
 
   const parts = partsOf(drawn, tokens, left);

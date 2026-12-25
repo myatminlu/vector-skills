@@ -2,6 +2,17 @@
 
 All notable changes to `vector-skills` will be documented in this file.
 
+## [1.2.1] - 2026-12-25
+
+### Fixed
+- `ui-ux-designer`: thirteen faults that an independent review of the prototype scripts found with rare inputs.
+  - `check` walks files, lists, two buttons with the same words and a search that draws its results anew while somebody types. A value that a field does not take breaks the flow and says why. Flows with the same name are all walked. Contrast is measured under the bar of a sheet and far down a long list. A change in a file beside the folder makes it look again.
+  - `bundle` takes along every picture, in whatever way a script or a style sheet names it.
+  - `texts` leaves a link or an icon in a translated sentence alone and says where the key belongs, and a column for notes is no language.
+  - `tests` writes steps that pass for fields that already hold a value, for files and lists, and for the second of two equal buttons.
+  - `tokens.mjs check` says when it has measured nothing, and `build --rn` writes names such as `seat-free` and `2xl` and an own colour for Android correctly into `theme.ts`.
+  - The guide waits for a form that refuses, fills in lists and files, and goes on where something is only written.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added

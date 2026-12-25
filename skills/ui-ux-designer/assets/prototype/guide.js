@@ -220,6 +220,9 @@ window.prototypeGuide = ({ source, config, strings, languages, screens, parse, f
   // ---------------------------------------------------------------------------------------------- the flow and its next step
 
   const pressesOf = (step) => [step?.how.press ?? []].flat();
+  /** Nothing is pressed in this step and it leads nowhere else: something happens by itself, or somebody only writes. */
+  const stays = (step) => !step.how.press && step.place === flow.steps[flow.steps.indexOf(step) + 1]?.place;
+  const writes = (step) => stays(step) && !step.how.outside && !!step.how.type;
   /** Has somebody done a part of the presses that this step names? Between two of them the phone may stand anywhere. */
   const started = () => left.length < pressesOf(flow?.steps[at]).length;
 
@@ -257,6 +260,9 @@ window.prototypeGuide = ({ source, config, strings, languages, screens, parse, f
   /** A step that names its presses and stays where it is, is done with the last of them. */
   function tick(target) {
     if (!left.length || (leader.place !== flow.steps[at].place && !started())) return;
+    // A form that still lacks something refuses, so nothing is done yet.
+    const button = target.closest('button,input');
+    if (button?.type === 'submit' && button.form?.matches(':invalid')) return;
     const doc = leader.node.contentDocument;
     const done = left.findIndex((words) => { const control = named(doc, words); return [control, control?.control, ...(control?.labels ?? [])].some((node) => node?.contains(target)); });
     if (done < 0) return;
@@ -351,11 +357,12 @@ window.prototypeGuide = ({ source, config, strings, languages, screens, parse, f
           const field = fields.find((one) => [one.id, one.name].includes(name) || nameOf(one) === clean(name)) ?? fields.find((one) => nameOf(one).includes(clean(name)));
           if (!field) continue;
           if (isChoice(field)) { if (field.checked !== !!value) field.click(); continue; }
-          field.value = value;
+          const option = [...field.options ?? []].find((one) => [one.value, one.text.trim()].includes(String(value))); // the words in a list, or their value
+          if (field.type === 'file') { const files = new DataTransfer(); files.items.add(new File(['-'], String(value))); field.files = files.files; } else if (option || !field.options) field.value = option ? option.value : value;
           for (const type of ['input', 'change']) field.dispatchEvent(new Event(type, { bubbles: true }));
         }
       }
-      ringNow();
+      if (writes(flow.steps[at])) stand(at + 1); else ringNow();
     });
   }
 
@@ -440,14 +447,14 @@ window.prototypeGuide = ({ source, config, strings, languages, screens, parse, f
       });
       if (!open) continue;
       const [step, next] = [item.steps[at], item.steps[at + 1]];
-      const unpressed = !!next && (step.how.outside || (step.place === next.place && !step.how.press));
+      const unpressed = !!next && (step.how.outside || stays(step));
       if (!next) help.remove(); else if (help.parentNode !== steps[at]) steps[at].append(help);
       where.hidden = unpressed;
-      fill.hidden = unpressed || !step.how.type;
-      happen.hidden = !unpressed && !note.textContent;
+      fill.hidden = !next || step.how.outside || !step.how.type;
+      happen.hidden = (!unpressed || writes(step)) && !note.textContent;
     }
     // The buttons go along with the step, and so does the focus that was on one of them.
-    if (help.contains(held) && (held.hidden || root.activeElement !== held)) (help.isConnected ? [where, happen].find((button) => !button.hidden) : list.find(({ item }) => item === flow)?.name)?.focus();
+    if (help.contains(held) && (held.hidden || root.activeElement !== held)) (help.isConnected ? [where, happen, fill].find((button) => !button.hidden) : list.find(({ item }) => item === flow)?.name)?.focus();
 
     const { screen, state } = parse(leader?.place ?? from);
     const { title, states = [] } = screenOf(screen) ?? {};

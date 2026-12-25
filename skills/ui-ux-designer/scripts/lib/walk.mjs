@@ -102,6 +102,7 @@ function install() {
   /** Something that this field accepts, or null. */
   const sample = (field) => {
     if (field.localName === 'select') return [...field.options].find((option) => option.value && !option.disabled)?.value ?? null;
+    if (field.type === 'file') return /pdf/.test(field.accept) ? 'file.pdf' : 'photo.jpg';
     const kind = field.localName === 'textarea' ? 'text' : /one-time-code/.test(field.autocomplete) || (field.inputMode === 'numeric' && field.type !== 'tel') ? 'code' : SAMPLES[field.type] ? field.type : 'text';
     const probe = field.cloneNode();
     const wide = 'A few words that are long enough for this field';
@@ -150,7 +151,7 @@ function install() {
     /** The control that leads to `wanted`, or the one that is named. */
     way(wanted, press) {
       const el = press ? label(press) : [...scope().querySelectorAll('a[href^="#/"],[data-go]:not(form),button,input[type=submit]')].filter(usable).find((node) => goal(node) && goal(node) !== 'back' && arrives(goal(node), wanted));
-      if (el) return { ...spot(el), form: !!el.form && (el.type === 'submit' || !!press), href: el.getAttribute('href') };
+      if (el) return { ...spot(el), nth: [...scope().querySelectorAll(CONTROL)].filter((one) => usable(one) && nameOf(one) === nameOf(el)).indexOf(el), form: !!el.form && (el.type === 'submit' || !!press), href: el.getAttribute('href') };
       const alone = next();
       return alone && (alone.place === wanted || arrives(alone.place.replace(' ', '?state='), wanted)) ? { wait: alone.wait } : null;
     },
@@ -161,21 +162,30 @@ function install() {
       if (!next) return null;
       had.add(next.field).add(next.sign);
       latest = { field: next.field, place: here() };
-      if (next.value === null) return { ...spot(next.field), words: next.words, missing: true };
-      if (next.text || next.choice) { if (next.text) next.field.select?.(); return { ...spot(next.field), words: next.words, value: next.text ? String(next.value) : null, done: next.choice && next.field.checked === !!next.value }; }
-      // A date or a list is a wheel of the system: here it is set directly.
-      next.field.value = next.value;
-      for (const type of ['input', 'change']) next.field.dispatchEvent(new Event(type, { bubbles: true }));
-      return { ...spot(next.field), words: next.words, value: next.field.localName === 'select' ? next.field.selectedOptions[0].text.trim() : String(next.value), set: next.field.localName === 'select' ? 'list' : 'picker' };
+      const { field, text, choice, value } = next;
+      const found = { ...spot(field), words: next.words, key: next.key };
+      if (value === null) return { ...found, missing: true };
+      if (choice) return { ...found, value: null, on: !!value, done: field.checked === !!value };
+      if (text) { const replaces = !!field.value; field.select?.(); return { ...found, value: String(value), replaces }; }
+      // A date or a list is a wheel of the system, a file comes from its picker: here it is set directly.
+      const set = field.localName === 'select' ? 'list' : field.type === 'file' ? 'file' : 'picker';
+      const option = set === 'list' && [...field.options].find((one) => [one.value, clean(one.text)].includes(String(value)));
+      if (set === 'file') { const files = new DataTransfer(); files.items.add(new File(['-'], String(value))); field.files = files.files; } else if (set === 'picker' || option) field.value = option ? option.value : value;
+      if (set === 'list' ? !option : String(value) && !field.value) return { ...found, refuses: String(value) }; // "15.05.2027" is no date for a browser
+      for (const type of ['input', 'change']) field.dispatchEvent(new Event(type, { bubbles: true }));
+      return { ...found, value: option ? option.text.trim() : String(value), set };
     },
     forget: () => had.clear(),
     /** Whether the field somebody was typing in is gone, and the rest of the letters went nowhere. */
     torn: () => !latest.field.isConnected && here() === latest.place && !document.activeElement?.matches('input,select,textarea,[contenteditable]'),
+    /** Whether it has not taken what was typed: a field for a number takes no words. */
+    refused: () => latest.field.type === 'number' && latest.field.isConnected && !latest.field.value,
     /** The address the last press wanted to open outside of the prototype. */
     left() { return left.splice(0).at(-1) ?? null; },
     /** Which of these words cannot be read here, in a text or in a field? */
     misses(words) {
-      const shown = clean([scope().innerText, ...[...scope().querySelectorAll('input,textarea,select')].filter(usable).map((el) => el.selectedOptions?.[0]?.text ?? el.value)].join(' ')).toLowerCase();
+      // Of a list only what is chosen can be read, though innerText names all of it.
+      const shown = clean([[...scope().querySelectorAll('select')].reduce((text, list) => text.replace(list.innerText, ' '), scope().innerText), ...[...scope().querySelectorAll('input,textarea,select')].filter(usable).map((el) => el.selectedOptions?.[0]?.text ?? el.value)].join(' ')).toLowerCase();
       return words.filter((text) => !shown.includes(clean(text).toLowerCase()));
     },
     /** What tells people that they have arrived: the heading, or whatever is new while the heading stays the same. */
@@ -235,6 +245,9 @@ function install() {
  * key. On a phone people type about 36 words a minute, which is 0.33 for a character. A scroll is counted like a press.
  */
 const TIME = { decide: 1.35, press: 1.2, key: 0.28, touchKey: 0.33 };
+
+/** No step of a flow has more fields than this. Fields that come back under new names would be filled in for ever. */
+const MOST_FIELDS = 100;
 
 /** Asks again and again until the answer is yes. A busy computer needs longer; waiting costs time only where something is wrong. */
 async function until(ask, limit = 1500) {
@@ -328,8 +341,9 @@ export async function walkFlow(browser, { url, flow, screens, viewOf, lang, plat
         if (keyboard || !entry.sees.length) return;
         for (const text of await page.evaluate((words) => window.__walk.misses(words), entry.sees)) problems.push({ kind: 'flow-broken', place: wanted, what, detail: `"${text}" should stand here and does not` });
       };
-      if (how.outside || (from === wanted && !how.press)) { if (how.outside) { total.waits += 1; entry.outside = true; } await skip(); await look(); continue; }
+      if (how.outside || (from === wanted && !how.press && !how.type)) { if (how.outside) { total.waits += 1; entry.outside = true; } await skip(); await look(); continue; }
       let lost = false;
+      const unused = new Set(Object.keys(how.type ?? {}));
       const names = how.press ? [how.press].flat() : [null];
       for (const [k, name] of names.entries()) {
         await page.evaluate(() => window.__walk.forget());
@@ -337,8 +351,12 @@ export async function walkFlow(browser, { url, flow, screens, viewOf, lang, plat
           const field = await page.evaluate((...args) => window.__walk.field(...args), wanted, name, how.type ?? {});
           if (!field) break;
           if (field.missing) { broken(`no sample fits "${field.words}": say what to type with {"type": {"${field.words}": "…"}}`); lost = true; break; }
+          unused.delete(field.key);
+          const refuses = (value) => { broken(`"${field.words}" does not take "${value}": a list takes the words or the value of one of its options, a date is written 2027-05-15, a time 18:30, a number in digits`); lost = true; };
+          if (field.refuses !== undefined) { refuses(field.refuses); break; }
+          if (entry.typed.length >= MOST_FIELDS) { broken(`"${field.words}" comes back under another id each time, so nobody can say which fields are done: give each one an id or a name that stays`); lost = true; break; }
           total.fields += 1;
-          entry.typed.push({ field: field.words, value: field.value, set: field.set });
+          entry.typed.push({ field: field.words, value: field.value, set: field.set, on: field.on, done: field.done, replaces: field.replaces });
           if (field.set || field.done) { total.presses += field.set ? 2 : 0; continue; }
           total.presses += 1;
           await page.click(field.x, field.y);
@@ -346,9 +364,10 @@ export async function walkFlow(browser, { url, flow, screens, viewOf, lang, plat
           await page.type(field.value);
           total.characters += field.value.length;
           typing += field.value.length * (view.touch ? TIME.touchKey : TIME.key);
+          if (await page.evaluate(() => window.__walk.refused())) { refuses(field.value); break; }
           if (await page.evaluate(() => window.__walk.torn())) { broken(`"${field.words}" is drawn anew while somebody types in it, so it loses the focus after the first letter: your own script may only change what stands around it`); lost = true; break; }
         }
-        if (lost) break;
+        if (lost || (from === wanted && !name)) break;
         const way = () => page.evaluate((...args) => window.__walk.way(...args), wanted, name);
         const target = await (name ? until(way, 400) : way());
         if (!target) {
@@ -360,7 +379,7 @@ export async function walkFlow(browser, { url, flow, screens, viewOf, lang, plat
         if (target.wait !== undefined) { total.waits += 1; await goOn(); break; }
         if (target.coveredBy) { problems.push({ kind: 'covered', place: from, what: `"${target.name}"`, detail: `lies under "${target.coveredBy}" when somebody presses it` }); lost = true; break; }
         if (k === names.length - 1 && (entry.typed.length || k > 0)) entry.filled = await shoot(`${String(i + 1).padStart(2, '0')}-filled`);
-        entry.pressed.push({ name: target.name, first: target.first ?? target.name, role: target.role });
+        entry.pressed.push({ name: target.name, first: target.first ?? target.name, role: target.role, nth: target.nth });
         if (keyboard) {
           const focused = () => page.evaluate((...args) => window.__walk.isFocused(...args), wanted, name);
           let reached = await focused();
@@ -372,6 +391,7 @@ export async function walkFlow(browser, { url, flow, screens, viewOf, lang, plat
         await sleep(30);
         if (await page.evaluate(() => window.__walk.left())) entry.pressed.at(-1).opens = target.href || true;
       }
+      if (!lost && unused.size) broken(`${[...unused].map((name) => `"${name}"`).join(' and ')} in "type" is no field that could be filled in before this press: use its whole label, its id or its name; it has to stand in the form that is sent`);
       const place = lost ? await at() : await arrive(wanted);
       if (!lost && place !== wanted) {
         const stays = await page.evaluate(() => window.__walk.stays());

@@ -58,10 +58,11 @@ function readPlace(sees) {
   /** Where these words stand: in one element, in a field, or spread over several elements. */
   const find = (wanted) => {
     const has = clean(wanted).toLowerCase();
-    const el = [scope, ...scope.querySelectorAll('*')].filter((one) => shown(one) && clean(one.innerText).toLowerCase().includes(has)).reverse().sort((a, b) => a.innerText.length - b.innerText.length)[0]; // of equals the innermost
+    const read = (one) => [...one.querySelectorAll('select')].reduce((text, list) => text.replace(list.innerText, ' '), one.innerText ?? ''); // of a list only what is chosen
+    const el = [scope, ...scope.querySelectorAll('*')].filter((one) => shown(one) && !one.closest('select') && clean(read(one)).toLowerCase().includes(has)).reverse().sort((a, b) => a.innerText.length - b.innerText.length)[0]; // of equals the innermost
     if (!el) {
       const field = [...scope.querySelectorAll('input,select,textarea')].find((one) => shown(one) && clean(one.selectedOptions?.[0]?.text ?? one.value).toLowerCase().includes(has));
-      return [{ text: clean(wanted), more: field ? '' : 'around', ...(field ? { at: numberOf(field), field: nameOf(field) } : {}) }];
+      return [{ text: clean(wanted), more: field ? '' : 'around', ...(field ? { at: numberOf(field), field: nameOf(field), list: field.localName === 'select' } : {}) }];
     }
     if (onlyModel(el)) return [];
     const row = el.closest(ROW);
@@ -90,9 +91,11 @@ function readPlace(sees) {
     const best = [all.findIndex(({ text }) => text.length > 1 && !having(text).length), all.findIndex(({ text }) => text.length > 3), 0].find((i) => i >= 0);
     const text = all.length ? pick(all, best) : { text: name, more: '' };
     const same = having(text.text);
+    const behind = scope !== screen && same.some(({ here }) => !here);
+    const alike = (one) => (one === found || others.includes(one)) && one.role === role && (same.length && !text.more ? one.name === text.text : one.name.toLowerCase().includes(text.text.toLowerCase()));
     const style = getComputedStyle(own);
     return {
-      ...text, name, role, model: onlyModel(el), shared: same.length > 0, behind: scope !== screen && same.some(({ here }) => !here),
+      ...text, name, role, model: onlyModel(el), shared: same.length > 0, behind, nth: known.filter((one) => alike(one) && (!behind || one.here)).indexOf(found),
       // Drawn by its label, which lies on it: a chip, one side of a switch between views.
       covered: own.matches('[type=checkbox],[type=radio]') && (style.opacity === '0' || style.pointerEvents === 'none' || own.offsetWidth <= 1),
     };
@@ -102,6 +105,7 @@ function readPlace(sees) {
   const says = (selector, inRow) => ours.filter((el) => el.matches(selector) && (inRow || !el.closest(ROW))).flatMap(first).filter(({ text }) => text.length > 1 && text.length <= 80);
   return {
     model: onlyModel(scope) ? nameOf(scope.querySelector(HEADING) ?? scope) || screen.dataset.title : null, wholeScreen: onlyModel(screen),
+    under: scope === screen ? [] : pieces(screen).map(({ text }) => text), underHeadings: scope === screen ? [] : [...screen.querySelectorAll(HEADING)].filter(shown).map((el) => clean(el.innerText)),
     all: pieces(scope).map(({ text }) => text), headings: says(HEADING), messages: says(MESSAGE, true), others: [...says('legend'), ...says('p,li,dt,dd,strong')], sees: sees.flatMap(find),
     controls: known.filter(({ here }) => here).map(named),
   };
@@ -129,34 +133,39 @@ async function walk(browser, info, { url, flow, platform }) {
       return page;
     },
   };
+  const begins = [flow.steps[0]].flat()[0].replace(/^#?\/?/, '').split('?')[0];
+  const { size } = windowFor(info)(flow.device ?? info.screens.find(({ name }) => name === begins)?.device, platform);
   const { record, problems } = await walkFlow(writing, { url, flow, screens: info.screens, viewOf: (device) => windowFor(info)(device, platform), lang: info.languages[0], platform, pictures: '.' });
   const at = (i, more = '') => seen.get(`${String(i + 1).padStart(2, '0')}${more}`);
+  const broken = problems.filter(({ kind }) => kind === 'flow-broken');
+  if (broken.length) return { broken }; // a step that failed left no words behind
   const steps = record.map((entry, i) => stepOf(entry, { place: at(i), last: at(i - 1), filled: at(i - 1, '-filled') ?? at(i - 1), next: record[i + 1] }));
   // "Are you the customer or the salon?" is asked only in the prototype. The product begins on the page behind it.
   const begin = Math.max(record.findIndex((entry, i) => !at(i)?.wholeScreen), 0);
   if (begin) Object.assign(steps[begin], { action: '', outside: false, model: null });
-  return { broken: problems.filter(({ kind }) => kind === 'flow-broken'), begin, steps: steps.slice(begin) };
+  return { broken, begin, size, steps: steps.slice(begin) };
 }
 
 /** What a test does and expects at one step: { action, outside, model, typed, pressed, expected }. */
 function stepOf(entry, { place, last, filled, next }) {
   const step = { action: entry.action, outside: entry.outside, model: null, typed: [], pressed: [], expected: [] };
-  const named = (name, where) => [where, last, filled].flatMap(({ controls }) => controls).find((one) => one.name === name);
+  const named = (name, where, nth = 0) => [where, last, filled].map(({ controls }) => controls.filter((one) => one.name === name)).filter((list) => list.length).map((list) => list[nth] ?? list[0])[0];
   // A script that draws its fields anew gets them filled in again: the last time counts.
   for (const typed of new Map((entry.typed ?? []).map((one) => [one.field, one])).values()) {
     const by = named(typed.field, filled) ?? { text: typed.field, more: '' };
     if (!last.model && !by.model) step.typed.push({ ...typed, by });
   }
   (entry.pressed ?? []).forEach((pressed, i, all) => {
-    const by = named(pressed.name, i === all.length - 1 ? filled : last) ?? { text: pressed.first, more: pressed.first === pressed.name ? '' : 'after', role: pressed.role };
+    const by = named(pressed.name, i === all.length - 1 ? filled : last, pressed.nth) ?? { text: pressed.first, more: pressed.first === pressed.name ? '' : 'after', role: pressed.role };
     if (last.model || by.model) step.model = last.model ?? by.text; else step.pressed.push({ ...by, opens: pressed.opens });
   });
   // What goes on by itself may be over before a test looks at it.
   const passing = next && !next.outside && !next.pressed.length && !next.typed.length;
   if (place.model || passing) return step;
-  const old = last?.all ?? [];
-  const fresh = (list) => list.filter(({ text }) => !old.includes(text)).slice(0, 1);
-  const said = once([...fresh(place.headings), ...fresh(place.messages), ...place.sees]);
+  const old = [...(last?.all ?? []), ...(last?.under ?? [])];
+  const fresh = (list, known = old) => list.filter(({ text }) => !known.includes(text)).slice(0, 1);
+  // A link "Prices" that was there before says nothing about the heading "Prices" of the page it leads to.
+  const said = once([...fresh(place.headings, last && [...last.headings.map(({ text }) => text), ...last.underHeadings]), ...fresh(place.messages), ...place.sees]);
   const expected = [said, fresh(place.others), next ? [] : place.headings.slice(0, 1)].find((list) => list.length) ?? [];
   // "Ticket" also stands in "Tickets": then only the whole text counts.
   const around = [...old, ...place.all].map(low);
@@ -193,12 +202,22 @@ const words = ({ text, more }) => quote(`${more === 'around' ? '.*' : ''}${text.
 
 const ELSEWHERE = 'This opens another program, so it is not pressed here.';
 
+/** One field: the press on it, and what is entered. A wheel for a date and the pictures of a phone are different on each of them. */
+function entering({ by, value, set, done, replaces }) {
+  if (done) return [];
+  const enter = value === null ? []
+    : set === 'list' ? [`- tapOn: ${words({ text: value })}`]
+      : set ? [value ? `# choose ${value} here` : '# take out what is chosen here']
+        : [...(replaces ? ['- eraseText'] : []), ...(value ? [`- inputText: ${quote(value)}`] : [])];
+  return [`- tapOn: ${words(by)}`, ...enter];
+}
+
 /** The commands of one step, without its comments. */
 function commands({ typed, pressed, expected }) {
   return [
-    ...typed.flatMap(({ by, value, set }) => [`- tapOn: ${words(by)}`, ...(value === null ? [] : set === 'picker' ? [`# choose ${value} here`] : [set ? `- tapOn: ${words({ text: value })}` : `- inputText: ${quote(value)}`])]),
+    ...typed.flatMap(entering),
     ...(typed.some(({ value, set }) => value !== null && !set) ? ['- hideKeyboard'] : []),
-    ...pressed.flatMap((one) => (one.opens ? [`# ${ELSEWHERE}`, `- assertVisible: ${words(one)}`] : [`- tapOn: ${words(one)}`])),
+    ...pressed.flatMap((one) => (one.opens ? [`# ${ELSEWHERE}`, `- assertVisible: ${words(one)}`] : [one.nth > 0 ? `- tapOn: { text: ${words(one)}, index: ${one.nth} }` : `- tapOn: ${words(one)}`])),
     ...expected.map((one) => `- assertVisible: ${words(one)}`),
   ];
 }
@@ -229,25 +248,26 @@ function maestro({ name, versions, needs }, app) {
 // ------------------------------------------------------------------------------------------------ Playwright
 
 /** One test for one flow. */
-function playwright({ name, versions: [steps], needs }, site) {
+function playwright({ name, versions: [steps], needs, size: [width, height] }, site) {
   // By their role only elements are found that can be seen. A page may hold hidden ones with the same words.
   const seen = '.filter({ visible: true }).first()';
   const exact = ({ shared, more }) => (shared && !more ? ', exact: true' : '');
   const where = ({ behind }) => (behind ? "page.getByRole('dialog')" : 'page'); // the same words stand on the page behind it
   const byText = (one, way = 'getByText') => `${where(one)}.${way}(${quote(one.text)}${exact(one) && ', { exact: true }'})${seen}`;
-  const byRole = (role, one) => `${where(one)}.getByRole(${quote(role)}, { name: ${quote(one.text)}${exact(one)} }).first()`;
-  const check = ({ covered }) => (covered ? 'check({ force: true }); // its label lies on it' : 'check();');
+  const byRole = (role, one) => `${where(one)}.getByRole(${quote(role)}, { name: ${quote(one.text)}${exact(one)} }).${one.nth > 0 ? `nth(${one.nth})` : 'first()'}`;
+  const check = ({ covered }, on) => `${on ? 'check' : 'uncheck'}(${covered ? '{ force: true }); // its label lies on it' : ');'}`;
   const control = (one) => (one.role ? byRole(one.role, one) : byText(one));
-  const expected = (one) => (one.field ? `await expect(page.getByLabel(${quote(one.field)})${seen}).toHaveValue(${quote(one.text)});` : `await expect(${one.heading ? byRole('heading', one) : byText(one)}).toBeVisible();`);
+  const part = (text) => `/${text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}/i`;
+  const expected = (one) => (one.list ? `await expect(page.getByLabel(${quote(one.field)})${seen}.locator('option:checked')).toHaveText(${part(one.text)});` : one.field ? `await expect(page.getByLabel(${quote(one.field)})${seen}).toHaveValue(${part(one.text)});` : `await expect(${one.heading ? byRole('heading', one) : byText(one)}).toBeVisible();`);
   const lines = steps.flatMap((step) => [
     ...remarks([step]).map((text) => `// ${text}`),
-    ...step.typed.map(({ by, value, set }) => `await ${byText(by, 'getByLabel')}.${value === null ? check(by) : set === 'list' ? `selectOption(${quote(value)});` : `fill(${quote(value)});`}`),
+    ...step.typed.map(({ by, value, set, on }) => `await ${byText(by, 'getByLabel')}.${value === null ? check(by, on) : set === 'file' ? `setInputFiles({ name: ${quote(value)}, mimeType: 'application/octet-stream', buffer: Buffer.from('-') });` : set === 'list' ? `selectOption(${quote(value)});` : `fill(${quote(value)});`}`),
     ...step.pressed.flatMap((one) => (one.opens ? [`// ${ELSEWHERE}`, `await expect(${control(one)}).${one.opens === true ? 'toBeVisible()' : `toHaveAttribute('href', ${quote(one.opens)})`};`] : [`await ${control(one)}.click();`])),
     ...step.expected.map(expected),
   ]);
   return [
     ...needs.words('test server').map((line) => `// ${line}`),
-    `test(${quote(name)}, async ({ page }) => {`, ...[`await page.goto(${quote(site)});${needs.situation ? ' // the address that opens it in this situation' : ''}`, ...lines].map((line) => `  ${line}`), '});',
+    `test(${quote(name)}, async ({ page }) => {`, ...[`await page.setViewportSize({ width: ${width}, height: ${height} });`, `await page.goto(${quote(site)});${needs.situation ? ' // the address that opens it in this situation' : ''}`, ...lines].map((line) => `  ${line}`), '});',
   ].join('\n');
 }
 
@@ -269,7 +289,7 @@ export async function writeTests({ browser, url, info }, values, folder) {
     if (broken.length) throw new UserError(`These flows do not work in the prototype yet, so there is nothing to test: ${[...new Set(broken.map(({ what }) => what))].join('; ')}. Run check.`);
     const starts = flows.map(({ steps }, i) => steps[walks[i][0].begin]);
     const opens = [info.begin, starts[0]];
-    const tests = flows.map(({ name }, i) => { const versions = walks[i].map(({ steps }) => steps); return { name, versions, needs: needsOf(starts[i], versions, info, opens) }; });
+    const tests = flows.map(({ name }, i) => { const versions = walks[i].map(({ steps }) => steps); return { name, versions, size: walks[i][0].size, needs: needsOf(starts[i], versions, info, opens) }; });
     const out = path.resolve(values.out ?? path.join(folder, '..', 'tests'));
     fs.mkdirSync(out, { recursive: true });
     const write = (name, text) => { fs.writeFileSync(path.join(out, name), text); console.log(`→ ${path.relative(process.cwd(), path.join(out, name))}`); };

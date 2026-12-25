@@ -177,16 +177,16 @@ function install() {
   /** The parents of `el`, itself included, that `other` does not share. */
   const apart = (el, other) => { const across = chain(other); const up = chain(el); return up.slice(0, up.findIndex((node) => across.includes(node))); };
 
-  /** True when something else is drawn on top: a cookie bar, an open dialog, a sticky header. Only the current view can be asked. */
-  const covered = (el, rects) => {
+  /** What is drawn on top of all these boxes: a cookie bar, an open dialog, a sticky header. Only the current view can be asked. */
+  const onTopOf = (el, rects) => {
     const middle = rects.map((r) => [r.left + r.width / 2, r.top + r.height / 2]).filter(([x, y]) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight);
-    if (!middle.length) return false;
     const family = chain(el);
-    return middle.every(([x, y]) => {
+    const hits = middle.map(([x, y]) => {
       const hit = document.elementFromPoint(x, y);
       // A link stretched over a card is on top and hides nothing.
-      return hit && !family.includes(hit) && !el.contains(hit) && !el.getRootNode().elementFromPoint?.(x, y)?.contains(el) && apart(hit, el).some((node) => paints(node, 0.1));
+      return hit && !family.includes(hit) && !el.contains(hit) && !el.getRootNode().elementFromPoint?.(x, y)?.contains(el) && apart(hit, el).some((node) => paints(node, 0.1)) ? hit : null;
     });
+    return hits.every(Boolean) ? hits[0] : undefined;
   };
 
   /** Bars, bubbles and dialogs that stay in place while the page scrolls under them. */
@@ -269,6 +269,13 @@ function install() {
     return { x: left + scrollX, y: top + scrollY, width: right - left, height: bottom - top };
   };
   const scrolls = (node) => { const { overflowX, overflowY } = getComputedStyle(node); return /auto|scroll/.test(overflowX + overflowY) && (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1); };
+  /** Whether somebody can scroll it free from what covers it: a row under the bar of its own sheet, or beyond the edge of its list. */
+  const comesFree = (el, on) => {
+    const { by } = inSight(el, boxOf(el));
+    return by ? scrolls(by) : chain(el).some((node) => node !== document.body && node !== document.documentElement && node.contains(on) && scrolls(node));
+  };
+  /** Covered for good, like a page behind a dialog. */
+  const buried = (el, rects) => { const on = onTopOf(el, rects); return !!on && !comesFree(el, on); };
 
   /** The texts found last, for `sight` and `reveal`: they are asked again after something has been scrolled. */
   let last = [];
@@ -276,8 +283,9 @@ function install() {
   const sight = () => last.map(({ el, at, rects }) => {
     const now = boxOf(el);
     const parts = el.isConnected ? rects.map((r) => inSight(el, { x: r.x + now.x - at.x, y: (r.inkY ?? r.y) + now.y - at.y, width: r.width, height: r.ink ?? r.height })) : [];
-    const seen = parts.filter(({ by }) => !by);
-    return { rects: seen, waits: !seen.length && !!parts[0]?.by && scrolls(parts[0].by) };
+    const seen = parts.filter(({ by }) => !by).map((r) => ({ ...r, on: onTopOf(el, [{ left: r.x - scrollX, top: r.y - scrollY, width: r.width, height: r.height }]) }));
+    const hidden = parts.length > 0 && seen.every(({ on }) => on);
+    return { rects: seen.map(({ on, ...r }) => ({ ...r, covered: !!on })), waits: hidden && (seen.length ? comesFree(el, seen[0].on) : scrolls(parts[0].by)) };
   });
   const moved = new Map();
   /** Scrolls one of these texts into the middle of everything around it that scrolls. `rest` puts all of it back. */
@@ -321,7 +329,7 @@ function install() {
         if (!content || !el || el.closest('script,style,noscript,template,select') || !shown(el)) continue;
         range.selectNodeContents(node);
         const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
-        if (!rects.length || covered(el, rects)) continue;
+        if (!rects.length || buried(el, rects)) continue;
         const style = getComputedStyle(el);
         const flat = style.writingMode === 'horizontal-tb';
         add(el, content, rects, style, 'text', flat ? node : null);
@@ -342,7 +350,7 @@ function install() {
     }
     for (const el of all('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=image]),textarea,select')) {
       const box = el.getBoundingClientRect();
-      if (!shown(el) || covered(el, [box])) continue;
+      if (!shown(el) || buried(el, [box])) continue;
       const style = getComputedStyle(el);
       const inner = { left: box.left + Number.parseFloat(style.paddingLeft) + 2, top: box.top + box.height / 2 - 6, width: Math.min(60, Math.max(4, box.width - 24)), height: 12 };
       const value = el.localName === 'select' ? el.selectedOptions[0]?.text : el.type === 'password' ? '' : el.value;
@@ -1119,7 +1127,7 @@ const HIDE_TEXT = `*,*::before,*::after{color:transparent!important;-webkit-text
   ::selection{color:transparent!important;-webkit-text-fill-color:transparent!important;background-color:transparent!important}`;
 
 /** How often a sheet or a row is scrolled on to measure what it hides. A list longer than this repeats itself. */
-const SCROLLS = 12;
+const SCROLLS = 60;
 
 /**
  * Contrast of every text run against the pixels that are really behind it, so gradients, photos and translucent layers
@@ -1135,7 +1143,11 @@ export async function textContrast(page, lens) {
   const meets = (r, bar) => r.x < bar.x + bar.width && r.x + r.width > bar.x && r.y < bar.y + bar.height && r.y + r.height > bar.y;
   const picture = async (options) => (await page.screenshot({ ...options, rough: true })).toString('base64');
   const { bars, sight } = await look();
-  const items = runs.map((run, index) => ({ index, run, ...sight[index], under: !run.floating && sight[index].rects.some((r) => bars.some((bar) => meets(r, bar))) }));
+  const items = runs.map((run, index) => {
+    const { rects, waits } = sight[index];
+    const under = !run.floating && rects.some((r) => bars.some((bar) => meets(r, bar)));
+    return { index, run, under, waits: waits && !under, rects: under ? rects : rects.filter(({ covered }) => !covered) };
+  });
   const pageWidth = await page.evaluate(() => Math.max(innerWidth, Math.min(document.scrollingElement.scrollWidth, 16384)));
   const pictures = []; // each with the px it shows from side to side, and the texts that are read in it
   await page.evaluate((css) => window.__measure.hideText(css), HIDE_TEXT);
@@ -1150,7 +1162,7 @@ export async function textContrast(page, lens) {
       await page.evaluate((index) => window.__measure.reveal(index), waiting[0].index);
       const now = await look();
       const inside = (r) => r.x >= now.view.x && r.y >= now.view.y && r.x + r.width <= now.view.x + now.view.width && r.y + r.height <= now.view.y + now.view.height;
-      const come = waiting.map(({ index, run }) => ({ index, run, rects: now.sight[index].rects.filter((r) => inside(r) && (run.floating || !now.bars.some((bar) => meets(r, bar)))).map((r) => ({ ...r, x: r.x - now.view.x, y: r.y - now.view.y })) })).filter(({ rects }) => rects.length);
+      const come = waiting.map(({ index, run }) => ({ index, run, rects: now.sight[index].rects.filter((r) => inside(r) && !r.covered && (run.floating || !now.bars.some((bar) => meets(r, bar)))).map((r) => ({ ...r, x: r.x - now.view.x, y: r.y - now.view.y })) })).filter(({ rects }) => rects.length);
       if (come.length) pictures.push([await picture(), now.view.width, come]);
       const done = new Set([waiting[0].index, ...come.map(({ index }) => index)]);
       waiting = waiting.filter(({ index }) => !done.has(index));

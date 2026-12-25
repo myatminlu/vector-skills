@@ -48,7 +48,7 @@ import { parseArgs } from 'node:util';
 import { resultPath, runMain, UserError } from './lib/browser.mjs';
 import { writeTests } from './lib/flow-tests.mjs';
 import { writeParts } from './lib/parts.mjs';
-import { commentsIn, encodeValue, lineOf, patch, readElements, says } from './lib/markup.mjs';
+import { commentsIn, encodeValue, fileOf, lineOf, PARTS_OF_CSS, patch, readElements, says, unquoted } from './lib/markup.mjs';
 import { check, openPrototype } from './lib/prototype-check.mjs';
 import { takeTexts, writeTexts } from './lib/texts.mjs';
 
@@ -136,6 +136,15 @@ function create(folder, { tokens: tokensFile, lang, platform }) {
 
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', svg: 'image/svg+xml', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', mp4: 'video/mp4', webm: 'video/webm' };
 const PICTURE = /\.(png|jpe?g|webp|avif|gif|svg|mp4|webm)$/i;
+/** A picture named in a script: between quotes, the nearest two of a kind, or in url( ) without any. */
+const NAMED_IN_CODE = [/(["'`])((?:(?!\1)[^\n<>{}])+\.(?:png|jpe?g|webp|avif|gif|svg|mp4|webm))\1/gi, /(url\()([^\s"'`()<>{}]+\.(?:png|jpe?g|webp|avif|gif|svg|mp4|webm))(?=\))/gi];
+
+/** Styles in the blocks that mean the same as the conditions behind an @import: layer(…), supports(…), then the media. */
+function inBlocks(css, conditions) {
+  const [, layer, name, supports, media] = conditions.match(/^\s*(layer\b(?:\(([^)]*)\))?)?\s*(?:supports\(((?:[^()]|\([^()]*\))*)\))?\s*([\s\S]*?)\s*$/);
+  const blocks = [media && `@media ${media}`, supports && `@supports (${supports})`, layer && `@layer ${name ?? ''}`];
+  return blocks.filter(Boolean).reduce((text, block) => `${block} {\n${text}\n}`, css);
+}
 
 /** Comments are for whoever works on a file; the reader of the bundle gets none. The head with a licence travels with its code. */
 const licence = (comment) => (/^\S{2,4}!|@licen[cs]e|@preserve|\b[A-Z]\w+ Licen[cs]e\b|Licen[cs]ed under|Copyright/.test(comment) ? comment : '');
@@ -152,19 +161,23 @@ function bundle(folder, { out: target, start, board }) {
   const locate = (name, from, line) => {
     if (/^(https?:|\/\/)/.test(name)) { outside.add(name); return null; }
     if (/^(data:|#|blob:)|[{}]/.test(name)) return null; // with braces it is a place for a script to fill in
-    const found = path.resolve(path.dirname(from), decodeURIComponent(name.replace(/[?#].*$/, '')));
+    const found = fileOf(name, from);
     if (!fs.existsSync(found)) throw new UserError(`${show(from)}, line ${line}: there is no file ${name}.`);
     return found;
   };
   const data = (file) => { inside.add(file); return `data:${TYPES[path.extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream'};base64,${fs.readFileSync(file).toString('base64')}`; };
-  /** Styles with their pictures and fonts in them. `lineAt` tells in which line of the file a place stands. */
-  const styles = (css, from, lineAt = (at) => lineOf(css, at)) => css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (all, quote, name, at) => {
+  /** Styles with their pictures, their fonts and the sheets they import in them. `lineAt` tells in which line of the file a place stands. */
+  const styles = (css, from, lineAt = (at) => lineOf(css, at), above = [from]) => css.replace(PARTS_OF_CSS, (all, ...found) => {
     if (all.startsWith('/*')) return licence(all);
-    const found = name && locate(name, from, lineAt(at));
-    return found ? `url("${data(found)}")` : all;
+    const { imports, when, url } = found.at(-1);
+    const name = unquoted(imports ?? url);
+    const file = name && locate(name, from, lineAt(found.at(-3)));
+    if (!file) return all;
+    if (!imports) return `url("${data(file)}")`;
+    return above.includes(file) ? '' : inBlocks(styles(fs.readFileSync(file, 'utf8'), file, undefined, [...above, file]), when);
   });
   /** The designer's own code with its pictures in it: a string counts as a file only when there is one of that name. */
-  const embed = (code) => code.replace(/(["'`])([^"'`\s<>{}]+)\1/g, (all, quote, name) => { const found = path.resolve(folder, name); return PICTURE.test(name) && fs.existsSync(found) ? `${quote}${data(found)}${quote}` : all; });
+  const embed = (code) => NAMED_IN_CODE.reduce((text, names) => text.replace(names, (all, before, name) => { const found = fileOf(name, index); return fs.existsSync(found) ? `${before}${data(found)}${all.slice(before.length + name.length)}` : all; }), code);
   const script = (file, attributes = '') => {
     const code = fs.readFileSync(file, 'utf8');
     const text = fs.existsSync(path.join(SHELL, path.basename(file))) ? withoutComments(code) : embed(code);
@@ -181,7 +194,9 @@ function bundle(folder, { out: target, start, board }) {
   if (begin && !page.includes(`data-screen="${begin.replace(/^#?\/?/, '').replace(/\?.*$/, '')}"`)) throw new UserError(`No screen "${begin}" to start with.`);
 
   const pieces = commentsIn(page).map(({ from, to }) => ({ from, to, text: licence(page.slice(from, to)) }));
-  for (const element of readElements(page)) {
+  const elements = readElements(page);
+  const later = []; // scripts with "defer" run when the whole page is there; written into the page they would not wait
+  for (const element of elements) {
     const { name, attributes, at, start: from, end: to } = element;
     const line = lineOf(page, at);
     const file = (attribute) => (says(element, attribute) ? locate(says(element, attribute), index, line) : null);
@@ -196,13 +211,21 @@ function bundle(folder, { out: target, start, board }) {
       pieces.push({ from, to, text: `\n${JSON.stringify({ ...rest, start: begin }, null, 2).replaceAll('</', '<\\/')}\n` });
     } else if (name === 'script') {
       const found = file('src');
-      const others = [...attributes].filter(([key]) => key !== 'src').map(([key, { value }]) => ` ${key}${value ? `="${encodeValue(value)}"` : ''}`).join('');
+      const others = [...attributes].filter(([key]) => !['src', 'defer', 'async'].includes(key)).map(([key, { value }]) => ` ${key}${value ? `="${encodeValue(value)}"` : ''}`).join('');
       const before = found && path.basename(found) === 'shell.js' ? guideOf(found) : '';
-      pieces.push(found ? { from: at, to: page.indexOf('>', to) + 1, text: before + script(found, others) } : { from, to, text: embed(page.slice(from, to)) });
+      const waits = found && ['defer', 'async'].some((key) => attributes.has(key));
+      if (waits) later.push(script(found, others));
+      pieces.push(found ? { from: at, to: page.indexOf('>', to) + 1, text: waits ? '' : before + script(found, others) } : { from, to, text: embed(page.slice(from, to)) });
     } else if (/^(img|source|video|audio)$/.test(name)) {
       for (const attribute of ['src', 'poster']) { const found = file(attribute); if (found) pieces.push({ ...attributes.get(attribute), text: `"${data(found)}"` }); }
+      const sizes = says(element, 'srcset')?.replace(/(^|,)(\s*)(\S*[^\s,])/g, (all, comma, space, picture) => { const found = locate(picture, index, line); return `${comma}${space}${found ? data(found) : picture}`; });
+      if (sizes) pieces.push({ ...attributes.get('srcset'), text: `"${encodeValue(sizes)}"` });
+    } else if (name === 'image' || (name === 'link' && /\bicon\b/i.test(says(element, 'rel') ?? ''))) {
+      const found = file('href');
+      if (found) pieces.push({ ...attributes.get('href'), text: `"${data(found)}"` });
     }
   }
+  if (later.length) { const { end } = elements.find(({ name }) => name === 'body') ?? { end: page.length }; pieces.push({ from: end, to: end, text: `${later.join('\n')}\n` }); }
   const out = path.resolve(target ?? `${path.resolve(folder)}.html`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, patch(page, pieces));
