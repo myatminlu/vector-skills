@@ -35,6 +35,7 @@ node <this skill>/scripts/failure-states.mjs https://shop.example/orders --api /
 node <this skill>/scripts/flow-walk.mjs flows.json
 node <this skill>/scripts/walkthrough.mjs review.mov --transcript review.srt
 node <this skill>/scripts/native-parts.mjs ./app
+node <this skill>/scripts/expo-walk.mjs new ../shop ../shop-walk
 node <this skill>/scripts/screen-measure.mjs home.png
 node <this skill>/scripts/app-tree-audit.mjs home.xml --density 420
 node <this skill>/scripts/report.mjs ux-audit/findings.json
@@ -73,7 +74,7 @@ downloaded. `--help` explains each one.
 | A recording, with or without voice | `scripts/walkthrough.mjs`, then account for every minute | `references/capture.md` 5 |
 | Screenshots or a design file | the flow between them, then what is missing | `references/capture.md` 6 |
 | Source code of a website only | start it and audit the running product; if that is impossible, say that states are inferred from code | |
-| An app's source and pictures, and nothing that starts | the source with `native-parts.mjs`, the pictures with `screen-measure.mjs`, then the app's own pages against a server that is slow, fails or loses its answer | `references/app-audit.md` 4 and 5 |
+| An app's source and pictures, and nothing that starts | the source with `native-parts.mjs`, the pictures with `screen-measure.mjs`, then the app's own pages against a server that is slow, fails or loses its answer (Expo: `scripts/expo-walk.mjs`) | `references/app-audit.md` 4 and 5 |
 | "Is this accessible?" | the order of work there | `references/accessibility.md` |
 | "What do you think of this screen?" | "An answer in the chat" below: the one thing that matters most, three to seven points with reasons, one thing to keep. No report file | |
 | A question: "can we say we are compliant", "is he right", "write this up for the team" | the answer is the work: "An answer in the chat" below | |

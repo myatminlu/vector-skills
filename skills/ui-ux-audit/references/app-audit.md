@@ -106,6 +106,29 @@ usual gaps. Then read these places, in this order:
 What you find here counts as seen, if you prove it: write into `proof` what you ran or searched for and what came out
 ("no call of `deleteAccount` in the whole app"), with file and line, and set `confidence` to `read` or `tried`.
 
+**An Expo app can be walked all the same.** Its real pages run in Jest, once as iPhone and once as Android, against a
+server that you write. That shows what reading only suggests: how many requests two presses send, what stands there when
+the answer is lost, where somebody lands after signing in, what a closed sheet has forgotten.
+
+```bash
+node <this skill>/scripts/expo-walk.mjs new ../shop ../shop-walk   # a copy outside the project, about 1 GB from npm
+node <this skill>/scripts/expo-walk.mjs run ../shop-walk           # writes ux-run/ios.txt and ux-run/android.txt
+```
+
+- **The first run** opens the app and names every request that nobody answers. Give each a route in
+  `ux-run/first.test.js`, as the app's own API file describes it, and note which rules of the server you assumed.
+- **Then each main task,** from the start page on, as a person goes. After that the bad days: the last press twice while
+  its answer is on its way, the answer lost, an error, signing in half-way, a page with typed text closed and opened
+  again.
+- **What the record cannot press by itself** it names: `<DatePickerView …: onDateChange>` wants
+  `tell('onDateChange', { date })`, "has no stand-in" an answer in `phone.modules`. How, stands in `ux-run/walk.js` and
+  `ux-run/phone.js`.
+- **In the finding** quote the record: the requests and their times, the words on the page, the path. It was "tried
+  against a server of our own", never "seen on a phone".
+- **It shows no** layout, colour, size of text, keyboard, gesture, speed or screen reader, and of a long list only the
+  first ten rows. Those come from pictures and the source, or they stand under "not checked".
+- If it does not run after the second try, go back to the source and say so.
+
 ## 6. The rules of the stores
 
 Go through step 1 of `native-or-custom.md` line by line; each is a yes or no: own page before a permission question,
