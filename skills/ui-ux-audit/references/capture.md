@@ -67,7 +67,8 @@ node <this skill>/scripts/flow-walk.mjs flows.json
   very long. It cannot change data that the server writes into the HTML; there, use an account without data and one with
   too much. It is about loading; what happens when saving fails, `flow-walk.mjs` finds out.
 - **`flow-walk.mjs`** walks whole tasks and disturbs them (`tasks-and-heuristics.md`, 2). It really presses, sends and
-  books: only on a test system, or on tasks that write nothing.
+  books, several times: only on a test system, or on tasks that write nothing. With `--profile` or `--cookie` it begins
+  signed in. It does not look into frames, so a payment form from another company has to be tried by hand.
 - **Long pages:** a full-page picture does not trigger what appears on scrolling. Judge such pages by scrolling with a
   real browser.
 - Session expiry, countdowns, "only 2 left": open the page twice in fresh sessions some seconds apart and compare. Fresh
@@ -157,8 +158,10 @@ not yet findings.
 - Say at once what cannot be judged from still pictures: behaviour, keyboard, screen reader, speed, real data, what
   happens on failure. Ask for the flow between the pictures.
 - Measure with `node <this skill>/scripts/screen-measure.mjs picture.png`: bars, rows, margins, colours, and with
-  `--area` the contrast at one place. Sizes are only right if the scale is: a picture 1170 px wide from an iPhone has 3
-  px for 1 pt; for others say `--width` or `--density`. Two known colours go to
+  `--area` the contrast at one place. Sizes are only right if the scale is: most iPhones have 3 px for 1 pt, but iPhone
+  XR, 11, SE and every iPad have 2. The script takes it from the size of a whole iPhone or iPad screenshot, and on
+  Android from a part of known size such as the gesture handle. Otherwise it asks for `--width` or `--density`, or says
+  ASSUMED. A web page: `--platform web --width 1440`. A phone in a frame: `--crop`. Two known colours go to
   `node <this skill>/scripts/contrast.mjs '#6b7280' '#ffffff'`.
 - **Figma** through its MCP server when it is connected: read the server's own instructions first, then take the frames
   of one flow as pictures plus their values. View and Collab seats have few reading calls a month (about 20 when this

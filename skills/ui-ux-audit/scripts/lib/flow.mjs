@@ -10,6 +10,7 @@
  *   const look = await visitor.look();               // the lines, fields and choices a person sees now
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import zlib from 'node:zlib';
 
 import { cookiesFor, sleep, toUrl, UserError } from './browser.mjs';
@@ -121,6 +122,23 @@ export function readFlows(file) {
   return { start, flows };
 }
 
+/** A host name in two parts: ['staging', 'shop.example'], ['', 'shop.co.uk']. */
+function nameParts(host) {
+  const names = host.split('.');
+  const own = /^(co|com|org|net|gov|edu|ac|or|ne|go)$/.test(names.at(-2)) && names.at(-1).length === 2 ? 3 : 2;
+  return [names.slice(0, -own).join('.'), names.slice(-own).join('.')];
+}
+
+/** Does this address belong to the site that is walked? The same machine with another port does, and so does api.shop.example beside www.shop.example. */
+export function isOwn({ origins, api }, address) {
+  if (api && address.includes(api)) return true;
+  const host = new URL(address).hostname;
+  return [...origins].some((origin) => {
+    const own = new URL(origin).hostname;
+    return own === host || (!!host && /[a-z]$/i.test(host) && host.includes('.') && nameParts(own)[1] === nameParts(host)[1]);
+  });
+}
+
 /** Localhost, an address of a private network, or a name that says it is a test system. */
 export function looksLikeTest(address) {
   const { protocol, hostname } = new URL(address);
@@ -129,7 +147,8 @@ export function looksLikeTest(address) {
   if (/^(localhost|0\.0\.0\.0|::1?|127\.\d+\.\d+\.\d+)$/.test(host) || /^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)[\d.]+$/.test(host) || /^f[cde][0-9a-f]{0,2}:/.test(host)) return true;
   if (!host.includes('.') && !host.includes(':')) return true;
   if (/\.(localhost|local|test|internal|lan|home|example|invalid|home\.arpa)$/.test(host)) return true;
-  return host.split(/[.-]/).some((word) => /^(test|tests|testing|tst|stage|staging|stg|dev|develop|development|demo|preview|sandbox|qa|uat|preprod|playground)\d*$/.test(word));
+  // "staging.shop.example" says so, "dev.to" is only called that.
+  return nameParts(host)[0].split(/[.-]/).some((word) => /^(test|tests|testing|tst|stage|staging|stg|dev|develop|development|demo|preview|sandbox|qa|uat|preprod|playground)\d*$/.test(word));
 }
 
 // ------------------------------------------------------------------------------------------------ inside the page
@@ -185,16 +204,29 @@ function install() {
 
   const slotted = (el) => [...el.querySelectorAll('slot')].flatMap((slot) => slot.assignedNodes({ flatten: true })).map((node) => node.innerText ?? node.textContent).join(' ');
   const inner = (el) => (el.matches('input,select,textarea') ? '' : clean(el.innerText) || clean(slotted(el)));
-  const labelled = (el) => clean((el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => (id ? el.getRootNode().getElementById?.(id)?.innerText ?? '' : '')).join(' '));
-  const labels = (el) => clean([...(el.labels ?? [])].map((label) => label.innerText || label.textContent).join(' '));
+  const labelled = (el, others) => clean((el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => (id ? el.getRootNode().getElementById?.(id) : null)).filter((part) => part && !(others && el.contains(part))).map((part) => part.innerText ?? '').join(' '));
+  /** The words without the parts that are marked as decoration, an arrow or the "Off" beside a switch, and without what can be chosen in a list that stands in its own label. */
+  const spoken = (el) => {
+    let text = el.innerText ?? '';
+    for (const part of el.querySelectorAll('[aria-hidden=true],select')) { const words = part.innerText?.trim(); const at = words ? text.lastIndexOf(words) : -1; if (at >= 0) text = `${text.slice(0, at)} ${text.slice(at + words.length)}`; }
+    return clean(text) || clean(el.innerText);
+  };
+  const labels = (el) => clean([...(el.labels ?? [])].map((label) => spoken(label) || label.textContent).join(' '));
+  /** One label as a Playwright test reads it: with the star that screen readers skip. None when its field brings words of its own into it. */
+  const labelFor = (el) => {
+    const parts = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => (id ? el.getRootNode().getElementById?.(id) : null)).filter(Boolean);
+    if (parts.length) return clean((parts.find((part) => !el.contains(part)) ?? parts[0]).textContent);
+    const [label] = el.labels ?? [];
+    return clean(el.getAttribute('aria-label')) || (label && !label.querySelector('select,textarea') ? clean(label.textContent) : '');
+  };
   const pictured = (el) => clean([...el.querySelectorAll('img[alt],svg[aria-label],[role=img][aria-label]')].map((node) => node.getAttribute('aria-label') ?? node.alt).join(' ') || el.querySelector('svg title')?.textContent);
   /** Every name a control goes by, the one that people read first at the front. */
   const names = (el) => [...new Set([
-    labels(el), el.matches('input[type=submit],input[type=button],input[type=reset]') ? clean(el.value) : '', inner(el), clean(el.getAttribute('aria-label')), labelled(el), pictured(el), clean(el.getAttribute('alt')), clean(el.title), clean(el.placeholder),
+    labels(el), ...(el.matches('[role=combobox],[role=listbox],[role=textbox],[role=searchbox],[role=spinbutton],[role=switch]') ? [labelled(el, true), clean(el.getAttribute('aria-label'))] : []), el.matches('input[type=submit],input[type=button],input[type=reset]') ? clean(el.value) : '', el.matches('input,select,textarea') ? '' : spoken(el), inner(el), clean(el.getAttribute('aria-label')), labelled(el), pictured(el), clean(el.getAttribute('alt')), clean(el.title), clean(el.placeholder),
   ])].filter(Boolean);
   const nameOf = (el) => (names(el)[0] ?? '').slice(0, 80) || (el.getAttribute('name') ?? '') || el.localName;
   /** The name that a screen reader and a Playwright test know. */
-  const accessible = (el) => labelled(el) || clean(el.getAttribute('aria-label')) || labels(el) || (el.matches('input') ? clean(el.value && /submit|button|reset/.test(el.type) ? el.value : el.alt) : inner(el) || pictured(el)) || clean(el.title) || clean(el.placeholder);
+  const accessible = (el) => labelled(el) || clean(el.getAttribute('aria-label')) || labels(el) || (el.matches('input') ? clean(el.value && /submit|button|reset/.test(el.type) ? el.value : el.alt) : (el.matches('select,textarea') ? '' : spoken(el)) || inner(el) || pictured(el)) || clean(el.title) || clean(el.placeholder);
   const roleOf = (el) => el.getAttribute('role') ?? { a: 'link', button: 'button', select: 'combobox', textarea: 'textbox', summary: 'summary', option: 'option', input: { submit: 'button', button: 'button', reset: 'button', image: 'button', checkbox: 'checkbox', radio: 'radio', search: 'searchbox', number: 'spinbutton', range: 'slider' }[el.type] ?? 'textbox' }[el.localName] ?? null;
   const isOff = (el) => el.matches(':disabled') || !!closest(el, '[aria-disabled=true]') || !!closest(el, '[inert]');
   const isOn = (el) => (el.matches('input') ? el.checked : ['aria-checked', 'aria-pressed', 'aria-selected'].some((name) => el.getAttribute(name) === 'true'));
@@ -215,41 +247,67 @@ function install() {
   };
   const best = (el, wanted) => Math.max(0, ...names(el).map((name) => rank(name, wanted)));
 
+  /** Things without words of their own that stand between words: a field parts its label from the next one. */
+  const BETWEEN = /^(br|hr|input|select|textarea|img|svg|video|iframe)$/;
   /** What people read, line by line: a paragraph with its links is one line, a row of links is as many. */
   const lines = () => {
     const rows = new Map();
     const gone = new Map();
+    const inLine = (el) => /^(inline|contents|ruby.*)$/.test(getComputedStyle(el).display);
+    const ownLine = (el) => /^(block|flex|grid|table|list-item)$/.test(getComputedStyle(el).display);
     for (const root of roots()) {
       if (!(root.body ?? root)) continue;
-      const texts = document.createTreeWalker(root.body ?? root, NodeFilter.SHOW_TEXT);
+      const texts = document.createTreeWalker(root.body ?? root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: (node) => (node.nodeType === 3 || BETWEEN.test(node.localName) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+      let last = null;
       for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        if (node.nodeType !== 3) {
+          const row = rows.get(up(parentOf(node), (el) => !inLine(el)));
+          if (row?.at(-1)) row.push(node.localName === 'br' || ownLine(node) ? null : { text: ' ', own: row.at(-1).own });
+          continue;
+        }
         if (!/[^\s\u200b\u2060\ufeff]/.test(node.data)) continue;
         const holder = parentOf(node);
         if (!holder || (node.parentElement?.shadowRoot && !node.assignedSlot) || holder.closest('script,style,noscript,template,textarea,select,datalist,title')) continue;
-        const block = up(holder, (el) => !/^(inline|contents|ruby.*)$/.test(getComputedStyle(el).display));
+        const block = up(holder, (el) => !inLine(el));
         if (!block) continue;
         const visible = getComputedStyle(holder).display === 'contents' ? block : holder;
         if (!gone.has(visible)) gone.set(visible, hidden(visible));
         if (gone.get(visible)) continue;
         const control = closest(holder, BUTTON);
-        if (!rows.has(block)) rows.set(block, []);
-        rows.get(block).push({ text: (node.previousSibling?.localName === 'br' ? ' ' : '') + node.data, own: control && control !== block && holds(block, control) ? control : null });
+        if (!rows.has(block)) rows.set(block, []); else if (last !== block && holds(block, last) && ownLine(last)) rows.get(block).push(null);
+        last = block;
+        rows.get(block).push({ text: node.data, own: control && control !== block && holds(block, control) ? control : null });
       }
     }
     const out = [];
-    for (const [block, parts] of rows) {
+    const split = (parts) => parts.reduce((list, part) => { if (part) list.at(-1).push(part); else list.push([]); return list; }, [[]]).filter((list) => list.length);
+    for (const [block, parts] of [...rows].flatMap(([el, all]) => split(all).map((list) => [el, list]))) {
       if (parts.length > 1 && parts.every(({ own }) => own)) for (const own of new Set(parts.map((part) => part.own))) out.push({ el: own, text: clean(parts.filter((part) => part.own === own).map(({ text }) => text).join('')) });
       else out.push({ el: block, text: clean(parts.map(({ text }) => text).join('')) });
     }
     return out.filter(({ text }) => text);
   };
 
-  const state = { target: null, asked: null, before: '', invalid: [] };
-  /** The control that was found. A page that draws itself anew has another one in its place by now. */
+  const state = { target: null, called: '', place: 0, count: 0, before: '', invalid: [], programs: [] };
+  // A telephone number or a mail: the browser would ask which program takes it, and answers no press until somebody says so.
+  window.navigation?.addEventListener('navigate', (event) => {
+    const { url } = event.destination;
+    if (/^(?!https?:|blob:|data:|javascript:|file:|about:)[a-z][a-z0-9+.-]*:/i.test(url)) { event.preventDefault(); state.programs.push(url); }
+  });
+  const alike = (tag, name) => all(tag).filter((el) => nameOf(el) === name && drawn(el));
+  const remember = (el) => { const [called, twins] = [nameOf(el), alike(el.localName, nameOf(el))]; Object.assign(state, { target: el, called, place: twins.indexOf(el), count: twins.length, list: null, stirs: false }); };
+  /**
+   * The control that was found. A page that draws itself anew has another one in its place by now: the same of as many
+   * with this name. When there are fewer, ours has gone, and the next "Delete" belongs to somebody else.
+   */
   const target = () => {
-    if (state.target && !state.target.isConnected && state.asked) { const gone = state.target; const { how, args } = state.asked; if (!how(...args) || nameOf(state.target) !== nameOf(gone)) state.target = gone; }
+    if (state.target && !state.target.isConnected) { const twins = alike(state.target.localName, state.called); if (twins.length === state.count) state.target = twins[state.place] ?? state.target; }
     return state.target;
   };
+  const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+  let changed = 0;
+  let watched = false;
+  const watcher = new MutationObserver(() => { changed = performance.now(); });
   addEventListener('invalid', ({ target }) => { state.invalid.push({ name: nameOf(target), says: target.validationMessage }); }, true);
 
   /** The dialog that lies over everything else, or null. A box at the edge that leaves the page usable is none. */
@@ -271,6 +329,7 @@ function install() {
   const valueOf = (el) => {
     if (el.localName === 'select') return clean([...el.selectedOptions].map((option) => option.text).join(', '));
     if (el.type === 'password') return el.value ? '•••' : '';
+    if (el.matches('[role=combobox][data-placeholder],[role=listbox][data-placeholder]')) return ''; // "Choose one" is no choice
     if (el.type === 'file') return [...el.files].map((file) => file.name).join(', ');
     return clean(el.matches('input,textarea') ? el.value : el.innerText);
   };
@@ -279,7 +338,8 @@ function install() {
     return all(`${TEXT},${CHOICE}`).filter((el) => !up(parentOf(el), (node) => node.matches?.('[role=combobox],[role=textbox],[contenteditable=true]'))).map((el) => {
       const choice = el.matches(CHOICE);
       const name = nameOf(el);
-      const base = `${el.getAttribute('name') || name || el.id}|${choice ? name : ''}`;
+      const id = /^[^:]*$/.test(el.id) && !/\d{3,}/.test(el.id) ? el.id : ''; // others are made up anew every time
+      const base = `${el.getAttribute('name') || id || name}|${choice ? (el.localName === 'input' && el.value !== 'on' ? el.value : id || name) : ''}`;
       met.set(base, (met.get(base) ?? 0) + 1);
       return { key: `${base}|${met.get(base)}`, name, kind: el.localName === 'input' ? el.type : el.getAttribute('role') ?? el.localName, choice, value: choice ? '' : valueOf(el), on: choice ? isOn(el) : undefined, shown: !!drawn(el) };
     });
@@ -289,6 +349,16 @@ function install() {
 
   const boxOf = (el, more) => { const { x, y, width, height } = el.getBoundingClientRect(); return [x - more, y - more, width + 2 * more, height + 2 * more]; };
   const ALERT = '[role=alert],[role=alertdialog],[role=status],[aria-live=assertive],[aria-live=polite],output';
+  /** Is a class of its own box or of one around it called error or the like? A box with that name around half the page says nothing. */
+  const redDress = (node) => {
+    for (let one = node, i = 0; one && i < 4 && one !== document.body; one = parentOf(one), i += 1) {
+      const name = String(one.className?.baseVal ?? one.className ?? '');
+      if (/(^|[\s_-])(error|danger|invalid|destructive|failed)/i.test(name) && !/danger[-_]?(zone|area)|error[-_]?boundary/i.test(name)) return clean(one.textContent).length < 240;
+    }
+    return false;
+  };
+  /** The head and the foot that stand on every page. */
+  const framed = (node) => !!closest(node, 'nav,[role=navigation],[role=banner],[role=contentinfo]') || (!!closest(node, 'header,footer') && !closest(node, 'main,article,section,[role=main]'));
   const look = () => {
     const main = pane();
     const over = dialog();
@@ -301,17 +371,39 @@ function install() {
       y: Math.round(main?.scrollTop ?? 0), room: Math.round((main?.scrollHeight ?? 0) - (main?.clientHeight ?? 0)), height: innerHeight,
       lines: lines().map(({ el: node, text }) => {
         const box = node.getBoundingClientRect();
-        const near = []; for (let one = node, i = 0; one && i < 4 && one !== document.body; one = parentOf(one), i += 1) near.push(String(one.className?.baseVal ?? one.className ?? ''));
         return {
           text: text.slice(0, 300), top: Math.round(box.top), seen: box.bottom > 4 && box.top < innerHeight - 4 && box.right > 0 && box.left < innerWidth,
-          ...(closest(node, BUTTON) ? { control: true } : {}), ...(node.matches(HEADING) || node.closest(HEADING) ? { heading: true } : {}),
-          ...(closest(node, ALERT) ? { alert: true } : {}), ...(near.some((name) => /(^|[\s_-])(error|danger|invalid|destructive|failed)/i.test(name)) || node.closest('[aria-invalid=true]') ? { error: true } : {}),
+          ...(closest(node, BUTTON) ? { control: true } : {}), ...(framed(node) ? { frame: true } : {}), ...(closest(node, HEADING) ? { heading: true } : {}), ...(closest(node, ALERT) ? { alert: true } : {}), ...(redDress(node) ? { error: true } : {}),
         };
       }),
-      fields: fields(), chosen: chosen(), busy: busy(), invalid: state.invalid.slice(),
+      // What a screen reader is told by itself, also in a box that nobody sees.
+      aloud: all(ALERT).filter((node) => node.checkVisibility({ visibilityProperty: true })).map((node) => clean(node.innerText)).filter(Boolean),
+      fields: fields(), chosen: chosen(), busy: busy(), invalid: state.invalid.slice(), programs: state.programs.slice(), entries: history.length,
       focus: focus ? { name: nameOf(focus), field: focus.matches(TEXT), inDialog: !over || holds(over, focus), box: boxOf(focus, 6) } : null,
       pressed: el ? { name: nameOf(el), gone: !el.isConnected || !drawn(el), off: isOff(el), busy: el.getAttribute('aria-busy') === 'true', changed: el.isConnected && el.outerHTML !== state.before, on: el.matches(CHOICE) || el.hasAttribute('aria-pressed') ? isOn(el) : undefined, box: boxOf(drawn(el) ?? el, 0) } : null,
     };
+  };
+
+  /**
+   * Do the words and the control stand in two rows of one list, or in two cards? Then the row with the words has no such
+   * control (any more), and the one that was found belongs to somebody else. Cells of one row and the parts of one card are no rows.
+   */
+  const otherRow = (box, anchor, control) => {
+    const inBox = (el) => up(el, (node) => parentOf(node) === box);
+    const [row, other] = [inBox(anchor), inBox(control)];
+    if (!row || !other || row === other || row.localName !== other.localName || row.matches('td,th,dd,dt,[role=cell],[role=gridcell],a,button,label')) return null;
+    const styles = [row, other].map((el) => [...el.classList]);
+    const shared = styles[0].filter((name) => styles[1].includes(name)).length;
+    if (!row.matches('li,tr,article,section,fieldset,[role=listitem],[role=row]') && !(shared > 0 && shared >= 0.6 * Math.max(styles[0].length, styles[1].length))) return null;
+    const words = (el) => (control.contains(el) ? '' : clean(clean(el.innerText).replace(clean(control.innerText), '')).slice(0, 40));
+    if (row !== anchor) { // its words stand in the same kind of line as ours
+      const way = [];
+      for (let node = anchor; node !== row; node = parentOf(node)) way.unshift(node.localName);
+      const line = way.reduce((found, name) => found.flatMap((el) => [...el.children].filter((child) => child.localName === name)), [other]).find((el) => words(el).length > 1);
+      return line ? words(line) : null;
+    }
+    const [a, b] = [row.getBoundingClientRect(), other.getBoundingClientRect()];
+    return words(other).length > 1 && (a.bottom <= b.top + 1 || b.bottom <= a.top + 1) ? words(other) : null;
   };
 
   /** Among controls of the same name, the one that shares the smallest box with these words. */
@@ -328,10 +420,12 @@ function install() {
         const box = up(anchor.el, (node) => holds(node, candidate.el)) ?? document.body;
         const [a, b] = [candidate.el.getBoundingClientRect(), anchor.el.getBoundingClientRect()];
         const apart = Math.max(0, a.top - b.bottom, b.top - a.bottom) * 4 + Math.max(0, a.left - b.right, b.left - a.right) + (a.bottom < b.top ? 40 : 0);
-        return { ...candidate, box, size: box === document.body || box === document.documentElement ? Infinity : area(box), apart };
+        return { ...candidate, box, anchor: anchor.el, size: box === document.body || box === document.documentElement ? Infinity : area(box), apart };
       }));
       scored.sort((a, b) => a.size - b.size || a.apart - b.apart);
       const near = scored.filter((item) => item.size === scored[0].size);
+      const others = near.map((item) => otherRow(item.box, item.anchor, item.el));
+      if (others.every(Boolean)) return { missing: phrase, belongs: others[0] };
       left = [...new Map(near.map((item) => [item.el, item])).values()];
     }
     return { left };
@@ -352,17 +446,15 @@ function install() {
     const name = accessible(el);
     // The controls of the same role in the order in which a Playwright test counts them: without the hidden ones.
     const twins = role && name ? all('*').filter((other) => roleOf(other) === role && other.checkVisibility({ visibilityProperty: true }) && !closest(other, '[aria-hidden=true]')) : [];
-    const link = el.closest('a[href]')?.getAttribute('href') ?? '';
     return {
       name: nameOf(el), role, accessible: name, tag: el.localName, id: el.id && !/\d{3,}|:/.test(el.id) ? el.id : null, off: isOff(el), twins: twins.length, ...extra,
-      twin: twins.indexOf(el), twinNames: twins.map(accessible), outside: /^(?!https?:|blob:|data:|javascript:|file:)[a-z][a-z0-9+.-]*:/i.test(link) ? link : null, blank: el.closest('a[href]')?.target === '_blank', real: el.matches(`${CONTROL},[role]`) || !!closest(el, BUTTON),
+      twin: twins.indexOf(el), twinNames: twins.map(accessible), real: el.matches(`${CONTROL},[role]`) || !!closest(el, BUTTON),
       password: el.type === 'password', kind: el.localName === 'input' ? el.type : el.localName, single: el.maxLength === 1,
     };
   };
 
   /** Finds a control by its words, else by CSS selector, and remembers it. Returns null, or { missing } when the words of `in` are not there. */
   const find = (words, where) => {
-    state.asked = { how: find, args: [words, where] };
     const wanted = low(words);
     const over = dialog();
     let hits = pressable().map((item) => ({ ...item, rank: best(item.el, wanted) })).filter((item) => item.rank && (item.kind === 2 || item.rank > 2 || inner(item.el).length < 200));
@@ -379,8 +471,8 @@ function install() {
     let count = hits.length;
     if (where?.length) {
       const strong = hits.filter((item) => item.rank > 1 && item.kind);
-      const { left, missing } = nearest(strong.length ? strong : hits, where);
-      if (missing) return { missing };
+      const { left, missing, belongs } = nearest(strong.length ? strong : hits, where);
+      if (missing) return { missing, belongs };
       hits = left;
       count = 1;
     }
@@ -388,14 +480,15 @@ function install() {
     const score = (item) => (over && holds(over, item.el) ? 1000 : 0) + (item.kind ? item.rank * 100 + item.kind * 10 : item.rank) + (isOff(item.el) ? 0 : 5) + (!where?.length && inWindow(item.el) ? 1 : 0);
     const [first] = hits.map((item) => ({ ...item, score: score(item) })).sort((a, b) => b.score - a.score);
     const same = where?.length ? 1 : hits.filter((item) => item.rank === first.rank && item.kind === first.kind && !item.el.contains(first.el) && !first.el.contains(item.el)).length + 1;
-    state.target = first.el;
+    remember(first.el);
+    let depth = 0;
+    if (first.box) up(first.box, () => { depth += 1; return false; });
     const box = first.box && !NOTHING.includes(first.box.localName) ? { tag: first.box.localName, style: [...first.box.classList].find((name) => name.length < 24 && !/[[\]:/@!.]|^(css|sc|jsx)-|\d{3,}/.test(name)) ?? null } : null;
-    return describe(first.el, { same: Math.min(same, count), onlyText: !first.kind, css: !!first.css, box });
+    return describe(first.el, { same: Math.min(same, count), onlyText: !first.kind, css: !!first.css, box, depth });
   };
 
   /** Finds the field that these words belong to: its label, its placeholder, its name, a selector, or the words that stand beside it. */
   const findField = (words, value, where) => {
-    state.asked = { how: findField, args: [words, value, where] };
     const wanted = low(words);
     const usable = all(`${TEXT},${CHOICE}`).filter((el) => drawn(el) && !(el.matches('[role]') && el.querySelector('input,textarea,select')));
     const beside = (el) => { for (let node = parentOf(el), i = 0; node && i < 3; node = parentOf(node), i += 1) { const held = usable.filter((other) => holds(node, other)); if (held.length > 1) return ''; const text = inner(node); if (text) return text; } return ''; };
@@ -412,16 +505,16 @@ function install() {
     if (typeof value === 'string' && (!hits.length || hits[0].el.matches(CHOICE))) {
       const groups = all('fieldset,[role=radiogroup],[role=group]').filter((el) => shown(el) && rank(clean(el.querySelector('legend')?.innerText) || clean(el.getAttribute('aria-label')) || labelled(el), wanted) > 1);
       const options = groups.flatMap((group) => usable.filter((el) => el.matches(CHOICE) && holds(group, el))).map((el) => ({ el, rank: best(el, low(value)), kind: 2 })).filter((item) => item.rank).sort((a, b) => b.rank - a.rank);
-      if (options.length) { state.target = options[0].el; return describe(options[0].el, { choose: true, words: nameOf(options[0].el) }); }
+      if (options.length) { remember(options[0].el); return describe(options[0].el, { choose: true, words: nameOf(options[0].el), label: labelFor(options[0].el), unseen: !shown(options[0].el) }); }
       if (groups.length) return { options: groups.flatMap((group) => usable.filter((el) => el.matches(CHOICE) && holds(group, el))).map(nameOf) };
     }
     if (!hits.length) try { hits = all(words).filter((el) => drawn(el)).map((el) => ({ el, rank: 4, kind: 2 })); } catch { /* words, no selector */ }
     if (!hits.length) return null;
-    if (where?.length) { const { left } = nearest(hits, where); if (left?.length) hits = left; }
+    if (where?.length) { const { left, missing, belongs } = nearest(hits, where); if (belongs) return { missing, belongs }; if (left?.length) hits = left; }
     const over = dialog();
     const [first] = hits.sort((a, b) => (over ? holds(over, b.el) - holds(over, a.el) : 0) || b.rank - a.rank);
-    state.target = first.el;
-    return describe(first.el, { words: nameOf(first.el), unnamed: !accessible(first.el), attribute: first.el.getAttribute('name'), label: labels(first.el) || labelled(first.el) || clean(first.el.getAttribute('aria-label')), hint: clean(first.el.placeholder), value: valueOf(first.el), on: isOn(first.el) });
+    remember(first.el);
+    return describe(first.el, { words: accessible(first.el) ? nameOf(first.el) : words, unseen: !shown(first.el), attribute: first.el.getAttribute('name'), label: labelFor(first.el), hint: clean(first.el.placeholder), value: valueOf(first.el), on: isOn(first.el) });
   };
 
   const frames = (n) => new Promise((resolve) => { const next = (left) => (left ? requestAnimationFrame(() => next(left - 1)) : resolve()); next(n); setTimeout(resolve, 60 * n); });
@@ -438,9 +531,13 @@ function install() {
     const points = () => {
       const line = [...part.getClientRects()].find((r) => r.width > 1 && r.height > 1) ?? box();
       const [left, right, top, bottom] = [Math.max(0, line.left), Math.min(innerWidth, line.right), Math.max(0, line.top), Math.min(innerHeight, line.bottom)];
-      return right - left < 1 || bottom - top < 1 ? [] : [[0.5, 0.5], [0.25, 0.5], [0.75, 0.5], [0.5, 0.2], [0.5, 0.8]].map(([a, b]) => [left + (right - left) * a, top + (bottom - top) * b]);
+      if (right - left < 1 || bottom - top < 1) return [];
+      const front = part === el ? [] : [[left + Math.min(12, (right - left) / 2), top + Math.min(12, (bottom - top) / 2)]]; // where the box is drawn
+      return [...front, ...[[0.5, 0.5], [0.25, 0.5], [0.75, 0.5], [0.5, 0.2], [0.5, 0.8]].map(([a, b]) => [left + (right - left) * a, top + (bottom - top) * b])];
     };
-    const free = () => points().findIndex(([x, y]) => mine(hit(x, y)));
+    // A link in the label of a box is no place to tick it, and a finger opens it from 10 px away.
+    const link = (x, y) => part !== el && [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]].some(([a, b]) => up(hit(x + a, y + b), (node) => node !== part && !!node.matches?.('a[href],button') && holds(part, node)));
+    const free = () => points().findIndex(([x, y]) => mine(hit(x, y)) && !link(x, y));
     let scrolled = false;
     if (out || free() !== 0) {
       const from = [scrollX, scrollY, box().top];
@@ -463,7 +560,7 @@ function install() {
     const lid = cover && !mine(cover) ? up(cover, (node) => { const { position } = getComputedStyle(node); return (position === 'fixed' || position === 'sticky' || node.matches('dialog,[role=dialog]')) && !holds(node, el); }) ?? cover : null;
     state.before = el.outerHTML;
     const called = lid && (inner(lid).slice(0, 60) || clean(lid.getAttribute('aria-label')) || `<${lid.localName}${lid.id ? ` id="${lid.id}"` : lid.classList.length ? ` class="${lid.classList}"` : ''}>`);
-    return { x, y, out, scrolled, coveredBy: n < 0 ? called : null, half: n > 0 ? called : null };
+    return { x, y, out, scrolled, coveredBy: n < 0 ? called : null, half: n > 0 ? called : null, exits: n < 0 && lid ? pressable().filter((item) => holds(lid, item.el) && !isOff(item.el)).map((item) => nameOf(item.el).slice(0, 40)) : [] };
   };
 
   const ids = new Map();
@@ -489,6 +586,8 @@ function install() {
       const over = dialog();
       return [...new Set(pressable().filter(({ el }) => !el.matches(TEXT) && !(el.matches('label') && el.control) && !isOff(el) && (!over || holds(over, el))).map(({ el }) => names(el)[0]).filter(Boolean).map((name) => name.slice(0, 40)))].slice(0, max);
     },
+    /** The frames people see: what stands in them is another page. */
+    frames: () => all('iframe').filter((el) => shown(el) && area(el) > 4000).map((el) => clean(el.title) || (el.getAttribute('src') ?? '').slice(0, 60) || 'without a name'),
     /** The fields people see, for the same sentence. */
     asks: () => all(`${TEXT},${CHOICE}`).filter((el) => drawn(el)).map(nameOf).slice(0, 12),
     /** Why a button may be switched off: what the form still wants. */
@@ -521,6 +620,8 @@ function install() {
       const marked = now.getAttribute('aria-activedescendant');
       if (marked && marked === el.id) return { on: true };
       const list = now.getAttribute('aria-controls') ?? now.getAttribute('aria-owns');
+      const entry = up(el, (node) => /^(listbox|menu|tree|grid)$/.test(node.getAttribute?.('role') ?? ''));
+      if (entry) { state.list ??= entry.outerHTML; state.stirs ||= entry.outerHTML !== state.list; }
       if (/^(option|menuitem|treeitem|gridcell)$/.test(el.getAttribute('role') ?? '') && (marked !== null || now.getAttribute('aria-expanded') === 'true' || (list && up(el, (node) => node.id === list)))) return { on: false, at: ids.get(now), arrows: true };
       const group = el.type === 'radio' && now.type === 'radio' && now.name && now.name === el.name && now.form === el.form;
       const roving = ['radio', 'tab', 'option', 'menuitem', 'menuitemradio', 'treeitem'].includes(el.getAttribute('role')) && up(el, (node) => /^(radiogroup|tablist|listbox|menu|menubar|tree)$/.test(node.getAttribute?.('role') ?? ''));
@@ -530,6 +631,7 @@ function install() {
     keyless() {
       const el = target().matches('label') ? state.target.control ?? state.target : state.target;
       const tag = `<${el.localName}${el.getAttribute('role') ? ` role="${el.getAttribute('role')}"` : ''}>`;
+      if (el.matches('[role=option]')) return { why: state.stirs ? 'the arrows change something in the list, but neither the focus nor aria-activedescendant comes to it' : 'Tab passes it, and the arrows change nothing in the list', certain: !state.stirs };
       if (el.matches('[tabindex^="-"]')) return { why: `it is a ${tag} with tabindex="${el.getAttribute('tabindex')}"`, certain: true };
       if (el.matches('a:not([href])')) return { why: 'it is an <a> without an href', certain: true };
       if (!el.checkVisibility({ visibilityProperty: true })) return { why: `the ${tag} behind it is switched to display: none or visibility: hidden, so the keyboard does not find it either`, certain: true };
@@ -540,10 +642,36 @@ function install() {
     focusHere: () => { const el = target(); (el.matches('label') ? el.control ?? el : el).focus({ preventScroll: true }); },
     /** Out of the field that was typed into, as somebody who presses beside it: its suggestions close. */
     leave() { const el = active(); if (!el?.matches(TEXT) || el === state.target) return false; el.blur(); return true; },
-    /** Sends a look at this page after so many ms, also when the page is already on its way to the next one. */
-    watch(ms) { setTimeout(() => window.__flowTell?.(JSON.stringify(look())), ms); },
-    /** Whatever ends by itself has ended: fonts are there, moves are over. */
-    calm: async () => { await document.fonts.ready; await Promise.race([Promise.allSettled(document.getAnimations().filter((item) => item.effect?.getComputedTiming().endTime < 3000).map((item) => item.finished)), new Promise((resolve) => { setTimeout(resolve, 1200); })]); await frames(1); return true; },
+    /**
+     * Sends a look at this page after so many ms, also when the page is already on its way to the next one. The time goes in
+     * small steps: on a machine that is busy with other things each step takes longer, and the page gets as many turns as always.
+     */
+    watch(ms, at) {
+      let left = Math.round(ms / 100);
+      const under = () => { const el = at && closest(document.elementFromPoint(at.x, at.y), `${CONTROL},[role]`); return el ? { name: nameOf(el), itself: el === state.target } : null; };
+      const next = () => { left -= 1; if (left > 0) setTimeout(next, 100); else window.__flowTell?.(JSON.stringify({ ...look(), under: under() })); };
+      setTimeout(next, 100);
+    },
+    /** The same clock for whoever waits outside. */
+    async pause(ms) { for (let left = Math.round(ms / 100); left > 0; left -= 1) await pause(100); return true; },
+    /** What the site keeps on this device: its storage as text, and whether it has a database. */
+    async stored() {
+      try {
+        const bases = await indexedDB.databases?.() ?? [];
+        return { text: [localStorage, sessionStorage].map((store) => JSON.stringify(Object.entries(store).sort())).join(), base: bases.length > 0 };
+      } catch { return { text: '', base: false }; } // a page without an origin has none
+    },
+    /** Whatever ends by itself has ended: letters are there, moves are over, and nothing has changed for `ms`. */
+    async calm(ms) {
+      if (!watched) changed = performance.now();
+      watched = true;
+      for (const root of roots()) watcher.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+      await document.fonts.ready;
+      await Promise.race([Promise.allSettled(document.getAnimations().filter((item) => item.effect?.getComputedTiming().endTime < 3000).map((item) => item.finished)), pause(1200)]);
+      await frames(2);
+      for (const end = performance.now() + ms * 5; performance.now() < end && performance.now() - changed < ms;) await pause(Math.min(ms, 40)); // a clock that ticks never rests
+      return true;
+    },
   };
 }
 
@@ -553,7 +681,10 @@ function install() {
 const GONE = /navigated or closed|context was destroyed|Cannot find (default )?(execution )?context|context with specified id/i;
 /** Counting visitors is no part of a task. */
 const TRACKING = /(^|[/._-])(analytics|telemetry|beacon|pixel|insights|web-vitals|rum|csp-report|cdn-cgi|sentry|envelope|gtm|gtag)([/._-]|$)|\/(track|collect)\/?$/i;
-const PATIENCE = { control: 3000, words: 5000, wait: 30_000, data: 8000, page: 30_000 }; // ms
+/** Asking something with POST: a search, and what a script asks while people type. */
+const ASKING = /\/(_?search|query|queries|lookup)\/?$/i;
+const TYPING = /\/(suggest(ions)?|autocomplete|typeahead)\/?$/i;
+const PATIENCE = { control: 3000, words: 5000, wait: 30_000, data: 10_000, page: 30_000 }; // ms
 const SET_DIRECTLY = ['select', 'select-one', 'select-multiple', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'range'];
 const FORMAT = { date: '2027-03-15', time: '10:30', 'datetime-local': '2027-03-15T10:30', month: '2027-03', week: '2027-W11', color: '#336699', range: '5' };
 const quoted = (names) => names.map((name) => `"${name}"`).join(', ');
@@ -561,6 +692,28 @@ const quoted = (names) => names.map((name) => `"${name}"`).join(', ');
 export const pathOf = (url) => { try { const { pathname, search, hash } = new URL(url); return decodeURI(pathname + search + hash); } catch { return url; } };
 /** The same address with another number in it is the same kind of request. */
 const kindOf = (method, url) => `${method} ${new URL(url).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}|\d+/gi, '0')}`;
+
+/** What a body says, field by field: JSON or a form. */
+function partsOf(body) {
+  const parts = new Map();
+  const collect = (value, at) => { if (value && typeof value === 'object') for (const [name, item] of Object.entries(value)) collect(item, `${at}.${name}`); else parts.set(at, String(value)); };
+  try { collect(JSON.parse(body), ''); } catch { for (const [name, value] of new URLSearchParams(/form-data; name=/.test(body) ? '' : body)) parts.set(name, value); }
+  return parts;
+}
+/** A time or a key that is made up anew for every press says nothing about what is sent. */
+const MADE_UP = /^\d{10,}$|^\d{4}-\d\d-\d\dT|^(?=.*\d)[\w=+/-]{12,}$|^\S{20,}$/;
+/** Is this the name of a number by which records are told apart? */
+export const isId = (key) => /(^|[_-])(id|uuid|guid|number|no|nr|code|ref|reference|slug)$|(Id|ID|Number|Code|Ref|Reference|Slug)$/.test(key) && !/token|session|csrf|nonce|trace|request|country|currency|status|zip|postal|phone/i.test(key);
+/** Two writes of one page: do they ask for the same thing, or at least speak of the same record? "Delete number 5" and "delete number 6" do neither. */
+export function compareWrites(a, b) {
+  const plain = ({ method, path }) => `${method} ${path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '0')}`;
+  const [one, two] = [partsOf(a.body), partsOf(b.body)];
+  const equal = (at) => one.get(at) === two.get(at) || (MADE_UP.test(one.get(at) ?? '') && MADE_UP.test(two.get(at) ?? ''));
+  const names = [...new Set([...one.keys(), ...two.keys()])];
+  const here = plain(a) === plain(b);
+  return { same: here && names.every(equal), record: here && names.filter((at) => isId(at.split('.').at(-1))).every(equal) };
+}
+export const sameWrite = (a, b) => compareWrites(a, b).same;
 
 let lastNumber = 0;
 /** For addresses that may exist only once: eight figures that no other run gets. */
@@ -571,10 +724,11 @@ const nextNumber = () => { lastNumber = Math.max(lastNumber + 1, Date.now() % 10
  * page asks the server for. `setup` is shared by all visitors of a run: { view: { width, height, scale, touch }, start,
  * origins: Set, api, lang, cookies, profile: { cookies, origin, storage }, endless: Set, background: Set, sent: Map, others: Map }.
  *
- * What a write is, is decided here: a request by script or a form that is neither GET, HEAD nor OPTIONS and goes to an own
- * origin. visitor.mode says what happens to it: 'go' it is sent, 'hold' it waits for release(), 'error' it is answered
- * with a 500 and never sent, 'offline' there is no connection at all. `first` marks the visitor who learns what the page
- * writes by itself, while nobody presses anything: that is nobody's doing and stays out of everything.
+ * What a write is, is decided here: a request by script or a form that is neither GET, HEAD nor OPTIONS and goes to the
+ * site itself. setMode() says what happens to it: 'go' it is sent, 'hold' it waits for release(), 'keep' it is never sent
+ * and never answered, 'error' it is answered with a 500 and never sent, 'offline' there is no connection at all. `first`
+ * marks the visitor who learns what the page writes by itself, while nobody presses anything: that is nobody's doing and
+ * stays out of everything.
  */
 export async function newVisitor(browser, setup, { keyboard = false, quiet = 400, first = false } = {}) {
   const { view } = setup;
@@ -587,7 +741,10 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
   const told = [];
   const files = [];
   let mode = 'go';
+  let turning = null; // Back, Forward or Reload of the browser is at work
+  let asked = false; // a reload would have sent a form again
   let moving = false;
+  let here = 'about:blank'; // the address of the page, also when it answers no questions
   let last = Date.now();
   let opened = null;
   let busyHands = false;
@@ -595,13 +752,13 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
   let page;
   let seed = null;
 
-  const ownWrite = (request) => {
+  const ownWrite = (request, form) => {
     if (/^(GET|HEAD|OPTIONS)$/i.test(request.method)) return null;
     const url = new URL(request.url);
     const body = request.postData ?? '';
     // A question to GraphQL is asked with POST too.
-    if (TRACKING.test(url.pathname) || (/graphql/i.test(url.pathname) && !/mutation/i.test(body)) || (/^\s*[[{]/.test(body) && /"query"\s*:\s*"\s*(query\b|\{|fragment\b)/.test(body) && !/"\s*mutation\b/.test(body))) return null;
-    return setup.origins.has(url.origin) || (setup.api && request.url.includes(setup.api)) ? 'own' : 'other';
+    if (TRACKING.test(url.pathname) || ASKING.test(url.pathname) || (!form && TYPING.test(url.pathname)) || (/graphql/i.test(url.pathname) && !/mutation/i.test(body)) || (/^\s*[[{]/.test(body) && /"query"\s*:\s*"\s*(query\b|\{|fragment\b)/.test(body) && !/"\s*mutation\b/.test(body))) return null;
+    return isOwn(setup, request.url) ? 'own' : 'other';
   };
   const count = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   const send = (write) => {
@@ -614,27 +771,45 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
     return page.call('Fetch.continueRequest', { requestId: write.paused, interceptResponse: true });
   };
 
-  const paused = async ({ requestId, networkId, redirectedRequestId, request, resourceType, responseStatusCode, responseErrorReason, responseHeaders = [] }) => {
+  /** What the server says to a write, read before the page gets it. */
+  const answerOf = async (window, { requestId, responseStatusCode, responseErrorReason, responseHeaders = [] }) => {
+    const body = await window.call('Fetch.getResponseBody', { requestId }).catch(() => null); // a redirect has none
+    return {
+      status: responseStatusCode ?? null, failed: responseErrorReason ?? null, location: responseHeaders.find(({ name }) => /^location$/i.test(name))?.value ?? null,
+      answer: body ? Buffer.from(body.body, body.base64Encoded ? 'base64' : 'utf8').toString('utf8').slice(0, 50_000) : '',
+    };
+  };
+
+  const paused = async (event) => {
+    const { requestId, networkId, redirectedRequestId, request, resourceType } = event;
     const go = () => page.call('Fetch.continueRequest', { requestId });
-    if (responseStatusCode !== undefined || responseErrorReason) { // the answer to a write, before the page gets it
+    if (event.responseStatusCode !== undefined || event.responseErrorReason) {
       const write = writes.findLast((item) => item.id === networkId);
-      if (write) {
-        Object.assign(write, { status: responseStatusCode ?? null, ms: Date.now() - write.at, location: responseHeaders.find(({ name }) => /^location$/i.test(name))?.value ?? null, failed: responseErrorReason ?? null });
-        const answer = await page.call('Fetch.getResponseBody', { requestId }).catch(() => null);
-        if (answer) write.answer = Buffer.from(answer.body, answer.base64Encoded ? 'base64' : 'utf8').toString('utf8').slice(0, 50_000);
-      }
+      if (write) { write.ms = Date.now() - write.at; Object.assign(write, await answerOf(page, event)); }
       return go();
     }
-    const kind = ownWrite(request);
-    const key = kindOf(request.method, request.url);
+    // The page was the answer to a form. Back takes it from the memory of the browser, or shows a page of its own; a reload would send the form again.
+    if (turning && resourceType === 'Document' && request.method !== 'GET') {
+      if (turning !== 'reload') return go();
+      asked = true;
+      return page.call('Fetch.failRequest', { requestId, errorReason: 'Aborted' });
+    }
+    const kind = ownWrite(request, resourceType === 'Document');
+    const { pathname, origin: site } = new URL(request.url);
+    // Everything goes to one address with GraphQL. What it does is in its name.
+    const called = /graphql/i.test(pathname) ? (request.postData?.match(/"operationName"\s*:\s*"(\w+)"/) ?? request.postData?.match(/\bmutation\s+(\w+)/))?.[1] : null;
+    const key = `${kindOf(request.method, request.url)}${called ? ` ${called}` : ''}`;
     if (kind === 'own' && redirectedRequestId && writes.some((item) => item.id === networkId && item.sent)) return page.call('Fetch.continueRequest', { requestId, interceptResponse: true }); // 307: the same write at another address
-    if (kind === 'other' && busyHands) count(setup.others, `${request.method} ${new URL(request.url).origin}${new URL(request.url).pathname}`);
+    if (kind === 'other' && busyHands) count(setup.others, `${request.method} ${site}${pathname}`);
     // It writes although nobody has done anything yet, or for three seconds: a visit that is counted, a sign of life.
     if (kind === 'own' && first && !busyHands && Date.now() - lastHands > 3000 && !writes.some((item) => item.key === key)) setup.background.add(key);
-    if (kind !== 'own' || setup.background.has(key)) return mode === 'offline' ? page.call('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }) : go();
-    const write = { id: networkId, paused: requestId, method: request.method, path: new URL(request.url).pathname, key, body: request.postData ?? '', form: resourceType === 'Document', at: Date.now(), sent: false, status: null };
+    if (kind !== 'own' || setup.background.has(key) || byId.get(networkId)?.clock) return mode === 'offline' ? page.call('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }) : go();
+    const type = Object.entries(request.headers).find(([name]) => /^content-type$/i.test(name))?.[1];
+    const write = { id: networkId, paused: requestId, method: request.method, url: request.url, path: `${pathname}${called ? ` ${called}` : ''}`, key, body: request.postData ?? '', type, form: resourceType === 'Document', unread: (!!request.hasPostData && !request.postData) || /;\s*filename="[^"]/.test(request.postData ?? ''), at: Date.now(), sent: false, status: null, dialogs: page.dialogs.length };
     writes.push(write);
-    if (mode === 'hold') { held.push(write); return null; }
+    // A page whose form is on its way answers no questions any more, so nobody may wait for it.
+    if (mode === 'hold' || (mode === 'keep' && write.form)) { held.push(write); return null; }
+    if (mode === 'keep') { write.kept = true; return null; }
     if (mode === 'offline') return page.call('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' });
     if (mode === 'error') {
       write.status = 500;
@@ -652,7 +827,7 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
   const ask = async (fn, ...args) => {
     for (let tries = 0; ; tries += 1) {
       try { return await page.evaluate(fn, ...args); } catch (error) {
-        if (tries > 5 || !GONE.test(error.message)) throw error;
+        if (tries > 25 || !GONE.test(error.message)) throw error;
         await sleep(80);
       }
     }
@@ -660,30 +835,34 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
   const inPage = (name, ...args) => ask((method, list) => window.__flow?.[method](...list) ?? null, name, args);
   const known = (value) => JSON.parse(JSON.stringify(value).replaceAll(number, '{n}'));
 
+  /** The requests that are still worth waiting for. */
+  const waiting = () => requests.filter((item) => {
+    if (item.done || setup.endless.has(item.key)) return false;
+    const write = writes.find(({ id }) => id === item.id);
+    if (write?.kept) return false;
+    // A stream or a long question never ends: it is waited for once. A write is worth any patience.
+    if (!write && item.type !== 'Document' && Date.now() - item.at > PATIENCE.data) { setup.endless.add(item.key); return false; }
+    return true;
+  });
+
   /**
-   * Does something and waits until what follows stands: no page on its way, every request answered, `calm` ms of rest,
-   * letters loaded and moves at their end. Requests that never end do not count from the second time on.
-   * Returns 'held' as soon as a write waits for release().
+   * Does something and waits until what follows stands: no page on its way, every request answered, `quiet` ms of rest on
+   * the line and in the page, letters loaded and moves at their end. Returns 'held' as soon as a write waits for release().
    */
-  const act = async (what, { quiet: calm = quiet, hands = true } = {}) => {
+  const act = async (what, { quiet: calm = visitor.pace, hands = true } = {}) => {
     const from = Date.now();
     last = from;
     busyHands = hands;
     try {
       await what().catch((error) => { if (!GONE.test(error.message)) throw error; });
-      for (;;) {
+      for (let rested = null; Date.now() - from < PATIENCE.page;) {
         await sleep(15);
-        const now = Date.now();
-        if (held.length) { if (now - held.at(-1).at > 150) return 'held'; continue; }
-        const waiting = requests.filter((item) => {
-          if (item.done || setup.endless.has(item.key)) return false;
-          if (item.type !== 'Document' && now - item.at > PATIENCE.data) { setup.endless.add(item.key); return false; }
-          return true;
-        });
-        if (!moving && !waiting.length && now - last >= calm) break;
-        if (now - from > PATIENCE.page) break;
+        if (held.length) { if (Date.now() - held.at(-1).at > 150) return 'held'; continue; }
+        if (moving || Date.now() - last < calm || waiting().length) continue;
+        if (rested === last) break; // the page has come to rest, and asked for nothing more meanwhile
+        rested = last;
+        await inPage('calm', Math.min(calm, 150));
       }
-      await inPage('calm');
       if (opened) { // a second window: go on there, as people do
         const url = opened;
         opened = null;
@@ -705,14 +884,55 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
   const visitor = {
     number, requests, writes, held, told, files, windows: [], keyboard, act, ask, known,
     patience: PATIENCE.control,
+    pace: quiet, // ms of rest after everything that is done
     get page() { return page; },
     set hands(value) { busyHands = value; },
     async setMode(next) {
       if ((mode === 'offline') !== (next === 'offline')) await page.call('Network.emulateNetworkConditions', { offline: next === 'offline', latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       mode = next;
     },
-    /** Sends what was held. */
-    release: async () => { for (const write of held.splice(0)) await send(write).catch(() => { write.lost = true; }); },
+    /** Sends what was held, one after the other with `gap` ms between them. */
+    release: async (gap = 0) => { for (const [i, write] of held.splice(0).entries()) { if (i && gap) await sleep(gap); await send(write).catch(() => { write.lost = true; }); } },
+    pause: (ms) => inPage('pause', ms),
+    stored: async () => await inPage('stored') ?? { text: '', base: false },
+    /**
+     * A second window of the same visitor that sends a form once more, as the second of two presses does. The browser drops
+     * the answer to the first of two forms, so this is the only way to see both, and the second is what people see then.
+     */
+    async twin() {
+      const from = here;
+      const other = await browser.newPage({ context, width: view.width, height: view.height, scale: view.scale, mobile: view.touch, lang: setup.lang, reducedMotion: true });
+      // An empty page at the address of the form: the server is not asked for it.
+      let answer = null;
+      let sent = null;
+      other.on('Fetch.requestPaused', async (event) => {
+        if (sent && event.request.method === sent) answer ??= await answerOf(other, event);
+        await (sent ? other.call('Fetch.continueRequest', { requestId: event.requestId }) : other.call('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: '' })).catch(() => {});
+      });
+      await other.call('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
+      await other.goto(from, { settle: 0 });
+      return {
+        page: other, ask: other.evaluate, picture: (file) => other.screenshot({ path: file }), close: other.close,
+        /** The answer of the server, or null when this form cannot be made again. */
+        async send({ method, url, type, body }) {
+          sent = method;
+          await other.call('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Response' }] });
+          const made = await other.evaluate(async (to, text, as) => {
+            const data = await new Response(text, { headers: { 'content-type': as } }).formData().catch(() => null);
+            if (!data) return false;
+            const form = Object.assign(document.createElement('form'), { method: 'post', action: to, enctype: as.split(';')[0], acceptCharset: 'utf-8' });
+            for (const [name, value] of data) form.append(Object.assign(document.createElement('input'), typeof value === 'string' ? { type: 'hidden', name, value } : { type: 'file', name }));
+            document.documentElement.append(form);
+            window.__again = () => HTMLFormElement.prototype.submit.call(form);
+            return true;
+          }, url, body, type ?? 'application/x-www-form-urlencoded');
+          if (!made) return null;
+          count(setup.sent, `${method} ${new URL(url).pathname}`);
+          await other.act(() => other.evaluate(() => { window.__again(); }));
+          return answer;
+        },
+      };
+    },
 
     async open(url) {
       let failed;
@@ -721,9 +941,17 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
       if (seed) { await page.call('Page.removeScriptToEvaluateOnNewDocument', { identifier: seed }).catch(() => {}); seed = null; }
     },
 
+    /** 'back', 'forward' and 'reload' of the browser. False when the browser would ask first whether a form shall be sent again: then the page stays. */
+    async turn(how) {
+      turning = how;
+      asked = false;
+      try { await act(() => (how === 'reload' ? page.call('Page.reload') : ask((steps) => { history.go(steps); }, how === 'back' ? -1 : 1))); } finally { turning = null; }
+      return !asked;
+    },
+
     async look() {
       const seen = await ask(() => (window.__flow ? window.__flow.look() : null));
-      return known(seen ?? { url: await ask(() => location.href), title: '', heading: '', dialog: null, y: 0, room: 0, height: view.height, lines: [], fields: [], chosen: [], busy: [], invalid: [], focus: null, pressed: null, foreign: true });
+      return known(seen ?? { url: await ask(() => location.href), title: '', heading: '', dialog: null, y: 0, room: 0, height: view.height, lines: [], aloud: [], fields: [], chosen: [], busy: [], invalid: [], programs: [], focus: null, pressed: null });
     },
 
     /** The control that goes by these words. Waits a little for it, and tells what is there instead. */
@@ -737,8 +965,9 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
             const wants = await inPage('wants');
             throw new Stop('off', `"${found.name}" is switched off${wants?.length ? `: the form still wants ${quoted(wants)}` : ''}`);
           }
-          const offers = await inPage('offers') ?? [];
-          throw new Stop('missing', `${found?.missing ? `"${found.missing}" stands nowhere here, so "${words}" cannot be looked for beside it` : `no control "${words}" on ${await place()}`}. ${offers.length ? `There is ${quoted(offers)}` : 'Nothing can be pressed there'}`);
+          const [offers, frames] = [await inPage('offers') ?? [], await inPage('frames') ?? []];
+          if (found?.belongs) throw new Stop('missing', `"${found.missing}" has no "${words}": the nearest one belongs to "${found.belongs}"`);
+          throw new Stop('missing', `${found?.missing ? `"${found.missing}" stands nowhere here, so "${words}" cannot be looked for beside it` : `no control "${words}" on ${await place()}`}. ${offers.length ? `There is ${quoted(offers)}` : 'There is nothing else that can be pressed'}${frames.length ? `. The page holds a frame (${quoted(frames)}), and this script does not look into frames` : ''}`);
         }
         await sleep(100);
       }
@@ -749,7 +978,7 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
       let spot = await inPage('spot');
       if (spot?.coveredBy && await inPage('leave')) { await act(async () => {}, { quiet: 250 }); spot = await inPage('spot'); }
       if (!spot) throw new Stop('missing', `"${found.name}" went away before it could be pressed`);
-      if (spot.coveredBy) throw new Stop('covered', `"${found.name}" lies under "${spot.coveredBy}": the finger lands on that`);
+      if (spot.coveredBy) throw Object.assign(new Stop('covered', `"${found.name}" lies under "${spot.coveredBy}": the ${view.touch ? 'finger' : 'mouse'} lands on that`), { exits: [...new Set(spot.exits)] });
       return spot;
     },
 
@@ -787,9 +1016,10 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
       let found;
       for (const end = Date.now() + visitor.patience; ;) {
         found = await inPage('findField', words, value, where);
-        if ((found && !found.off) || Date.now() > end) break;
+        if ((found && !found.off && !found.belongs) || Date.now() > end) break;
         await sleep(100);
       }
+      if (found?.belongs) throw new Stop('missing', `"${found.missing}" has no field "${words}": the nearest one belongs to "${found.belongs}"`);
       if (!found) throw new Stop('missing', `no field "${words}" on ${await place()}. There is ${quoted(await inPage('asks') ?? []) || 'no field at all'}`);
       if (found.options) throw new Stop('missing', `"${words}" has no "${value}". There is ${quoted(found.options)}`);
       if (found.off) throw new Stop('off', `the field "${found.name}" is switched off`);
@@ -813,7 +1043,7 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
       if (found.kind === 'file') {
         const { result: node } = await page.call('Runtime.evaluate', { expression: 'window.__flow.node()' });
         await act(() => page.call('DOM.setFileInputFiles', { objectId: node.objectId, files: [value] }), { quiet: 150 });
-        return Object.assign(result, { presses: 2 });
+        return Object.assign(result, { presses: 2, set: 'file', value: path.basename(value) });
       }
       if (SET_DIRECTLY.includes(found.kind)) { // a wheel or a list of the system: chosen, not typed
         if (keyboard) await go(); else { const spot = await visitor.spot(found); if (spot.scrolled) { result.scrolls += 1; result.out = spot.out; } }
@@ -828,7 +1058,7 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
       if (/^(combobox|listbox)$/.test(found.role ?? '') && !['input', 'textarea'].includes(found.tag)) { // a list that the page draws itself
         if (keyboard) await act(() => page.press('Enter'), { quiet: 60 });
         const option = await visitor.find(value);
-        if (keyboard) { const way = await visitor.reach(); if (way.lost) result.unreached = await inPage('keyless'); await act(() => page.press('Enter'), { quiet: 60 }); } else { const spot = await visitor.spot(option); await act(() => visitor.press(spot), { quiet: 60 }); }
+        if (keyboard) { const way = await visitor.reach(); if (way.lost) result.unreached = { ...await inPage('keyless'), entry: option.name }; await act(() => page.press('Enter'), { quiet: 60 }); } else { const spot = await visitor.spot(option); await act(() => visitor.press(spot), { quiet: 60 }); }
         return Object.assign(result, { presses: 2, set: 'own' });
       }
       await inPage('mark');
@@ -871,14 +1101,23 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
     const main = (await page.call('Page.getFrameTree')).frameTree.frame.id;
     page.on('Page.frameStartedLoading', ({ frameId }) => { if (frameId === main) { moving = true; last = Date.now(); } });
     page.on('Page.frameStoppedLoading', ({ frameId }) => { if (frameId === main) { moving = false; last = Date.now(); } });
+    // What the last page still waited for has gone with it, also when it was held back and no event says so.
+    page.on('Page.frameNavigated', ({ frame }) => {
+      if (frame.id !== main) return;
+      here = frame.url;
+      for (const item of requests) if (item.loader !== frame.loaderId) item.done = true;
+    });
+    page.on('Page.navigatedWithinDocument', ({ frameId, url }) => { if (frameId === main) here = url; });
     page.on('Page.windowOpen', ({ url }) => { opened = url; });
     page.on('Page.downloadWillBegin', ({ suggestedFilename }) => { files.push(suggestedFilename); });
-    page.on('Network.requestWillBeSent', ({ requestId, type, request, redirectResponse }) => {
+    page.on('Network.requestWillBeSent', ({ requestId, loaderId, type, request, redirectResponse, initiator }) => {
       if (['EventSource', 'WebSocket', 'Ping', 'Preflight'].includes(type) || !/^https?:/.test(request.url)) return;
       last = Date.now();
       const before = byId.get(requestId);
       if (before && redirectResponse) Object.assign(before, { done: true, status: redirectResponse.status, ms: last - before.at });
-      const item = { method: request.method, url: request.url, key: kindOf(request.method, request.url), type, at: last, done: false, status: null, ms: null, failed: null };
+      let clock = false; // a sign of life that the page sends every so many seconds
+      for (let stack = initiator?.stack; stack; stack = stack.parent) clock ||= stack.description === 'setInterval';
+      const item = { id: requestId, loader: loaderId, clock, method: request.method, url: request.url, key: kindOf(request.method, request.url), type, at: last, done: false, status: null, ms: null, failed: null };
       byId.set(requestId, item);
       requests.push(item);
     });
@@ -897,6 +1136,7 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
     page.on('Fetch.requestPaused', (event) => { paused(event).catch(() => {}); });
     await Promise.all([
       page.call('Runtime.addBinding', { name: '__flowTell' }),
+      page.call('Runtime.setAsyncCallStackDepth', { maxDepth: 16 }).catch(() => {}), // else no request says that a clock sent it
       page.addInitScript(install),
       // A service worker would answer in the place of the server, and out of sight.
       page.call('Network.setBypassServiceWorker', { bypass: true }),

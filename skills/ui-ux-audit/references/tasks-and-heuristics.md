@@ -48,12 +48,16 @@ and look the most innocent:
 | No connection | the same | an empty page, or typed text is gone |
 
 On a website `flow-walk.mjs` does all of this for you. Write each task as a flow in the words on the screen (`--example`
-prints one to start from) and let it walk: as on a phone, with the keyboard alone, with Back after every page, and each
-writing press again twice, slowly, with an error and offline. It leaves a picture of each step, the answers of the
-server and the counts. It does what the steps say, several times: on a test system only. Then look at its pictures
-yourself, and walk the main task once by hand: a script does not hesitate.
+prints one to start from) and let it walk: as on a phone, with the keyboard alone, with Back from every new page unless
+something was sent on the way to it, and each writing press again twice, slowly, with an error and offline. `flows.md`
+says for every flow what broke, what to look at and what was sent, and leads to the pictures. It really does what the
+steps say: what a flow sends last goes out up to four times, and what it sends on the way there, a sign-in or an earlier
+form, about ten times. So run it on a test system only, and write `{n}` where something may exist only once, such as
+`su-{n}@example.com`. Then look at its pictures yourself, and walk the main task once by hand: a script does not
+hesitate, and it cannot tell whether the words make sense.
 
-If a flow is worth keeping, `--test` writes it as a test for the project, so that it is noticed when it breaks.
+If a flow is worth keeping, `--test flows.spec.ts` writes it as a Playwright test for the project, so that it is noticed
+when it breaks.
 
 ## 3. Read the log
 
