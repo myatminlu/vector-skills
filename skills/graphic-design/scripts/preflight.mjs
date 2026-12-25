@@ -36,7 +36,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { enoughPpi, format, isFlat, placeholder, TABLE } from './lib/artwork.mjs';
-import { launch, runMain, sleep, UserError } from './lib/browser.mjs';
+import { launch, runMain, UserError } from './lib/browser.mjs';
 import { crispest, decodePng, encodePng, readImage, svgText } from './lib/image.mjs';
 import { aboutPdf, apply, blankPdf, glyphShape, isWhite, leftovers, MM, onGrey, openPdf, walkPage } from './lib/pdf.mjs';
 import { drawHtml } from './lib/review.mjs';
@@ -330,55 +330,76 @@ function checkPdf(file, { print, paper, round, bleed, safe, maxInk, distance }, 
   return { pdf, pages };
 }
 
-/** Pictures of the pages with these numbers, by pdftoppm when it is there, else photographed in the browser's own PDF viewer: { shots: Map number → file, by }. */
+/** How light a pixel is, by its first channel: enough for white, grey and black. */
+const light = ({ data, width, channels }, x, y) => data[(y * width + x) * channels];
+
+/** Where the viewer of the browser puts the paper, by the sizes of all pages and the number of the one that is shown. */
+const papers = new Map();
+
+/** The same pages, but empty, show where the paper lies: white on the dark ground of the viewer. Null when it is not shown. */
+async function paperOf(browser, pages, { number, media }, folder) {
+  const zoom = 1300 / Math.max(media.width, media.height);
+  const [width, height] = [media.width, media.height].map((side) => Math.round(side * zoom) + 80);
+  const blank = path.join(folder, `blank-${number}.pdf`);
+  fs.writeFileSync(blank, blankPdf(pages.map((page) => page.media)));
+  const image = await browser.pdfPicture(blank, { number, width, height, ready: (shot) => { const seen = decodePng(shot); return light(seen, seen.width >> 1, seen.height >> 1) > 250; } });
+  if (!image) return null;
+  const empty = decodePng(image);
+  const [cx, cy] = [empty.width >> 1, empty.height >> 1];
+  let [left, right, top, bottom] = [cx, cx, cy, cy];
+  while (left > 0 && light(empty, left - 1, cy) > 250) left -= 1;
+  while (right < empty.width - 1 && light(empty, right + 1, cy) > 250) right += 1;
+  while (top > 0 && light(empty, cx, top - 1) > 250) top -= 1;
+  while (bottom < empty.height - 1 && light(empty, cx, bottom + 1) > 250) bottom += 1;
+  return right - left < 100 ? null : { image, ground: light(empty, 4, 4), width, height, left, right, top, bottom };
+}
+
+/** Pictures of the pages with these numbers, by pdftoppm when it is there, else by the PDF viewer of the browser: { shots: Map number → file, by }. */
 async function photograph(browser, file, pages, folder, numbers) {
   const poppler = spawnSync('pdftoppm', ['-v'], { encoding: 'utf8' }).status === 0;
   const shots = new Map();
   fs.mkdirSync(folder, { recursive: true });
-  for (const page of pages.filter(({ number }) => numbers.includes(number))) {
+  const wanted = pages.filter(({ number }) => numbers.includes(number));
+  const one = async (page) => {
     const { width, height } = page.media;
     const target = path.join(folder, `page-${page.number}`);
     if (poppler) {
       // Large sheets get at least 60 dpi, or their bleed is two pixels wide and nobody can see whether it is filled.
       const dpi = Math.min(300, Math.max((1400 / Math.max(width, height)) * 72, Math.min(60, 72 * Math.sqrt(40e6 / (width * height)))));
-      if (spawnSync('pdftoppm', ['-r', dpi.toFixed(2), '-png', '-singlefile', '-f', String(page.number), '-l', String(page.number), file, target]).status === 0) { shots.set(page.number, `${target}.png`); continue; }
+      if (spawnSync('pdftoppm', ['-r', dpi.toFixed(2), '-png', '-singlefile', '-f', String(page.number), '-l', String(page.number), file, target]).status === 0) return `${target}.png`;
     }
-    const zoom = 1300 / Math.max(width, height);
-    const [w, h] = [Math.round(width * zoom) + 80, Math.round(height * zoom) + 80];
-    const view = await browser.newPage({ width: w, height: h });
-    try {
-      // The same pages, but empty, show where the viewer puts the paper: white on its dark ground.
-      const blank = path.join(folder, 'blank.pdf');
-      fs.writeFileSync(blank, blankPdf(pages.map(({ media }) => media)));
-      const open = async (what, n, ready) => {
-        await view.call('Page.navigate', { url: 'about:blank' }); // else only the part after # changes and the old page stays
-        await view.call('Page.navigate', { url: `${pathToFileURL(path.resolve(what)).href}#page=${n}&toolbar=0&navpanes=0&view=Fit` });
-        for (let i = 0; i < 25; i += 1) { await sleep(300); const shot = decodePng(await view.screenshot()); if (ready(shot)) return shot; }
-        return null;
-      };
-      const light = ({ data, width: across, channels }, x, y) => data[(y * across + x) * channels];
-      const [cx, cy] = [w >> 1, h >> 1];
-      const empty = await open(blank, page.number, (shot) => light(shot, cx, cy) > 250);
-      if (!empty) continue;
-      let [left, right, top, bottom] = [cx, cx, cy, cy];
-      while (left > 0 && light(empty, left - 1, cy) > 250) left -= 1;
-      while (right < empty.width - 1 && light(empty, right + 1, cy) > 250) right += 1;
-      while (top > 0 && light(empty, cx, top - 1) > 250) top -= 1;
-      while (bottom < empty.height - 1 && light(empty, cx, bottom + 1) > 250) bottom += 1;
-      // Until the page is painted the viewer shows only its own dark ground there.
-      const ground = light(empty, 4, 4);
-      const painted = (shot) => { let n = 0; for (let y = top; y < bottom; y += 9) for (let x = left; x < right; x += 9) if (light(shot, x, y) !== ground) n += 1; return n > 40; };
-      if (right - left < 100 || !(await open(file, page.number, painted))) continue;
-      await sleep(300);
-      const { width: across, channels, data } = decodePng(await view.screenshot());
-      const [wide, high] = [right - left + 1, bottom - top + 1];
-      const paperOnly = Buffer.concat(Array.from({ length: high }, (_, y) => data.subarray(((top + y) * across + left) * channels, ((top + y) * across + left + wide) * channels)));
-      fs.writeFileSync(`${target}.png`, encodePng({ width: wide, height: high, channels, data: paperOnly }));
-      shots.set(page.number, `${target}.png`);
-    } finally {
-      await view.close();
+    const key = `${page.number} of ${pages.map(({ media }) => `${media.width}x${media.height}`)}`;
+    if (!papers.has(key)) papers.set(key, paperOf(browser, pages, page, folder));
+    const paper = await papers.get(key);
+    if (!paper) return null;
+    const { ground, left, right, top, bottom } = paper;
+    const image = await browser.pdfPicture(file, {
+      number: page.number, width: paper.width, height: paper.height,
+      ready(shot, ms) {
+        // First comes the dark ground, then the paper, then what stands on it. A page that is still bare after three seconds is empty.
+        if (ms < 3000 && shot.equals(paper.image)) return false;
+        const seen = decodePng(shot);
+        let n = 0;
+        for (let y = top; y < bottom; y += 9) for (let x = left; x < right; x += 9) if (light(seen, x, y) !== ground) n += 1;
+        return n > 40;
+      },
+    });
+    if (!image) return null;
+    const { width: across, channels, data } = decodePng(image);
+    const [wide, high] = [right - left + 1, bottom - top + 1];
+    const paperOnly = Buffer.concat(Array.from({ length: high }, (_, y) => data.subarray(((top + y) * across + left) * channels, ((top + y) * across + left + wide) * channels)));
+    fs.writeFileSync(`${target}.png`, encodePng({ width: wide, height: high, channels, data: paperOnly }));
+    return `${target}.png`;
+  };
+  let next = 0;
+  await Promise.all([0, 1, 2].map(async () => {
+    while (next < wanted.length) {
+      const page = wanted[next];
+      next += 1;
+      const shot = await one(page);
+      if (shot) shots.set(page.number, shot);
     }
-  }
+  }));
   return { shots, by: poppler ? 'pdftoppm' : 'the browser' };
 }
 

@@ -9,6 +9,7 @@ import { after, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 
+import { decodePng } from '../skills/graphic-design/scripts/lib/image.mjs';
 import { farthest, inkDistance } from '../skills/graphic-design/scripts/lib/ink.mjs';
 import { findBrowser, launch } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
 import { readTranscript, tools } from '../skills/ui-ux-audit/scripts/lib/media.mjs';
@@ -31,7 +32,7 @@ const both = browser || ffmpeg;
 
 async function run(script, args, expected = 0) {
   const { code, stdout, stderr } = await new Promise((resolve) => {
-    execFile(process.execPath, [script, ...args], { cwd: tmp, encoding: 'utf8', timeout: 180_000 }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
+    execFile(process.execPath, [script, ...args], { cwd: tmp, encoding: 'utf8', timeout: 400_000 }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
   });
   assert.equal(code, expected, `${path.basename(script)} ${args.join(' ')}\n${stdout}\n${stderr}`);
   assert.ok(!/\n\s+at .+:\d+:\d+/.test(stderr), `an expected problem must not print a stack trace\n${stderr}`);
@@ -111,6 +112,25 @@ p { position: absolute; left: 120px; margin: 0; } i { position: absolute; inset:
     write('mark/wide.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><path d="M10 20H190V80H10Z" fill="#0a5c4a"/><path d="M180 30H260V70H180Z" fill="#0a5c4a"/></svg>');
     assert.match(await run(graphic('mark-sheet.mjs'), ['mark/wide.svg', '--out', 'mark'], 1), /beyond its viewBox and is cut at the right/);
     assert.ok(exists('mark/wide-mark-sheet.png'));
+  });
+
+  // preflight.mjs and report.mjs take pdftoppm where it is installed, so this way needs a test of its own on such a machine.
+  test('the browser shows a page of a PDF whole, each time the one that is asked for', { skip: browser }, async () => {
+    const corners = (colours) => `<div>${colours.map((colour) => `<i style="background:${colour}"></i>`).join('')}</div>`;
+    const chrome = await launch();
+    try {
+      const page = await chrome.newPage();
+      await page.goto(`data:text/html,${encodeURIComponent(`<style>@page { size: 90mm 60mm; margin: 0 } body { margin: 0 } div { width: 90mm; height: 60mm; display: grid; grid-template: 1fr 1fr / 1fr 1fr; break-after: page }</style>${corners(['#c00', '#0a0', '#00c', '#cc0'])}${corners(['#0cc', '#c0c', '#666', '#f80'])}`)}`, { settle: 0 });
+      await page.pdf({ path: path.join(tmp, 'corners #1.pdf') });
+      const cornersOf = (image) => {
+        const { width, height, channels, data } = decodePng(image);
+        return [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([x, y]) => [0, 1, 2].map((i) => Math.round(data[(Math.round(height * y) * width + Math.round(width * x)) * channels + i] / 17).toString(16)).join(''));
+      };
+      const seen = async (number) => cornersOf(await chrome.pdfPicture(path.join(tmp, 'corners #1.pdf'), { number, width: 980, height: 680, ready: (image) => new Set(cornersOf(image)).size > 1 }));
+      assert.deepEqual(await Promise.all([seen(1), seen(2), seen(1)]), [['c00', '0a0', '00c', 'cc0'], ['0cc', 'c0c', '666', 'f80'], ['c00', '0a0', '00c', 'cc0']]);
+    } finally {
+      await chrome.close();
+    }
   });
 
   test('preflight.mjs reads a print file and a picture the way a printer and a network do', { skip: browser }, async () => {

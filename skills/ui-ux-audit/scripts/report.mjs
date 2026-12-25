@@ -25,7 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { launch, resultPath, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
+import { launch, resultPath, runMain, UserError } from './lib/browser.mjs';
 import { fontFaces } from './lib/fontsource.mjs';
 import { fontsUsed, LAST_RESORT } from './lib/measure.mjs';
 import { markdown } from './lib/report-markdown.mjs';
@@ -333,15 +333,12 @@ async function pagePictures(browser, pdf, folder) {
     while (next < count) {
       const i = next;
       next += 1;
-      const page = await browser.newPage({ width: 620, height: 870 });
-      await page.goto(`${toUrl(pdf)}#page=${i + 1}&toolbar=0&navpanes=0&view=Fit`, { settle: 0 });
-      let shot;
-      for (let n = 0; n < 20; n += 1) { await sleep(250); const now = await page.screenshot({}); if (shot && now.length > 8000 && now.equals(shot)) break; shot = now; }
-      fs.writeFileSync(files[i], shot);
-      await page.close();
+      // A page of a report is never bare: as long as it is, the viewer is not done with it.
+      const shot = await browser.pdfPicture(pdf, { number: i + 1, width: 620, height: 870, ready: (image, ms) => image.length > 8000 || ms > 5000 });
+      if (shot) fs.writeFileSync(files[i], shot);
     }
   }));
-  return files;
+  return files.filter((file) => fs.existsSync(file));
 }
 
 /** Chrome writes its own name and version into the PDF, where the client reads it as the author's program. The length stays, so nothing else moves. */

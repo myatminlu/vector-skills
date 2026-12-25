@@ -121,6 +121,8 @@ function cleanUpAtTheEnd() {
 
 // ------------------------------------------------------------------------------------------------ connection
 
+const DENSITY = 2;
+
 export async function launch({ browser: explicit, headed = false, profile, args = [], timeout = 30_000 } = {}) {
   const program = findBrowser(explicit);
   const ownProfile = !profile;
@@ -143,7 +145,7 @@ export async function launch({ browser: explicit, headed = false, profile, args 
     '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
     '--force-color-profile=srgb', '--mute-audio',
     // The dense screen is for pictures at scale 2: with a made-up density alone, blurred glass is see-through at two of its edges.
-    ...(headed ? [] : ['--headless=new', '--hide-scrollbars', '--force-device-scale-factor=2']),
+    ...(headed ? [] : ['--headless=new', '--hide-scrollbars', `--force-device-scale-factor=${DENSITY}`]),
     // Chrome refuses to start its sandbox as root, which is how most containers and CI images run.
     ...(process.getuid?.() === 0 ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
     ...args, 'about:blank',
@@ -214,7 +216,7 @@ export async function launch({ browser: explicit, headed = false, profile, args 
     return true;
   };
 
-  return {
+  const browser = {
     version: product,
     /** A DevTools command to the browser itself, not to one of its pages. */
     call: (method, params) => send(method, params),
@@ -232,6 +234,36 @@ export async function launch({ browser: explicit, headed = false, profile, args 
       await page.init(view);
       return page;
     },
+    /**
+     * One page of a PDF in the viewer of the browser, for machines without pdftoppm: a PNG of about width × height pixels
+     * with the paper in the middle of a dark ground. It is taken when nothing changes any more and ready(image, ms) agrees:
+     * the viewer shows the bare ground first, and then the bare paper, for as long as it likes. Null when that never comes.
+     */
+    async pdfPicture(file, { number = 1, width, height, ready }) {
+      const url = `${pathToFileURL(path.resolve(file)).href}#page=${number}&toolbar=0&navpanes=0&view=Fit`;
+      for (let tries = 1; ; tries += 1) {
+        // Each in a window of its own: in the same one the last PDF is still seen while the next one loads, and with an
+        // empty page in between Chrome in its sandbox never answers. The viewer knows no other density than that of the
+        // whole browser, and shows a quarter of the paper in a window that claims another one.
+        const page = await browser.newPage({ width: width / DENSITY, height: height / DENSITY, scale: DENSITY });
+        try {
+          await page.call('Page.navigate', { url }, 10_000);
+          const from = Date.now();
+          let before = null;
+          while (Date.now() - from < 12_000) {
+            await sleep(250);
+            const now = await page.screenshot();
+            if (before?.equals(now) && ready(now, Date.now() - from)) return now;
+            before = now;
+          }
+          return null;
+        } catch (error) {
+          if (tries === 3) throw error;
+        } finally {
+          await page.close();
+        }
+      }
+    },
     async close() {
       if (!closed) {
         if (profile) await keepSession().catch(() => {});
@@ -245,6 +277,7 @@ export async function launch({ browser: explicit, headed = false, profile, args 
       if (ownProfile) remove(userDataDir);
     },
   };
+  return browser;
 }
 
 // ------------------------------------------------------------------------------------------------ page
@@ -278,11 +311,21 @@ const KEYS = {
 };
 
 function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }) {
-  const call = (method, params, limit) => send(method, params, sessionId, limit);
+  /** What Fetch has stopped and nobody has let go, answered or refused yet. */
+  const stopped = new Set();
+  const own = new Set();
+  const call = (method, params, limit) => {
+    if (/^Fetch\.(continue|fail|fulfill)/.test(method)) stopped.delete(params.requestId);
+    return send(method, params, sessionId, limit);
+  };
   let view = {};
   /** Requests that have no answer yet, and when the last one began or ended. */
   const open = new Set();
   let lastActivity = 0;
+  const answer = ({ type, message, defaultPrompt }) => {
+    if (type !== 'beforeunload') page.dialogs.push(message);
+    call('Page.handleJavaScriptDialog', { accept: true, promptText: defaultPrompt }).catch(() => {});
+  };
   const page = {
     call,
     /** Problems the page itself reported, in order: { kind: 'exception' | 'console' | 'request', text }. */
@@ -294,10 +337,8 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
 
     async init({ lang, cookies, ...options }) {
       const requests = new Map();
-      page.on('Page.javascriptDialogOpening', ({ type, message, defaultPrompt }) => {
-        if (type !== 'beforeunload') page.dialogs.push(message);
-        call('Page.handleJavaScriptDialog', { accept: true, promptText: defaultPrompt }).catch(() => {});
-      });
+      page.on('Fetch.requestPaused', ({ requestId }) => { stopped.add(requestId); });
+      page.on('Page.javascriptDialogOpening', answer);
       page.on('Network.requestWillBeSent', ({ requestId, type, request }) => {
         // Some never end: a stream, and the page of Chrome's own that shows a PDF.
         if (type !== 'EventSource' && type !== 'WebSocket' && !request.url.startsWith('chrome-extension:')) open.add(requestId);
@@ -332,8 +373,8 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
     /** Subscribe to a DevTools event of this page. Returns the function that unsubscribes. */
     on(method, handler) {
       const listener = (message) => { if (message.sessionId === sessionId && message.method === method) handler(message.params); };
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      for (const list of [listeners, own]) list.add(listener);
+      return () => { for (const list of [listeners, own]) list.delete(listener); };
     },
 
     waitFor(method, test = () => true, limit = timeout) {
@@ -476,10 +517,18 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
       }
       if (transparent) await call('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
       try {
-        const { data } = await call('Page.captureScreenshot', {
+        const take = () => call('Page.captureScreenshot', {
           format: type, ...(type === 'png' ? {} : { quality: quality ?? 92 }), optimizeForSpeed: rough,
           ...(area ? { clip: { ...area, scale: rough ? 1 / view.scale : 1 }, captureBeyondViewport: true } : {}),
         }, 60_000);
+        let data;
+        // A busy Mac has no picture for a moment, and so has a page that is just being replaced by the next one.
+        for (let tries = 1; !data; tries += 1) {
+          try { ({ data } = await take()); } catch (error) {
+            if (tries === 5 || !/Unable to capture|Not attached to an active page/.test(error.message)) throw error;
+            await sleep(200 * tries);
+          }
+        }
         const image = Buffer.from(data, 'base64');
         Object.assign(image, { cut, area: area ?? null });
         if (file) {
@@ -506,7 +555,27 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
       return pdf;
     },
 
-    close: () => send('Target.closeTarget', { targetId }).catch(() => {}),
+    /** Refuses what Fetch has stopped: a page that goes away with it may send it after all. */
+    refuse: () => Promise.all([...stopped].map((requestId) => call('Fetch.failRequest', { requestId, errorReason: 'Aborted' }).catch(() => {}))),
+
+    async close() {
+      // Nobody hears of this page any more, but what it still sends is refused and what it still says is answered, until it is gone.
+      const quiet = () => { for (const listener of own) listeners.delete(listener); own.clear(); };
+      quiet();
+      page.on('Page.javascriptDialogOpening', answer);
+      const waits = stopped.size > 0;
+      page.on('Fetch.requestPaused', ({ requestId }) => { stopped.add(requestId); page.refuse(); });
+      if (waits) await call('Network.setBlockedURLs', { urls: ['*'] }).catch(() => {}); // what the page tries next does not even leave it
+      await page.refuse();
+      const gone = new Promise((resolve) => {
+        const listener = ({ method, params }) => { if (method === 'Target.detachedFromTarget' && params.sessionId === sessionId) resolve(); };
+        own.add(listener);
+        listeners.add(listener);
+      });
+      await send('Target.closeTarget', { targetId }).catch(() => {});
+      if (waits) await Promise.race([gone, sleep(2000)]);
+      quiet();
+    },
   };
   return page;
 }

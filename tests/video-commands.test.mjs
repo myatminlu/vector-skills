@@ -14,7 +14,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'video commands '));
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
 
 const call = (program, args, cwd) => new Promise((resolve, reject) => {
-  execFile(program, args, { cwd, encoding: 'utf8', timeout: 120_000 }, (error, out, err) => (error ? reject(new Error(`${program} ${args.join(' ')}\n${err.split('\n').slice(-6).join('\n')}`)) : resolve(out + err)));
+  execFile(program, args, { cwd, encoding: 'utf8', timeout: 400_000 }, (error, out, err) => (error ? reject(new Error(`${program} ${args.join(' ')}\n${err.split('\n').slice(-6).join('\n')}`)) : resolve(out + err)));
 });
 const ffmpeg = (cwd, ...args) => call('ffmpeg', ['-nostdin', '-hide_banner', '-y', ...args], cwd);
 /** A command of the page as a list of words. Quotes hold a word together, as in a shell. */

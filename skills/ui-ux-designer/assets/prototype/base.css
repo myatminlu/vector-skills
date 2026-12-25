@@ -224,7 +224,7 @@ input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
 .line { display: flex; align-items: center; gap: var(--space-md); min-height: 56px; } /* a row that only says something */
 .list-title { margin: 0 0 calc(var(--space-sm) - var(--gap, var(--space-lg))); font: 600 0.9375rem / max(1.4 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-body); color: var(--color-text-muted); }
 .list-note { margin-top: calc(var(--space-sm) - var(--gap, var(--space-lg))); color: var(--color-text-muted); font-size: 0.875rem; }
-.row > .grow { flex-basis: 5rem; } /* narrower than that, and what stands beside it goes to the next line */
+.row > .grow { flex-basis: min-content; min-width: min(5rem, 100%); } /* less than its longest word or that, and what stands beside it goes to the next line */
 /* A table: numbers stand at the end of their column in digits of one width, and the head stays in sight. */
 .table { width: 100%; border-collapse: collapse; }
 .table :is(th, td) { padding: var(--space-md) var(--space-sm); border-bottom: 1px solid var(--color-border); text-align: start; }

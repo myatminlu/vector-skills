@@ -2443,8 +2443,9 @@ export const Settings = () => <Button title="Delete account" onPress={ask} />;
 `,
 };
 
+// App/ beside app/ would be one folder on Windows and on most Macs.
 FIXTURES['Swift, Kotlin, Flutter and layouts: the same duties'] = {
-  'App/Page.swift': String.raw`import SwiftUI
+  'Shop/Page.swift': String.raw`import SwiftUI
 import PhotosUI
 
 struct Page: View {
@@ -2467,7 +2468,7 @@ struct Pick: View {
   func ask() { ⟦photo-permission⟧PHPhotoLibrary.requestAuthorization { _ in } }
 }
 `,
-  'App/AppDelegate.swift': String.raw`import UIKit
+  'Shop/AppDelegate.swift': String.raw`import UIKit
 
 final class AppDelegate: UIResponder, UIApplicationDelegate {
   func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -2986,6 +2987,6 @@ fun A() {
     const { parts, ms } = await scan(project(files).dir);
     assert.equal(parts.find((part) => part.id === 'switch').ios.counts.system, 3000);
     assert.equal(parts.find((part) => part.id === 'type').ios.counts.drawn, 180000);
-    assert.ok(ms < 15000, `${ms} ms`);
+    assert.ok(ms < 60000, `${ms} ms`); // 4 s here, 22 on a busy Windows machine; what grows with the square of the finds takes minutes
   });
 });

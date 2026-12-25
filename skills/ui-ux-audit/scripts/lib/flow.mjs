@@ -950,6 +950,7 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
     async turn(how) {
       turning = how;
       asked = false;
+      await page.refuse();
       try { await act(() => (how === 'reload' ? page.call('Page.reload') : ask((steps) => { history.go(steps); }, how === 'back' ? -1 : 1))); } finally { turning = null; }
       return !asked;
     },

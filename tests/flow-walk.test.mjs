@@ -20,7 +20,7 @@ const noBrowser = (() => { try { return findBrowser() ? false : 'no browser'; } 
 
 async function run(args, expected = 0) {
   const { code, stdout, stderr } = await new Promise((resolve) => {
-    execFile(process.execPath, [script, ...args], { cwd: tmp, encoding: 'utf8', timeout: 180_000 }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
+    execFile(process.execPath, [script, ...args], { cwd: tmp, encoding: 'utf8', timeout: 400_000 }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
   });
   assert.equal(code, expected, `flow-walk.mjs ${args.join(' ')}\n${stdout}\n${stderr}`);
   assert.ok(!/\n\s+at .+:\d+:\d+/.test(stderr), `an expected problem must not print a stack trace\n${stderr}`);

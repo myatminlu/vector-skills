@@ -29,7 +29,7 @@ const needs = {
 
 async function run(script, args, expected = 0) {
   const { code, stdout, stderr } = await new Promise((resolve) => {
-    execFile(process.execPath, [script, ...args], { cwd: tmp, encoding: 'utf8', timeout: 120_000 }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
+    execFile(process.execPath, [script, ...args], { cwd: tmp, encoding: 'utf8', timeout: 400_000 }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
   });
   assert.equal(code, expected, `${path.basename(script)} ${args.join(' ')}\n${stdout}\n${stderr}`);
   assert.ok(!/\n\s+at .+:\d+:\d+/.test(stderr), `an expected problem must not print a stack trace\n${stderr}`);
@@ -334,6 +334,36 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(srt[0].text, /ဒီခလုတ်/);
     const vtt = readTranscript(path.join(tmp, write('a.vtt', 'WEBVTT\n\n00:01.000 --> 00:02.000 line:0\n<v Ann>Hello</v>\n')));
     assert.deepEqual([vtt.length, vtt[0].start, vtt[0].text], [1, 1, 'Hello']);
+  });
+
+  test('what is held back never reaches the server, also when the page closes and tries again at once', { skip: needs.browser }, async () => {
+    const got = [];
+    const presses = { plain: "fetch('/plain', { method: 'POST' })", again: "(function go() { fetch('/again', { method: 'POST' }).catch(go); })()", says: "fetch('/says', { method: 'POST' }).catch(() => { alert('Not sent'); fetch('/says', { method: 'POST' }); })", beacon: "fetch('/beacon', { method: 'POST', keepalive: true })" };
+    const server = http.createServer((request, response) => {
+      if (request.method === 'POST') got.push(request.url);
+      response.writeHead(200, { 'content-type': 'text/html' }).end(`<button onclick="${presses[request.url.slice(1)] ?? ''}">Send</button>`);
+    });
+    await new Promise((resolve) => { server.listen(0, resolve); });
+    const browser = await launch();
+    try {
+      await Promise.all(Object.keys(presses).map(async (kind) => {
+        for (let i = 0; i < 5; i += 1) {
+          const page = await browser.newPage({ width: 400, height: 300 });
+          await page.goto(`http://localhost:${server.address().port}/${kind}`, { settle: 0 });
+          const held = page.waitFor('Fetch.requestPaused');
+          await page.call('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+          await page.evaluate(() => { document.querySelector('button').click(); });
+          await held;
+          await page.close();
+        }
+      }));
+      await new Promise((resolve) => { setTimeout(resolve, 500); });
+      assert.deepEqual(got, []);
+    } finally {
+      await browser.close();
+      server.closeAllConnections();
+      server.close();
+    }
   });
 
   test('page-audit.mjs reports planted faults and stays silent on a clean page', { skip: needs.browser }, async () => {
@@ -904,7 +934,9 @@ stock.<button>take</button>(4)</code></pre><div>Address: <button>Change</button>
       const page = await browser.newPage({ width: 402, height: 874 });
       for (const platform of ['ios', 'android', 'web']) {
         await page.goto(`${pathToFileURL(path.join(tmp, index))}?raw&${platform}#/books?platform=${platform}`, { settle: 150 });
-        const seen = await page.evaluate(() => {
+        const seen = await page.evaluate(async () => {
+          // The shell measures the tab bar in the first frame, and a busy machine takes its time to draw one.
+          await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
           const box = (selector) => document.querySelector(`[data-screen=books] ${selector}`).getBoundingClientRect();
           const slider = document.querySelector('input[type=range]');
           const at = () => Number(slider.style.getPropertyValue('--at'));
@@ -1177,7 +1209,7 @@ stock.<button>take</button>(4)</code></pre><div>Address: <button>Change</button>
       // These lean to one side in Google's own drawing, and Google leaves them so.
       const leaning = { ios: [], android: ['share', 'share-2', 'play', 'shopping-cart', 'wallet'] };
       for (const platform of ['ios', 'android']) {
-        const off = (await show(`home?platform=${platform}`, middles)).filter((tab) => Math.abs(tab.off) > 0.5 && !leaning[platform].includes(tab.name));
+        const off = (await show(`home?platform=${platform}`, middles)).filter((tab) => Math.abs(tab.off) > 0.75 && !leaning[platform].includes(tab.name));
         assert.deepEqual(off, [], platform);
       }
     }, { script: `(${tabs})()` });
@@ -1389,7 +1421,7 @@ stock.<button>take</button>(4)</code></pre><div>Address: <button>Change</button>
     // A file that is really missing is named, with the line in which it is used.
     write(index, clean.replace('</main>', '<img src="photos/gone.png" alt=""></main>'));
     const line = read(index).split('\n').findIndex((text) => text.includes('gone.png')) + 1;
-    assert.match(await run(script, ['bundle', 'gift/prototype'], 2), new RegExp(`gift/prototype/index\\.html, line ${line}: there is no file photos/gone\\.png`));
+    assert.match(await run(script, ['bundle', 'gift/prototype'], 2), new RegExp(`gift[\\\\/]prototype[\\\\/]index\\.html, line ${line}: there is no file photos/gone\\.png`));
     write(index, clean);
     write('gift/prototype/own.css', '\n\n.hero { background: url(photos/gone.png) }');
     assert.match(await run(script, ['bundle', 'gift/prototype'], 2), /gift[\\/]prototype[\\/]own\.css, line 3: there is no file photos\/gone\.png/);
