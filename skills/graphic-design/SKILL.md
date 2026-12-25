@@ -106,6 +106,8 @@ same hour:
 - **What nobody named and what comes next:** the licence of the picture, what four more pages cost, the mark on a dark ground,
   the same piece in the story, the language that needs taller lines.
 - **Both cases,** if it hangs on something you were not told: what holds if the printer converts, and what if not.
+- **A wish you turn down** gets something back in the same answer that does more for the same aim, so that they let go of it
+  gladly.
 - **A way out for today,** if there is no time: the smallest repair with which it can still go, and what that gives up.
 - **A check they can do themselves:** print it at 100% and cut it out, look at it in grey, count the joined letters of a word they
   cannot read.

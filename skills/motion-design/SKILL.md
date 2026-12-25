@@ -105,7 +105,9 @@ hour:
 - **Calculate, and show the sum:** words and seconds, pixels for each frame, flashes in a second, megabytes. Too much text shows
   itself in the sum, and so does a jump.
 - **What nobody named and what comes next.** The end of the movement, the second press while it runs, the other platform, the frame
-  that a feed shows before anybody presses play.
+  that a feed shows before anybody presses play, what runs on the evening when the printer is late or the network is gone.
+- **A wish you turn down** (a strobe, everything in six seconds) gets something back in the same answer that does more for the
+  same aim, so that they let go of it gladly.
 - **Both cases,** if it hangs on something you were not told: what holds in the feed, and what on the wall in the hall.
 - **A way out for today,** if there is no time: the smallest change that takes the fault away, and what that gives up.
 - **A check they can do themselves:** record the screen and step through it picture by picture, switch on "reduce motion".

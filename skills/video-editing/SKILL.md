@@ -98,6 +98,8 @@ usable the same hour:
 - **What nobody named and what comes next.** The answer that now belongs to another question, the word that a cut takes
   away, the music that a company's account may not use, the same fault in the next file.
 - **Both cases,** if it hangs on something you were not told: what holds if the recorder ran freely, and what if it did not.
+- **A wish you turn down** gets something back in the same answer that does more for the same aim. A way they may not be able to
+  go (a program they do not have, a person who has to agree) gets a second one beside it.
 - **A way out for today,** if there is no time: the smallest change with which it can still go up, and what that gives up.
 - **A check they can do themselves,** and that changes nothing: one line to paste that makes ten seconds of the result; the first
   and the last minute with headphones; once on a phone without sound. Not "change the script, look, and change it back".
