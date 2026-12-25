@@ -17,3 +17,11 @@ show the same, say which one is the main device and what people really do on the
 - [ ] Report and block, if people write to each other
 - [ ] Messages that bring people back (e-mail, push, SMS) and the screen each one opens
 - [ ] Receipt, print, export
+
+## States nobody drew at first
+
+- [ ] The very first loading, without anything stored
+- [ ] Busy after a press, and the answer that never comes
+- [ ] The price or the choice has changed meanwhile; the time is over while the page is open
+- [ ] Refused, wrong code, too late; called off by the business
+- [ ] No connection, on every screen that asks the server

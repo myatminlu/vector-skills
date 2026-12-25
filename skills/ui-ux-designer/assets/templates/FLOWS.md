@@ -17,3 +17,24 @@ through a link → …
 
 **Count, before → after:** presses … → … · fields … → … · characters … → … · waits … → … · things to remember … → … ·
 agreed at most: … presses, … seconds (`"budget"` in the prototype; `check` counts)
+
+## Who sees what
+
+For a product with more than one side. One row for each thing that can happen, and no empty cell: "nothing changes" is an
+answer too.
+
+| What happens | <Customer> | <On the road> | <Office> |
+|---|---|---|---|
+| ordered | | | |
+| changed, moved | | | |
+| cancelled by them, cancelled by us | | | |
+| nobody at home | | | |
+| delivered, paid, not paid | | | |
+| one phone stays silent | | | |
+| nobody presses anything until tomorrow | | | |
+
+## One name for each thing
+
+| Thing | On the customer's side | On our side | <second language> |
+|---|---|---|---|
+| <money still open> | to pay | to receive | |

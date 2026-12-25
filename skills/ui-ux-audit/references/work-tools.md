@@ -8,7 +8,7 @@ The first rule decides most of the others: **a person who is in the middle of a 
 
 Contents: 1 Joined work · 2 Structure · 3 Lists, filters, reports · 4 Roles and people · 5 Money, records, several
 people at once · 6 Time and place · 7 Changing a tool that is in use · 8 Counter and stock. Rules that came later stand
-where they belong: W47 and W48 in 6, W49 and W50 in 5.
+where they belong: W47 and W48 in 6, W49, W50 and W52 in 5, W51 in 1.
 
 ## 1. Joined work
 
@@ -23,6 +23,10 @@ where they belong: W47 and W48 in 6, W49 and W50 in 5.
   went. "New" puts work aside; "Discard" deletes, after a question.
 - **W5 · Never ask for one amount, name or number twice.** The payment starts with the amount due, the branch with the
   current one.
+- **W51 · One event, every person.** For whatever can happen (ordered, changed, cancelled, nobody at home, moved,
+  delivered, a phone that stays silent) write in one table what each side sees: customer, person on the road, office. No
+  cell stays empty. *Check:* note "nobody there" as the driver and read the customer's page. Does it still say "comes
+  today"?
 
 ## 2. Structure
 
@@ -78,9 +82,9 @@ where they belong: W47 and W48 in 6, W49 and W50 in 5.
 - **W28 · Show only the personal data the task needs.** Mask the rest.
 - **W29 · A phone number that opens an account is an identity.** Store one form (E.164), accept every way people write
   it, link it only after proof. Numbers change hands: operators give unused ones to somebody new. A code sent to the
-  number proves who holds it today, not who opened the account. So before an old account with money, orders or
-  messages opens on a new device, ask for a second thing (the PIN, a link by e-mail, a passkey, a fact from the last
-  order), and let the new owner of a number start an empty account.
+  number proves who holds it today, not who opened the account. So before an old account with money, orders or messages
+  opens on a new device, ask for a second thing (the PIN, a link by e-mail, a passkey, a fact from the last order), and
+  let the new owner of a number start an empty account.
 
 ## 5. Money, records, several people at once
 
@@ -88,7 +92,9 @@ where they belong: W47 and W48 in 6, W49 and W50 in 5.
   are corrected with a new entry and a reason. A changed rule counts from now on: say so on the page. The log keeps
   before and after.
 - **W31 · The payment screen does the arithmetic.** Every row has a name, the due amount is filled in, "Short by 5,000"
-  says what is missing, a chosen method can be un-chosen, quick amounts are the notes people really carry.
+  says what is missing, a chosen method can be un-chosen, quick amounts are the notes people really carry. Whatever
+  books money or goods shows the amounts before it is pressed, confirms them and can be undone, also a shortcut such as
+  "was delivered".
 - **W32 · Expect two people and one nervous finger.** The same request twice gives the first result once more; a
   different request on changed data gives a conflict (409) that says who changed it and when. One transaction, a version
   number, a unique or overlap rule in the database.
@@ -100,6 +106,9 @@ where they belong: W47 and W48 in 6, W49 and W50 in 5.
 - **W49 · Silence is not a yes.** Who has not answered, reported or been counted is "not known", with the time of the
   last word from them, and is never added to those who are there, paid or safe. The number of unknowns stands beside the
   total. Then remind them, and say who gets a call and by when.
+- **W52 · The day ends also when nobody closes it.** What is still open stands on the next day's list by itself, with a
+  mark since when. One phone that stays silent does not block everybody's evening: what its owner says by telephone can
+  be entered for them, and the page says who entered it.
 - **W50 · A check that can be passed from the screen checks nothing.** Before what cannot be taken back (a medicine, a
   payout, the wrong patient) ask for a fact that is not on the screen: what the person says, the number on the
   wristband, a scan that the machine compares. A red "Are you sure?" is pressed away from the third time on.
@@ -117,7 +126,8 @@ where they belong: W47 and W48 in 6, W49 and W50 in 5.
   takes less than about 200 px on a phone. Each line in a list of changes opens its entry.
 - **W48 · The staff's bad day is a task.** Somebody is ill, the shop closes early. From the name one step leads to the
   customers concerned, with call, give to somebody else, move; the public page stops offering at the same moment, and
-  the finished list says where everybody went.
+  the finished list says where everybody went. And wherever a text says "please call us", the desk has that action:
+  cancel, change, add somebody unknown. *Check:* take each such sentence and do it at the desk.
 
 ## 7. Changing a tool that is in use
 

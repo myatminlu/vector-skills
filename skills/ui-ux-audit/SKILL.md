@@ -146,7 +146,7 @@ One after the other, each on the pictures and on the live product:
 
 - the result: can the person do it, does the product tell the truth about it, is their work safe?
 - `references/product-patterns.md` (P1–P75); for admin panels, dashboards, booking, payment and editors also
-  `references/work-tools.md` (W1–W50);
+  `references/work-tools.md` (W1–W52);
 - words, forms, pressure and trust: `references/tasks-and-heuristics.md`, 5 to 7;
 - `references/accessibility.md`: scripts, then the keyboard, zoom, names;
 - `references/platform-rules.md`; for apps `references/app-audit.md` with `references/native-or-custom.md`,

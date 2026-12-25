@@ -96,7 +96,10 @@ limits.
 4. **Proof:** do five people finish the task with it at least as easily as with the system's part?
 
 **Step 5: write it down** in `BRIEF.md`: level, reason, what stays with the system, own parts with their gain, where the
-brand lives. In the prototype own parts carry `data-own="name"`.
+brand lives, and what a tablet and an unfolded phone show. In the prototype own parts carry `data-own="name"`. The list
+of own parts is complete only after every page has been read element by element: main button, field, the sign that
+closes, notices, the grey shapes while something loads. For each part of the system look into the package at the version
+you build with, whether it can draw what you drew.
 
 ## 4. What the framework allows
 
@@ -161,12 +164,15 @@ differences:
 | Short choice | opens at the button | sheet from below |
 | Saved | the change can be seen where it happened | the same, or a message that goes by itself |
 | Date | small calendar at the field | dialog |
+| Words on buttons, in English | capitals as in a title: "Move Ticket" | only the first word: "Move ticket" |
+
+At the end lay each page of both phones side by side. A page that looks the same on both needs a reason as well.
 
 ## 7. Where the flow breaks
 
-**In a redesign:** daily tasks move or vanish. Two well-known apps lost users and money that way, one in 2018 and one in
-2024. So before anything is drawn, list every task of the old app: kept, moved (where to, and how people learn it), gone
-(who agreed). A daily task that is gone stops the release *(judgement)*.
+**In a redesign:** daily tasks move or vanish. Two well-known apps lost users and money that way, in 2018 and in 2024. So
+before anything is drawn, list every task of the old app: kept, moved (where to, and how people learn it), gone (who
+agreed). A daily task that is gone stops the release *(judgement)*.
 
 **Through the framework,** although the design is right. Try each in the finished build:
 

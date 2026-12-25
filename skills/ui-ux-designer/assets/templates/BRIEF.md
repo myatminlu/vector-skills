@@ -11,6 +11,7 @@
 | Platforms, languages | <web phone + desktop / iPhone / Android; en, my> |
 | For an app: how native | <native / native frame with own parts / own look; which part is the one that is really ours; why, see `native-or-custom.md`> |
 | Exists already | <brand, components, API, texts, pictures: where> |
+| Also sells or counts the same | <till, website, book on the desk; who keeps the one list> |
 | Fixed | <date, technology, rules> |
 | Not in this job | <what people might expect and will not get now> |
 

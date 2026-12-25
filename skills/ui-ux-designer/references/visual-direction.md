@@ -1,7 +1,7 @@
 # Visual direction
 
 How the product should look, why, and how to keep it from looking like every other generated page. Read it when the grey
-flow works. The result is a short written direction and a tokens file.
+flow works. The result is a short written direction (`assets/templates/DIRECTION.md`) and a tokens file.
 
 Contents: 1 Where character comes from · 2 Directions · 3 Type · 4 Colour · 5 Space, shape, depth · 6 Pictures and icons
 · 7 Movement · 8 The default look · 9 Dark theme · 10 Check
@@ -152,6 +152,10 @@ from an editor. The theme follows the device and can be changed. Receipts, ticke
 
 ## 10. Check
 
+- **Beside the grey one.** Draw the main screen in the direction first and lay it next to the grey version. If only
+  colour and font have changed, the direction is still words. It has to show in the arrangement: the order book as a
+  ruled page with today's line marked, the prices as the board on the wall. White, tidy and empty lost our last
+  comparison against a page that looked made for this one business.
 - **From far away** (the picture at 25 %): what do I see first, second, third? Is that the order of importance?
 - **In grey:** does the order survive without colour?
 - **Ten screens next to each other** (`states.jpg`, `style.jpg`): one product? Do equal things look equal?

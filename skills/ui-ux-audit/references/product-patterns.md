@@ -62,7 +62,8 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
   brand, place and current workspace, and each icon gives its name on hover **and** on keyboard focus; on touch use the
   wide menu.
 - **P12 · One place, one name.** Menu entry, page title, breadcrumb and tooltip read the same (one list in the code),
-  for every role.
+  for every role. Words about giving and taking follow the reader: what is "to receive" in the office is "to pay" for
+  the customer.
 - **P13 · The address remembers the view.** Tab, filters, sorting, date and open record are in the URL (in an app:
   restored state), so that refresh, Back, a bookmark and a shared link show the same thing. A changed filter replaces
   the entry in the history and does not jump to the top.
@@ -111,15 +112,17 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
   form, with the month as a word. What runs out shows its start and its end. Numbers have separators and a unit, every
   amount has a name.
   *Check:* every counter with 0, 1 and 2, in every language ("1 lessons").
-- **P28 · Numbers that stand together add up.** If one follows another rule, for example another period, say so in words
-  beside it. No data is not zero: "No ratings yet", not "0.0".
+- **P28 · Numbers that stand together add up.** If one follows another rule, for example another period, or includes
+  something from before (an old debt, an empty bottle from last time), it says so in words beside it, on that person's
+  own screen. No data is not zero: "No ratings yet", not "0.0".
 - **P29 · "Published" means the audience finds it now**, in every place that lists it. If a condition still hides it,
   the author sees that condition next to the state.
 - **P30 · Progress is earned and true.** One written rule for "done", the same everywhere, triggered by the work and not
   by opening the page: for a film the time really played, not the position. The finished state looks like the most
   rewarding one, never like the faded one.
 - **P31 · Off is not disabled.** A usable control looks usable in every state. What a role may never use is not shown;
-  what is not possible right now is disabled with the reason beside it. A feature that does not work yet is left out.
+  what is not possible right now is disabled with the reason beside it, and if it is the main button, with a way out on
+  the same screen. A feature that does not work yet is left out.
 - **P32 · Permissions carry the name of the screen they open.**
 
 ## 5. Forms and files
@@ -127,12 +130,17 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
 - **P33 · Ask in the order people know things:** what it is called, then its code and price, then how the system files
   it. One column; short fields that belong together may share a line. Optional fields are marked.
 - **P34 · Never ask for what the system knows, and never twice.** A known value is filled in as a proposal and selected
-  on focus, so one keystroke replaces it.
+  on focus, so one keystroke replaces it. Whoever moves, changes or buys again starts from what they had: the same seats
+  or the nearest free ones, the same names. Apple Pay and Google Pay hand over the e-mail address if the page asks them
+  for it.
 - **P35 · Say the rule before the mistake, the error after it.** The rule stands beside the field as text that stays,
   not as a placeholder. Nothing turns red before the person has finished a field. After an error, check again while they
   type and clear it at once. On submit check everything, keep what was typed, move to the first error. The sentence
   stands at the field and says what to do. The submit button stays enabled; if it must be disabled, say what is missing.
-  (The system's own habit comes first: on iPhone the Done of a sheet with steps stays grey until the last one.)
+  (The system's own habit comes first: on iPhone the Done of a sheet with steps stays grey until the last one.) On the
+  web `novalidate` keeps the browser's own bubbles away, which speak the language of the browser. A field for a number
+  takes the digits of every script people type there, spaces and a country code; what cannot be read is never 0.
+  *Check:* send everything empty, then type ၁၅၀၀ and "1 500" into each amount and look at the sum.
 - **P36 · One rule in every layer.** Limits, formats and presets come from one source for design, front end and server.
   The server checks again and answers bad input at the field, never with a crash.
 - **P37 · A file action first says what it takes:** formats, size, a sample file for imports; then the system's file
@@ -156,8 +164,9 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
   yet" as soon as it is safely stored here, "Sent" when the server has it.
   *Check:* save, reload, compare every field, also those you did not touch.
 - **P44 · Failure in everyday words:** what happened, what is kept, what to do next, a retry. Raw server texts belong in
-  the log. If an order or a payment went out and no answer came back, nobody knows yet whether it worked: say that, look
-  it up, and let sending it again never make a second one.
+  the log. What is taken, refused or over offers the way on in its button ("Take E5 and E6"), not just "OK". If an order
+  or a payment went out and no answer came back, nobody knows yet whether it worked: say that, look it up, and let
+  sending it again never make a second one.
   *Check:* cut the connection right after sending, send again, count what is stored.
 - **P45 · Never lose what someone typed.** Own content saves itself and can be undone. Settings, money and rights use
   Save and Discard. Never both on one page, or nobody knows what is stored. A draft kept in the background is only a
@@ -180,8 +189,10 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
   the result. The dangerous reverse action has a quieter place.
 - **P51 · Everything a decision needs is on the screen where it is made:** the question beside the answer, the plan
   beside the price.
-- **P52 · When paying, the amount is the strongest thing on the screen**, by size and weight, not by colour alone. In an
-  app from a store, check first which ways of paying the store allows for this kind of goods.
+- **P52 · When paying, the amount is the strongest thing on the screen**, by size and weight, not by colour alone. What
+  people must know before (age limit, "cannot be returned") lies under no fixed panel, also with the largest order. A
+  second press that was meant for the page before does not start the payment. In an app from a store, check first which
+  ways of paying the store allows for this kind of goods.
 - **P53 · Blocks in one column share their left and right edge.** One border around a thing, one scroll bar per page.
 - **P54 · Levels show through position and weight, not through smaller text.** Decoration goes at deeper levels; the
   reading size stays.
@@ -237,7 +248,8 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
   there. Moving may change the day, the time and the person, and the old booking stays until the new one is safe: nobody
   has to cancel in order to change.
 - **P74 · A confirmation answers everything somebody will ask it later:** what, which day, from when to when, where,
-  with whom, how much, how to change it. It still says so as a screenshot without the page around it.
+  with whom, how much, how to change it. It still says so as a screenshot without the page around it. After a change,
+  picture, short code and calendar entry are all new, not one of them.
 - **P75 · The last button repeats the decision:** "Book Saturday 16 May, 1:30 pm, with Thida". A step that only holds
   "Next" after a single choice is taken out: the choice leads on by itself.
   *Check:* count the presses from the first screen to the confirmation and give a reason for each.

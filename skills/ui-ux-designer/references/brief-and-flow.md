@@ -23,11 +23,13 @@ write it down as an assumption.
 | Real content: names, prices, pictures, numbers? | invented content hides the hard cases | believable content, marked as sample |
 | What is fixed: date, technology, law, store rules? | what cannot be drawn | nothing |
 
-**Then ask what only their trade knows.** It changes the flow, and nobody mentions it unasked. Does somebody have to
-approve? Then the last page says "requested", not "done". Is something paid, lent or promised already? What belongs
-together and has to move together: the lab test with the visit, the empty bottles with the delivery? Who is about to
-give up at this point (somebody who presses Cancel), and what could they get instead? What is different the very first
-time, without a customer, a category or any history?
+**Then ask what only their trade knows.** It changes the flow, and nobody mentions it unasked. Does something else sell
+or count the same thing: a till, a website, a book on the desk? Then who keeps the one list? Without that answer the
+same chair is sold twice, so it stands first among the open decisions. Does somebody have to approve? Then the last page
+says "requested", not "done". Is something paid, lent or promised already? What belongs together and has to move
+together: the lab test with the visit, the empty bottles with the delivery? Who is about to give up at this point
+(somebody who presses Cancel), and what could they get instead? What is different the very first time, without a
+customer, a category or any history?
 
 Save it as `design/BRIEF.md` (`assets/templates/BRIEF.md`). One page is enough. It ends with a sentence that can turn
 out to be wrong: "People can book a second appointment in under a minute without calling."
@@ -58,9 +60,12 @@ place. Then write the steps before any screen, in `design/FLOWS.md`:
 - **End after the end:** what they get, what they can do next, how they come back or undo it. Then somebody has to
   notice: who receives the order, and where do they see it? If a product has two sides (customer and shop, sender and
   receiver, author and reader), one flow crosses over: the customer books, the owner's day shows it, the customer moves
-  it, the owner sees that too. All sides of the prototype use the same data.
+  it, the owner sees that too. All sides of the prototype use the same data. Then fill in the table of events and people
+  (W51): both designs of our last comparison told the customer "comes today" after the driver had noted that nobody was
+  at home.
 - **Write the bad days too:** wrong input, nothing found, no connection, no permission, payment refused, session
-  expired, interrupted in the middle, two people at once, changed their mind.
+  expired, interrupted in the middle, two people at once, changed their mind. And the quiet one: what happens if nobody
+  presses anything until tomorrow (W52)?
 - **Sketch two different flows for the main task** and choose one with a reason: account first or last, one page or
   steps, search or list. The first idea is usually the one everybody has.
 
@@ -84,6 +89,9 @@ counts again. The seconds come from a model of somebody who knows the way: 1.35 
 0.33 s for a character on a phone and 0.28 s on a keyboard. So one field with ten characters costs more than two taps:
 take fields away first. The model compares two versions; how long a stranger needs, only a test with people shows.
 
+What was reached in trials, as something to hold your count against: the usual order again, 1 or 2 presses; three seats
+with a wallet, 5 and nothing typed; moving them, 4 or 5; giving them back, 3 or 4.
+
 Fewer screens is not the goal: six easy steps beat two hard ones, and the "three click rule" has no evidence behind it.
 
 **The flow holds when it is disturbed.** Every flow has to survive these, and each needs an answer in `FLOWS.md`:
@@ -96,6 +104,7 @@ Fewer screens is not the goal: six easy steps beat two hard ones, and the "three
 | Wrong input, a refusal from the server | nothing is lost, the place is marked, the way on is said |
 | No connection | what is true now is said; what can be done later is kept |
 | The answer to an order or a payment gets lost | it says that it is finding out, and finds out; sending again never makes a second one |
+| They leave while something takes its time: a payment, a refund, an upload | it stands, with its state, where they look for it next, also after the app was closed |
 | Somebody else took it meanwhile | the nearest other choice, and not the beginning |
 | They come in through a link or a message | straight to the thing, with a way up from there |
 | They cannot use a mouse, or not see the screen | the same way with keyboard and screen reader |
@@ -163,7 +172,9 @@ happens then, the error, the empty state. Read it aloud as a conversation. If it
 layout will be easy.
 
 - Headings say what this screen gives. Buttons say what will happen: "Move to Sunday 14:00".
-- Everyday words, one name for one thing, second person, active, short. Numbers as digits.
+- Everyday words, one name for one thing, second person, active, short. Numbers as digits. With more than one language
+  or more than one side write the list of these names first, each chosen from the side of the person who reads it. In an
+  English app every button stands in it twice: iPhone "Move Ticket", Android "Move ticket".
 - Errors: what happened, what is kept, what to do now. Never blame, never joke.
 - Write the second language now, at least for buttons, tabs and headings: it shows which places are too tight.
 - No lorem ipsum. No invented customers, quotes, ratings or figures: use neutral sample data, or mark the gap.

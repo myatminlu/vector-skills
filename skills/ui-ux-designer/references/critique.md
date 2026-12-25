@@ -52,21 +52,38 @@ of another company fit as well?
 Then the numbered rules for the groups your flow touches: `references/product-patterns.md`, for tools
 `references/work-tools.md`.
 
-**What the script cannot see.** After the first green check read every screen once more for these; they were the faults
-that stayed longest in our own trials:
+**What the script cannot see.** After the first green check go through these; they were the faults that stayed longest
+in our own trials.
 
-- what one role does and the other never sees: book as a customer, then open the owner's day and look for it. Write such
-  a flow with `"sees"`, then the script looks as well;
-- a promise that only holds for the easy example: "no mouse needed" with ten strips and three loose tablets, "the stock
-  is right" when somebody pays for more than there is;
-- a label of one or two words that means something else when it is read alone: "From?" can ask for a place;
-- one tap that destroys or sends something, without a question or an undo;
-- an action offered before it makes sense ("Print" before anything is saved), or still offered after it is done;
-- a screen that loads something and has no loading state, or an action without busy, done and failed;
-- two screens that say different things about the same fact: a price, a time, a count;
-- the day on which everything is different: closed, holiday, ill, sold out, moved;
-- who gets the message, and what they see when they open it;
-- words that are correct and that nobody says.
+*Press.*
+
+- Every visible button once: each has to change something. Every way of paying through to its end; the page that stands
+  in for a bank or a wallet needs a button, or goes on by itself.
+- What one role does and the other never sees: book as a customer, then open the owner's day and look for it. Write such
+  a flow with `"sees"`, then the script looks as well. Then the table of events and people, cell by cell (W51).
+- In every form: change the language, reload, go back, press twice. Is what was typed still there?
+- An entry that brings a message bar, then the last item of the list and every link at the bottom: does the bar cover
+  one? What does a fixed panel cover with the largest order?
+- One tap that destroys, sends or books something, without a question or an undo.
+
+*Read.*
+
+- A promise that only holds for the easy example: "no mouse needed" with ten strips and three loose tablets, "the stock
+  is right" when somebody pays for more than there is.
+- "Please call us": can the desk do what the caller asks for (W48)? "Nothing found", "taken", "not possible": is the
+  next step a button (P44)?
+- A label of one or two words that means something else when it is read alone: "From?" can ask for a place.
+- An action offered before it makes sense ("Print" before anything is saved), or still offered after it is done.
+- Two screens that say different things about the same fact: a price, a time, a count.
+- Words that are correct and that nobody says.
+
+*Ask.*
+
+- A screen that loads something and has no loading state, or an action without busy, done and failed?
+- The day on which everything is different: closed, holiday, ill, sold out, moved, cancelled by the business?
+- Who gets the message, and what do they see when they open it?
+- With iPhone and Android: put each page of both side by side. What differs, and is there a reason for a page that looks
+  the same on both?
 
 ## 4. Faults that generated screens have
 
@@ -103,7 +120,8 @@ If nobody else is there, do something else first, then start with the last scree
 Five people of the right kind find most of the big problems. Prepare for the owner, half a page:
 
 - the wish in their own words, without any label from the screen: "You cannot come on Saturday. What do you do?";
-- the prototype on their own phone; they speak while they act, you are silent;
+- the prototype on their own phone; they speak while they act, you are silent. It needs a web address: an iPhone shows
+  an HTML file from a message only as a preview in which nothing can be pressed;
 - write down where they stop, what they press first, what they say, whether they get there; not whether they like it;
 - at the end one question: "What would you expect to happen now?"
 

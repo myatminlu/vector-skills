@@ -163,52 +163,59 @@ walks the flows while you work. Click it yourself, fix the flow. If the owner ha
 ### 5. Direction and tokens
 
 Take the character from the subject and the brand, not from habit: `references/visual-direction.md`. Two or three
-written directions, one chosen with a reason, then `tokens.mjs`. Read `references/languages.md` if any language is not
-written in Latin letters.
+written directions, one chosen with a reason; draw the main screen in it and lay it beside the grey one before you go
+on. Then `tokens.mjs` and `design/DIRECTION.md`. Read `references/languages.md` if any language is not written in Latin
+letters.
 
 *Exit when* the direction fits in five lines, `tokens.mjs check` passes, and you know the one thing people will
-remember.
+remember, which is not that it is clean.
 
 ### 6. Draw
 
-All screens in all states, phone and wide window, with the parts from `references/components-and-states.md`, the sizes
-of `references/platform-rules.md` and the rules your flow touches in `references/product-patterns.md`. For an app also
-`references/native-ios.md` and `references/native-android.md`: which part, where, how big, what it does by itself. Own
-styles go into `design.css`; colours and sizes come only from the tokens.
+All screens in all states, phone and wide window (for an app that is the tablet and the unfolded phone), with the parts
+from `references/components-and-states.md` and the rules your flow touches in `references/product-patterns.md`. Which
+part, where, how big, what it does by itself: `references/native-ios.md` and `references/native-android.md` for an app,
+`references/platform-rules.md` for the web. Own styles go into `design.css`; colours and sizes come only from the
+tokens.
 
 *Exit when* every row of `SCREENS.md` exists in the prototype.
 
 ### 7. Look and improve
 
-`prototype.mjs check`, open every sheet, write down what you see, repair the causes, again: `references/critique.md`.
-Let another agent do the main task from the pictures alone if you can.
+`prototype.mjs check`, open every sheet, press every button once, write down what you see, repair the causes, again:
+`references/critique.md`. Let another agent do the main task from the pictures alone if you can.
 
 *Exit when* nothing must be fixed, and the last round found only small things.
 
 ### 8. Hand over
 
-`bundle`, `texts`, `tests` and for an app `parts`, then fill in `HANDOFF.md` (`assets/templates/HANDOFF.md`). Answer in
-the chat: what the flow is and why, what it costs before and after, the one or two decisions the owner has to make, what
-is assumed or not tested, where the files are. Offer the next step: build it, draw the missing pictures, or test it with
-five people (`references/critique.md` 6).
+`bundle`, `texts`, `tests` and for an app `parts`, then fill in `HANDOFF.md` (`assets/templates/HANDOFF.md`). Of the
+folder `review/` the pictures go along (`flow-*.jpg`, `states-*.jpg`); `check.md` was written for you and stays. Answer
+in the chat: what the flow is and why, what it costs before and after, the one or two decisions the owner has to make,
+what is assumed, not tested, or cannot be tried in the model, where the files are. Add one thing that helps this week
+without any of it: a list on paper, a table for the customers, a better sentence. Offer the next step: build it, draw
+the missing pictures, or test it with five people (`references/critique.md` 6).
 
 ## Which file when
 
-| File | Read it |
-|---|---|
-| `references/brief-and-flow.md` | at the start, always |
-| `references/product-patterns.md` | before drawing sign-in, menus, search, forms, feedback, sharing |
-| `references/work-tools.md` | for admin, dashboards, booking, payment, editors |
-| `references/platform-rules.md` | for sizes and habits of iPhone, Android and web, and the table of states |
-| `references/native-or-custom.md` | for every app, before the first screen: how much system, how much brand |
-| `references/native-ios.md` | for iPhone and iPad: Liquid Glass, bars, sheets, lists, sizes, signs of an old look |
-| `references/native-android.md` | for Android: Material 3 and its expressive parts, edge to edge, back, sizes |
-| `references/native-parts.md` | to name a part for the builders, and to see what an own part owes |
-| `references/languages.md` | for a second language, Burmese, Thai, Khmer, Hindi, Arabic |
-| `references/visual-direction.md` | when the flow stands and the looks begin |
-| `references/components-and-states.md` | while drawing |
-| `references/mediums-and-handoff.md` | before the first screen of the prototype, and before handing over |
-| `references/critique.md` | after each check |
+Read a file when its moment comes, not all of them at the start. For an app on both systems the last column names the
+sections that are needed.
+
+| File | Read it | App for iPhone and Android |
+|---|---|---|
+| `references/brief-and-flow.md` | at the start, always | all |
+| `references/mediums-and-handoff.md` | before the first screen of the prototype, and before handing over | 2, then 5 and 6 |
+| `references/native-or-custom.md` | for every app, before the first screen: how much system, how much brand | 1 to 3; 4 and 7 once the framework is known; 6 before drawing the second phone |
+| `references/native-ios.md` | for iPhone and iPad: Liquid Glass, bars, sheets, lists, sizes, signs of an old look | 3, 5, 6, 10 |
+| `references/native-android.md` | for Android: Material 3 and its expressive parts, edge to edge, back, sizes | 3, 5, 7, 11 |
+| `references/native-parts.md` | to name a part for the builders, and to see what an own part owes | when handing over |
+| `references/product-patterns.md` | before drawing sign-in, menus, search, forms, feedback, sharing, booking | the groups your flow touches |
+| `references/visual-direction.md` | when the flow stands and the looks begin | 1, 2, 4, 8 |
+| `references/components-and-states.md` | while drawing | 1, 2, 5, 9 |
+| `references/platform-rules.md` | for sizes and habits of the web, and the table of states | 6 |
+| `references/work-tools.md` | for admin, dashboards, booking, payment, editors, and for every product with more than one side | 1, 5 |
+| `references/languages.md` | for a second language, Burmese, Thai, Khmer, Hindi, Arabic | the same |
+| `references/critique.md` | after each check | all |
 
 ## Anti-patterns
 
@@ -230,9 +237,11 @@ five people (`references/critique.md` 6).
 
 - [ ] Everything that was ordered by name is there, or it says why not.
 - [ ] The main task can be clicked from its real start to its real end, with the way back and the bad days, and costs no
-      more presses and seconds than was agreed.
+      more presses and seconds than was agreed. Every way of paying reaches its end, and every visible button does
+      something.
 - [ ] An app says for each part whether it is the system's own, and every drawn one has a reason.
 - [ ] Every screen in the list exists, in every state, on phone and in a wide window, in both themes and all languages.
+- [ ] Whatever happens on one side is seen on the others, and nothing says something else about the same fact.
 - [ ] `prototype.mjs check` finds nothing that must be fixed; each point "to decide" is decided.
 - [ ] You looked at every sheet, and changed something because of it.
 - [ ] Words are final: no filler, no invented facts, one name for one thing, buttons that say the result.
