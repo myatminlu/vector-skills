@@ -49,7 +49,7 @@ call it finished.
    an idea is what people call generic.
 2. **One thing first.** One element carries the message and is far larger than the rest. If two are equally important, somebody
    still has to decide. Decide, and say why.
-3. **Never describe or deliver a picture you have not opened.** After every render open the review sheet with the tool that shows
+3. **Never call a picture finished, or deliver it, before you have opened it.** After every render open the review sheet with the tool that shows
    you images, and judge what is there, not what you meant. Two rounds at least.
 4. **Judge at the size people see.** A post of 1080 px is about 393 px wide on a phone, so a line of 26 px is seen at nine. The
    scripts calculate with that size, and so do you.
@@ -77,7 +77,7 @@ call it finished.
 | Store screenshots, feature graphic | The first two tell the story; real screens, cropped | `references/social-ads-store.md` |
 | Logo, small identity, app icon, favicon | Black form first, mark sheet, versions, presentation | `references/logo-and-icons.md` |
 | Card, menu, label, anything on paper | Write to the printer **before** the layout | `references/print.md` |
-| "Is this file all right?" | `preflight.mjs` with `--for` or `--print`, then explain what it found | `references/print.md` |
+| "Is this file all right?" | `preflight.mjs` with `--for` or `--print`, then explain what it found | For paper `references/print.md`, for screens "Files" in `references/social-ads-store.md` |
 | Diagram, infographic | The finding is the headline; only the client's numbers | `references/composition-type-colour.md` |
 | Burmese, Thai, Khmer, Arabic, Hindi, two languages; choosing or buying a font | Before you choose the type | `references/scripts-and-fonts.md` |
 | "It looks generic", "what do you think of it?", unclear feedback; every review round | Look, name the one thing that stops it, repair it | `references/critique.md` |

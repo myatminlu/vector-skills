@@ -47,8 +47,9 @@ number in `<bdi dir="ltr">`, otherwise its groups change places.
   inside the name of Yangon). In a headline put a `<span>` with `white-space: nowrap` around each phrase; in longer text at least
   around names, dates and prices. Then read every line end.
 - **Nothing trims the line.** No `overflow: hidden` on it and no `text-box`: the upper and lower marks would go first.
-- **Noto Serif Myanmar has no Latin letters, no digits, no comma and no brackets.** A price in it is drawn by any other font. Name a
-  partner on purpose (`font-family: "Noto Serif Myanmar", Vollkorn`) or take Noto Sans Myanmar, which has them.
+- **Noto Serif Myanmar has the Burmese digits, but no Latin letters, no 0 to 9, no comma, full stop, hyphen or brackets.** ၃၅၀၀ is
+  safe; 3,500 is drawn by whatever other font is at hand. Name a partner on purpose (`font-family: "Noto Serif Myanmar", Vollkorn`)
+  or take Noto Sans Myanmar, which has them.
 - Letter spacing stays 0 also when a Burmese word stands in a spaced English line.
 - Beside Latin of the same size Padauk looks small: set it at about 120%.
 - Weight: the round letters fill up quickly. 900 is for a few large words; under 14 px as seen use 500 or 600, light on dark 600.

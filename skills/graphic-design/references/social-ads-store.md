@@ -59,9 +59,11 @@ main { grid: "where picture" 1fr "line line" auto / 36% 1fr; }                  
 - The large element gets its size from the height in wide formats, from the width in tall ones, or it shrinks to a stamp.
 - For every format decide what is **left out**. `render.mjs --copy` lists it, so that it is a decision and not an accident.
 - A layout that works at 1.91:1 may break at 16:9. Look at every one; the overview shows them side by side.
-- A banner (728 x 90, 320 x 50) is a line of text, not a small poster: three to five words, the mark, one accent.
+- A banner (728 x 90, 320 x 50) is a line of text, not a small poster: the mark, three to six words, one accent, and a button if it
+  is an ad.
 
-**What the app covers.** In stories the top 14% and the bottom 20%, in Reels ads the bottom 35%, about 6% at the sides. The
+**What the app covers.** In stories the top 14% and the bottom 20%, about 6% at the sides; in Reels ads and in a story that runs
+as a still ad (`--for story-ad`) the bottom 35%, because the text and the button of the ad lie there. The
 page gets this as `--safe-top` and so on, and the marked picture on the review sheet shows the zones. Put `data-keep` on a
 logo or a code that must stay inside.
 
@@ -139,8 +141,11 @@ phone screens may differ in length: let the lower end run out of the picture. An
 ## Files
 
 - Flat colour, type, drawings: PNG. Photos: JPEG. `render.mjs` chooses, keeps the weight limit, and writes JPEG with full
-  colour resolution, because the usual kind smears red and blue letters. Upload in the recommended size: the network
-  compresses again, and small coloured text suffers first.
+  colour resolution. Upload in the recommended size: the network compresses again, and small coloured text suffers first.
+- **Red or blue letters are blurred, black ones are clean:** the JPEG keeps colour at half the resolution (4:2:0). A higher quality
+  setting often leaves that as it is (Pillow at 95 does). Export again from the source, as PNG or as JPEG with 4:4:4:
+  `-sampling-factor 4:4:4` in ImageMagick, `subsampling=0` in Pillow, `chromaSubsampling: '4:4:4'` in sharp. Saving the blurred
+  file once more, even as PNG, repairs nothing.
 - Names: `client-topic-format.png`. `preflight.mjs` recognises the format from the end of the name.
 - Before posting: `node <this skill>/scripts/preflight.mjs artwork`.
 

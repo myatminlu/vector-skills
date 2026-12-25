@@ -124,7 +124,12 @@ What is marked * was read in search results only, not on the page itself: open t
 - Drawings from stock libraries, logo templates and design apps are sold to everybody and cannot become a mark of one's own.
 - A mark that came out of a picture generator alone has weak protection: the US Copyright Office does not see prompts as
   authorship (report of January 2025*). Draw it, and keep the sketches with their dates.
-- The font must allow use in a logo. The SIL Open Font License does; other licences differ (`references/handoff-and-rights.md`).
+- The font must allow use in a logo. The SIL Open Font License does; other licences differ (`references/scripts-and-fonts.md`,
+  "Licences in five lines").
+- **A picture of the goods is a weak mark:** a leaf for tea, a tooth for a dentist, a fork for a restaurant. Every competitor may draw
+  one, and offices often refuse a sign that only describes*. The idea on top of it is what can be owned.
+- **® only after registration**, in the country where it is registered and for the goods it covers; before that it is an offence in the
+  UK* and can count as fraud in the US*. ™ needs no registration there.
 
 For the hand-over: *I looked for similar marks in … on … and found none that is close. This is not a legal check. Before you put money
 into signs and packaging, have the name and the mark searched and registered.*

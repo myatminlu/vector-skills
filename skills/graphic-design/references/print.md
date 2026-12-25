@@ -135,7 +135,7 @@ people walking past. `render.mjs` prints how far every size carries. For officia
 | --- | --- |
 | Business card | Name, one role, two ways to reach. Two sides for two languages beat one crowded one. Usual sizes: 85x55 (most of Europe), 90x54 or 90x55, 3.5x2 in (US), 91x55 (Japan): conventions, so ask |
 | Flyer | Front: one reason. Back: what, when, where, how. It is read in the hand, at 40 cm |
-| Poster | Three distances: from across the street one thing, from 3 m what and when, from 1 m the rest |
+| Poster | Three distances: from across the street one thing, from 3 m what and when, from 1 m the rest. `render.mjs` judges A3 from 1 m: for a window run it again with `--distance 3`, and what it then calls too small must be only the rest |
 | Menu | The dish names lead, prices stand in one quiet column (figures of equal width), in short groups under clear headings. Prices change: put them on an insert or a separate layer. Ask who names allergens |
 | Label | What the law demands comes first: get the list and the smallest letter sizes from the client. For food in the EU the x-height is at least 1.2 mm, 0.9 on packs under 80 cm²*; in the US 1/16 in on the lowercase o*. The bar code comes from the owner of the number |
 | Roll-up | The lowest strip disappears in the foot: ask how much. People stand in front of it, so name and line go to the top and nothing that matters below the knee |

@@ -68,6 +68,7 @@ Burmese readers the date but no hours. The repair was not smaller type but anoth
 | The small one does not work | It is the large one, scaled | A layout of its own with fewer words |
 | The logo floats | It got a place because it had to | On the text edge, or alone in a quiet corner; not larger |
 | Heavy at the bottom right | Everything important was added there | Turn the layout over (mirror it) and see what really belongs there |
+| Red or blue letters are blurred, black ones are clean | A JPEG with halved colour resolution (4:2:0) | Export again from the source: PNG, or JPEG with 4:4:4 (`references/social-ads-store.md`, "Files") |
 | Lines of text look slanted or uneven | Different optical edges | Push round letters and quotation marks out a little |
 
 If you cannot find what is wrong, take one thing away after the other in the source and look at each step. The one that is not missed
