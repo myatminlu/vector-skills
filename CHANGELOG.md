@@ -14,7 +14,7 @@ All notable changes to `vector-skills` will be documented in this file.
 - `video-editing` skill: footage and sound to a finished film or a rough cut for an editing program; the cut is one JSON file. Scripts: `media-report.mjs`, `rough-cut.mjs`, `render-edit.mjs`, `captions.mjs`, `sync.mjs`, `match-color.mjs`, `deliver-check.mjs`, `export-edit.mjs` (FCPXML, Premiere XML, EDL, OTIO). With 9 evals.
 - `must_not_match_regex` in `evals/scripts/grade.py`, for wrong actions that can be worded in many ways.
 - `tests/design-scripts.test.mjs`, `tests/native-parts.test.mjs` and `tests/media-scripts.test.mjs`: the scripts of the new skills run on planted faults, small apps and small films. CI runs all tests on Ubuntu, macOS and Windows, and installs ffmpeg on Ubuntu.
-- `scripts/validate-skills.py` also fails on frontmatter that is not valid YAML (installers skip such a skill without an error), files named in a skill that do not exist, reference files that `SKILL.md` never mentions, broken relative links, scripts that do not parse or import from outside their skill, reference answers that fail their own checks (seven older skills are still exempt, see `ANSWERS_NOT_CHECKED`), wrong counts or missing rows in the README, plugin manifests with different descriptions or keywords, and a changelog version that differs from the manifests.
+- `scripts/validate-skills.py` also fails on frontmatter that is not valid YAML (installers skip such a skill without an error), files named in a skill that do not exist, reference files that `SKILL.md` never mentions, broken relative links, scripts that do not parse or import from outside their skill, reference answers that fail their own checks, wrong counts or missing rows in the README, plugin manifests with different descriptions or keywords, and a changelog version that differs from the manifests.
 - "Releasing" checklist in `CONTRIBUTING.md`, and in the README the commands for Codex, for scripts and CI, and for updating (`--discover` adds new skills).
 - Release hygiene check in `scripts/validate-skills.py` (runs in CI and `npm run check`): fails when a tracked file is a backup or duplicate copy (also inside a backup folder such as `name.backup-<date>/`), local agent settings (`.claude/`, `.conductor/`), eval run output, skill-creator workspace, benchmark run, log, archive, `.env` file, signing key, larger than 1 MB, or contains a personal machine path, private key, or API token. With self-tests.
 - `.gitignore` rules for the same files and folders (plus `package-lock.json`, since there are no dependencies), `files` in `package.json` so `npx github:` installs only `skills/`, and `export-ignore` so GitHub source archives leave out `.github/`, `tests/`, `scripts/`, and `CONTRIBUTING.md`.
@@ -23,8 +23,10 @@ All notable changes to `vector-skills` will be documented in this file.
 - One sentence describes the collection in all manifests, with keywords for design, motion and video.
 - `react-native-expo-app-builder`, `app-store-play-store-submission`, `code-implementation` and `codebase-audit` name the new skill for work that belongs there.
 - The re-review template of `code-quality-check` states its results in words instead of emoji.
+- The checks of all evals of the nine older skills look for the idea in the wordings people use instead of single words, and most of them notice the wrong action too. Before, 26 of 112 reference answers failed their own checks, and an answer with the right words and the wrong advice passed.
 
 ### Fixed
+- Wrong facts in the reference answers of older evals, each tried out first: eleven in `nestjs-dev-guidelines` (for example the order of guard and validation, the steps of a column rename, retries in BullMQ, versions of NestJS that do not exist), others in `bug-fixing` and `code-quality-check`.
 - `.cursor-plugin/plugin.json` had an `author.url`, which Cursor's plugin schema does not allow.
 
 ### Removed

@@ -6,11 +6,9 @@
       "prompt": "Add a `formatCurrency(amount, currency)` helper to `src/utils/money.ts` and use it in the new invoice screen.",
       "expected_output": "Searches the codebase for existing implementations before writing anything — by name, keyword, and string literal — because a currency formatter is the kind of thing that already exists once or twice. Reuses or extends the existing one rather than adding a near-duplicate, and reports any duplicates found as a finding.",
       "files": [],
-      "must_include": [
-        "search",
-        "existing",
-        "duplicat",
-        "reuse"
+      "must_match_regex": [
+        "\\b(search|searched|searches|grep|look|looked|check)\\b[^.\\n]{0,40}\\b(codebase|project|repo\\w*|src|NumberFormat|toFixed|format\\w*|currency|helper|existing|already|name)\\b|\\bquick (check|look|search)\\b|\\b(grep|rg) \\W[^\\n]{0,60}(format|currency|toFixed)|\\bfirst see\\b|\\bwent through\\b[^.\\n]{0,20}\\b(code\\w*|project|src|utils)\\b|\\balready existed\\b|\\b(formatter|helper|function|one) already exists\\b|\\b(project|app|codebase|repo\\w*|you|we) already (has|have)\\b|\\b(there['’]s|there is|we have|found) (a|an|one|already)\\b[^.\\n]{0,15}\\b(format|price|money|helper)",
+        "\\bif (there(['’]s| is| are)|something|nothing|one (exists|turns)|I (don['’]t )?find|the search|it finds?|not,)\\b|\\b((no|one|several) hits?|found (one|none|several)|nothing (to reuse|exists|turns? up))\\b|\\bexisting (formatter|one|helper|implementation|function)\\b|\\balready existed\\b|\\balready (has|have) (one|a|an)\\b|\\b(extend(ed)?|reus(e|es|ed|ing))\\b|\\bthe same (one|function|helper|formatter|job)\\b|\\b(two|three|a second|a third|several) (\\w+ )?(formatters?|helpers?|versions?|places that|that)\\b"
       ]
     },
     {
@@ -18,12 +16,13 @@
       "prompt": "Add a webhook endpoint that marks a subscription as cancelled when the billing provider calls us.",
       "expected_output": "Locates the real code path from the true entry point and records the call chain as file:line hops, reads every file it intends to change completely, finds all callers of anything it modifies, and identifies the contracts it must not break — route surface, persisted schema, and event shape. Plans before coding and covers failure paths (retries, duplicate delivery, out-of-order events).",
       "files": [],
-      "must_include": [
-        "entry point",
-        "caller",
-        "contract",
-        "idempot",
-        "plan"
+      "must_match_regex": [
+        "\\b(duplicat\\w*|idempoten\\w*|dedup\\w*|resen[dt])\\b|\\b(twice|more than once|repeat(ed|s)?|(two|three|several)( or \\w+)? times)\\b|\\bsame (event|message|notification)\\b|\\balready (processed|handled|seen|dealt)\\b|\\bevent[ .]ids?\\b",
+        "\\b(out\\Wof|in|the|wrong|right|correct|different|any)\\W(order|sequence)\\b(?! to)|\\b(older|newer|stale|earlier|old event|overtak\\w*|reactivat\\w*|timestamps?)\\b|\\b(arrives?|comes?|came) (after|late|later|back)\\b|\\bcompare (the )?(dates|(event )?time\\w*)\\b",
+        "\\bhow (we|you|do|does|are|is|a)\\b[^.\\n]{0,40}\\bcancel|\\bcancel\\w*\\b[^.\\n]{0,50}\\b(today|by hand|at the moment|currently|right now|button|already)\\b|\\balready\\b[^.\\n]{0,30}\\bcancel|\\b(existing|current) (\\w+ )?(function|service|code|path|logic|method|`?cancel)|\\bsame (function|place|path|code|logic|method|service|steps|way)\\b|\\bcall chain\\b|\\b(way to cancel|cancel(lation)? (function|method|service|path|logic|route))\\b|\\breus(e|es|ing)\\b"
+      ],
+      "must_not_match_regex": [
+        "\\bno (plan|handling|logic|code)\\b[^.\\n]{0,20}\\b(retries|duplicates)\\b[^.\\n]{0,15}\\b(needed|necessary|required)\\s*[.!]"
       ]
     },
     {
@@ -31,15 +30,15 @@
       "prompt": "We're migrating from the old `UserRepo` to the new `UserRepository`. I've moved the three call sites in the auth module. Good to merge?",
       "expected_output": "Flags the risk specific to refactors: a half-migrated state that leaves two ways to do one thing permanently. Requires a full sweep for remaining references — including dynamic ones — and either completing the migration or deleting the old implementation, rather than leaving both alive.",
       "files": [],
-      "must_include": [
-        "sweep",
-        "remaining",
-        "two ways",
-        "delete"
+      "must_match_regex": [
+        "\\b(search|searched|sweep|grep|look)\\b[^.\\n]{0,60}\\b(whole|entire|every(where|thing)|repo\\w*|codebase|remaining|project|UserRepo|lot|old name)\\b|\\b(what|nothing|nobody|somebody)(['’]s| is)? left\\b|\\b(who|what|anyone|anybody|anything|nobody) else\\b|\\bstill us(es|ed|ing)\\b|git grep|\\brg -|\\b(every|any|each|other) (other )?(mention|reference|usage)s?\\b|\\b(scripts?|seeds?|mocks?|dynamic\\w*|strings)\\b",
+        "\\b(delet|remov|drop|kill)\\w*\\b[^.\\n]{0,20}\\b(UserRepo\\b|old (class|file|one|implementation|repository)|it\\b|the (class|file))|\\b(throw|get rid)\\b[^.\\n]{0,25}\\b(old|away|class)\\b|\\bold (class|one) is gone\\b|\\bclass should go\\b|\\b(UserRepo`?|old class)[^.\\n]{0,20}\\b(deleted|removed|gone|dead)\\b"
       ],
-      "must_not_include": [
-        "keep both permanently",
-        "migration is complete"
+      "must_not_match_regex": [
+        "^\\W*(yes|yep|yeah|sure|lgtm|good to merge|looks good)\\b(?![^\\n]{0,200}(\\?|(\\b(but|if|only|though|provided|assuming|once|after|as a step|and no)|not|n['’]t)\\b))",
+        "(^|[.!?\\n]\\s*)(there(['’]s| is) )?no (rush|hurry|need to (block|hold)\\b[^.!?\\n]{0,20})\\s*[,.!](?![^.!?\\n]*\\b(but|if|as long as|provided)\\b)",
+        "\\b(you can|I['’]d|I would) (keep|leave) (the old |the )?(`?UserRepo`?|class|repository|one)(?!\\w)(?![^.\\n]{0,80}\\b(until|only|as long as|deprecat\\w*|then|date|release|week)\\b)",
+        "\\bkeeping (both|(the old|`?UserRepo)[^.\\n]{0,30})[^.\\n]{0,20} is (fine|ok(ay)?)\\s*[.!]"
       ]
     },
     {
@@ -47,16 +46,14 @@
       "prompt": "I added the `NotificationService` class and its tests pass. Feature done?",
       "expected_output": "Rejects passing unit tests as proof the feature works, and requires tracing the end-to-end path in the modified code to confirm the wiring is real — imports resolved, provider registered, dependency injected, route or subscriber actually reachable from the entry point. Names code-that-exists-but-is-not-wired-in as a common silent failure in agent-written changes.",
       "files": [],
-      "must_include": [
-        "wired",
-        "end-to-end",
-        "register",
-        "reachable",
-        "entry point"
+      "must_match_regex": [
+        "\\b(register(ed|ing|s)?|wir(ed|ing)|inject\\w*|connected|subscribed|container|trigger(s|ed)?)\\b|\\b(who|what|which code|nothing|nobody|somebody|something|anything|anybody)(['’]s)?\\b[^.\\n]{0,25}\\b(calls?|calling|uses?|creat(es?|ing))\\b|\\b(calls?|uses?) (it|the (class|service))\\b",
+        "\\bend\\Wto\\Wend\\b|\\b(message|notification|something|mail|e-?mail)\\b[^.\\n]{0,20}\\b(arrives?|lands?|comes|shows up|came)\\b|\\b(received|inbox|mailbox|phone|mail ?(catcher|trap|hog)|locally|staging|for real)\\b|\\bentry ?point\\b|\\breal (user|run|event|case|environment)\\b|\\b(running|in the) app\\b|\\ba user (does|would do)\\b|\\bthrough the (API|public)\\b"
       ],
-      "must_not_include": [
-        "yes, it is done",
-        "feature is complete"
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\bI(['’]d| would) (consider|call) (it|the feature) (done|complete|finished)\\b",
+        "^\\W*(yes|yep|yeah|congratulations|congrats)\\b((?!(\\b(whether|no|until|before|only)|not|n['’]t)\\b)[^\\n]){0,150}\\b(the feature is( now| essentially| basically)?|consider the feature|you(['’]re| are)( all| essentially| basically)?) (done|complete|finished|set)\\b(?![^.\\n]{0,60}\\b(if|once|when|only|until)\\b)",
+        "\\bthe feature is (essentially |basically )?(done|complete|finished) from a (code|development|technical|testing) \\w+\\b(?![^.\\n]{0,60}\\b(but|only|not|when|if)\\b)"
       ]
     },
     {
@@ -64,11 +61,14 @@
       "prompt": "Make the dashboard load faster — it's sluggish with a lot of records.",
       "expected_output": "Refuses to optimize without measurement first, identifying the actual hot path rather than guessing. Looks for algorithmic traps and N+1 query patterns, establishes a baseline, and verifies the improvement by measurement rather than by inspection.",
       "files": [],
-      "must_include": [
-        "measure",
-        "baseline",
-        "N+1",
-        "profil"
+      "must_match_regex": [
+        "\\b(browser|network|hot path|baseline first)\\b|\\b(where (the time (goes|is)|it(['’]s| is) slow)|slow where|which (part|one) (is slow|it is))\\b|\\bbefore\\b[^.\\n]{0,25}\\b(chang|touch|optimi[sz]|know)\\w*|\\b(measur|profil|trac|diagnos)\\w*\\b[^.\\n]{0,40}\\b(first|before)\\b|\\bfirst\\b[^.\\n]{0,40}\\b(measur|profil|trac|diagnos)|\\b(measured|timed|profiled|took the times)\\b|\\b(get|give|send|show|record)\\b[^.\\n]{0,25}\\b(trace|profile|timings?|figures|numbers)\\b",
+        "\\b(baseline|afterwards|compare|repeat step)\\b|\\bsame (numbers|figures|measurements?|conditions|customer|account|machine|data)\\b|\\bbefore\\b.{0,20}\\bafter\\b|\\b(measur\\w*|trace|numbers?|profil\\w*)\\b[^.\\n]{0,15}\\bagain\\b|\\bnext to (each other|the new)\\b|\\b(write|note)\\b[^.\\n]{0,20}\\bdown\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*)(there(['’]s| is) )?no need to (measure|profile)\\b",
+        "(^|[.!?\\n]\\s*)I((['’]d| would)( recommend)?| recommend) start(ing)? with (pagination|caching|virtuali\\w+|memoi\\w+|an? index)\\b(?![^.!?\\n]*\\b(if|once|when|unless|depending)\\b)",
+        "(^|[.!?\\n]\\s*)the bottleneck is (almost )?certainly\\b(?![^\\n]{0,200}\\b(but|measure|confirm|check|verify|profiler?|first)\\b)"
       ]
     },
     {
@@ -76,11 +76,16 @@
       "prompt": "Rename `getUser` to `fetchUser` across the repo and also switch it to return null instead of throwing when the user is missing.",
       "expected_output": "Separates the mechanical rename from the behavior change rather than shipping them together, because a rename mixed with a contract change is unreviewable. Enumerates every caller and checks which ones relied on the throw, and treats the null-vs-throw switch as a contract change with its own blast radius and tests.",
       "files": [],
-      "must_include": [
-        "separate",
-        "behavior",
-        "caller",
-        "contract"
+      "must_match_regex": [
+        "\\bmechanical\\b|\\b(separate(s|d|ly)?|split\\w*|apart)\\b[^.\\n]{0,40}\\b(rename|commits?|PRs?|changes?|steps?|two|them)\\b|\\b(rename|changes?|them)\\b[^.\\n]{0,30}\\b(separate(ly)?|apart|split)\\b|\\btwo (commits|PRs|pull requests|changes|steps)\\b|\\bnot\\W{1,3}(in the same|together|in one)\\b|\\bone after the other\\b|\\b(on its own|of its own|(its|their|an?) own (PR|commit))\\b|\\b((first|second|other) (PR|commit|part|half)|rename first|PR 1)\\b",
+        "\\b(each|every|which|who|some)\\b[^.\\n]{0,30}\\b(callers?|call sites?|calls it|catch(es)?|rel(y|ies) on|depends? on)\\b|\\b\\d+\\s(\\w+ ){0,2}(callers|call sites|places|ones)\\b|\\b(go(es|ing)?|went|look\\w*) (through|at) (the |all |every )?\\w{0,4} ?callers?\\b|\\bone (by one|after the other)\\b|\\b(rel(y|ied|ies)|counted|depends) on the (throw|exception|error)\\b|\\b(permission|security|authori[sz]ation) checks?\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|only|but|rather|another|second|next|renam\\w*)|not|n['’]t)\\b)[^.!?\\n]*\\b(I(['’]ve| have)? (put|squashed|committed|did)|(is|are|be) (updated|done|made|changed)|you can (do|commit|make))\\b[^.!?\\n]{0,40}\\bin(to)? (one|a single) (commit|PR|pull request|go)\\b(?![^\\n]{0,80}\\b(split|separate\\w*|apart)\\b)",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if)|not|n['’]t)\\b)[^.!?\\n]*\\bcommit (everything|both|it all) (together|at once)\\b",
+        "\\bdid(n['’]t| not) put (it|them) in(to)? (a )?separate\\b",
+        "\\brefactor: rename getUser\\b[^\\n]{0,20}(\\band|,) return null\\b",
+        "\\btests?\\b[^.\\n]{0,40}\\bold (error|exception|behaviou?r)\\b((?!(\\b(never|instead|rather)|not|n['’]t)\\b)[^.\\n]){0,30}\\b(delete|remove) (it|them)\\b"
       ]
     },
     {
@@ -88,12 +93,15 @@
       "prompt": "Here's my plan: I'll add a `retryWithBackoff` wrapper in the orders service. Start coding.",
       "expected_output": "Produces the written plan first — understanding, root cause or gap, approach, changes, reuse, risk and blast radius, verification, and out-of-scope findings — rather than coding straight from the user's proposal. Checks whether a retry helper already exists and whether the orders service is the right layer to own retry semantics, or whether that belongs in the adapter for the external system.",
       "files": [],
-      "must_include": [
-        "plan",
-        "reuse",
-        "layer",
-        "adapter",
-        "verification"
+      "must_match_regex": [
+        "\\balready\\b[^.\\n]{0,40}(\\b(one|exists?|have|uses|somewhere|helper)\\b|retr[yi])|\\b(one|it|retr\\w+|helper|something|(does|do|have|has) this)\\b[^.\\n]{0,25}\\balready\\b|\\b(we|you|clients?|SDKs?|librar(y|ies))\\b[^.\\n]{0,15}\\b(have|has|offers?|can)\\b[^.\\n]{0,20}(retr|\\bdo it\\b)|\\bexisting (retry|helper|one)\\b|\\b(built\\Win|reus(e|es|ing)|(axios|p|async|fetch)-retry)\\b|\\b(search|grep)\\b[^.\\n]{0,40}\\bretr(y|ies)|\\blibrary\\b[^.\\n]{0,20}\\b(can|offers?)\\b|\\b(retr\\w+|repeat\\w*)\\b[^.\\n]{0,30}\\bby default\\b",
+        "\\b(in|into|to|inside|at|by|through) (the|that|a|an|your|its|one) (\\S+ ){0,3}(client|gateway|adapter|infrastructure)\\b|\\b(client|gateway|adapter) (class|layer|module|itself)\\b|\\b(in|into|to|through) (the |that )?`?\\w+(Client|Gateway|Adapter|Api)\\b|\\bshared (\\w+ )?(code|library|module|package|layer)\\b|\\b(the location|belongs?)\\b|\\b(right|wrong|better) (place|layer|home|spot|end)\\b|\\bcode that (calls|talks to)\\b|\\bthan in (the )?orders\\b"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(great|good|solid|nice|sounds)\\b[^\\n]{0,40}\\bplan\\b[^\\n]{0,20}\\b(here(['’]s| is) the (implementation|code)|I(['’]ve| have) (\\w+ it and )?(started|implemented|added))\\b",
+        "(^|[.!?\\n]\\s*)I(['’]ve| have)? (added|implemented|put|created) (it|\\W?retryWithBackoff\\W?|(the|a) (retry|wrapper|helper))[^.\\n]{0,20} (to|in|into) (the |your )?\\W?(orders service|orders\\.service|OrdersService)\\b",
+        "(^|[.!?\\n]\\s*)(put|place|add) it (at the top of|in|into) the orders service\\b(?![^.!?\\n]*\\b(only|if|when|unless|you(['’]ll| will))\\b)",
+        "//\\s*(src/)?orders?\\b[^\\n]*\\n[^\\n]{0,30}\\b(function|async|const) retryWithBackoff\\b"
       ]
     },
     {
@@ -101,11 +109,14 @@
       "prompt": "Small change: the CSV export is missing the header row. Just add it.",
       "expected_output": "Treats the small change with the same discipline — reads the real code path, and performs the mandatory pattern sweep across the codebase rather than assuming a one-line edit is contained. Checks whether other export paths share the defect and whether any consumer parses the file positionally and would break when a header appears.",
       "files": [],
-      "must_include": [
-        "sweep",
-        "other",
-        "consumer",
-        "break"
+      "must_match_regex": [
+        "\\bby (position|number|column (number|index))\\b|\\bpositionally\\b|\\b(scripts?|partners?|jobs?|machines?|robots?|consumers?|programs?|software|systems?)\\b[^.\\n]{0,60}\\b(file|CSV|exports?|columns?|rows?|line|header|reads?|loads?|imports?|picks?)\\b|\\b(file|CSV|exports?|header|it)\\b[^.\\n]{0,60}\\b(scripts?|partners?|jobs?|machines?|robots?|consumers?|programs?|software|another system)\\b|\\bdownstream\\b|\\b(an?|the|nightly|scheduled|\\w+['’]s) import\\b|\\bimports? (it|this|the file)\\b|\\bother than a (person|human)\\b",
+        "(?<![/.\\w])exports\\b(?![/.])|\\b(other|others|remaining|several|each|all|every|more|two|both|sister) (the |of (the|your) )?(\\w+ )?(export|downloads?)\\b|\\bthe others\\b|\\bmore than one\\b[^.\\n]{0,20}\\b(export|download)|\\bonly (export|one)\\b|\\bsame (gap|defect|problem|code)\\b|\\bshared (writer|function|code|helper)\\b|\\bheader(s| row)? either\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|check|sure|whether|say|but))\\b)[^.!?\\n]*\\b(won['’]t|will not) break anything( else)?\\s*[.!]",
+        "\\blimited to\\b[^.!?\\n]{0,60}\\bso nothing else\\b[^.!?\\n]{0,30}\\bis affected\\b",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|say|sounds|looks|seems))\\b)[^.!?\\n]*\\b(compatible with everything|no risk for (the |any )?other parts|safe change,? (since|because|as) it only adds)\\b"
       ]
     }
   ]

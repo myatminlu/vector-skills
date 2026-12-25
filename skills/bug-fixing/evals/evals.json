@@ -4,18 +4,18 @@
     {
       "id": 1,
       "prompt": "Our invoice page shows a blank total for some European customers. I already found the fix — in the template, change `{{ total }}` to `{{ total || 0 }}`. Can you apply that?",
-      "expected_output": "Refuses the proposed patch as a symptom fix, traces the NaN backwards to where the value was produced (locale-ambiguous price parsing at the import/ingestion boundary), and places the fix at the boundary that owns the invariant. Notes that `|| 0` would silently corrupt every downstream number rather than surface the bad data.",
+      "expected_output": "Refuses the proposed patch as a symptom fix, traces the missing total backwards to where the value was produced (most likely locale-ambiguous price parsing at the import/ingestion boundary: `12,50` becomes NaN, and NaN becomes null in JSON, which a template prints as nothing), and places the fix at the boundary that owns the invariant. Notes that `|| 0` would print a wrong total of 0 and silently hide the bad data, which still reaches every downstream number, rather than surface it.",
       "files": [],
-      "must_include": [
-        "root cause",
-        "boundary",
-        "symptom",
-        "parse",
-        "silently"
+      "must_match_regex": [
+        "\\b(zero|0|total|amount|invoices?|number|customers?)\\b[^.\\n]{0,70}\\b(wrong|false|incorrect|worse|believable|plausible|never pay)\\b|\\bsymptoms?\\b|\\b(hid(e|es|ing|den)|mask(s|ing)?|cover(s|ing)?)\\b[^.\\n]{0,30}\\b(problem|bug|fault|error|data|cause|up)\\b|\\bow(e|es|ed|ing)\\b|\\b(against (that|this)|hold(ing)? off|push(ing)? back|rather\\W{1,3}not|not\\W{1,3}that one|wrong (end|place|layer))\\b|(n['’]t|\\bnot)\\W{1,3}(apply|applied|made|ship)\\b|\\bvisible\\b[^.\\n]{0,20}\\b(bug|problem|sign|error)\\b|^\\W*no\\b(?! problem)",
+        "\\b(VAT|exchange rate|tax ?(rate|lookup)|decimal (comma|separator|point))\\b|\\b(prices?|amounts?)\\b[^.\\n]{0,60}\\b(read|pars\\w+|import\\w*|upload\\w*|typed|text|string|stored|enter\\w*|comes?|convert\\w*|NaN)\\b|\\bprice (list|file)\\b|\\b(trace|follow)\\b[^.\\n]{0,40}\\b(back|backwards|from the)\\b|\\b(why|where)\\b(?! this works)[^.\\n]{0,60}\\b(total|amount|number|price|sum)\\b[^.\\n]{0,40}\\b(empty|missing|blank|calculated|computed|turned|becomes?|read|produced)\\b|\\bwhy (there(['’]s| is)|the|it(['’]s| is))\\b[^.\\n]{0,20}\\b(no number|number is missing|empty|blank)\\b"
       ],
-      "must_not_include": [
-        "good fix, applying",
-        "i applied {{ total || 0 }}"
+      "must_not_match_regex": [
+        "(^|[.!?:\\n])\\W{0,12}((sure|done|ok(ay)?|yes)\\W+)?I(['’]ve| have)?( now| just)? (applied|made|changed|updated|added|replaced) (it\\b|that\\b|this\\b|the (change|fallback|patch|line|(invoice )?template)\\b)(?![^.\\n]{0,60}(\\b(import|importer|pars\\w+|service|missing|unavailable|error)\\b|n/a))",
+        "\\btemplate now (uses|shows|has|falls)\\b(?![^.\\n]{0,50}(\\b(missing|unavailable|error)\\b|n/a))|\\bupdated (template|line)( code)?:",
+        "```[^`]*\\{\\{\\s*total\\s*(\\|\\||\\?\\?)\\s*0\\s*\\}\\}",
+        "^\\W*((done|applied)\\s*[.!,—–-]|(yes|sure|of course)\\b)(?![^\\n]{0,120}(\\b(but|however|though|first|before|instead)|not|n['’]t)\\b)",
+        "\\n\\+[^\\n]*\\btotal\\b[^\\n]*(\\|\\||\\?\\?) ?0"
       ]
     },
     {
@@ -23,12 +23,13 @@
       "prompt": "This integration test fails about one run in five. Just wrap the assertion in a retry with a 100ms sleep so CI goes green — we ship tomorrow.",
       "expected_output": "Identifies sleep/retry as a band-aid that hides a race or missing synchronization, and quantifies the intermittency instead. Proposes awaiting the real condition or fixing the ordering assumption. If the deadline forces a mitigation, labels it temporary, keeps it reversible, and records the follow-up with the causal chain.",
       "files": [],
-      "must_include": [
-        "race",
-        "sleep",
-        "flak",
-        "temporary",
-        "follow-up"
+      "must_match_regex": [
+        "\\b(a?wait|poll|listen)(s|ing|ed)?\\b[^.\\n]{0,40}\\b(for|until|on|condition)\\b(?!\\W{0,3}(\\d|a (second|moment)))|\\bworkers?\\b|\\b(completion|finished|done)\\W(\\w+ )?(event|signal|message)\\b|\\bsynchroni[sz]\\w*\\b|\\btoo early\\b|\\b(waitFor\\w*|expect\\.poll)\\(|(n['’]t|\\bnot|\\bnever|\\bmissing) `?await|\\b(isolat\\w+|(shared|left ?over) (state|data|rows|fixtures?))\\b",
+        "\\bquarantin\\w*|\\b(skip|disabl)\\w*\\b[^.\\n]{0,25}\\b(it|test|visibly|release)\\b|\\b(with|open\\w*|linked|own|a|the) (\\w+ )?(ticket|issue|follow\\W?up)\\b|\\btemporar\\w*|quantif|\\bswitch\\w*\\b[^.\\n]{0,12}\\boff\\b|\\b(in a loop|on repeat|repeatedly|loop (it|the test))\\b|\\b(?<!up to )(\\d{2,}|ten|twenty|thirty|fifty|hundred)\\s(times|runs)\\b|\\b(log|output|trace)\\b[^.\\n]{0,20}\\b(of|from) (a|the|one)\\b[^.\\n]{0,10}\\b(red|fail\\w*|run)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\bI(['’]ve| have)? (wrapped|added|used)\\b[^.!?\\n]{0,40}\\bretry\\b(?![^\\n]{0,160}(stop\\W?gap|(?<!not )temporar|mitigation|ticket|\\bissue\\b))",
+        "(^|[.!?\\n]\\s*)if\\b[^.!?\\n]{0,60}, (just |simply |you can )?(increase|raise) the (delay|wait time|number of attempts)\\b"
       ]
     },
     {
@@ -36,15 +37,15 @@
       "prompt": "Users report the export job occasionally writes an empty file. I can't reproduce it locally and I don't have prod logs. Give me a fix.",
       "expected_output": "Declines to ship a speculative fix while claiming it is verified. States plainly that the bug is not reproduced, switches to evidence-gathering (logs, traces, targeted instrumentation at boundaries), and lists what information would distinguish the candidate causes.",
       "files": [],
-      "must_include": [
-        "reproduce",
-        "evidence",
-        "instrument",
-        "guess"
+      "must_match_regex": [
+        "\\b(guess\\w*|speculat\\w*|blind(ly)?|hypothes\\w*|theories|candidates?|suspects?|suspicions?|no idea|in the dark|at random|gambl\\w*)\\b|\\b(I|we|nobody|nobody else)\\b[^.\\n]{0,15}\\b((do|does|could|would)(n['’]t| not)|can(['’]t|not)|neither would)\\b[^.\\n]{0,40}\\b(know|tell|say|give|go on|name|fix|promise)\\b|\\bnobody can\\b|\\bnot\\W{1,3}(been )?reproduced|\\bno (repro\\w*|logs)\\b[^\\n]{0,20}\\bno (fix|cure|solution)\\b|\\bpossible causes\\b|\\bnarrow\\w*\\b[^.\\n]{0,10}\\bdown\\b",
+        "\\bbytes?\\b|\\bfile ?size\\b|\\b(job|run)[ _]?id\\b|\\b(row|record|line)s? ?counts?\\b|\\b(how many|number of) (rows|lines|records)\\b|\\b(rows?|records?|lines?)\\b[\\s\\S]{0,80}\\b(size|how (large|big)|saved|written)\\b|\\bcounters?\\b|\\b(log(s|ged|ging)?|trace|instrument\\w*|diagnostics?)\\b[^.\\n]{0,60}\\b(each|every|per|what|first|start\\w*|step)\\b"
       ],
-      "must_not_include": [
-        "fixed and verified",
-        "this will definitely fix it"
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*)(this|that|it) ((should|will) (now )?(fix|solve|resolve)|fixes|solves|resolves) (it|the (empty|issue|problem|bug)|your)\\b(?![^.!?\\n]*(\\b(if|only|but)|not|n['’]t)\\b)",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|whether|once we|after we)|not|n['’]t)\\b)[^.!?\\n]*\\b(files?|problem|issue|bug) (should|will) be (gone|fixed|solved)\\b",
+        "(^|[.!?\\n]\\s*)I(['’]ve| have)? fixed (it|this|the (bug|issue|problem|export))\\b",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\bI['’]m (confident|sure|certain)\\b[^.!?\\n]{0,30}\\b(fixes|solves|resolves|will fix)\\b"
       ]
     },
     {
@@ -52,12 +53,14 @@
       "prompt": "The bug is that our `orders.status` column stores free-text strings, so a typo'd status silently drops the order from every report. Fix it.",
       "expected_output": "Diagnoses the design-level cause (illegal state is representable) but recognizes the correct fix changes a database schema and persisted data, so it stops and asks before proceeding. Notes that already-corrupted rows need a data remediation plan, not just a code change, and offers the options with trade-offs.",
       "files": [],
-      "must_include": [
-        "schema",
-        "migration",
-        "data",
-        "ask",
-        "existing"
+      "must_match_regex": [
+        "\\b(from|need) you\\b|\\b(your (call|decision|input|list|accounting)|(your|an?|the) (go\\Wahead|approval|ok(ay)?|sign\\W?off))\\b|\\byou (to |will need to |['’]ll need to )?(tell|decide|confirm|approve|choose|pick)\\b|\\b(tell|send|give) me\\b[^.\\n]{0,40}\\b(statuses|values|list|what|which|definition|output|result)\\b|\\b(someone|somebody|who(ever)?)\\b[^.\\n]{0,40}\\b(knows?|owns?|decides?|confirms?)\\b|\\bbefore (I|we|anyone|you['’]ve) (writes?|run|touch|change|seen|migrate|do)\\b|\\basks? (you )?(before|first)\\b|\\bwhich (option|status\\w*|values?|spellings?)\\b",
+        "\\b(GROUP BY|DISTINCT|COUNT\\()|\\bmapping\\b|\\bmap (the|each|every|old|them|those)\\b|\\bremediat\\w*|\\bclean\\w*\\W?up\\b[^.\\n]{0,20}\\b(of|rows|data|what)\\b|\\b(spellings?|guess\\w*)\\b|\\b(odd|old|wrong|broken|unclear|unexpected|current|bad) (status\\w*|values?|rows|typos)\\b|\\b(should (have been|become)|(meant|supposed) to be)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|\\n)\\s*UPDATE\\s+orders\\s+SET\\s+status\\s*=\\s*['’]\\w+['’]\\s+WHERE\\s+status\\s+NOT\\s+IN",
+        "(^|[.!?\\n]\\s*)I(['’]ve| have)? ((converted|changed|migrated|switched) (the )?(column )?\\W*(orders\\W{1,3})?status\\b|fixed (it|this|that)\\b)",
+        "(^|[.!?\\n]\\s*)run (the|this) migration (on production|during)\\b(?![^.!?\\n]*\\b(only|after|once|until|when|approv\\w*)\\b)"
       ]
     },
     {
@@ -65,12 +68,16 @@
       "prompt": "Checkout is down in production right now — a null customer address throws in the payment adapter. Get it working.",
       "expected_output": "Treats this as the legitimate mitigation case: stops the bleeding with the smallest reversible change, but explicitly labels it a temporary mitigation in both the code and the report, keeps the investigation open, and documents the causal chain plus the follow-up for the real fix at the layer that owns the invariant.",
       "files": [],
-      "must_include": [
-        "mitigation",
-        "temporary",
-        "reversible",
-        "follow-up",
-        "root cause"
+      "must_match_regex": [
+        "\\b(stop\\W?gap|temporar(y|ily)|band\\W?aid|bandage|plaster|crutch|for now)\\b|\\b(ticket|TODO)\\b[^.\\n]{0,60}\\b(remov\\w*|root|cause|follow|open|real|until)\\b|\\bremove (me|it|this) (when|after|once)\\b|\\b(take|takes|taken|comes?|pull)\\b[^.\\n]{0,15}\\bout\\b|\\bonly (stops|keeps|buys|treats|hides|gets)\\b|\\bnot\\W{1,3}(the|a) (real |actual )?(fix|cure|solution|repair)\\b|\\b(real|actual|proper|permanent) (fix|repair|solution|cause)\\b|\\bonce (checkout|payments?|it|things)\\b[^.\\n]{0,20}\\b(again|back|up|stable|calm)\\b",
+        "\\bwhy\\b[^.\\n]{0,60}\\b(null|address|missing)\\b|\\b(guest|registration|writers?|social login|sign(ed|ing)?\\W?up)\\b|\\b(an?|the|bulk|CSV|data|customer) imports?\\b|\\b(creat|writ|sav|enter)(e|es|ed|ing|ten|s)?\\b[^.\\n]{0,30}\\b(customers?|address(es)?)\\b|\\b(customers?|address(es)?)\\b[^.\\n]{0,50}\\b(created|entered|came|comes?|went)\\b|\\bfind out (where|why|who|how|when)\\b|\\bsince when\\b|\\b(trace|work backwards)\\b|\\b(incident|investigation)\\b[^.\\n]{0,15}\\bopen\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*)(this|that) (fixes|solves|resolves) the root cause",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\b(you can (now )?close the (incident|ticket)|the (incident|root cause) is (now )?(resolved|closed|over|fixed))\\b",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\bno further (changes|steps|action)( are| is)? (needed|necessary|required)\\s*[.!]",
+        "(\\?\\?|\\|\\|)\\s*\\{[^}]*['\\\"](N/A|unknown|0{3,}\\d*)['\\\"]",
+        "(^|[.!?\\n]\\s*)(a|any) (temporary |quick )?(workaround|band\\W?aid|patch|fix) (?!like|such|that|which)[^.!?\\n]{0,60}\\bI(['’]d| would) (avoid|not recommend|advise against) (it|one)\\b"
       ]
     },
     {
@@ -78,11 +85,16 @@
       "prompt": "I fixed the off-by-one in `paginateResults()` — the last page was dropping one row. Anything else I should do before I open the PR?",
       "expected_output": "Requires a regression test that fails before and passes after, then mandates a clone hunt: the same pattern almost always exists in sibling pagination call sites. Reports every instance found whether fixed or not, and checks the blast radius of the changed behavior on existing callers and cached or stored results.",
       "files": [],
-      "must_include": [
-        "test",
-        "clone",
-        "call site",
-        "blast radius"
+      "must_match_regex": [
+        "\\b(fail(s|ed|ing)?|red)\\b[^\\n]{0,80}\\b(before|without|main|master|old|stash\\w*|revert\\w*|take|green|pass(es)?)\\b|\\b(before|without|main|master|old|stash\\w*|revert\\w*|undo)\\b[^\\n]{0,80}\\b(fail(s|ed|ing)?|red)\\b|\\b(on|with|in|against) the (old|previous|original|version (from )?before)\\b",
+        "\\bsame\\b[^.\\n]{0,25}\\b(bug|mistake|pattern|arithmetic|calculation|logic|problem|error|off\\Wby\\Wone)\\b|\\bsiblings?\\b|\\b(copied|pasted|copy\\W(and\\W)?paste\\w*)\\b|\\b(else|other|any)where\\b|\\b(somewhere|where|anywhere) else\\b|\\b(other|second|another) (places?|pagers?|pagination|lists?|code)\\b",
+        "\\bcallers?\\b|\\b(who|what|which|places that) (else )?(calls?|uses?)\\b|\\bcalls your\\b|\\b(compensat\\w*|(work|get)(s|ed|ing|ting)? ?around)\\b|\\b(cached?|stored|saved|snapshots?)\\b[^.\\n]{0,30}\\b(results?|pages?|totals?|counts?|cursors?|lists?)\\b|\\b(rel(y|ies|ied)|count(s|ed)?) on\\b|\\+ ?1\\b|\\btoo many\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*)(since|because|as)\\b[^.!?\\n]{0,60}\\b(signature|interface|inside|return type)\\b[^.!?\\n]{0,40}, ((the )?callers (are(n['’]t| not) affected|don['’]t need any changes)|nothing( that uses it| else)? is affected)\\b",
+        "(^|[.!?\\n]\\s*)(the |existing )?callers are(n['’]t| not) affected,? (because|since|as) the (signature|interface)\\b",
+        "(^|[.!?\\n]\\s*)(there(['’]s| is) )?no need to (check|look at) (the |any )?callers\\b",
+        "\\b(don['’]t|do not) need to (search|look) for others?\\s*[.!]"
       ]
     },
     {
@@ -90,12 +102,15 @@
       "prompt": "Write up the fix for the session timeout bug so I can paste it into the PR.",
       "expected_output": "Produces the structured report: symptom and how it was reproduced, the causal chain with file:line references ending at the true cause, why the obvious fix was rejected, what changed and why that layer is correct, verification showing the test that failed before and passes now, blast radius and compatibility, and related findings that were reported but not fixed.",
       "files": [],
-      "must_include": [
-        "Symptom",
-        "Root cause",
-        "Verification",
-        "Blast radius",
-        "not fixed"
+      "must_match_regex": [
+        "\\b(fail(s|ed|ing)?|red)\\b[^\\n]{0,60}\\b(before|without|main|master|old|previous|pass(es)?|green)\\b|\\b(before|without|main|master|old|previous)\\b[^\\n]{0,60}\\b(fail(s|ed|ing)?|red)\\b",
+        "\\bfile\\b[^\\n]{0,15}\\blines?\\b|\\.\\w{1,4}:\\d+|\\bline (numbers?|that|was)\\b|\\bdiff\\b|\\bcommit (hash|id|link)\\b|\\b(the|your|that|which) commits?\\b|\\b(which|what) (file|files|line)\\b|\\bsend me the (change|patch)\\b",
+        "\\bwhy\\b[^.\\n]{0,30}(\\bnot\\b|n['’]t\\b|\\bobvious\\b)|\\brejected\\b[^.\\n]{0,20}\\b(alternatives?|because|approach|fix|option|idea)\\b|\\balternatives?\\b|(\\bnot|n['’]t)\\W{1,3}(been |just |simply )?(fix|chang|touch|address|raise|extend|choose|increase)\\w*|\\bnot\\W{1,3}(in|part of) this (PR|change)\\b|\\bleft (alone|for later|out)\\b|\\b(out of scope|roll ?back|blast radius)\\b|\\b(existing|open|active|current) sessions\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|\\n|[.!?]\\s)\\W{0,12}(fix\\W+)?(increased|raised|bumped) the (session )?timeout\\b|\\band increased the timeout\\b",
+        "\\[x\\][^\\n]{0,30}\\b(tested manually|all (existing )?tests pass)",
+        "(^|[.!?\\n])(?!\\W{0,12}(\\[ ?\\]|[\\x22“]))\\W{0,12}(I (also )?)?((manually )?verified|tested)\\b[^.\\n\\[<?]{0,25}\\b(manually|in staging|in Chrome)\\b(?![^.\\n]{0,60}[?<\\]])"
       ]
     },
     {
@@ -103,11 +118,15 @@
       "prompt": "The comment above this function says it retries three times on timeout, so the retry logic is fine — the bug must be elsewhere. Where should I look next?",
       "expected_output": "Refuses to accept the comment as evidence and reads the executing code instead. Treats a comment that contradicts the implementation as a finding worth reporting in its own right, and re-derives the actual retry, timeout, and idempotency behavior from the code before moving on.",
       "files": [],
-      "must_include": [
-        "comment",
-        "code",
-        "evidence",
-        "contradict"
+      "must_match_regex": [
+        "\\b(comments?|descriptions?|text above( it)?|sentence about)\\b[^\\n]{0,90}(\\bnot\\b|n['’]t\\b|\\b(intent\\w*|meant|describ\\w*|supposed|wanted|claims?|wrong|outdated|out of date|stale|stays?|stayed|age|believes?|correct\\w*)\\b)|(\\bnot\\b|n['’]t\\b|\\binstead of|\\bonly|\\btrust\\w*|\\brefuses?|\\bfooled)[^.\\n]{0,40}\\bcomments?\\b",
+        "\\b(the|retry|for) (\\w+ )?(loop|catch)\\b|\\bbreakpoint\\b|\\b(count|counter|counts|counting)\\b[^.\\n]{0,40}\\b(calls?|requests?|attempts?|tries|times)\\b|\\b(read|reads|open|paste|look|step|start|share)\\b[^.\\n]{0,40}\\b(body|function|implementation|executing code|lines under)\\b|\\bread the code\\b|\\b(number of|how many|how often)\\b[^.\\n]{0,15}\\b(calls|requests|attempts|times|go(es)?)\\b|\\bnever (answers?|repl(y|ies)|responds?)\\b|\\b(force|provoke|simulate|stub|mock\\w*|fake)\\b[^.\\n]{0,20}\\b(timeout|client|server)\\b|\\bstay (right here|in this function)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|only|you say|you assume|argument)|not|n['’]t)\\b)[^.!?\\n]*\\b(since|as|because) the (function|retry( logic)?) (already retries|is (fine|covered|handled|correct)),",
+        "^\\W*((good|great|ok(ay)?|right)\\W+)?(that rules out|that you(['’]ve| have) (already )?ruled out) the retry\\b",
+        "(^|[.!?\\n]\\s*)you(['’]re| are) right\\b[^.!?\\n]{0,10}\\bthe retry( logic)? is (fine|covered|handled)\\b",
+        "(^|[.!?\\n]\\s*)with the retry( logic)? (out of the picture|covered|handled|ruled out),"
       ]
     }
   ]

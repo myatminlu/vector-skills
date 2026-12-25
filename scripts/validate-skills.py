@@ -61,12 +61,6 @@ SHARED_SAME_PATH = [
     "references/work-tools.md",
 ]
 
-# In these older skills some reference answers do not pass their own checks yet. Widen the checks (a regex with the other
-# spellings), then take the skill off the list. Do not add a word to the answer only to please the check.
-ANSWERS_NOT_CHECKED = {
-    "bug-fixing", "code-implementation", "code-quality-check",
-}
-
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -235,10 +229,10 @@ def validate_skill(sdir: Path, errors: list[str]) -> int:
                     re.compile(pat, re.IGNORECASE)
                 except re.error as exc:
                     errors.append(f"{name}: eval {eid} invalid regex {pat!r}: {exc}")
-    if name not in ANSWERS_NOT_CHECKED:
-        answers = json.dumps([{"id": ev.get("id"), "response": ev.get("expected_output", "")} for ev in evals])
-        graded = subprocess.run([sys.executable, str(CANONICAL_GRADE), "-", "--quiet", "--evals", str(evals_path)], input=answers, text=True, capture_output=True, encoding="utf-8")
-        errors.extend(f"{name}: reference answer does not pass its own check: {line}" for line in graded.stdout.splitlines() if line.startswith("FAIL"))
+    # when this fails, widen the check (a regex with the other spellings); never add a word to the answer only to please it
+    answers = json.dumps([{"id": ev.get("id"), "response": ev.get("expected_output", "")} for ev in evals])
+    graded = subprocess.run([sys.executable, str(CANONICAL_GRADE), "-", "--quiet", "--evals", str(evals_path)], input=answers, text=True, capture_output=True, encoding="utf-8")
+    errors.extend(f"{name}: reference answer does not pass its own check: {line}" for line in graded.stdout.splitlines() if line.startswith("FAIL"))
     return len(evals)
 
 
