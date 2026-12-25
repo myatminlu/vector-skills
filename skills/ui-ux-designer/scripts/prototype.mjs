@@ -80,8 +80,11 @@ function inLanguage(html, lang) {
   const turned = about.replace('<html lang="en">', `<html lang="${lang}">`)
     .replace(/(<[^>]*\sdata-t="([^"]+)"[^>]*>)([^<]+)/g, (all, tag, key, text) => tag + swap(key, text))
     .replace(/(\s([\w-]+)=")([^"]*)("(?=[^>]*\sdata-t-\2="([^"]+)"))/g, (all, start, name, text, end, key) => start + swap(key, text) + end);
-  const others = { en: english, ...Object.fromEntries(Object.entries(words).filter(([code]) => code !== lang)) };
-  return { html: turned.replace(block[1], () => `\n${JSON.stringify(others, null, 2)}\n`), known: true };
+  // What stands in no page stays in the block, in the first language as well: the guide reads the names of the states there.
+  const rest = Object.fromEntries(Object.entries(theirs).filter(([key]) => english[key] === undefined));
+  const { [lang]: gone, en, ...others } = words;
+  const turnedWords = { [lang]: rest, en: { ...english, ...en }, ...others };
+  return { html: turned.replace(block[1], () => `\n${JSON.stringify(turnedWords, null, 2)}\n`), known: true };
 }
 
 function create(folder, { tokens: tokensFile, lang, platform }) {

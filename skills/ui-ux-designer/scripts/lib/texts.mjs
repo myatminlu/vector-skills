@@ -158,10 +158,13 @@ function screensOf({ key, places, usedOn }, screens) {
   return places.some(({ shared }) => shared) ? [] : screens.filter(({ name }) => name === key.split('.')[0]);
 }
 
+/** Words of the guide beside the prototype, which speaks the first language only. */
+const inGuide = ({ key, places }) => !places.length && /^(guide|state)\./.test(key);
+
 /** What somebody has to know who sees only the words. */
 function noteOn({ key, words, places, usedOn, examples }, first, on, titleOf) {
   const always = (test) => places.length > 0 && places.every(test);
-  const beside = !places.length && /^(guide|state)\./.test(key);
+  const beside = inGuide({ key, places });
   const states = on[0]?.states.filter((state) => places.some((place) => place.screen === on[0] && place.states.includes(state))) ?? [];
   const others = on.slice(1);
   const filled = holesOf(words[first]).filter((hole) => examples[hole]).map((hole) => `${hole} = ${short(examples[hole])}`);
@@ -227,7 +230,7 @@ export async function writeTexts(folder, values) {
     console.log(`→ ${show(out)}: ${texts.length} texts in ${languages.map(languageName).join(' and ')}, in the order of the screens`);
     if (before.length) console.log(`Other words than in the table that stood there: ${few(before)}`);
 
-    const lacking = texts.map(({ key, words }) => ({ key, open: languages.filter((lang) => !words[lang]) })).filter(({ open }) => open.length);
+    const lacking = texts.filter((text) => !inGuide(text)).map(({ key, words }) => ({ key, open: languages.filter((lang) => !words[lang]) })).filter(({ open }) => open.length);
     if (lacking.length) console.log(`${lacking.length} of them lack${lacking.length > 1 ? '' : 's'} a language: ${few(lacking.map(({ key, open }) => `${key} (${open.map(languageName).join(', ')})`))}`);
     const holes = texts.flatMap(({ key, words }) => languages.slice(1).filter((lang) => words[first] && words[lang] && [...lost(words[first], words[lang]), ...lost(words[lang], words[first])].length).map((lang) => `${key} (${languageName(lang)})`));
     if (holes.length) console.log(`Not the same things in braces as in ${languageName(first)}, so something is not filled in: ${few(holes)}`);

@@ -1380,7 +1380,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       await both('books ready light en');
 
       const states = () => guide.look((root) => [...root.querySelectorAll('input[name=state]')].map((el) => `${el.checked ? '> ' : ''}${el.parentElement.innerText.trim()}`));
-      await comes(states, ['> Normal', 'Removed', 'Still loading', 'Nothing there yet', 'Something goes wrong']);
+      await comes(states, ['> Normal', 'A book was just removed', 'Still loading', 'Nothing there yet', 'Something goes wrong']);
       await guide.press('Nothing there yet');
       await both('books empty light en');
       await guide.press('Dark');
@@ -1434,7 +1434,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       { name: 'Over two places', steps: [['books', 'looks into the empty list first', { press: ['Choose', '.empty a'] }], 'book'] },
     ];
     const settings = (more) => example.replace(/"flows": \[[\s\S]*?\n {2}\]/, `"flows": ${JSON.stringify(flows)}${more}`)
-      .replace('"my": {', '"en": { "state.empty": "No book was ever saved" }, "my": {')
+      .replace('"en": {', '"en": { "state.empty": "No book was ever saved",')
       .replace('<main class="stack">', '<main class="stack"><button class="button" id="more">More</button><button data-go="#/books?state=empty">Choose</button><output>0</output><p id="swipe">Swipe here</p><svg id="map" width="200" height="40"><rect width="200" height="40" fill="#ccc"/></svg><label>Name <input></label><label><input type="checkbox" id="gift"> Gift</label>')
       .replace('<script src="icons.js">', '<script>document.getElementById("more").onclick = () => { document.querySelector("output").value += "+"; }; document.getElementById("swipe").onpointerup = () => window.prototype.go("#/book"); document.getElementById("map").onclick = ({ clientX, currentTarget }) => { currentTarget.dataset.at = Math.round(clientX - currentTarget.getBoundingClientRect().left); };</script><script src="icons.js">');
     write(index, settings(''));
@@ -1603,6 +1603,8 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       // The names that the guide, the board and the table of texts show.
       const names = await page.evaluate(() => [document.title, ...[...document.querySelectorAll('[data-title]')].map((el) => el.dataset.title), ...window.prototype.config.flows.flatMap(({ name, goal, steps }) => [name, goal, ...steps.map(([, words]) => words ?? 'စာ')])]);
       assert.deepEqual(names.filter((words) => !/[က-အ]/.test(words) || /[A-Za-z]/.test(words)), []);
+      // And what the guide calls the one state that is not among its own words.
+      assert.match(await page.evaluate(() => window.prototype.strings.my['state.removed']), /^[\u1000-\u109f ]+$/);
     } finally {
       await browser.close();
     }
