@@ -4,7 +4,7 @@
  * see it, what to change, how to check it). report.mjs builds them, report-turn.mjs turns their pages.
  */
 
-import { byTheme, dateWords, isCode, laterOnes, list, PARTS, PRIORITIES, quoted, waitsFor } from './report-words.mjs';
+import { byTheme, dateWords, dayWords, isCode, laterOnes, list, PARTS, PRIORITIES, quoted, spanWords, waitsFor } from './report-words.mjs';
 import { PAPER } from './report-turn.mjs';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -41,19 +41,17 @@ const bullets = (items) => `<ul>${list(items).map((item) => `<li>${inline(item)}
 const CSS = `
 :root{--ink:#1a1a1a;--soft:#5c5c5c;--line:#d2d2d2;--trouble:#c1002f;--label:10.5rem;--gap:2rem;--body:"Source Sans 3","Helvetica Neue",Arial,"Noto Sans","Noto Sans Myanmar","Myanmar Text","Myanmar Sangam MN",sans-serif}
 *{box-sizing:border-box}
-html{font-size:17px;-webkit-text-size-adjust:100%}
-body{margin:0;color:var(--ink);background:#fff;font:1rem/1.5 var(--body);overflow-wrap:break-word}
-html:is(:lang(my),:lang(km),:lang(th),:lang(lo)){font-size:15.5px}html:is(:lang(my),:lang(km),:lang(th),:lang(lo)) body{line-height:1.85}
+html{font-size:calc(17px*var(--size,1));-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);background:#fff;font:1rem/1.5 var(--body);line-height:max(1.5,var(--text,0));overflow-wrap:break-word}
 main{max-width:62rem;margin:0 auto;padding:4rem 2rem 6rem}
 h1,h2,h3,h4,b,th{font-weight:600}h1,h2,h3,h4,p{margin:0}
-.title{display:flex;justify-content:space-between;align-items:start;gap:2rem;margin-bottom:2rem}.title img{max-width:11rem;max-height:3.6rem;flex:none}h1{font-size:2.3rem;line-height:1.15;letter-spacing:-.015em;text-wrap:balance}h2{font-size:1.4rem;line-height:1.3;margin-bottom:1.1rem}h3{font-size:1.18rem;line-height:1.35;text-wrap:pretty}h4,.k{font-size:1rem;font-weight:600;line-height:inherit}article .k{font-weight:400;color:var(--soft)}
-html:is(:lang(my),:lang(km),:lang(th),:lang(lo)) :is(h1,h2,h3:not(.k)){line-height:1.65;letter-spacing:0}html:is(:lang(my),:lang(km)) h1{font-size:1.9rem}
+.title{display:flex;justify-content:space-between;align-items:start;gap:2rem;margin-bottom:2rem}.title img{max-width:11rem;max-height:3.6rem;flex:none}h1{font-size:calc(2.3rem*var(--size,1)*var(--size,1));line-height:max(1.15,var(--title,0));letter-spacing:var(--track,-.015em);text-wrap:balance}h2{font-size:1.4rem;line-height:max(1.3,var(--title,0));margin-bottom:1.1rem}h3{font-size:1.18rem;line-height:max(1.35,var(--title,0));text-wrap:pretty}h4,.k{font-size:1rem;font-weight:600;line-height:inherit}article .k{font-weight:400;color:var(--soft)}
 section{margin-top:3.5rem;padding-top:.8rem;border-top:2px solid}.end+.end{margin-top:1.3rem;border-top:1px solid var(--line)}.end h2{font-size:1rem;line-height:inherit;margin:0}
 ul,ol,dl,dd{margin:0;padding:0;list-style:none}li{position:relative;padding-inline-start:1.15rem}li+li{margin-top:.3rem}ul>li::before{content:"–";position:absolute;inset-inline-start:0}ol{counter-reset:n}ol>li{counter-increment:n;padding-inline-start:1.4rem}ol>li::before{content:counter(n) ".";position:absolute;inset-inline-start:0}
-.done>li{padding-inline-start:1.6rem}.done>li::before{content:"";inset-inline-start:0;top:.42em;width:.78em;height:.78em;border:1px solid}
+.done>li{padding-inline-start:1.6rem}.done>li::before{content:"";inset-inline-start:0;top:calc((max(1.6,var(--text,0)) - .78)*.5em);width:.78em;height:.78em;border:1px solid}
 a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}td a,.refs a{display:inline-block;min-width:1.6rem;padding:.15rem 0}td:has(a+a){min-width:5.6rem}.no+td a{margin:-.15rem 0}.done a{padding:.25rem 0}td a,.refs a,.done a{text-decoration-color:var(--line)}
 w-p{display:inline-block;max-width:100%;text-decoration:inherit}
-code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate}
 small,.soft,figcaption,th{color:var(--soft)}small,.meta,figcaption,table,.note{font-size:.9rem}th{font-size:.85rem}
 .row{display:grid;grid-template-columns:var(--label) minmax(0,1fr);column-gap:var(--gap)}.row>:last-child{max-width:44rem}.row+.row{margin-top:.9rem}.k .soft{display:block;font-weight:400;font-size:.9rem}
 .row.answers{margin-top:1.8rem}.row.answers>:last-child{max-width:none}.answers dt,.answers dd{max-width:44rem}.answers dl>div{padding:.55rem 0;border-top:1px solid var(--line)}.answers dl>div:first-child{border-top:0;padding-top:0}.answers dt{font-weight:600}
@@ -63,29 +61,38 @@ small,.soft,figcaption,th{color:var(--soft)}small,.meta,figcaption,table,.note{f
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:start;vertical-align:top;padding:.45rem 1.2rem .45rem 0;border-bottom:1px solid var(--line)}th:last-child,td:last-child{padding-inline-end:0}thead th{border-bottom-color:currentColor;color:var(--ink);white-space:nowrap}
 .no{width:1%;padding-inline-end:1rem;white-space:nowrap}.team{width:1%;white-space:nowrap;padding-inline-end:1rem}.team i{display:inline-block;width:.5em;height:.5em;border-radius:50%;background:var(--ink)}
 .group th{padding-top:1.5rem;font-weight:400;font-size:.9rem;border-bottom-color:var(--ink)}.group b{margin-inline-end:.6rem;color:var(--ink)}.group .critical{color:var(--trouble)}.group:first-child th{padding-top:.7rem}
-.note{color:var(--soft);margin-top:.8rem}.stop{margin-top:1.1rem}.row+table{margin-top:.9rem}.box{display:inline-block;width:.8em;height:.8em;border:1px solid;vertical-align:-.05em}td.box-in{width:1%;text-align:end}th.box-in{text-align:end}
+.note{color:var(--soft);margin-top:.8rem}.stop{margin-top:1.1rem}.row+table,table+.figures{margin-top:.9rem}.box{display:inline-block;width:.8em;height:.8em;border:1px solid;vertical-align:-.05em}td.box-in{width:1%;text-align:end}th.box-in{text-align:end}
 .decide td p{margin-top:.3rem}.decide th,.decide td{padding-inline-end:1rem}.decide .yours{width:19%;border-inline-start:1px solid var(--line);padding-inline-start:.8rem;color:var(--soft)}.decide td.yours{height:4.6rem}.paper{display:none}
 article{border-top:1px solid var(--ink);padding-top:.9rem;margin-top:3rem;display:flow-root}article>*+*,.head+*{margin-top:.9rem}h2+article{margin-top:0}article table{margin:.1rem 0}ol+table{margin-top:.6rem}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.8rem;margin-inline-start:calc(var(--label) + var(--gap))}.two h4+*,.two .figures{margin-top:.25rem}.two p+.figures,.two ol+.figures{margin-top:.7rem}.two .figures{display:block;margin-inline-start:0}.two figure+figure{margin-top:.9rem}.two .today{color:var(--trouble)}.two p+p{margin-top:.4rem}
 .number{font-size:1.9rem;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums}.number+*{display:block;margin-top:.35rem;font-size:.9rem}.meta{color:var(--soft);margin-top:.3rem}.proof{margin-top:.5rem}
 .by{display:grid;grid-template-columns:6.5rem minmax(0,1fr);column-gap:1.2rem}.by+.by{margin-top:.7rem}.by>:first-child{color:var(--soft)}
 .figures{--high:24rem;display:flex;flex-wrap:wrap;gap:1.1rem 1.5rem;margin-inline-start:calc(var(--label) + var(--gap))}.figures.full{margin-inline-start:0}.figures:has(.tall){--high:32rem}
-figure{margin:0;flex:calc(1/var(--shape)) 1 0;min-width:0;max-width:calc(min(var(--own)*1.1px,var(--high)/var(--shape))*var(--fit,1))}figure.wide{flex:0 0 100%}figure img{display:block;width:100%;height:auto;border:1px solid #b5b5b5}figcaption{margin-top:.45rem}figcaption b{color:var(--ink);margin-inline-end:.6rem;white-space:nowrap}
+figure{margin:0;flex:calc(1/var(--shape)) 1 0;min-width:0;max-width:calc(min(var(--own)*1.1px,var(--high)/var(--shape))*var(--fit,1))}figure.wide{flex:0 0 100%}figure img{display:block;width:100%;height:auto;border:1px solid #b5b5b5}figcaption{margin-top:.45rem}figcaption b{unicode-bidi:isolate;color:var(--ink);margin-inline-end:.6rem;white-space:nowrap}
 .side{float:inline-end;width:17rem;margin-inline-start:var(--gap);margin-bottom:.6rem}.side:has(.tall){width:14.5rem}.side figure{max-width:none}.side figure+figure{margin-top:.9rem}
-.plan td{padding-block:.38rem}.plan .days{white-space:nowrap}.scale{width:52%;position:relative}.scale div{display:flex}.scale span{flex:1 1 0;min-width:0;white-space:normal;font-weight:400}.scale .goal{text-align:end;color:var(--trouble);font-weight:600}.scale i,.scale b{position:absolute}.scale i{top:0;bottom:0;border-inline-start:1px solid var(--line)}i.goal{border-color:var(--trouble)}.scale b{top:.72rem;height:.7rem;background:var(--ink)}.scale .wait{background:#fff;border:1.5px solid}
+.plan td{padding-block:.38rem}.scale{width:52%;position:relative}.scale div{display:flex}.scale span{flex:1 1 0;min-width:0;padding-inline-end:.35rem;white-space:normal;font-weight:400}.scale .goal{padding:0;text-align:end;color:var(--trouble);font-weight:600}.scale i,.scale b{position:absolute}.scale i{top:0;bottom:0;border-inline-start:1px solid var(--line)}i.goal{border-color:var(--trouble)}.scale b{top:.72rem;height:.7rem;background:var(--ink)}.scale .wait{background:#fff;border:1.5px solid}
 @media screen and (min-width:46.01rem) and (max-width:66rem){:root{--label:8rem;--gap:1.4rem}.by{grid-template-columns:minmax(0,1fr);row-gap:.1rem}.side{width:14rem}.side:has(.tall){width:12rem}}
 @media screen and (max-width:46rem){main{padding:2rem 1.15rem 4rem}h1{font-size:1.8rem}.row,.by,.two{grid-template-columns:minmax(0,1fr)}.two{margin-inline-start:0;row-gap:1.1rem}.facts .row>:first-child,.answers>.k{color:var(--soft);font-size:.9rem;font-weight:400}.answers>.k{margin-bottom:.35rem}.figures{margin-inline-start:0}.figures figure{min-width:min(100%,9.5rem)}.side{float:none;margin:.9rem 0 0;max-width:100%}.k .soft{display:inline;margin-inline-start:.5rem}
  table,tbody,tr,td,.group th{display:block;width:auto}thead{display:none}tr{padding:.7rem 0;border-bottom:1px solid var(--line)}td{border:0;padding:.1rem 0}.team:has(i){display:none}.plan td{padding-block:0}.plan .scale{width:auto;height:1.2rem}.plan .scale b{top:.35rem}td[data-head]:not(:empty)::before{content:attr(data-head) ": ";color:var(--soft)}td.box-in{width:auto;text-align:start}.decide .yours{width:auto;height:auto!important;border:0;padding-inline-start:0}td:empty{display:none}.group{padding:0}.no{font-weight:600}tr:has(>td.no){display:grid;grid-template-columns:minmax(1.1rem,auto) minmax(0,1fr);column-gap:.5rem}tr:has(>td.no)>:not(.no){grid-column:2}}
 @media(pointer:coarse){td a,.refs a{min-width:2.6rem;padding:.65rem 0}.no+td a{margin:-.65rem 0}.done a{padding:.6rem 0}.done>li+li{margin-top:1.15rem}}
-@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}:root{--label:26mm;--gap:5mm}html{font-size:10pt}body{line-height:1.42}html:is(:lang(my),:lang(km),:lang(th),:lang(lo)){font-size:9pt}html:is(:lang(my),:lang(km),:lang(th),:lang(lo)) body{line-height:1.8}
- main{max-width:none;padding:0}a{text-decoration:none}td a{min-width:1.7em;padding:0}.refs a{min-width:0;padding:0}.refs a:not(:last-child)::after{content:","}.no+td a{margin:0}section{margin-top:10mm}.end+.end{margin-top:4mm}article{margin-top:7mm;padding-top:.7rem}li+li{margin-top:.18rem}.by+.by{margin-top:.5rem}.row>:last-child{max-width:none}article>*+*,.head+*,.row+.row{margin-top:.62rem}
+@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}:root{--label:26mm;--gap:5mm}html{font-size:calc(10pt*var(--size,1))}body{line-height:max(1.42,var(--text,0) - .05)}
+ main{max-width:none;padding:0}a{text-decoration:none}td a{min-width:1.7em;padding:0}.refs a{min-width:0;padding:0}.refs a:not(:last-child)::after{content:var(--comma,",")}.no+td a{margin:0}section{margin-top:10mm}.end+.end{margin-top:4mm}article{margin-top:7mm;padding-top:.7rem}li+li{margin-top:.18rem}.by+.by{margin-top:.5rem}.row>:last-child{max-width:none}article>*+*,.head+*,.row+.row{margin-top:.62rem}
  .paper{display:table-cell;width:1%;text-align:end}.two{column-gap:7mm}.decide td.yours{height:17mm}
  .row.answers{margin-top:6mm}.facts{margin-top:7mm}.facts .row{margin:0}
  h1,h2,.head,thead,.group{break-after:avoid}h1,h2,.head,tr,figure,li,.row,.by,.side,.whole{break-inside:avoid}.row:has(.by+.by,li+li+li+li){break-inside:auto}thead{display:table-header-group}.turn{break-before:page;margin-top:0!important}.k[data-of]::before{content:attr(data-of) " · "}
- .done>li::before{top:.3em}html:is(:lang(my),:lang(km),:lang(th),:lang(lo)) .done>li::before{top:.5em}
+ .done>li::before{top:calc((max(1.4,var(--text,0) - .05) - .78)*.5em)}
  .by{grid-template-columns:18mm minmax(0,1fr);column-gap:4mm}.figures{--high:62mm;gap:4mm 5mm}.figures:has(.tall){--high:84mm}.figures figure{min-width:min(44mm*var(--fit,1),100%)}.figures figure.tall{min-width:min(36mm*var(--fit,1),100%)}.side{width:calc(56mm*var(--fit,1));margin-inline-start:7mm}.side:has(.tall){width:calc(44mm*var(--fit,1))}
  .two .figures{--high:62mm}.two .figures:has(.tall){--high:78mm}.worklist .figures{--high:46mm}.worklist .figures:has(.tall){--high:66mm}}
 `;
+
+/**
+ * Letters with marks above and below: the least height of a line in titles and in texts (languages.md has the
+ * measurements), and how much smaller the letters are set because they look larger. All others are set like English.
+ */
+const TALL = { my: [1.65, 1.85, 0.91], km: [1.7, 1.9, 0.91], lo: [1.65, 1.85, 0.91], th: [1.55, 1.8, 0.91], ml: [1.55, 1.7], bo: [2.4, 2.4] };
+for (const language of ['ar', 'fa', 'ur', 'ps', 'ckb', 'ug', 'sd']) TALL[language] = [1.6, 1.8];
+for (const language of ['hi', 'mr', 'ne', 'bn', 'ta', 'te', 'kn', 'gu', 'pa', 'si']) TALL[language] = [1.45, 1.65];
+const FROM_THE_RIGHT = /^(?:ar|fa|he|ur|ps|ckb|ug|sd|dv|yi)\b/;
 
 const DAY = 864e5;
 const dayOf = (text) => Date.parse(`${text}T00:00:00Z`);
@@ -103,6 +110,10 @@ function timeline(plan, t, language, inline) {
   for (let time = first + (every < 7 ? 0 : ((8 - new Date(first).getUTCDay()) % 7) * DAY); time < last - every * DAY * 0.3; time += every * DAY) marks.push(time);
   const lines = marks.map((time) => `<i style="inset-inline-start:${place(time)}"></i>`).join('') + (goal ? `<i class="goal" style="inset-inline-start:calc(${place(goal)} - 1px)"></i>` : '');
   const day = (time) => escape(dateWords(time, language));
+  // The month once: "26 Dec", "28", "30", "1 Jan". A span may turn only after its dash.
+  const month = (time) => new Date(time).getUTCMonth();
+  const mark = (time, before) => (before !== undefined && month(before) === month(time) ? dayWords(time, language) : day(time));
+  const span = (from, to) => { const words = escape(spanWords(from, to, language)); return words.replaceAll(' ', '\u00a0').replace(/\u00a0–\u00a0/, month(from) === month(to) ? '\u00a0–\u00a0' : '\u00a0– '); };
   // The dates stand in the flow, each as wide as the time until the next one: long month names and enlarged text wrap instead of covering their neighbour.
   const dates = [];
   let reached = first;
@@ -112,11 +123,11 @@ function timeline(plan, t, language, inline) {
   };
   const named = marks.filter((time) => !goal || goal - time > (last - first) * 0.24);
   until(named[0] ?? first);
-  named.forEach((time, i) => until(named[i + 1] ?? (goal ? (time + goal) / 2 : last), day(time)));
+  named.forEach((time, i) => until(named[i + 1] ?? (goal ? (time + goal) / 2 : last), mark(time, named[i - 1])));
   if (goal) until(goal, day(goal - DAY), ' class="goal"');
   until(last);
-  return `<table class="plan"><thead><tr><th>${escape(t.task)}</th>${people ? `<th>${escape(t.who)}</th>` : ''}<th>${escape(t.when)}</th><th class="scale"><div>${dates.join('')}</div></th></tr></thead><tbody>${steps.map((step) => `<tr><td>${inline(step.what)}</td>${people ? `<td>${inline(step.who ?? '')}</td>` : ''}<td class="days">${step.end - step.start > DAY ? `${day(step.start)} – ${day(step.end - DAY)}` : day(step.start)}</td><td class="scale">${lines}<b${step.wait ? ' class="wait"' : ''} style="inset-inline-start:${place(step.start)};width:${(((step.end - step.start) / (last - first)) * 100).toFixed(2)}%"></b></td></tr>`).join('')}</tbody></table>
-<p class="note">${[plan.note && inline(plan.note), goal && `${escape(day(goal - DAY))}: ${escape(t.goal)}.`, steps.some((step) => step.wait) && `${escape(t.waiting[0].toUpperCase() + t.waiting.slice(1))}.`].filter(Boolean).join(' ')}</p>`;
+  return `<table class="plan"><thead><tr><th>${escape(t.task)}</th>${people ? `<th>${escape(t.who)}</th>` : ''}<th>${escape(t.when)}</th><th class="scale"><div>${dates.join('')}</div></th></tr></thead><tbody>${steps.map((step) => `<tr><td>${inline(step.what)}</td>${people ? `<td>${inline(step.who ?? '')}</td>` : ''}<td class="days">${span(step.start, step.end - DAY)}</td><td class="scale">${lines}<b${step.wait ? ' class="wait"' : ''} style="inset-inline-start:${place(step.start)};width:${(((step.end - step.start) / (last - first)) * 100).toFixed(2)}%"></b></td></tr>`).join('')}</tbody></table>
+<p class="note">${[plan.note && inline(plan.note), goal && `${day(goal - DAY)}: ${inline(t.goal)}${t.stop}`, steps.some((step) => step.wait) && `${inline(t.waiting[0].toUpperCase() + t.waiting.slice(1))}${t.stop}`].filter(Boolean).join(' ')}</p>`;
 }
 
 /** "**Title** – text" becomes a label and its text, so that a list of remarks can be read down its left edge. */
@@ -174,13 +185,13 @@ export function page(data, t, { kind = 'report', fonts = '', family, logo, below
     // Upright pictures stand beside the text, unless that needs more paper. A low strip would be tiny there.
     const beside = pictures.length > 0 && pictures.every((e) => e.tall || (e.own < 460 && e.height > 0.6 * e.width)) && !f.places && !f.table && !below.includes(String(f.id));
     const said = f.quote && quoted(f.quote);
-    const sure = list(f.confidence).map((name) => t[name]).join(', ');
+    const sure = list(f.confidence).map((name) => t[name]).join(t.comma);
     const proof = f.proof ? `<p class="meta proof">${inline(`${sure ? `${sure[0].toUpperCase()}${sure.slice(1)}: ` : ''}${f.proof}`)}</p>` : '';
     const own = teams.filter((team) => f.fix[team]);
     const orders = own.length > 1 ? own.map((team) => `<div class="by"><span>${escape(team)}</span>${bullets(f.fix[team])}</div>`).join('') : bullets(f.fix[own[0]]);
     const waits = kind === 'worklist' ? waitsFor(data, f.id) : [];
     return `<article id="f-${escape(f.id)}">
-<div class="row head"><div><div class="number">${escape(f.id)}</div>${word(f)}</div><div><h3>${inline(f.title)}</h3><p class="meta">${[inline(f.where), f.time && escape(f.time), f.source && escape(t[f.source]), !proof && escape(sure), f.change && `<code>${escape(f.change)}</code>`, waits.length && `${escape(t.decisions)}: ${escape(waits.join(', '))}`].filter(Boolean).join(' · ')}</p></div></div>
+<div class="row head"><div><div class="number">${escape(f.id)}</div>${word(f)}</div><div><h3>${inline(f.title)}</h3><p class="meta">${[inline(f.where), f.time && escape(f.time), f.source && escape(t[f.source]), !proof && escape(sure), f.change && `<code>${escape(f.change)}</code>`, waits.length && `${escape(t.decisions)}: ${escape(waits.join(t.comma))}`].filter(Boolean).join(' · ')}</p></div></div>
 ${beside ? `<div class="side">${figures(pictures)}</div>` : ''}
 ${said ? row(`${escape(t.quote)}${said.time ? ` <span class="soft">${escape(said.time)}</span>` : ''}`, `<p>“${inline(said.text)}”</p>`) : ''}
 ${row(escape(t.now), `${f.now ? block(f.now) : ''}${f.places ? places(f.places) : ''}${f.table ? numbers(f.table) : ''}${proof}`, { extra: ' now' })}
@@ -203,7 +214,7 @@ ${row(escape(t.accept), ticks(f.accept))}
     const column = (title, look, words, own) => `<div><h4${look}>${escape(title)}</h4>${block(words)}${own.length ? `<div class="figures">${figures(own)}</div>` : ''}</div>`;
     const waits = waitsFor(data, f.id);
     return `<article id="f-${escape(f.id)}">
-<div class="row head"><div><div class="number">${escape(f.id)}</div></div><div><h3>${inline(f.title)}</h3>${waits.length ? `<p class="meta">${escape(t.youDecide)}: ${waits.map((id) => `<a href="#d-${escape(id)}">${escape(id)}</a>`).join(', ')}</p>` : ''}</div></div>
+<div class="row head"><div><div class="number">${escape(f.id)}</div></div><div><h3>${inline(f.title)}</h3>${waits.length ? `<p class="meta">${escape(t.youDecide)}: ${waits.map((id) => `<a href="#d-${escape(id)}">${escape(id)}</a>`).join(t.comma)}</p>` : ''}</div></div>
 <div class="two now">${column(t.today, ' class="today"', f.today ?? f.now ?? f.why, beside.filter((e) => !e.after))}${column(t.after, '', f.after, beside.filter((e) => e.after))}</div>
 ${f.table ? `<div class="row"><div></div>${numbers(f.table)}</div>` : ''}
 ${gallery(pictures.filter((e) => !beside.includes(e)))}
@@ -229,7 +240,8 @@ ${gallery(pictures.filter((e) => !beside.includes(e)))}
     decisions: () => {
       const own = list(data.decisions);
       const advised = own.some((d) => d.advice);
-      const pictures = own.flatMap((d) => list(d.evidence));
+      // The pictures of all decisions stand together, so each says whose it is.
+      const pictures = own.flatMap((d) => list(d.evidence).map((e) => (own.length > 1 ? { ...e, caption: [d.id, e.caption].filter(Boolean).join(': ') } : e)));
       return section(t.decisions, own.length && `${table([['', NO], t.question, t.choices, ...(advised ? [t.advice] : []), [t.answer, 'class="yours"']], own.map((d) => [[`<span id="d-${escape(d.id)}">${escape(d.id)}</span>`, NO],
         `<b>${inline(d.question)}</b>${d.today ? `<p>${escape(t.today)}: ${inline(d.today)}</p>` : ''}${affects(d)}`,
         list(d.options).length > 1 ? `<ol>${d.options.map((option) => `<li>${inline(option)}</li>`).join('')}</ol>` : inline(list(d.options)[0] ?? ''), ...(advised ? [inline(d.advice ?? '')] : []), [d.by ? `${escape(t.by)} ${escape(dateWords(d.by, language))}` : '', 'class="yours"']]), 'decide')}${gallery(pictures)}`, 'whole');
@@ -243,11 +255,11 @@ ${gallery(pictures.filter((e) => !beside.includes(e)))}
       return section(t.summary, `${table([['', NO], t.finding, ...(sizes ? [t.size] : []), ...dots.map((team) => [team, 'class="team"'])], PRIORITIES.flatMap((name) => {
         const group = data.findings.filter((f) => f.priority === name);
         return group.length ? [`<b class="${name}">${escape(t[name])}</b>${inline(t[`${name}Means`])}`, ...group.map((f) => [[escape(f.id), NO], `${linked(f)}${f.time ? ` <small>${escape(f.time)}</small>` : ''}`, ...(sizes ? [escape(f.size ?? '')] : []), ...dots.map((team) => [f.fix[team] ? `<i role="img" aria-label="${escape(team)}"></i>` : '', 'class="team"'])])] : [];
-      }))}${sizes ? `<p class="note">${escape(t.size)}: ${['S', 'M', 'L'].map((name) => `${name} = ${inline(t[name])}`).join(', ')}</p>` : ''}`);
+      }))}${sizes ? `<p class="note">${escape(t.size)}: ${['S', 'M', 'L'].map((name) => `${name} = ${inline(t[name])}`).join(t.comma)}</p>` : ''}`);
     },
     // What stands the same in every line says nothing, so that column is left out.
     mend: () => {
-      const work = (f) => [f.size && t[`size${f.size}`], waitsFor(data, f.id).length && t.youDecide.toLowerCase()].filter(Boolean).join(', ');
+      const work = (f) => [f.size && t[`size${f.size}`], waitsFor(data, f.id).length && t.youDecide.toLowerCase()].filter(Boolean).join(t.comma);
       const differ = new Set(first.map(work)).size > 1;
       return section(t.mend, first.length && table([['', NO], '', ...(differ ? [t.work] : []), [t.page, 'class="paper"']], byTheme(first).flatMap(([theme, own]) => [...(theme ? [`<b>${inline(theme)}</b>`] : []), ...own.map((f) => [[escape(f.id), NO], linked(f), ...(differ ? [escape(work(f))] : []), ['', `class="paper" data-page-of="f-${escape(f.id)}"`]])])));
     },
@@ -263,7 +275,7 @@ ${gallery(pictures.filter((e) => !beside.includes(e)))}
       const { text, steps, stop } = data.rehearsal;
       let who = '';
       const lines = steps.flatMap((step, i) => { const head = step.who && step.who !== who ? [`<b>${inline(step.who)}</b>`] : []; who = step.who ?? who; return [...head, [[i + 1, NO], inline(step.do), inline(step.expect), TICK]]; });
-      return section(t.rehearsal, `${text ? `<div class="row"><div></div><div>${block(text)}</div></div>` : ''}${table([['', NO], t.do, t.expect, [t.good, 'class="box-in"']], lines, 'steps')}${stop ? `<p class="stop"><b>${inline(stop)}</b></p>` : ''}`);
+      return section(t.rehearsal, `${text ? `<div class="row"><div></div><div>${block(text)}</div></div>` : ''}${table([['', NO], t.do, t.expect, [t.good, 'class="box-in"']], lines, 'steps')}${stop ? `<p class="stop"><b>${inline(stop)}</b></p>` : ''}`, 'whole');
     },
     lastCheck: () => section(t.lastCheck, list(data.lastCheck).length && `<div class="row"><div></div>${ticks(data.lastCheck)}</div>`),
     texts: () => section(t.texts, list(data.texts).length && table([['', NO], t.text, t.means, [t.good, 'class="box-in"']], data.texts.map((item) => [[item.finding ? escape(item.finding) : '', NO], inline(item.text), inline(item.means ?? ''), TICK]))),
@@ -276,14 +288,18 @@ ${gallery(pictures.filter((e) => !beside.includes(e)))}
     sources: () => closing(t.sources, sources),
   };
 
-  const count = `${data.findings.length} (${PRIORITIES.map((name) => [name, data.findings.filter((f) => f.priority === name).length]).filter(([, n]) => n).map(([name, n]) => `${n} <span class="${name}">${escape(t[name])}</span>`).join(', ')})`;
+  const count = `${data.findings.length} (${PRIORITIES.map((name) => [name, data.findings.filter((f) => f.priority === name).length]).filter(([, n]) => n).map(([name, n]) => `${n} <span class="${name}">${escape(t[name])}</span>`).join(t.comma)})`;
   const subtitle = paperTitle.subtitle ?? data.subtitle;
   // The title runs along the top of every printed page but the first; a style sheet needs its own kind of escaping.
   const letters = family ? `"${family}",${language.startsWith('en') ? 'Arial,' : ''}sans-serif` : 'Arial,sans-serif';
   const running = String(paperTitle.title).replace(/[`*]/g, '').replace(/["\\\n<]/g, (c) => `\\${c.codePointAt(0).toString(16)} `);
-  const sheet = `@page{size:${paper.size};margin:21mm 18mm 19mm;@top-left{content:"${running}";font:8pt ${letters};color:#5c5c5c}@bottom-right{content:counter(page) " / " counter(pages);font:8pt ${letters};color:#5c5c5c}}@page:first{@top-left{content:none}}`;
+  const rtl = FROM_THE_RIGHT.test(language);
+  const [start, end] = rtl ? ['right', 'left'] : ['left', 'right'];
+  const sheet = `@page{size:${paper.size};margin:21mm 18mm 19mm;@top-${start}{content:"${running}";font:8pt ${letters};color:#5c5c5c}@bottom-${end}{content:counter(page) " / " counter(pages);font:8pt ${letters};color:#5c5c5c}}@page:first{@top-${start}{content:none}}`;
+  const tall = TALL[language.split('-')[0]];
+  const own = [tall && `--title:${tall[0]};--text:${tall[1]};--size:${tall[2] ?? 1};--track:0`, t.comma !== ', ' && `--comma:"${t.comma.trim()}"`].filter(Boolean).join(';');
 
-  return `<!doctype html><html lang="${escape(language)}"${/^(ar|fa|he|ur|ps)\b/.test(language) ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(String(paperTitle.title).replace(/[`*]/g, ''))}</title><style>${fonts}${CSS}${sheet}${family ? `:root{--body:"${family}",Arial,sans-serif}` : ''}</style></head><body><main class="${kind}">
+  return `<!doctype html><html lang="${escape(language)}"${rtl ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(String(paperTitle.title).replace(/[`*]/g, ''))}</title><style>${fonts}${CSS}${own && `:root{${own}}`}${sheet}${family ? `:root{--body:"${family}",Arial,sans-serif}` : ''}</style></head><body><main class="${kind}">
 <div class="title"><div><h1>${inline(paperTitle.title)}</h1>${subtitle ? `<p class="subtitle">${inline(subtitle)}</p>` : ''}</div>${logo ? `<img src="${logo}" alt="">` : ''}</div>
 ${paperTitle.summary ? `<div class="row lead"><div></div><div>${list(paperTitle.summary).map((line) => `<p>${inline(line)}</p>`).join('')}</div></div>` : ''}
 ${kind !== 'worklist' && list(data.answers).length ? `<div class="row answers"><p class="k">${escape(t.asked)}</p><dl>${data.answers.map((a) => `<div><dt>${inline(a.question)}</dt><dd>${list(a.answer).map((line) => `<p>${inline(line)}</p>`).join('')}</dd></div>`).join('')}</dl></div>` : ''}

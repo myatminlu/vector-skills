@@ -4,7 +4,7 @@ export const PRIORITIES = ['critical', 'high', 'medium', 'low'];
 
 export const LABELS = {
   en: {
-    findings: 'Findings', figure: 'Fig.', quote: 'In the recording', where: 'Where', order: 'What first, and who does it', orderOne: 'What first', step: 'Step', rules: 'Rules for the whole product', works: 'Works well: keep it while you fix the rest', summary: 'All findings',
+    comma: ', ', stop: '.', findings: 'Findings', figure: 'Fig.', quote: 'In the recording', where: 'Where', order: 'What first, and who does it', orderOne: 'What first', step: 'Step', rules: 'Rules for the whole product', works: 'Works well: keep it while you fix the rest', summary: 'All findings',
     finding: 'Finding', time: 'Time', priority: 'Priority', size: 'Size', now: 'Now', why: 'Why it matters', cause: 'Cause', fix: 'Change', accept: 'Done when', risks: 'Take care', cases: 'Tried with the change',
     details: 'One by one', checklists: 'List for each team', decisions: 'To decide', affects: 'Findings', small: 'Small things: fix them when you are there', ideas: 'New ideas, not faults', leftOut: 'Said, but not a finding', later: 'Later', notChecked: 'Not checked', sources: 'Sources',
     asked: 'You asked', plan: 'Plan', task: 'What', who: 'Who', when: 'When', by: 'by', waiting: 'an open bar is time that others need', goal: 'the date to meet',
@@ -18,9 +18,9 @@ export const LABELS = {
     S: 'one place', M: 'several places, or two teams', L: 'a new part, or a change of the data', sizeS: 'small', sizeM: 'medium', sizeL: 'large',
   },
   my: {
-    findings: 'တွေ့ရှိချက်', figure: 'ပုံ', quote: 'ပြောခဲ့သည်', where: 'နေရာ', order: 'ဘာကို အရင် လုပ်မလဲ၊ ဘယ်သူ လုပ်မလဲ', orderOne: 'ဘာကို အရင် လုပ်မလဲ', step: 'အဆင့်', rules: 'တစ်ခုလုံး လိုက်နာရန် စည်းမျဉ်းများ', works: 'ကောင်းနေသော အပိုင်းများ (ပြင်ရင်း မပျက်စေရန်)', summary: 'တွေ့ရှိချက် အားလုံး',
+    comma: '၊ ', stop: '။', findings: 'တွေ့ရှိချက်', figure: 'ပုံ', quote: 'ပြောခဲ့သည်', where: 'နေရာ', order: 'ဘာကို အရင် လုပ်မလဲ၊ ဘယ်သူ လုပ်မလဲ', orderOne: 'ဘာကို အရင် လုပ်မလဲ', step: 'အဆင့်', rules: 'တစ်ခုလုံး လိုက်နာရန် စည်းမျဉ်းများ', works: 'ကောင်းနေသော အပိုင်းများ (ပြင်ရင်း မပျက်စေရန်)', summary: 'တွေ့ရှိချက် အားလုံး',
     finding: 'တွေ့ရှိချက်', time: 'အချိန်', priority: 'ဦးစားပေး', size: 'အရွယ်', now: 'ယခု', why: 'ဘာကြောင့်', cause: 'အကြောင်းရင်း', fix: 'ပြင်ရန်', accept: 'ပြီးပြီလား စစ်ရန်', risks: 'သတိထားရန်', cases: 'ပြင်ပြီး စမ်းထားသည်များ',
-    details: 'တွေ့ရှိချက် တစ်ခုချင်း', checklists: 'အဖွဲ့အလိုက် စာရင်း', decisions: 'ဆုံးဖြတ်ရန်', affects: 'ဆိုင်သော တွေ့ရှိချက်', small: 'အသေးအဖွဲများ (အနီးရှိ အလုပ်နှင့် တွဲပြင်ရန်)', ideas: 'အကြံအသစ်များ (အမှား မဟုတ်ပါ)', leftOut: 'ပြောခဲ့သော်လည်း တွေ့ရှိချက်ထဲ မထည့်သည်များ', later: 'နောက်မှ လုပ်နိုင်သည်များ', notChecked: 'မစစ်ရသေးသည်များ', sources: 'ကိုးကားချက်များ',
+    details: 'တွေ့ရှိချက် တစ်ခုချင်း', checklists: 'အဖွဲ့အလိုက် စာရင်း', decisions: 'ဆုံးဖြတ်ရန်', affects: 'ဆိုင်သော တွေ့ရှိချက်', small: 'အသေးအဖွဲများ (အနီးရှိ အလုပ်နှင့် တွဲပြင်ရန်)', ideas: 'အကြံအသစ်များ (အမှား မဟုတ်ပါ)', leftOut: 'ပြောခဲ့သော်လည်း တွေ့ရှိချက်ထဲ မထည့်သည်များ', later: 'နောက်မှ လုပ်နိုင်သည်များ', notChecked: 'မစစ်ရသေးသော အပိုင်း', sources: 'ကိုးကားချက်များ',
     asked: 'မေးထားသည်များ', plan: 'အချိန်ဇယား', task: 'အလုပ်', who: 'ဘယ်သူ', when: 'ရက်', by: 'နောက်ဆုံးရက်', waiting: 'အလယ်လွတ် အတန်းများသည် တခြားသူကို စောင့်ရမည့် အချိန်', goal: 'မီရမည့် ရက်',
     question: 'မေးခွန်း', today: 'ယခု', choices: 'ရွေးနိုင်သည်များ', advice: 'အကြံပြုချက်', answer: 'သင့် ဆုံးဖြတ်ချက်', youDecide: 'ဆုံးဖြတ်ပေးရန်',
     worst: 'ယခု ဖြစ်နေသည်များ', mend: 'ပြင်ရမည့် အချက်များ', after: 'ပြင်ပြီးနောက်', work: 'အလုပ်', page: 'စာမျက်နှာ', wait: 'စောင့်နိုင်သည့် အချက်များ', meanwhile: 'မပြင်မီ ကာလ', checked: 'စစ်ဆေးပုံ',
@@ -29,7 +29,7 @@ export const LABELS = {
     said: 'recording ထဲတွင် ပြောခဲ့သည်', added: 'စစ်ရင်း ထပ်တွေ့သည်', seen: 'မျက်မြင်', tried: 'စမ်းကြည့်ပြီး', measured: 'တိုင်းတာပြီး', read: 'code ထဲတွင် ဖတ်၍ တွေ့သည်', inferred: 'ခန့်မှန်း',
     critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low',
     criticalMeans: 'အဓိက အလုပ် မပြီးနိုင်၊ ငွေ သို့မဟုတ် ဒေတာ ဆုံးရှုံး၊ သူတစ်ပါး၏ အချက်အလက် မြင်ရ၊ store က app ကို လက်မခံ', highMeans: 'လူအများ မှား သို့မဟုတ် လက်လျှော့၊ တချို့ လုံးဝ မသုံးနိုင်', mediumMeans: 'အချိန်ကုန်၊ ယုံကြည်မှု လျော့၊ သို့သော် တခြားနည်း ရှိ', lowMeans: 'အသေးအဖွဲ သို့မဟုတ် ဖြစ်ခဲ',
-    S: 'တစ်နေရာ', M: 'နေရာ အများ သို့မဟုတ် အဖွဲ့ ၂ ဖွဲ့', L: 'အပိုင်းသစ် သို့မဟုတ် ဒေတာ ပြောင်းရ', sizeS: 'အသေး', sizeM: 'အလတ်', sizeL: 'အကြီး',
+    S: 'တစ်နေရာ', M: 'နေရာ အများ သို့မဟုတ် အဖွဲ့ 2 ဖွဲ့', L: 'အပိုင်းသစ် သို့မဟုတ် ဒေတာ ပြောင်းရ', sizeS: 'အသေး', sizeM: 'အလတ်', sizeL: 'အကြီး',
   },
 };
 
@@ -78,9 +78,17 @@ export function forDevelopers(text) {
 }
 
 const dayOf = (text) => Date.parse(`${text}T00:00:00Z`);
+const timeOf = (value) => (/^\d{4}-\d\d-\d\d$/.test(value) ? dayOf(value) : Number(value));
+/** Findings, pages and lists are numbered with 0 to 9, so dates are too. The short names of Burmese months say something else as words. */
+const dates = (language, month = /^my\b/.test(language) ? 'long' : 'short') => new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { day: 'numeric', month, timeZone: 'UTC', numberingSystem: 'latn' });
 /** "2026-12-29" as people of that language write it, without the year. What is no date stays as it is. */
-export const dateWords = (value, language) => {
-  const time = /^\d{4}-\d\d-\d\d$/.test(value) ? dayOf(value) : Number(value);
-  if (Number.isNaN(time)) return String(value);
-  return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(time);
-};
+export const dateWords = (value, language) => (Number.isNaN(timeOf(value)) ? String(value) : dates(language).format(timeOf(value)));
+/** Only the day of the month, for a row of dates that has named the month already. */
+export const dayWords = (value, language) => dates(language, undefined).formatToParts(timeOf(value)).find(({ type }) => type === 'day').value;
+/** "26 – 28 Dec", "27 Dec – 2 Jan": the month once, never the year. */
+export function spanWords(from, to, language) {
+  const [first, last] = [from ?? to, to ?? from].map(timeOf);
+  if (first === last || Number.isNaN(first + last)) return [...new Set([from ?? to, to ?? from])].map((value) => dateWords(value, language)).join(' – ');
+  const near = new Date(first).getUTCFullYear() === new Date(last).getUTCFullYear();
+  return near ? dates(language).formatRange(first, last).replace(/[\u2009\u202f]/g, ' ') : `${dateWords(first, language)} – ${dateWords(last, language)}`;
+}

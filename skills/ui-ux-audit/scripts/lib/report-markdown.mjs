@@ -1,6 +1,6 @@
 /** The same papers as text: for tickets, for Word through pandoc, and for an assistant that goes on with the work. */
 
-import { byTheme, dateWords, laterOnes, list, PARTS, PRIORITIES, quoted, waitsFor } from './report-words.mjs';
+import { byTheme, dateWords, laterOnes, list, PARTS, PRIORITIES, quoted, spanWords, waitsFor } from './report-words.mjs';
 
 export function markdown(data, t, kind = 'report') {
   const { teams } = data;
@@ -26,11 +26,11 @@ export function markdown(data, t, kind = 'report') {
   if (kind !== 'worklist') out.push(...list(data.answers).map((a) => `**${a.question}** ${list(a.answer).join(' ')}`));
   if (kind === 'report') out.push(items(list(data.about).map(([term, value]) => `${term}: ${value}`)));
 
-  const order = (f) => [`### ${f.id}. ${f.title}`, [`**${t[f.priority]}**`, f.time, f.where, f.size && `${t.size} ${f.size}`, f.change && `\`${f.change}\``, f.source && t[f.source], list(f.confidence).map((name) => t[name]).join(', ')].filter(Boolean).join(' · '),
+  const order = (f) => [`### ${f.id}. ${f.title}`, [`**${t[f.priority]}**`, f.time, f.where, f.size && `${t.size} ${f.size}`, f.change && `\`${f.change}\``, f.source && t[f.source], list(f.confidence).map((name) => t[name]).join(t.comma)].filter(Boolean).join(' · '),
     f.quote && `> “${quoted(f.quote).text}”${quoted(f.quote).time ? ` ${quoted(f.quote).time}` : ''}`, `**${t.now}**`, text(f.now), f.places && table([t.where, t.now, t.fix], f.places.map((item) => [item.where, item.now, item.fix])), numbers(f.table), f.proof,
     ...(f.why ? [`**${t.why}**`, text(f.why)] : []), ...(f.cause ? [`**${t.cause}**`, text(f.cause)] : []), ...pictures(f.evidence),
     `**${t.fix}**`, ...teams.filter((team) => f.fix[team]).map((team) => `${teams.length > 1 ? `${team}:\n\n` : ''}${items(f.fix[team])}`), ...(f.risks ? [`**${t.risks}**`, items(f.risks)] : []), ...(f.cases ? [`**${t.cases}**`, items(f.cases)] : []), `**${t.accept}**`, items(f.accept, '- [ ]')];
-  const pair = (f) => [`### ${f.id}. ${f.title}`, waitsFor(data, f.id).length && `${t.youDecide}: ${waitsFor(data, f.id).join(', ')}`,
+  const pair = (f) => [`### ${f.id}. ${f.title}`, waitsFor(data, f.id).length && `${t.youDecide}: ${waitsFor(data, f.id).join(t.comma)}`,
     `**${t.today}**`, text(f.today ?? f.now ?? f.why), numbers(f.table), ...pictures(list(f.evidence).filter((e) => !e.after)), `**${t.after}**`, text(f.after), ...pictures(list(f.evidence).filter((e) => e.after))];
   const late = laterOnes(data);
   const [first, second] = [data.findings.filter((f) => !late.has(String(f.id))), data.findings.filter((f) => late.has(String(f.id)))];
@@ -41,10 +41,10 @@ export function markdown(data, t, kind = 'report') {
     order: () => part(teams.length > 1 ? t.order : t.orderOne, items(list(data.order).map((step) => `**${step.name}** (${ids(step.findings)})${step.goal ? `: ${step.goal}` : ''}${step.teams ? ` ${teams.filter((team) => step.teams[team]).map((team) => `${team}: ${step.teams[team]}`).join(' ')}` : ''}`), '1')),
     decisions: () => part(t.decisions, ...list(data.decisions).flatMap((d) => [`**${d.id}. ${d.question}** (${[until(d), `${t.affects}: ${ids(d.findings) || '–'}`].filter(Boolean).join('; ')})`, d.today && `${t.today}: ${d.today}`, items(d.options), d.advice && `${t.advice}: ${d.advice}`, kind === 'owners' && `${t.answer}: ……………`, ...pictures(d.evidence)])),
     otherwise: () => { const own = list(data.decisions).filter((d) => d.otherwise); part(t.otherwise, own.length && table(['', t.question, t.follows, t.another], own.map((d) => [d.id, `${d.question} (${ids(d.findings)})`, d.advice ?? list(d.options)[0], d.otherwise]), [4, 24, 24, 30])); },
-    plan: () => { if (data.plan) part(t.plan, table([t.task, ...(data.plan.steps.some((step) => step.who) ? [t.who] : []), t.when], data.plan.steps.map((step) => [step.what, ...(data.plan.steps.some((other) => other.who) ? [step.who] : []), [step.from, step.to].filter(Boolean).map((date) => dateWords(date, language)).join(' – ')])), data.plan.note); },
+    plan: () => { if (data.plan) part(t.plan, table([t.task, ...(data.plan.steps.some((step) => step.who) ? [t.who] : []), t.when], data.plan.steps.map((step) => [step.what, ...(data.plan.steps.some((other) => other.who) ? [step.who] : []), spanWords(step.from, step.to, language)])), data.plan.note); },
     rules: () => part(t.rules, talk(data.rules)),
     works: () => part(t.works, talk(data.works)),
-    all: () => part(t.summary, items([...PRIORITIES.map((name) => `${t[name]}: ${t[`${name}Means`]}`), `${t.size}: ${['S', 'M', 'L'].map((name) => `${name} = ${t[name]}`).join(', ')}`]),
+    all: () => part(t.summary, items([...PRIORITIES.map((name) => `${t[name]}: ${t[`${name}Means`]}`), `${t.size}: ${['S', 'M', 'L'].map((name) => `${name} = ${t[name]}`).join(t.comma)}`]),
       table(['#', t.finding, t.priority, t.size, ...(teams.length > 1 ? teams : [])], data.findings.map((f) => [f.id, `${f.title} (${[f.time, f.where].filter(Boolean).join(' · ')})`, t[f.priority], f.size, ...(teams.length > 1 ? teams.map((team) => (f.fix[team] ? '✓' : '')) : [])]), [2, 42, 11, 6, ...(teams.length > 1 ? teams.map(() => 9) : [])])),
     mend: () => part(t.mend, items(byTheme(first).flatMap(([theme, own]) => own.map((f) => `${f.id}. ${f.title}${theme ? ` (${theme})` : ''}`)))),
     details: () => {

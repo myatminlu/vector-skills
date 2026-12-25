@@ -99,7 +99,7 @@ const BLUR = /\b(works?|behaves?|functions?) (correctly|properly|fine|as expecte
 /** A title that only says what kind of paper this is. */
 const PLAIN_TITLE = /^(?:[\w&/' -]{0,40} )?(?:audit|review|report|findings|analysis|assessment)(?: report)?(?: (?:of|for) .{1,40})?$/i;
 /** The numbers of this skill's own rules. */
-const OWN_RULE = /(?<![\w`#-])(?:P(?:[4-9]|[1-7]\d)|W(?:[1-9]|[1-4]\d|50))(?![\w`-])/;
+const OWN_RULE = /(?<![\w`#-])(?:P(?:[4-9]|[1-7]\d)|W(?:[1-9]|[1-4]\d|5[0-2]))(?![\w`-])/;
 const everyText = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(everyText) : []);
 
 /** Everything that makes a finding hard to act on is caught here, before anyone else reads it. */
@@ -119,6 +119,9 @@ function check(data, folder) {
   for (const [i, source] of list(data.sources).entries()) if (typeof source !== 'string' && !(source.title && /^https?:/.test(source.url ?? ''))) errors.push(`source ${i + 1}: needs "title" and a "url" that begins with http`);
   const strange = everyText({ ...data, findings: null, labels: null }).join(' ').match(OWN_RULE)?.[0];
   if (strange) warnings.push(`the reader does not know "${strange}". Write the rule as a sentence.`);
+  // What stands on the screen of the product is quoted as it is, and so are its new texts.
+  const digits = everyText({ ...data, texts: null }).map((text) => text.replace(/`[^`]*`|“[^”]*”/g, '')).join('\n').match(/[^\s]*(?![0-9])\p{Nd}+[^\s]*/u)?.[0];
+  if (digits && FONT_OF[data.language?.split('-')[0]]) warnings.push(`"${digits}": findings, pages and dates are numbered with 0 to 9, so write the numbers of the texts that way too. Two kinds of digits in one paper are hard to compare.`);
   const ids = new Set();
   const lookAt = (e, name, shape) => {
     const file = path.resolve(folder, e.image ?? '');
@@ -402,13 +405,15 @@ await runMain(async () => {
   const { errors, warnings } = check(data, folder);
   const strange = Object.keys(data.labels ?? {}).filter((key) => !(key in LABELS.en));
   if (strange.length) warnings.push(`labels that do not exist: ${strange.join(', ')}. --labels en prints all of them.`);
-  if (!LABELS[data.language ?? 'en'] && !data.labels) warnings.push(`the words around the findings stay English: translate --labels en into "${data.language}" and add them as "labels".`);
+  const [language] = String(data.language ?? 'en').toLowerCase().split('-');
+  if (!LABELS[language] && !data.labels) warnings.push(`the words around the findings stay English: translate --labels en into "${data.language}" and add them as "labels".`);
   for (const line of warnings) console.error(`! ${line}`);
   for (const line of errors) console.error(`✖ ${line}`);
   if (errors.length) return 1;
   if (values.check) { console.log(`${data.findings.length} findings, complete.`); return 0; }
 
-  const t = { ...LABELS.en, ...LABELS[data.language], ...data.labels };
+  const own = { ...LABELS[language], ...data.labels };
+  const t = { ...LABELS.en, ...own };
   fs.mkdirSync(out, { recursive: true });
   const [browser, letters] = await Promise.all([launch({ browser: values.browser }), lettersFor(data, values.font)]);
   const papers = data.worklist ? [['report', 'owners'], ['worklist', 'worklist']] : [['report', 'report']];
@@ -422,6 +427,9 @@ await runMain(async () => {
   } finally {
     await browser.close();
   }
+  const written = papers.map(([name]) => fs.readFileSync(path.join(out, `${name}.html`), 'utf8')).join('');
+  const english = data.labels ? Object.entries(LABELS.en).filter(([key, words]) => !(key in own) && words.length > 1 && new RegExp(`>${words.replace(/[()]/g, '\\$&')}(?=[<: ])`).test(written)) : [];
+  if (english.length) console.error(`! still in English: ${english.map(([key, words]) => `“${words}” (${key})`).join(', ')}. Translate them in "labels".`);
   console.log(`→ ${made.map((name) => path.relative(process.cwd(), path.join(out, name))).join(', ')}`);
   return 0;
 });

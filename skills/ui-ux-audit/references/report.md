@@ -199,6 +199,8 @@ script draws it and complains when a step begins too early or ends too late.
   useful, a hidden one is a trap.
 - **Language:** the reader's language in everyday words. Names of buttons, routes and code stay as they are on the
   screen, in backticks: words then stand in quotation marks, code in typewriter letters.
+- **Numbers:** 0 to 9 everywhere, in every language, because findings, pages and dates are numbered that way: "26 ရက်",
+  not "၂၆ ရက်". Only what stands on the screen keeps its own digits, in backticks.
 
 ## 11. findings.json
 

@@ -132,8 +132,8 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     write('shop/findings.json', JSON.stringify({ ...example, logo: 'logo.svg', checklists: true }));
     await run(path.join(audit, 'scripts/report.mjs'), ['shop/findings.json', '--out', 'shop/out', '--font', 'none']);
     const html = read('shop/out/report.html').replaceAll('\u00a0', ' ');
-    for (const words of ['data:image/svg', 'data:image/jpeg', 'Fig. 1', 'Done when', 'What first, and who does it', 'Said, but not a finding', '“Pay”', 'You asked', 'by 5 Feb', '8 Feb – 17 Feb', 'class="wait"', 'Tried: Three walks', '#a3a3a3 at 14 px', 'www.w3.org/TR/WCAG22/#contrast-minimum">w3.org/TR']) assert.ok(html.includes(words), `${words} is not in the report`);
-    assert.match(read('shop/out/report.md'), /\| The bank tries the new payment \| 8 Feb – 17 Feb \|/);
+    for (const words of ['data:image/svg', 'data:image/jpeg', 'Fig. 1', 'Done when', 'What first, and who does it', 'Said, but not a finding', '“Pay”', 'You asked', 'by 5 Feb', '8 – 17 Feb', 'class="wait"', 'Tried: Three walks', '#a3a3a3 at 14 px', 'www.w3.org/TR/WCAG22/#contrast-minimum">w3.org/TR']) assert.ok(html.includes(words), `${words} is not in the report`);
+    assert.match(read('shop/out/report.md'), /\| The bank tries the new payment \| 8 – 17 Feb \|/);
     assert.match(read('shop/out/report.md'), /\*\*Can we send people from the campaign to it on 1 March\?\*\* Yes/);
     assert.match(read('shop/out/report.md'), /- \[ \] On a slow line tap `Pay` three times/);
     assert.match(read('shop/out/report.md'), /Fig\. 1: /);
@@ -181,6 +181,27 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       assert.equal(fs.readFileSync(path.join(tmp, `both/out/${name}.pdf`)).subarray(0, 5).toString(), '%PDF-');
       assert.match(await run(path.join(audit, 'scripts/page-audit.mjs'), [`both/out/${name}.html`, '--out', `both/own-${name}`, '--widths', '390,1280', '--no-focus']), new RegExp(`${name}: 0 signals to check`), `the ${name} passes its own audit`);
     }
+  });
+
+  test('report.mjs writes dates, digits, commas and margins the way of the language', { skip: needs.browser }, async () => {
+    const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.two-papers.json'), 'utf8'));
+    for (const finding of example.findings) { delete finding.evidence; finding.proof = 'Tried twice.'; }
+    const plan = { to: '2027-03-01', steps: [{ what: 'Repairs', from: '2027-02-08', to: '2027-02-12' }, { what: 'The bank tries it', from: '2027-02-24', to: '2027-03-01', wait: true }] };
+    write('tongue/my.json', JSON.stringify({ ...example, language: 'my', summary: 'အမှား ၃ ခု ရှိသည်။', plan }));
+    const burmese = await run(path.join(audit, 'scripts/report.mjs'), ['tongue/my.json', '--out', 'tongue/my', '--font', 'none', '--no-pdf']);
+    assert.match(burmese, /"၃": findings, pages and dates are numbered with 0 to 9/);
+    const page = read('tongue/my/report.html').replaceAll('\u00a0', ' ');
+    assert.match(page, /ဖေဖော်ဝါရီ 8 – 12</, 'the month once');
+    assert.match(page, /ဖေဖော်ဝါရီ 24 – မတ် 1</);
+    assert.match(page, /အလတ်၊ ဆုံးဖြတ်ပေးရန်|အသေး၊ ဆုံးဖြတ်ပေးရန်/, 'the comma of the language');
+    assert.match(page, /--title:1\.65;--text:1\.85/);
+    assert.match(page, /@top-left/);
+
+    write('tongue/ar.json', JSON.stringify({ ...example, language: 'ar', labels: { decisions: 'قرارات مطلوبة' }, plan }));
+    const arabic = await run(path.join(audit, 'scripts/report.mjs'), ['tongue/ar.json', '--out', 'tongue/ar', '--font', 'none', '--no-pdf']);
+    assert.match(arabic, /still in English: .*“Rehearsal with real people” \(rehearsal\)/);
+    assert.doesNotMatch(arabic, /\(decisions\)|\(ideas\)/, 'neither what is translated nor what does not come up');
+    assert.match(read('tongue/ar/report.html'), /<html lang="ar" dir="rtl">[\s\S]*@top-right[\s\S]*@bottom-left/);
   });
 
   test('report.mjs turns the pages where a reader would, on both kinds of paper', { skip: needs.browser }, async () => {
