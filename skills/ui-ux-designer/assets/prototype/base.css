@@ -53,6 +53,15 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
 /* At the bottom edge: the one main button, or the tools of a page without tabs. */
 .bar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--layout-screen-x) calc(var(--space-sm) + var(--safe-bottom)); background: var(--color-bg); border-top: 1px solid var(--color-border); }
 .bar > .button:only-child { flex: 1; max-width: 30rem; margin-inline: auto; }
+/*
+ * Above the tabs, for what lasts through the whole app (playing, a running call, a timer), never the button of one page:
+ * <div class="strip" role="group" aria-label="Now playing"><a href="#/now"><strong>Title</strong><span>Artist</span></a><button class="icon-button" aria-label="Pause"><i data-icon="pause"></i></button></div>
+ */
+.strip { position: sticky; bottom: calc(var(--foot, 0px) + var(--safe-bottom)); z-index: 2; display: flex; align-items: center; min-height: 56px; padding-inline: var(--layout-screen-x) var(--space-xs); background: var(--color-surface); border-top: 1px solid var(--color-border); }
+.strip > a { flex: 1; min-width: 0; min-height: 48px; display: grid; align-content: center; color: inherit; font-size: 0.9375rem; line-height: max(1.3 * var(--script-leading, 1), var(--script-floor, 1)); text-decoration: none; }
+.strip > a > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip > a > span { color: var(--color-text-muted); font-size: 0.8125rem; }
+[data-screen]:has(> .strip) { --strip: 56px; }
 /* In a wide window the bar lines up with the content, and the tabs stand at the side: the bottom edge is far from everything there. */
 .top, .bar { padding-inline: max(var(--layout-screen-x), (100% - var(--layout-max-width)) / 2 + var(--layout-screen-x)); }
 @media (min-width: 900px) {
@@ -84,7 +93,7 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
 .field { display: grid; gap: var(--space-xs); }
 .field > label:not(.choice), .field > legend, .field > .label { font-weight: 600; }
 .field .hint { color: var(--color-text-muted); font-size: 0.875rem; }
-.field input:not([type="radio"], [type="checkbox"]), .field select, .field textarea { width: 100%; min-height: var(--layout-control-height); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-md); background: var(--color-bg); font-size: max(1rem, 16px); }
+.field input:not([type="radio"], [type="checkbox"], [type="range"]), .field select, .field textarea { width: 100%; min-height: var(--layout-control-height); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-md); background: var(--color-bg); font-size: max(1rem, 16px); }
 .field ::placeholder { color: var(--color-text-faint); opacity: 1; }
 .field .error { display: none; color: var(--color-danger-text); font-size: 0.875rem; }
 .field:has([aria-invalid="true"]) .error { display: block; }
@@ -105,6 +114,19 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
 .segments label:has(:checked) { background: var(--color-surface-raised); box-shadow: var(--shadow-card); font-weight: 600; }
 .segments input, .chip input { position: absolute; opacity: 0; pointer-events: none; }
 .segments label:has(:focus-visible), .chip:has(:focus-visible), .search:has(:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* A value that is felt more than known: <input type="range" aria-label="Volume">, the number beside it if it matters. shell.js keeps in --at how far it stands. */
+input[type="range"] {
+  --knob: 22px; --knob-height: 22px; --track: 4px; --gap: 0px; --filled: var(--color-accent-text); --rest: var(--color-control-border); --end: none; --to: to right;
+  --middle: calc(var(--knob) / 2 + var(--at, 0.5) * (100% - var(--knob)));
+  --groove: var(--end), linear-gradient(var(--to), var(--filled) calc(var(--middle) - var(--gap)), transparent 0 calc(var(--middle) + var(--gap)), var(--rest) 0);
+  appearance: none; display: block; width: 100%; height: 44px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
+}
+[dir="rtl"] input[type="range"] { --to: to left; }
+input[type="range"]::-webkit-slider-runnable-track { height: var(--track); border-radius: 99px; background: var(--groove); }
+input[type="range"]::-moz-range-track { height: var(--track); border-radius: 99px; background: var(--groove); }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob-height); margin-top: calc((var(--track) - var(--knob-height)) / 2); border: 0; border-radius: 99px; background: var(--knob-color, var(--filled)); box-shadow: var(--knob-shadow, none); }
+input[type="range"]::-moz-range-thumb { width: var(--knob); height: var(--knob-height); border: 0; border-radius: 99px; background: var(--knob-color, var(--filled)); box-shadow: var(--knob-shadow, none); }
+input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
 /* A filter or a quick choice: a button with aria-pressed, or a label around a hidden checkbox. */
 .chip { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 40px; padding: var(--space-xs) var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-pill); background: transparent; color: inherit; font-size: 0.9375rem; cursor: pointer; }
 .chip[aria-pressed="true"], .chip:has(:checked) { background: var(--color-accent-soft); border-color: var(--color-accent-text); color: var(--color-accent-text); font-weight: 600; }
@@ -114,7 +136,7 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
 .search input:focus-visible { outline: none; }
 .search ::placeholder { color: inherit; opacity: 1; }
 /* The one thing people come to do on this page; Android's own part, on iPhone it stands in the bar. */
-.fab { position: fixed; z-index: 2; inset-inline-end: var(--layout-screen-x); bottom: calc(var(--space-lg) + var(--foot, 0px) + var(--safe-bottom)); display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 56px; min-height: 56px; justify-content: center; padding: 0 var(--space-lg); border: 0; border-radius: var(--radius-lg); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-raised); cursor: pointer; }
+.fab { position: fixed; z-index: 2; inset-inline-end: var(--layout-screen-x); bottom: calc(var(--space-lg) + var(--foot, 0px) + var(--strip, 0px) + var(--safe-bottom)); display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 56px; min-height: 56px; justify-content: center; padding: 0 var(--space-lg); border: 0; border-radius: var(--radius-lg); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-raised); cursor: pointer; }
 @media (max-width: 899px) { [data-screen]:has(> .tabs) { --foot: 56px; } }
 
 /* Lists, cards, messages */
@@ -124,6 +146,7 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
 .list.grouped { overflow: clip; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
 .list.grouped > li:last-child { border-bottom: 0; }
 .list.grouped > li > :is(a, button, .switch, .line) { min-height: 56px; padding: var(--space-sm) var(--space-lg); }
+.list.grouped > li > .field { padding: var(--space-md) var(--space-lg); }
 .line { display: flex; align-items: center; gap: var(--space-md); min-height: 56px; } /* a row that only says something */
 .value { color: var(--color-text-muted); text-align: end; }
 .list-title { margin: 0 0 calc(var(--space-sm) - var(--gap, var(--space-lg))); font: 600 0.9375rem / max(1.4 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-body); color: var(--color-text-muted); }
@@ -149,7 +172,7 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
 .empty { flex: 1; display: grid; align-content: center; justify-items: center; gap: var(--space-md); padding: var(--space-xxxl) var(--space-lg); text-align: center; }
 .empty p { max-width: 38ch; color: var(--color-text-muted); }
 .skeleton { display: block; min-height: 1em; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-border) 50%, var(--color-surface) 75%) 0 0 / 300% 100%; animation: shimmer 1.6s linear infinite; }
-.toast { position: fixed; inset-inline: 0; bottom: calc(var(--space-lg) + var(--foot, 0px) + var(--over-fab, 0px) + var(--safe-bottom)); z-index: 3; width: fit-content; max-width: min(92vw, 480px); margin-inline: auto; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-lg); min-height: 48px; border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); }
+.toast { position: fixed; inset-inline: 0; bottom: calc(var(--space-lg) + var(--foot, 0px) + var(--strip, 0px) + var(--over-fab, 0px) + var(--safe-bottom)); z-index: 3; width: fit-content; max-width: min(92vw, 480px); margin-inline: auto; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-lg); min-height: 48px; border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); }
 [data-screen]:has(.fab:not([data-only])) { --over-fab: calc(56px + var(--space-md)); } /* the button stays free */
 .toast :is(a, button, .button.quiet) { background: none; color: inherit; font-weight: 700; text-decoration: underline; }
 

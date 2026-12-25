@@ -154,7 +154,15 @@ design/
   HANDOFF.md        order of work, tickets, open decisions
 ```
 
-`assets/templates/` has BRIEF, FLOWS, SCREENS and HANDOFF. A small job needs only the prototype and half a page.
+`assets/templates/` has BRIEF, FLOWS, SCREENS and HANDOFF. A small job needs only the prototype and half a page. For one
+screen, handed over as text in a ticket or a chat, that half page is:
+
+1. **What it is for,** and what it replaces, in one sentence.
+2. **Parts from top to bottom,** each with its name in the framework, its size and the space to the next one.
+3. **What happens** when each of them is pressed, and in every state: loading, empty, failed, no connection, no right.
+4. **Data:** where each value comes from, in which unit and format, and what is sent back.
+5. **All texts,** also those of the errors.
+6. **Done when:** three to six sentences that can be tried out, one of them for the worst case.
 
 - **Language:** what the owner reads (brief, decisions, texts) is written in the owner's language; tickets in the
   language the builders work in. If you do not know it, ask, or write them in the language of the request.

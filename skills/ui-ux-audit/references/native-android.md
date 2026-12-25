@@ -67,6 +67,7 @@ Colours are roles, made out of one seed colour, and always used in pairs: what s
 | Buttons in one row (one of several) | 40, 2 apart, words 14 medium | 8 inside, ends and chosen full | tonal, chosen filled |
 | Chip | 32 | 8 | line; chosen: secondary container |
 | Switch | 52 × 32, knob 16 off, 24 on, 28 pressed | full | |
+| Slider | line of 16, upright handle 4 × 44 (2 wide while held) with a gap of 6 on both sides, dot of 4 at the end | full | primary, the rest secondary container |
 | Checkbox, radio | 18 (Compose draws 20), 20 | 2, full | |
 | Sheet from below | as high as its content, at most 640 wide; handle 32 × 4 with 22 above and below | 28 above | low container |
 | Dialog | 280 to 560 wide, inside 24, title 24/32 | 28 | high container |
@@ -119,6 +120,11 @@ navigation bar and the floating button. Nothing that must be read may stand in i
 
 **List.** No lines between rows and no arrows at their ends. Rows that belong together stand 2 apart on their own
 ground. Swiping a row acts on it only if the same thing can be reached another way.
+
+**Slider.** For a value that is felt, not known: volume, brightness, size. The number, if it matters, stands beside it.
+
+**What plays or runs through the whole app** (a song, a call, a timer) has no part of its own in Material: draw one flat
+surface across the width, directly above the navigation bar, and the message and the floating button stand above it.
 
 **Text fields.** The name stays visible while something is typed. A mistake stands below in words and with a sign, not
 only in red. Say what the field takes (`KeyboardType`, content type), so that the right keyboard and saved data come.
@@ -206,6 +212,8 @@ them into the block at the top of `android.css`, or leave them to the wallpaper.
 | Top bar with a large title | `<header class="top large">` |
 | Floating button | `<a class="fab">`, with `data-only="android"` if iPhone has it in the bar |
 | Buttons in one row | `.segments` |
+| Slider | `<input type="range">` |
+| Strip for what plays or runs | `.strip`, between `main` and `.tabs` |
 | Group of rows, form | `.list.grouped`, `.field` in the rows |
 | Sheet, page over the page, dialog, menu | `dialog`, and `.full`, `.alert`, `.menu`; `.actions` becomes a sheet with rows |
 | Message that goes by itself | `.toast`, with one button |

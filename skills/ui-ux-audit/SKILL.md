@@ -80,16 +80,23 @@ downloaded. `--help` explains each one.
 **An answer in the chat** has to be usable the same hour:
 
 - **The answer first,** in one or two sentences, with the decision in it: "Do not open the shop with this", "Not with
-  that sentence". Then each thing they named, one by one and in their words. How you work comes last, and short.
+  that sentence". If something they take for granted is wrong, it is put right there and not in the fourth paragraph.
+  Then each thing they named, one by one and in their words. How you work comes last, and short.
 - **Finished, not described:** the finding written out with place, change for each team and a test; the sentence ready
   to paste. A sample of a report is a page as it would stand there: a heading that names the problem, then priority,
   place, device and date, two or three sentences, the numbered picture, the advice. Not one more form with labels.
 - **What is missing counts as much as what is wrong.** On a checkout: what is being bought, when it comes, how to pay.
+  Look for the case that nobody reported, and name the date that a contract, a law or a store has set.
 - **The trap behind the first one.** A staff login shows the screens of the staff, not those of the customers. A guest
   has to sign up before anything else works. A law asks for more than a score.
 - **Both cases,** if it hangs on a fact you do not know: what holds if the number is real, and what if it is not.
 - **A test that you hand over counts by itself and fails while the fault is there.** One that stays green with two
-  orders in the list is worse than none. Say whether you have run it.
+  orders in the list is worse than none. Say whether you have run it. For a person: what to do, step by step, and what
+  they will see before the repair and after it.
+- **Something for today that needs no developer,** and the words for whoever must be convinced: two sentences for the
+  boss, the agency, the customer. If they can change the code themselves and ask how, the answer may hold the repaired
+  lines: that is no longer the audit, so say which finding it settles and what to look at afterwards.
+- **What you did not see or run is said,** and nothing is stated as a fact that nobody told you.
 
 If a whole product is in scope, cut it by role or by flow and finish one part completely before the next. With helper
 agents, give each one flow and the same written rules, and let another one try to refute the findings.
@@ -126,7 +133,7 @@ One after the other, each on the pictures and on the live product:
 
 - the result: can the person do it, does the product tell the truth about it, is their work safe?
 - `references/product-patterns.md` (P1–P75); for admin panels, dashboards, booking, payment and editors also
-  `references/work-tools.md` (W1–W48);
+  `references/work-tools.md` (W1–W50);
 - words, forms, pressure and trust: `references/tasks-and-heuristics.md`, 5 to 7;
 - `references/accessibility.md`: scripts, then the keyboard, zoom, names;
 - `references/platform-rules.md`; for apps `references/app-audit.md` with `references/native-or-custom.md`,

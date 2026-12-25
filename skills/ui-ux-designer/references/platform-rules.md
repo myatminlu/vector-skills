@@ -127,7 +127,7 @@ table.
 | Empty, first time | What will be here, why it is worth it, one action |
 | Empty, after filter or search | What was looked for, a way to widen it, clear filters |
 | Error | What happened, what is kept, retry; the text can be copied |
-| Offline | What still works, what waits, that it will be sent later |
+| Offline | What still works, what is stored here and not sent yet, that it goes out by itself later |
 | Not known yet | Sent or paid, and the answer never came: "We are checking whether your payment went through. Please do not pay again." Then the result, found out by the product |
 | No right, not signed in, plan too small | What this is, who can give access, one next step |
 | Partly there | What is missing and why, not a silent gap |

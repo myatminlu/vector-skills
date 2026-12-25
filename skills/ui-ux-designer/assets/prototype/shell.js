@@ -11,6 +11,7 @@
  *   One system only   data-only="ios" or data-only="android web"; the systems stand in "platforms" of the first JSON block
  *   Shared parts      <template data-part="tabs">…</template> once, <nav data-use="tabs"></nav> where it belongs;
  *                     the link to the open screen gets aria-current (name another one with data-current="cart")
+ *   A slider          <input type="range">: how far it stands is kept in --at (0 to 1), for the styles
  *   Icons             <i data-icon="search"></i>, names in icons.js; "back", "more", "share" and "close" are drawn the way
  *                     each system does it
  *   Menus, choices    <dialog class="menu"> and <dialog class="actions"> open at the button whose data-go leads to them
@@ -121,6 +122,7 @@
         el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${window.ICONS?.[name] ?? ''}</svg>`;
       }
     };
+    const standAt = (el) => el.style.setProperty('--at', (el.value - (el.min || 0)) / ((el.max || 100) - (el.min || 0)));
     const dress = (root) => {
       for (const el of root.querySelectorAll('[data-use]')) {
         const part = document.querySelector(`template[data-part="${el.dataset.use}"]`);
@@ -202,6 +204,7 @@
       if (view.still) document.activeElement?.blur(); // no focus ring in a picture
       if (focus && !stays) scrollTo(0, 0);
       dataset.ready = '';
+      screen.el.querySelectorAll('input[type="range"]').forEach(standAt);
       for (const bar of screen.el.querySelectorAll('.top.large')) bar.dataset.title = bar.querySelector('h1')?.textContent.trim() ?? ''; // the small title that comes when the large one has scrolled away
       document.dispatchEvent(new CustomEvent('screen', { detail: { ...view } }));
       keepPhrases(screen.el);
@@ -244,6 +247,7 @@
     const judge = (field) => field.willValidate && field.setAttribute('aria-invalid', String(!field.validity.valid));
     document.addEventListener('focusout', (event) => { if (event.target.matches?.('input,select,textarea') && event.target.value) judge(event.target); });
     document.addEventListener('input', (event) => { if (event.target.getAttribute('aria-invalid') === 'true') judge(event.target); });
+    document.addEventListener('input', (event) => { if (event.target.type === 'range') standAt(event.target); });
     for (const form of document.forms) form.noValidate = true;
     document.addEventListener('submit', (event) => {
       if (event.target.method === 'dialog') return;

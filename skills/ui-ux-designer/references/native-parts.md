@@ -27,6 +27,7 @@ faster than looks: check one you have not used against the version in the projec
 | Second button | `.button.second` | `.buttonStyle(.bordered)` | `.gray()` or `.tinted()` | `FilledTonalButton` | `@expo/ui` `Button` | `FilledButton.tonal` |
 | Quiet button | `.button.quiet` | `.buttonStyle(.borderless)` | `.plain()` | `TextButton` | `@expo/ui` `Button` | `TextButton` |
 | Button that destroys | `.button.danger` | `Button(role: .destructive)` | `UIAction` with `.destructive` | `Button` in `error` colours | `@expo/ui` `Button` with a destructive role | `FilledButton` in `error` colours |
+| Strip above the tab bar: what is playing, a call, a timer | `.strip` | `.tabViewBottomAccessory` (iOS 26) | `UITabBarController.bottomAccessory` | own `Surface` above the navigation bar, no part for it | `NativeTabs.BottomAccessory` (iOS 26 and later), own on Android | own widget above the bar |
 | Floating button | `.fab` | none: the main action goes into the bar or a prominent tab | none | `FloatingActionButton`; several actions `FloatingActionButtonMenu` | `@expo/ui` `FloatingActionButton` (Android) | `FloatingActionButton` |
 | Switch | `.switch` | `Toggle` | `UISwitch` | `Switch` | iOS `Switch` of React Native, Android `@expo/ui` `Switch` | `Switch.adaptive` (its iOS look is the one before iOS 26) |
 | Choice between two to five views | `.segments` | `Picker` with `.pickerStyle(.segmented)` | `UISegmentedControl` | `ToggleButton`s with `ButtonGroupDefaults.connected…ButtonShapes` | `@expo/ui` segmented control | `SegmentedButton` |
@@ -34,7 +35,8 @@ faster than looks: check one you have not used against the version in the projec
 | Search field | `.search` | `.searchable(text:)` | `UISearchController` | `SearchBar`, `AppBarWithSearch` (experimental) | `Stack.SearchBar` | `SearchAnchor` |
 | List | `.list:not(.grouped)` | `List` with `.listStyle(.plain)` | `UICollectionView` list, `.plain` | `LazyColumn` with `ListItem` | `FlatList` with own rows | `ListTile` in `ListView.builder` |
 | Grouped list, settings | `.list.grouped` | `Form`, or `List` with `.insetGrouped` | `UICollectionView` list, `.insetGrouped` | `SegmentedListItem` | `@expo/ui` `Form` or `List` (iOS), own on Android | `ListTile` on a `Card` |
-| Text field | `.field input:not([type=checkbox], [type=radio], [type=date], [type=time])` | `TextField`, `SecureField` | `UITextField` | `TextField` or `OutlinedTextField` | `TextInput` | `TextField` |
+| Slider | `input[type=range]` | `Slider` | `UISlider` | `Slider` | `@expo/ui` `Slider` | `Slider.adaptive` |
+| Text field | `.field input:not([type=checkbox], [type=radio], [type=date], [type=time], [type=range])` | `TextField`, `SecureField` | `UITextField` | `TextField` or `OutlinedTextField` | `TextInput` | `TextField` |
 | Long text | `.field textarea` | `TextEditor`, or `TextField(axis: .vertical)` | `UITextView` | `TextField` with several lines | `TextInput multiline` | `TextField(maxLines: …)` |
 | One of many | `.field select` | `Picker` with `.pickerStyle(.menu)` | `UIButton` with a menu | `ExposedDropdownMenuBox` | `@expo/ui` picker | `DropdownMenu` |
 | Date or time | `input[type=date], input[type=time]` | `DatePicker` | `UIDatePicker` | `DatePickerDialog`, `TimePicker` | `@expo/ui` date picker | `showDatePicker`, `showTimePicker` |
@@ -61,6 +63,16 @@ faster than looks: check one you have not used against the version in the projec
 | Feel that it worked | `.sensoryFeedback` | `HapticFeedback` |
 | Sign in, fill in a code | `.textContentType(.username)`, `.password`, `.oneTimeCode` | `contentType = ContentType.Username` and so on |
 | Pay | Apple Pay button of the system | Google Pay button of the library |
+| Choose a photo | `PhotosPicker`, `PHPickerViewController`: no permission to ask for | the system's photo picker, `PickVisualMedia`: no permission to ask for |
+| Take a photo | `UIImagePickerController` with `.camera`: asks for the camera, so the app states its reason | `TakePicture`: the camera app takes it, without a question as long as your app does not declare `CAMERA` itself |
+| Choose the speaker | `AVRoutePickerView` | the output switcher in the system's media player, from Android 11; inside the app `MediaRouteButton` |
+
+**React Native without Expo.** The column "Expo" holds for a bare project too, as soon as the package `expo` is in it.
+Without it take `createNativeBottomTabNavigator` (from `@react-navigation/bottom-tabs/unstable`) for the tab bar,
+`@react-navigation/native-stack` for top bar, large title, search and sheets (`headerLargeTitleEnabled`,
+`headerSearchBarOptions`, `presentation`, `sheetAllowedDetents`), `@react-native-menu/menu` for menus,
+`@react-native-community/datetimepicker` and `@react-native-community/slider`. Switch, text field, alert and share sheet
+are in React Native itself.
 
 ## What an own part owes
 

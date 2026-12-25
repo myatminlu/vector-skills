@@ -59,7 +59,7 @@ export function nativeSigns() {
   const glass = all('*', screen).filter(blurred);
   for (const el of glass) {
     if (!ios) say(`"${words(el)}"`, 'glass: Android has none, Material shows what lies above by its colour');
-    else if (!el.closest('.top, .bar, .tabs, dialog, .toast')) say(`"${words(el)}"`, 'glass in the content: it belongs to what floats above, bars, menus and sheets');
+    else if (!el.closest('.top, .bar, .tabs, .strip, dialog, .toast')) say(`"${words(el)}"`, 'glass in the content: it belongs to what floats above, bars, menus and sheets');
     else if (glass.some((other) => other !== el && other.contains(el) && !other.matches('.tabs, .bar, .top'))) say(`"${words(el)}"`, 'glass on glass');
   }
 

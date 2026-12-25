@@ -90,21 +90,28 @@ it.
 | Findings from an audit | group them by cause, order of work, then flow by flow | what is not in the report, except neighbours it breaks |
 | Drawing in Figma or directly in code | the same thinking; `references/mediums-and-handoff.md` 3 and 4 | |
 
-**A small job stays small.** One screen or one form needs no folder of documents: three questions or three written
-assumptions, the flow in five lines, the screen with its states in the project's own look, one `check`, and an answer of
-half a page. What is never left out: the way back, the empty and the failed state, real words, and a look at the
-picture.
+**A small job stays small.** One screen or one form that you can draw or build here needs no folder of documents: three
+questions or three written assumptions, the flow in five lines, the screen with its states in the project's own look,
+one `check`, and an answer of half a page. What is never left out: the way back, the empty and the failed state, real
+words, and a look at the picture. If there is only the conversation and no file, the next paragraph holds instead, and
+the answer is as long as the job needs.
 
 **An answer in the chat** has to be usable the same hour:
 
 - **The answer first,** in one or two sentences. Then each thing they named, one by one: for a list of fields the rule,
   the format and the error text of each; for a list of parts what stays the system's and what they may design; for a
   list of findings the most harmful first, in plain words, and when it may stay as it is.
-- **Drawn, not described.** A sketch with real words of every page that changes. In an app, round brackets for what
-  floats as glass and square ones for what is solid. "Look better" also wants the look: height of the rows, width of the
-  column, gaps, type sizes, colours as values.
+- **Drawn, not described.** A sketch with real words of every page that changes, one sketch for each system if they
+  differ. On iPhone round brackets show what floats as glass and square ones what is solid; Android and the web have no
+  glass, so there `[ ]` is a button and a line is an edge. "Look better" also wants the look: height of the rows, width
+  of the column, gaps, type sizes, colours as values.
 - **The words of the bad cases,** not only their names: "This time has just been taken. Your appointment on 14 May still
-  stands."
+  stands." One sentence for each awkward moment there is: time over, refused, no connection, not confirmed yet,
+  confirmed. Who has not answered is not counted as a yes.
+- **What the plan hangs on is named and tried first:** the sound that must wake somebody, the text message that must
+  arrive, the data somebody has to type in before anything works. Say how to test it this week with what is there.
+- **Something that helps before anything is built:** a list on paper, a changed sentence, a rule for Saturday. And if you
+  tell them that what they use now will not do, be sure of the reason: they know it better than you.
 - **The decisions they have not seen,** two to four, out of their trade, each with your advice: who has to approve, what
   is already paid, what belongs together and moves together, what is different the very first time.
 - **If developers read it:** names of the parts, units, file formats, the few lines of code that carry the idea, and

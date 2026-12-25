@@ -53,7 +53,7 @@
 
   /* Glass lies on a layer of its own: a bar that filters what is behind it would hide the page from the buttons in it. */
   & :is(.top, .bar) :is(.icon-button, .button, .group, .search), & .tabs .alone { position: relative; isolation: isolate; }
-  & :is(.top, .bar) :is(.icon-button, .button.quiet, .button.second, .group, .search):not(.main, .group *)::after, & .tabs::after, & .tabs .alone::after, & .toast::before {
+  & :is(.top, .bar) :is(.icon-button, .button.quiet, .button.second, .group, .search):not(.main, .group *)::after, & .tabs::after, & .tabs .alone::after, & .strip::after, & .toast::before {
     content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 999px; pointer-events: none;
     -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); box-shadow: var(--glass-edge);
   }
@@ -81,7 +81,7 @@
 
   /* Tabs: a floating capsule over the content. One of them may stand apart at the end: search, or the main thing (class alone). */
   & .tabs { padding: 0 calc(var(--tab-edge) + 8px) var(--tab-edge); border: 0; background: none; pointer-events: none; }
-  & .tabs::after { inset: 0 var(--tab-edge) var(--tab-edge); }
+  & .tabs::after { inset: 0 var(--tab-edge) var(--tab-edge); z-index: -2; } /* one level lower: the capsule of the chosen tab lies on the glass */
   & .tabs:has(> .alone)::after { inset-inline-end: calc(var(--tab-edge) + var(--tab-height) + 8px); }
   & .tabs a { min-height: var(--tab-height); gap: 1px; color: var(--color-text); font-size: 0.625rem; font-weight: 500; line-height: max(1.2 * var(--script-leading, 1), var(--script-floor, 1)); pointer-events: auto; }
   & .tabs a [data-icon] { width: 1.625rem; height: 1.625rem; }
@@ -91,6 +91,11 @@
   & .tabs .alone span:not(.badge) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   & .tabs .fill { display: block; } & .tabs .line { display: none; }
   & .badge { background: #e9152d; color: #fff; }
+  /* Above them, for what lasts through the whole app: a capsule of the same width. */
+  & .strip { bottom: calc(var(--tab-height) + var(--tab-edge) + 8px); isolation: isolate; min-height: 50px; margin: 0 var(--tab-edge) 8px; padding-inline: 18px 6px; border: 0; background: none; }
+  & .strip > a { min-height: 44px; font-weight: 500; } & .strip > a > span { font-weight: 400; }
+  & .strip .icon-button { width: 44px; height: 44px; }
+  & [data-screen]:has(> .strip) { --strip: 58px; }
 
   /* The bar at the bottom: tools of a page without tabs, or its one main button. */
   & .bar { padding: var(--space-sm) 24px max(var(--safe-bottom) - 6px, var(--space-lg)); border: 0; background: none; pointer-events: none; }
@@ -111,7 +116,7 @@
   & .button:disabled, & .button[aria-disabled="true"] { background-color: var(--fill); }
   & .icon-button:not(.main):hover { background: none; }
   & .fab { position: fixed; min-width: 50px; min-height: 50px; padding: 0; border-width: 0; border-radius: 999px; bottom: calc(var(--safe-bottom) + 28px); }
-  & [data-screen]:has(> .tabs) .fab { bottom: calc(var(--tab-height) + var(--tab-edge) + var(--space-md)); }
+  & [data-screen]:has(> .tabs) .fab { bottom: calc(var(--tab-height) + var(--tab-edge) + var(--strip, 0px) + var(--space-md)); }
 
   /* On or off, one of several, choices, search */
   & .switch { min-height: var(--row); }
@@ -120,6 +125,8 @@
   & .switch input:checked { background: light-dark(#34c759, #30d158); }
   & .switch input:checked::before { translate: 22px; background: #fff; }
   &[dir="rtl"] .switch input:checked::before { translate: -22px; }
+  & input[type="range"] { --knob: 37px; --knob-height: 24px; --track: 6px; --rest: var(--fill-strong); --knob-color: #fff; --knob-shadow: 0 0.5px 4px rgb(0 0 0 / 0.12), 0 4px 10px rgb(0 0 0 / 0.14); }
+  & input[type="range"]:active { --knob-color: rgb(255 255 255 / 0.35); --knob-shadow: var(--glass-edge); } /* glass only while a finger holds it */
   & .segments { position: relative; isolation: isolate; margin-block: -6px; padding: 0 2px; border-radius: 0; background: none; } /* 32 high, with 44 for the finger */
   & .segments::before { content: ""; position: absolute; inset: 6px 0; z-index: -2; border-radius: 999px; background: var(--fill); }
   & .segments label { position: relative; min-height: 44px; border-radius: 999px; font-size: 0.875rem; font-weight: 500; }
@@ -144,18 +151,19 @@
   & .card { border: 0; border-radius: var(--group-radius); background: var(--cell); }
   & .field > :is(label:not(.choice), legend, .label) { padding-inline: 16px; color: var(--color-text-muted); font-size: 0.9375rem; }
   & .field .hint, & .field .error { padding-inline: 16px; font-size: 0.8125rem; }
-  & .field :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { min-height: var(--row); padding: 11px 16px; border: 0; border-radius: var(--group-radius); background-color: var(--cell); }
+  & .field :is(input:not([type="radio"], [type="checkbox"], [type="range"]), select, textarea) { min-height: var(--row); padding: 11px 16px; border: 0; border-radius: var(--group-radius); background-color: var(--cell); }
   & .field select:not([multiple]) { appearance: none; padding-inline-end: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 6.500 4-4 4 4M2 11.500l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; background-size: 11px 17px; }
   & .field select:not([multiple]):dir(rtl) { background-position-x: 16px; }
   & .field [aria-invalid="true"] { box-shadow: 0 0 0 1px var(--color-danger-text); }
-  & .list.grouped .field { grid-template-columns: minmax(6rem, auto) 1fr; align-items: center; column-gap: var(--space-md); padding-inline-start: 16px; }
+  & .list.grouped .field { grid-template-columns: minmax(6rem, auto) 1fr; align-items: center; column-gap: var(--space-md); padding: 0; padding-inline-start: 16px; }
+  & .list.grouped .field:has(> input[type="range"]) { padding-inline-end: 16px; } & .field:has(> input[type="range"]) > :is(label, .label, .hint) { padding-inline: 0; }
   & .list.grouped .field > label:not(.choice) { padding: 0; color: inherit; font-size: inherit; font-weight: 400; }
-  & .list.grouped .field :is(input:not([type="radio"], [type="checkbox"]), select) { padding-inline-start: 0; border-radius: 0; background-color: transparent; box-shadow: none; }
+  & .list.grouped .field :is(input:not([type="radio"], [type="checkbox"], [type="range"]), select) { padding-inline-start: 0; border-radius: 0; background-color: transparent; box-shadow: none; }
   & .list.grouped .field :is(.hint, .error) { grid-column: 1 / -1; padding: 0 16px 11px 0; }
 
   /* A message that goes by itself is no part of the system: prefer a change on the page. It floats where the thumb does not rest. */
   & .toast { isolation: isolate; bottom: calc(var(--safe-bottom) + var(--space-lg)); border-radius: 999px; background: none; color: var(--color-text); }
-  & [data-screen]:has(> .tabs) .toast { bottom: calc(var(--tab-height) + var(--tab-edge) + var(--space-md)); }
+  & [data-screen]:has(> .tabs) .toast { bottom: calc(var(--tab-height) + var(--tab-edge) + var(--strip, 0px) + var(--space-md)); }
 
   /* Half height: a glass card that floats off the edges. Class full: opaque, from edge to edge, the page looks out above it. */
   & dialog:not(.full) { --color-text-muted: light-dark(#55555a, #b8b8be); --color-danger-text: light-dark(oklch(from var(--color-danger) 0.48 c h), oklch(from var(--color-danger) 0.76 c h)); } /* glass lets the page shine through: more contrast */
@@ -201,7 +209,8 @@
     & .tabs a:not(.alone) [data-icon], & .tabs .alone::after { display: none; }
     & [data-screen]:has(> .tabs) .top:not(.large) > h1 { grid-column: 1; justify-self: start; }
     & [data-screen]:has(> .tabs) .top:not(.large) > .icon-button:first-child + h1 { margin-inline-start: calc(var(--bar-button) + var(--space-md)); }
-    & [data-screen]:has(> .tabs) :is(.toast, .fab) { bottom: var(--space-xxl); }
+    & [data-screen]:has(> .tabs) :is(.toast, .fab) { bottom: calc(var(--space-xxl) + var(--strip, 0px)); }
+    & .strip { bottom: 20px; width: min(560px, 100% - 40px); margin: 0 auto 20px; }
     & .tabs .badge { position: static; }
     & .tabs a { flex-direction: row; gap: 6px; }
     & dialog:not(.alert, .menu, .actions) { width: min(560px, 92vw); height: fit-content; max-height: 86dvh; margin: auto; padding-bottom: var(--space-xxl); border-radius: var(--sheet-radius); background: light-dark(#f2f2f7, #1c1c1e); --cell: light-dark(#fff, #2c2c2e); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -210,7 +219,7 @@
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     & { --glass: none; --glass-large: none; }
-    & :is(.top, .bar) :is(.icon-button, .button.quiet, .button.second, .group, .search):not(.main, .group *)::after, & .tabs::after, & .tabs .alone::after, & .toast::before, & dialog:not(.full) { background: light-dark(#f7f7f8, #1c1c1e); }
+    & :is(.top, .bar) :is(.icon-button, .button.quiet, .button.second, .group, .search):not(.main, .group *)::after, & .tabs::after, & .tabs .alone::after, & .strip::after, & .toast::before, & dialog:not(.full) { background: light-dark(#f7f7f8, #1c1c1e); }
   }
 }
 @keyframes edge { from { opacity: 0; } }

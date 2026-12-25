@@ -77,6 +77,8 @@
   & .tabs a[aria-current] { color: var(--secondary); }
   & .tabs a[aria-current] [data-icon] { background: var(--secondary-container); color: var(--on-secondary-container); }
   & .tabs a[aria-current] .fill { display: block; } & .tabs a[aria-current] .line { display: none; }
+  & .strip { min-height: 64px; padding-inline: 16px 4px; border: 0; background: var(--color-surface-raised); } /* no part of the system: a surface of your own above the bar */
+  & [data-screen]:has(> .strip) { --strip: 64px; }
   & .badge { top: 8px; inset-inline-start: calc(50% + 2px); min-width: 16px; padding: 0 4px; font: 500 0.6875rem / 1rem var(--font-system); }
   & .bar { min-height: calc(64px + var(--safe-bottom)); padding: 4px 16px calc(4px + var(--safe-bottom)); border: 0; background: var(--color-surface); }
   & .bar:has(> .button:only-child) { padding-block: 8px calc(8px + var(--safe-bottom)); background: var(--color-bg); }
@@ -91,7 +93,7 @@
   & :is(.button.wide, .bar > .button:only-child):active { border-radius: 12px; }
   & .icon-button.main { border: 4px solid transparent; background-clip: padding-box; }
   & .icon-button:not(.main):hover { background: color-mix(in srgb, currentColor 8%, transparent); }
-  & .fab { bottom: calc(16px + var(--foot, 0px) + var(--safe-bottom)); padding: 0 16px; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); font-size: 1rem; font-weight: 500; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15); }
+  & .fab { bottom: calc(16px + var(--foot, 0px) + var(--strip, 0px) + var(--safe-bottom)); padding: 0 16px; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); font-size: 1rem; font-weight: 500; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15); }
   & [data-screen]:has(> .tabs) { --foot: 64px; }
 
   /* On or off, one of several, choices, search */
@@ -101,6 +103,10 @@
   & .switch input:checked { border-color: var(--color-accent-text); background: var(--color-accent-text); }
   & .switch input:checked::before { width: 24px; height: 24px; margin: 2px; translate: 20px; background: var(--color-bg); }
   &[dir="rtl"] .switch input:checked::before { translate: -20px; }
+  /* An upright handle with a gap on both sides, and a dot where the line ends. */
+  & input[type="range"] { --knob: 4px; --knob-height: 44px; --track: 16px; --gap: 8px; --filled: var(--color-accent-text); --rest: var(--secondary-container); --dot: clamp(0px, (0.95 - var(--at, 0.5)) * 999px, 2px); --end: radial-gradient(circle at var(--stop, calc(100% - 8px)) 50%, var(--filled) var(--dot), transparent calc(1.2 * var(--dot))); height: 48px; }
+  &[dir="rtl"] input[type="range"] { --stop: 8px; }
+  & input[type="range"]:active::-webkit-slider-thumb { clip-path: inset(0 1px round 1px); } /* 2 wide while it is held */
   & .segments { gap: 2px; padding: 0; border-radius: 0; background: none; }
   & .segments label { min-height: 48px; border-block: 4px solid transparent; border-radius: 8px / 12px; background: var(--container-highest) padding-box; box-shadow: none; font-size: 0.875rem; font-weight: 500; transition: border-radius var(--spring); }
   & .segments label:first-child { border-start-start-radius: 20px 24px; border-end-start-radius: 20px 24px; }
@@ -126,7 +132,7 @@
 
   /* A field holds its own name. The line below it turns into the accent when someone types, and into the error colour. */
   & .field { gap: 4px; }
-  & .field:has(> :is(input:not([type="radio"], [type="checkbox"]), select, textarea)) {
+  & .field:has(> :is(input:not([type="radio"], [type="checkbox"], [type="range"]), select, textarea)) {
     --name: calc(0.75rem * max(1.333 * var(--script-leading, 1), var(--script-floor, 1)));
     & > label:not(.choice) { grid-area: 1 / 1; z-index: 1; align-self: start; padding: 8px 16px 0; color: var(--color-text-muted); font-size: 0.75rem; font-weight: 400; line-height: var(--name); pointer-events: none; }
     & > :is(input, select, textarea) { grid-area: 1 / 1; min-height: 56px; padding: calc(8px + var(--name)) 16px 8px; border: 0; border-radius: 4px 4px 0 0; background: var(--container-highest); box-shadow: inset 0 -1px var(--color-text-muted); }
@@ -136,10 +142,12 @@
     & > select:not([multiple]):dir(rtl) { background-position-x: 12px; }
   }
   & .field :is(.hint, .error) { padding-inline: 16px; font-size: 0.75rem; }
+  & .list.grouped > li > .field:not(:has(> input[type="range"])) { padding: 0; }
+  & .field:has(> input[type="range"]) > .hint { padding-inline: 0; }
   & .list.grouped .field > :is(input, select, textarea) { border-radius: 0; background-color: transparent; }
 
   /* A short message, and maybe one way to take it back: at the bottom, above everything that stays there. */
-  & .toast { inset-inline: 12px; bottom: calc(12px + var(--foot, 0px) + var(--over-fab, 0px) + var(--safe-bottom)); width: auto; max-width: 600px; min-height: 48px; justify-content: space-between; padding: 0 4px 0 16px; border-radius: 4px; background: var(--inverse-surface); color: var(--inverse-text); font-size: 0.875rem; }
+  & .toast { inset-inline: 12px; bottom: calc(12px + var(--foot, 0px) + var(--strip, 0px) + var(--over-fab, 0px) + var(--safe-bottom)); width: auto; max-width: 600px; min-height: 48px; justify-content: space-between; padding: 0 4px 0 16px; border-radius: 4px; background: var(--inverse-surface); color: var(--inverse-text); font-size: 0.875rem; }
   & [data-screen]:has(.fab:not([data-only]), .fab[data-only~="android"]) { --over-fab: 72px; } /* above the button, which stays free */
   & .toast :is(a, button, .button.quiet) { color: var(--inverse-primary); font-weight: 500; text-decoration: none; }
 

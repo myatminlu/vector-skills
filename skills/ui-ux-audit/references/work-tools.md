@@ -7,7 +7,8 @@ and payment, content management, reports. They add to `product-patterns.md`. Cit
 The first rule decides most of the others: **a person who is in the middle of a job can finish it from where they are.**
 
 Contents: 1 Joined work · 2 Structure · 3 Lists, filters, reports · 4 Roles and people · 5 Money, records, several
-people at once · 6 Time and place · 7 Changing a tool that is in use · 8 Counter and stock
+people at once · 6 Time and place · 7 Changing a tool that is in use · 8 Counter and stock. Rules that came later stand
+where they belong: W47 and W48 in 6, W49 and W50 in 5.
 
 ## 1. Joined work
 
@@ -92,7 +93,16 @@ people at once · 6 Time and place · 7 Changing a tool that is in use · 8 Coun
   different request on changed data gives a conflict (409) that says who changed it and when. One transaction, a version
   number, a unique or overlap rule in the database.
   *Check:* open the same record in two windows and save both; press "Pay" twice; pull the network after the first press.
-- **W33 · The cart is emptied only after the server has said yes.**
+- **W33 · The cart is emptied only after the server has said yes**, or, without a network, after the counter has stored
+  the sale (W43). If people pay in another app (bank, wallet), the phone may close your page meanwhile. So the provider
+  reports to your server directly, and the page finds its order again by its address: "Waiting for your bank", with a
+  way to check now and a way to pay differently. It never asks for the money twice.
+- **W49 · Silence is not a yes.** Who has not answered, reported or been counted is "not known", with the time of the
+  last word from them, and is never added to those who are there, paid or safe. The number of unknowns stands beside the
+  total. Then remind them, and say who gets a call and by when.
+- **W50 · A check that can be passed from the screen checks nothing.** Before what cannot be taken back (a medicine, a
+  payout, the wrong patient) ask for a fact that is not on the screen: what the person says, the number on the
+  wristband, a scan that the machine compares. A red "Are you sure?" is pressed away from the third time on.
 
 ## 6. Time and place
 

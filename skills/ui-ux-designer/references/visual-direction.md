@@ -70,7 +70,9 @@ they recognise the person they chose until the end. The rest stays quiet, so tha
 - **Neutrals make the mood:** a slight tint towards the accent or the material holds a page together. Pure grey next to
   a warm picture looks dirty.
 - **Colours with a meaning are taken:** red for danger and errors, amber for waiting, green for done. Do not use them as
-  decoration, and never colour alone.
+  decoration, and never colour alone. If the brand itself is red, danger needs another sign: destructive buttons in
+  outline with an icon and a clear verb, errors with icon and words, or one of the two reds moves. The same with a green
+  brand and "done". `tokens.mjs` says when they are too close.
 - **Start with `tokens.mjs new --accent`.** It makes both themes and moves whatever must be readable until it passes.
   The brand colour itself stays. A bright one (yellow, orange, light green) works as a fill with dark words on it, and
   gets a darker sister for text and links: yellow text on white cannot pass.
@@ -104,6 +106,10 @@ they recognise the person they chose until the end. The rest stays quiet, so tha
 Movement explains where something came from, what changed, that something is working. 150 to 250 ms for small things, up
 to 400 ms for a sheet or a page, leaving faster than entering. Nothing moves in a loop beside text. With "reduce motion"
 the change stays, the travel goes. Anything bigger belongs to `motion-design`.
+
+If somebody orders a moving background by name, they get it: slow, low in contrast, behind the picture and not behind
+the text people read, with a way to stop it (WCAG 2.2.2 wants that from five seconds on), still with "reduce motion".
+What it costs in attention and battery is your advice beside it, not a reason to leave it out.
 
 ## 8. The default look
 

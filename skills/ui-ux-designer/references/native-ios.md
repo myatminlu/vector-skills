@@ -60,6 +60,7 @@ Points on an iPhone of 402 × 874 (17, 17 Pro, 18 Pro), upright, default text si
 | Tab bar | capsule 62 high, 21 from the left, the right and the bottom; the current tab lies on a capsule of 54, 4 inside |
 | Tab | filled sign in a box of 28, word 10 medium: the only place where the system goes below 11 |
 | Tab that stands apart | circle of 62, 8 beside the bar |
+| Strip above the tab bar | capsule as wide as the bar, about 50 high, 8 above it |
 | End of the page | 83 free, so that the last row can be scrolled out from under the bar |
 | List, plain | rows of 52 and more, line of 0.5 from where the text begins |
 | List, grouped | the same rows, group radius 26, 16 from the side, line 16 short of both ends, none after the last row |
@@ -68,6 +69,7 @@ Points on an iPhone of 402 × 874 (17, 17 Pro, 18 Pro), upright, default text si
 | Bar at the bottom | capsules of 48, 8 apart, about 22 from the sides and 27 from the bottom |
 | Switch | 63 × 28, oval knob 37 × 24 |
 | Segmented control | 32 high (50 in the large size), white capsule of 28, words 14 medium that do not grow |
+| Slider | line of 6, white oval knob 37 × 24, glass only while it is held |
 | Search field | capsule, 44 high |
 | Sheet, half | 8 from the sides and the bottom, radius 38 above, concentric with the phone below, bar 57 × 4 when it has two heights |
 | Sheet, full | solid, touches both sides, begins at 67, radius 38 above only |
@@ -117,10 +119,13 @@ tight, decide yourself what goes into the overflow menu, or the system will take
 that menu (always possible on iPhone Duo) the three dots belong to it, and extra commands go into it; on other iPhones
 an own "More" is fine.
 
-**Tab bar.** Two to five places, always with a word. It is there on every page except under a full cover and while
-people select or edit, and it never holds an action of one page. It may shrink while people read (only if you ask for
-it). Search can stand apart at the end; from iOS 27 one other tab can (New, Scan). A red number means something waits
-there for this person.
+**Tab bar.** Two to five places, always with a word. (Five is advice, not Apple's limit: with more, the last one turns
+into "More" and hides the rest.) It is there on every page except under a full cover and while people select or edit,
+and it never holds an action of one page. It may shrink while people read (only if you ask for it). Search can stand
+apart at the end; from iOS 27 one other tab can (New, Scan). A red number means something waits there for this person.
+
+**Strip above the tab bar.** For something that lasts through the whole app: what is playing, a running call, a timer.
+Never the button of one page. When the bar shrinks, the strip moves into its line and must say the same with less.
 
 **Search** has three good places: a tab of its own when people come to search, the bar at the bottom when there is one
 with room (the field then rises above the keyboard), the top or directly above its list when the bottom must stay free.
@@ -128,8 +133,8 @@ Beside more than two other buttons at the bottom it may start as a round button 
 
 **Sheet.** A task beside the page. Half height when people still need to see the page, full height when they do not. No
 background of its own, or it stops being glass. Close at the start, main action at the end. With steps: Cancel first,
-later Back; Done stays grey until it can be pressed and never stands alone. Pulling it down must not throw away what was
-typed: ask, and only then.
+later Back, and Done stays grey until the last step. On a sheet of one page Done can be pressed and says at the field
+what is missing. It never stands alone. Pulling the sheet down must not throw away what was typed: ask, and only then.
 
 **Alert.** For what must be decided now. Question as the title, consequence as the text, the answers as verbs. "Delete"
 in red, "Cancel" beside it. Not for "Saved", not when the app starts, and not before something that can be undone.
@@ -145,6 +150,9 @@ The whole row can be pressed.
 
 **Buttons.** Capsules. The main one differs by its fill, not by its size. Where two stand side by side they are equally
 large.
+
+**Slider.** For a value that is felt, not known: volume, brightness, size. The number, if it matters, stands beside it.
+It moves only by its knob, a tap on the line does nothing; so give people who cannot drag another way.
 
 **Text fields.** Name to the left in the row or above the group, example as a hint, keyboard and autofill chosen for
 what is typed. A mistake is said in words under the field.
@@ -173,7 +181,10 @@ These are the places where a design that looks right breaks the flow.
 
 ## 7. Signs of a copy or an old look
 
-One sign is a fault. Three on one screen mean that it was never moved to iOS 26, or was drawn by hand.
+One odd value is a hint, three on one screen mean that it was never moved to iOS 26, or was drawn by hand. The table is
+for iPhones with iOS 26 and later. On iOS 18 and older this is simply what the system draws: top bar 44, tab bar 49 and
+the free space, rows of 44, groups with corners of 10, switch 51 × 31, slider with a round knob, alert 270 wide with
+corners of 14.
 
 | You see | It means |
 |---|---|
@@ -237,6 +248,8 @@ the system also adds "Ask Siri" to menus by itself.
 | Signs that share a capsule | `<div class="group">` around the `.icon-button`s; the main one outside, with `.main` |
 | Tab that stands apart | class `alone` on the link in `.tabs` |
 | Grouped list, form | `.list.grouped`, with `.field` in the rows; title `.list-title`, explanation `.list-note` |
+| Strip above the tab bar | `.strip`, between `main` and `.tabs` |
+| Slider | `<input type="range">` |
 | Sheet, full sheet, alert, menu, choices | `dialog`, and `.full`, `.alert`, `.menu`, `.actions` |
 | An own part | `data-own="name"`: the check leaves it alone, `parts` lists what it owes |
 

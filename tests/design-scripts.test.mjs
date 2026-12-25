@@ -352,6 +352,39 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     await run(script, ['parts', 'web/prototype'], 2);
   });
 
+  test('tab bar, strip, message and slider keep their places on every system', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'strip/prototype', '--platform', 'ios,android,web']);
+    const index = 'strip/prototype/index.html';
+    write(index, read(index).replace('</main>', `<input type="range" aria-label="Volume" min="10" max="30" value="15"></main>
+      <button class="fab" aria-label="Add">+</button><div class="toast" role="status">Added</div>
+      <div class="strip" role="group" aria-label="Now playing"><a href="#/book"><strong>Rain on Tin</strong><span>Nu Nu Yi</span></a></div>
+      <nav class="tabs" aria-label="Main"><a href="#/books" aria-current="page">Books</a><a href="#/book">Book</a><a href="#/book">More</a></nav>`));
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 402, height: 874 });
+      for (const platform of ['ios', 'android', 'web']) {
+        await page.goto(`${pathToFileURL(path.join(tmp, index))}?raw&${platform}#/books?platform=${platform}`, { settle: 150 });
+        const seen = await page.evaluate(() => {
+          const box = (selector) => document.querySelector(`[data-screen=books] ${selector}`).getBoundingClientRect();
+          const slider = document.querySelector('input[type=range]');
+          const at = () => Number(slider.style.getPropertyValue('--at'));
+          const before = at();
+          slider.value = 30;
+          slider.dispatchEvent(new Event('input', { bubbles: true }));
+          const [tabs, strip, fab, toast] = ['.tabs', '.strip', '.fab', '.toast'].map(box);
+          return { slider: [before, at()], order: strip.bottom <= tabs.top + 0.5 && fab.bottom <= strip.top && toast.bottom <= strip.top, levels: ['.tabs', '.tabs [aria-current]'].map((selector, i) => getComputedStyle(document.querySelector(selector), i ? '::before' : '::after').zIndex) };
+        });
+        assert.deepEqual(seen.slider, [0.25, 1], platform);
+        assert.ok(seen.order, `${platform}: something lies on the strip or the tab bar`);
+        // The capsule of the chosen tab lies on the glass, not under it.
+        if (platform === 'ios') assert.deepEqual(seen.levels, ['-2', '-1']);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('every part of native-parts.md has a name in every framework and a selector the browser reads', { skip: needs.browser }, async () => {
     const { readTable } = await import(pathToFileURL(path.join(designer, 'scripts/lib/native.mjs')));
     const rows = readTable();

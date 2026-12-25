@@ -166,7 +166,7 @@ differences:
 
 **In a redesign:** daily tasks move or vanish. Two well-known apps lost users and money that way, one in 2018 and one in
 2024. So before anything is drawn, list every task of the old app: kept, moved (where to, and how people learn it), gone
-      (who agreed). A daily task that is gone stops the release *(judgement)*.
+(who agreed). A daily task that is gone stops the release *(judgement)*.
 
 **Through the framework,** although the design is right. Try each in the finished build:
 

@@ -132,6 +132,7 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
   not as a placeholder. Nothing turns red before the person has finished a field. After an error, check again while they
   type and clear it at once. On submit check everything, keep what was typed, move to the first error. The sentence
   stands at the field and says what to do. The submit button stays enabled; if it must be disabled, say what is missing.
+  (The system's own habit comes first: on iPhone the Done of a sheet with steps stays grey until the last one.)
 - **P36 · One rule in every layer.** Limits, formats and presets come from one source for design, front end and server.
   The server checks again and answers bad input at the field, never with a crash.
 - **P37 · A file action first says what it takes:** formats, size, a sample file for imports; then the system's file
@@ -151,15 +152,17 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
 - **P42 · After success, every place that shows the fact changes at once.** If a refresh changes the picture, the
   picture before was wrong.
 - **P43 · A success message is a statement of fact.** Show "Saving…" at once, "Saved" only after the server confirms,
-  and then exactly what is stored.
+  and then exactly what is stored. Without a connection there are two facts, so two messages: "On this phone, not sent
+  yet" as soon as it is safely stored here, "Sent" when the server has it.
   *Check:* save, reload, compare every field, also those you did not touch.
 - **P44 · Failure in everyday words:** what happened, what is kept, what to do next, a retry. Raw server texts belong in
   the log. If an order or a payment went out and no answer came back, nobody knows yet whether it worked: say that, look
   it up, and let sending it again never make a second one.
   *Check:* cut the connection right after sending, send again, count what is stored.
 - **P45 · Never lose what someone typed.** Own content saves itself and can be undone. Settings, money and rights use
-  Save and Discard. Never both on one page. Leaving with unsaved work asks; after a crash or refresh the work is offered
-  again.
+  Save and Discard. Never both on one page, or nobody knows what is stored. A draft kept in the background is only a
+  safety net: it changes nothing until Save is pressed, and is offered again after a crash or refresh. Leaving with
+  unsaved work asks.
 - **P46 · Buttons say what happens to the data:** "Save draft and start new", "Discard draft"; never a vague "Clear".
   Starting and deleting never share a button.
 - **P47 · A short message stays while it is hovered or focused, can be closed**, and is never the only way to reach its
@@ -182,7 +185,8 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
 - **P53 · Blocks in one column share their left and right edge.** One border around a thing, one scroll bar per page.
 - **P54 · Levels show through position and weight, not through smaller text.** Decoration goes at deeper levels; the
   reading size stays.
-- **P55 · Text on a picture has its own backdrop** and is measured against it: 4.5:1.
+- **P55 · Text on a picture has its own backdrop** and is measured against it, where it comes closest to the colour of
+  the letters: 4.5:1, large text (from 24 px, bold from 18.66 px) 3:1.
 - **P56 · A theme reaches everything:** finished states, reply boxes, text from an editor, embeds. Offer light, system
   and dark, all three visible. The first start follows the device. Paper is always black on white.
 - **P57 · One component for one kind of control**, with one set of states and a clear focus ring. What can be pressed
