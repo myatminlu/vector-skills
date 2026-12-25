@@ -54,6 +54,24 @@ Their scripts are plain Node (20 or newer) without npm packages and use the Chro
 - **Backend coverage benchmark (`nestjs-dev-guidelines`):** Evaluated statically against three production NestJS 10/11 microservices (covering BullMQ, webhooks, SSE streaming, file uploads, multi-tenancy, and mixed validation/logging conventions), scoring **94.4–94.9 / 100** feature readiness compared to **57.3–58.0 / 100** for generic baseline checklists.
 - **Deterministic evals & cross-OS CI:** **167 built-in evals** across all 14 skills plus [`.github/workflows/validate.yml`](./.github/workflows/validate.yml) running the validation and all script tests across Ubuntu, macOS, and Windows.
 
+### Does a skill help? The design and media skills, compared blind
+
+Requests that the skills had never seen were answered twice by the same model, once with the skill and once without any. Two judges compared each pair without knowing which answer was which: one as the person who asked, one as an expert of the field.
+
+| Skill | Requests | Better with the skill | Same | Better without | Harmful advice, with / without |
+|---|---|---|---|---|---|
+| `ui-ux-audit` | 10 | 11 votes | 6 | 3 | 0 / 1 |
+| `ui-ux-designer` | 10 | 12 votes | 2 | 6 | 5 / 2 |
+| `graphic-design` | 8 | 10 votes | 1 | 5 | 2 / 3 |
+| `motion-design` | 8 | 12 votes | 2 | 2 | 2 / 1 |
+| `video-editing` | 8 | 7 votes | 1 | 8 | 0 / 1 |
+
+These are answers in a chat, where the model does well without help too. The harmful advice and the weaker answers that the judges named have been turned into rules since, so the table describes the versions before.
+
+The right skill for a request: 84 requests, among them near misses and some that need no skill, and three choosers who saw only names and descriptions. 251 of 252 choices were right.
+
+What this does not show: one run each on 25 December 2026, few requests, and judges that are the same kind of model as the writers. [`scripts/bench.py`](./scripts/bench.py) repeats the comparison for any skill, and [CONTRIBUTING.md](./CONTRIBUTING.md) says how.
+
 ## Build a React Native app with an AI agent — FAQ
 
 **How do I build a React Native app with an AI coding agent?**
