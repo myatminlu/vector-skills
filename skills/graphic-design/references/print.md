@@ -185,6 +185,9 @@ often are origin, allergens, the way to keep it, the batch, the recycling mark.
 
 - **Exit, fire, first aid and warning signs are not design work.** Their form comes from a standard (ISO 7010) or the law of the country,
   and they are bought. Do not redraw, recolour or restyle them, and hang nothing in front of them. What you design stands beside them.
+- **What stays says only what is true every day.** A line number, a price, opening hours, the name of a person belong on a part that
+  can be exchanged. Ask where the thing will be next month: two fixed end stops above the windows of a tram are wrong as soon as it
+  runs on another line. And nothing old is covered before the day on which the new begins.
 - **The arrow is checked on the spot:** stand in front of the wall with the sheet in your hand, for every single door.
 - A machine follows outlines: text to outlines, shapes closed and united, no lines with a width, no effects, one colour for each film or
   depth, in an SVG or PDF at 1:1. Ask for the thinnest line and the smallest letter of that machine. For the inside of a window the file
