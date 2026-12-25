@@ -14,9 +14,9 @@
  *          --font <name or file>   the letters of the report, from Fontsource or a file. Without it Source Sans 3, or the
  *                                  Noto font of the script (Burmese, Thai, Khmer, Hindi, Arabic …); "none" embeds nothing
  *
- * assets/findings.example.json shows the fields, assets/findings.two-papers.json those for two papers. A place in a picture is [x, y, width, height], as parts of the picture
- * (0 to 1) or in its pixels, or simply the words that stand there, when page-audit.mjs took the picture: "crop" cuts,
- * "mark" draws a numbered frame, "hide" paints over for good.
+ * assets/findings.example.json shows the fields, assets/findings.two-papers.json those for two papers. A place in a
+ * picture is [x, y, width, height], as parts of the picture (0 to 1) or in its pixels, or simply the words that stand
+ * there, when page-audit.mjs took the picture: "crop" cuts, "mark" draws a numbered frame, "hide" paints over for good.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -352,8 +352,9 @@ async function buildPaper(browser, { data, t, name, kind, look, out, pdf, pages:
   if (poor.length) console.error(`! Some letters are drawn with ${poor.map(({ family }) => family).join(', ')}, a font for emergencies. Give the report a real one: --font "Noto Sans …" (fontsource.org has the names).`);
   const made = [`${name}.html`];
   if (pdf) {
-    const { pages, small } = await page.evaluate(turnPages, look.paper.view[1]);
+    const { pages, small, last } = await page.evaluate(turnPages, look.paper.view[1]);
     if (small.length) console.error(`! ${name}: too small to read: ${small.join('; ')}. Crop closer, or show two pictures in place of three.`);
+    if (pages > 2 && last < 0.2) console.error(`! ${name}: its last page is nearly empty. Shorten a text or crop a picture closer, and that page is gone.`);
     await page.pdf({ path: file('pdf') });
     const printed = fs.readFileSync(file('pdf'), 'latin1').match(/\/Type\s*\/Page\b(?!s)/g)?.length;
     // A page number that is wrong is worse than none.

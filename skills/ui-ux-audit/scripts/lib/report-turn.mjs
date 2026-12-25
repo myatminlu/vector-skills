@@ -82,7 +82,7 @@ export function turnPages(height) {
       if (Math.min(...used) > 1 && from < i - 1) break;
       const n = used.findIndex((part, level) => part <= 1 && LEVELS[level].lost[i] === LEVELS[level].lost[from]);
       const cost = best[from].cost + stops[i].price + (n < 0 ? 5000 : 100 + LEVELS[n].price + (i < stops.length - 1 ? 300 * (1 - used[n]) ** 2 : 0));
-      if (cost < best[i].cost) best[i] = { cost, from, level: Math.max(n, 0), sheets: n < 0 ? Math.ceil(used[0]) : 1 };
+      if (cost < best[i].cost) best[i] = { cost, from, level: Math.max(n, 0), sheets: n < 0 ? Math.ceil(used[0]) : 1, used: used[Math.max(n, 0)] };
     }
   }
 
@@ -107,5 +107,5 @@ export function turnPages(height) {
     pages += sheets;
   }
   const small = shown.flatMap(({ name }, n) => (LEVELS[0].tiny[n] ? `${name}: ${Math.round((LEVELS[0].tiny[n] / 96) * 25.4)} mm wide on paper` : []));
-  return { pages, small };
+  return { pages, small, last: way.at(-1).used };
 }
