@@ -19,8 +19,10 @@
  * --all does everything anew. --fast does the first view and the flows only, while you work.
  * `bundle` puts everything into one HTML file for others. It opens as the product, on the first screen of the first flow or
  * on the one that --start names; ?board behind its address shows the board with every screen, --board makes that the first
- * view. What is only for you stays out: the comments of the page and the styles, and the reasons in "decided". Those in your
- * own scripts go with it. A picture gets in when a page, a style or a script names its file in full; the others are listed.
+ * view. In a window of 1000 px or more a guide stands beside it, with the flows to try step by step; `"guide": false` in the
+ * first JSON block of the page leaves it out. What is only for you stays out as well: the comments of the page and the styles,
+ * and the reasons in "decided". Those in your own scripts go with it. A picture gets in when a page, a style or a script names
+ * its file in full; the others are listed.
  * To try it on a phone put the file at a web address: an iPhone opens an HTML file out of a mail as a preview in which, as
  * its users report, scripts do not run.
  * `texts` writes every text in every language as a table for a spreadsheet, in the order of the screens, with what a
@@ -56,6 +58,15 @@ const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: tr
 
 // ------------------------------------------------------------------------------------------------ new
 
+/** What the guide, the board and the table of texts say about the example, in the first languages it has words for. */
+const ABOUT = {
+  my: (word) => ({
+    'Saved books': word['books.title'], Book: 'စာအုပ်',
+    'Remove a book by mistake and get it back': 'စာအုပ်ကို မှားဖယ်မိပြီး ပြန်ယူခြင်း', 'Nothing is lost by one wrong tap.': 'တစ်ချက် မှားနှိပ်မိလည်း ဘာမှ မပျောက်ပါ။',
+    'taps a book': 'စာအုပ်တစ်အုပ်ကို နှိပ်ပါ', 'taps Remove': `“${word['book.remove']}” ကို နှိပ်ပါ`, confirms: 'အတည်ပြုပါ', 'taps Undo': `“${word['books.undo']}” ကို နှိပ်ပါ`,
+  }),
+};
+
 /** The example in another first language: its words change places with the English ones. */
 function inLanguage(html, lang) {
   const block = html.match(/<script type="application\/json" id="strings">([\s\S]*?)<\/script>/);
@@ -65,7 +76,8 @@ function inLanguage(html, lang) {
   const english = {};
   // A word that this language does not have stands in a comment of the page, as an example of how things are written.
   const swap = (key, text) => { if (theirs[key] === undefined) return text; english[key] ??= text; return theirs[key]; };
-  const turned = html.replace('<html lang="en">', `<html lang="${lang}">`)
+  const about = Object.entries(ABOUT[lang]?.(theirs) ?? {}).reduce((page, [text, own]) => page.replaceAll(`"${text}"`, () => `"${own}"`).replace(`<title>${text}<`, () => `<title>${own}<`), html);
+  const turned = about.replace('<html lang="en">', `<html lang="${lang}">`)
     .replace(/(<[^>]*\sdata-t="([^"]+)"[^>]*>)([^<]+)/g, (all, tag, key, text) => tag + swap(key, text))
     .replace(/(\s([\w-]+)=")([^"]*)("(?=[^>]*\sdata-t-\2="([^"]+)"))/g, (all, start, name, text, end, key) => start + swap(key, text) + end);
   const others = { en: english, ...Object.fromEntries(Object.entries(words).filter(([code]) => code !== lang)) };

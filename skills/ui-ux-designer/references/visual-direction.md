@@ -70,12 +70,15 @@ they recognise the person they chose until the end. The rest stays quiet, so tha
 - **Neutrals make the mood:** a slight tint towards the accent or the material holds a page together. Pure grey next to
   a warm picture looks dirty.
 - **Colours with a meaning are taken:** red for danger and errors, amber for waiting, green for done. Do not use them as
-  decoration, and never colour alone. If the brand itself is red, danger needs another sign: destructive buttons in
-  outline with an icon and a clear verb, errors with icon and words, or one of the two reds moves. The same with a green
-  brand and "done". `tokens.mjs` says when they are too close.
+  decoration, and never colour alone. If the brand itself is red, danger needs another sign: the button that destroys is
+  the quieter one (`.button.second.danger`) with an icon and a clear verb, errors have an icon and words, or one of the
+  two reds moves. The same with a green brand and "done". `tokens.mjs` says when they are too close.
 - **Start with `tokens.mjs new --accent`.** It makes both themes and moves whatever must be readable until it passes.
   The brand colour itself stays. A bright one (yellow, orange, light green) works as a fill with dark words on it, and
   gets a darker sister for text and links: yellow text on white cannot pass.
+- **A colour of your own** (a taken seat, the ticket, a line in a chart) goes in with `tokens.mjs add`, which wants to
+  know what it is for and measures it: `--carries text` if the words of the design stand on it, `--words "#ffffff"` if
+  it has words of its own, `--on bg,surface --ratio 3` if it is a shape, `--decorative` if nobody would miss it.
 - **Equal lightness is not equal contrast.** Measure pairs, also hover, pressed, selected and disabled.
   `tokens.mjs check` does it for the tokens, `contrast.mjs` for a single pair.
 - Charts need their own set, told apart by lightness as well as hue, with labels at the lines.
@@ -97,8 +100,8 @@ they recognise the person they chose until the end. The rest stays quiet, so tha
 - Real pictures of the real thing beat everything. If they do not exist yet, draw the place for them with size and
   content ("the dish from above, plain ground") and list them in the hand-off. `graphic-design` makes the missing ones.
 - No strangers from stock photos as customers, no made-up logos, ratings or quotes.
-- One icon family, one line weight; `assets/prototype/icons.js` has 97. An icon alone is enough only for search, close,
-  back, menu, share, delete. Others get a word.
+- One icon family, one line weight; `assets/prototype/icons.js` has over 100. An icon alone is enough only for search,
+  close, back, menu, share, delete. Others get a word.
 - Emoji are not icons: they look different on every device and are read aloud by name.
 
 ## 7. Movement

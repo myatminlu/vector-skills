@@ -106,7 +106,7 @@ in our own trials.
 ## 5. Fresh eyes
 
 You know too much after an hour. If you can start another agent, give it only the pictures or the bundled file and the
-task, not your reasons:
+task, not your reasons. Put `?raw` behind the address of the file, or the guide beside it names every press:
 
 > You are Aye, 34, on a phone. You want to move your appointment from Saturday to Sunday. Here are the screens in order.
 > Say for each what you understand, what you would press and why, and where you hesitate. Then name the three worst
@@ -120,8 +120,9 @@ If nobody else is there, do something else first, then start with the last scree
 Five people of the right kind find most of the big problems. Prepare for the owner, half a page:
 
 - the wish in their own words, without any label from the screen: "You cannot come on Saturday. What do you do?";
-- the prototype on their own phone; they speak while they act, you are silent. It needs a web address: an iPhone shows
-  an HTML file from a message only as a preview in which nothing can be pressed;
+- the prototype on their own phone; they speak while they act, you are silent. It needs a web address: an iPhone, as its
+  users report, shows an HTML file from a message only as a preview in which nothing can be pressed. On a computer close
+  the guide first;
 - write down where they stop, what they press first, what they say, whether they get there; not whether they like it;
 - at the end one question: "What would you expect to happen now?"
 

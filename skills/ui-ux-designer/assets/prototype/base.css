@@ -91,7 +91,7 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
  * Above the tabs, for what lasts through the whole app (playing, a running call, a timer), never the button of one page:
  * <div class="strip" role="group" aria-label="Now playing"><a href="#/now"><strong>Title</strong><span>Artist</span></a><button class="icon-button" aria-label="Pause"><i data-icon="pause"></i></button></div>
  */
-.strip { position: sticky; bottom: calc(var(--foot, 0px) + var(--safe-bottom)); z-index: 2; display: flex; align-items: center; min-height: 56px; padding-inline: var(--layout-screen-x) var(--space-xs); background: var(--color-surface); border-top: 1px solid var(--color-border); }
+.strip { position: sticky; bottom: var(--foot, var(--safe-bottom)); z-index: 2; display: flex; align-items: center; min-height: 56px; padding-inline: var(--layout-screen-x) var(--space-xs); background: var(--color-surface); border-top: 1px solid var(--color-border); }
 .strip > a { flex: 1; min-width: 0; min-height: 48px; display: grid; align-content: center; color: inherit; font-size: 0.9375rem; line-height: max(1.3 * var(--script-leading, 1), var(--script-floor, 1)); text-decoration: none; }
 .strip > a > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip > a > span { color: var(--color-text-muted); font-size: 0.8125rem; }
@@ -156,8 +156,8 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
 .switch input:checked::before { translate: 20px; background: var(--color-on-accent); }
 [dir="rtl"] .switch input:checked::before { translate: -20px; }
 /*
- * A small number, counted and not typed. At an end the button gets aria-disabled="true", so that the focus stays on it:
- * <div class="stepper" role="group" aria-label="Adults"><button class="icon-button" type="button" aria-label="One adult less"><i data-icon="minus"></i></button><output>2</output><button class="icon-button" type="button" aria-label="One adult more"><i data-icon="plus"></i></button></div>
+ * A small number, counted and not typed. shell.js counts, from data-min (0) to data-max (99). At an end the button gets aria-disabled="true", so that the focus stays on it:
+ * <div class="stepper" role="group" aria-label="Adults" data-min="1" data-max="10"><button class="icon-button" type="button" aria-label="One adult less"><i data-icon="minus"></i></button><output>2</output><button class="icon-button" type="button" aria-label="One adult more"><i data-icon="plus"></i></button></div>
  */
 .stepper { flex: none; display: inline-flex; align-items: center; width: fit-content; }
 .stepper output { min-width: 2.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -189,9 +189,13 @@ input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
 .search input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: var(--color-text); font-size: max(1rem, 16px); }
 .search input:focus-visible { outline: none; }
 .search ::placeholder { color: inherit; opacity: 1; }
+/* What floats stands above whatever stays at the lower edge. shell.js measures how far that reaches up: the tabs in --foot, a bar in --bar. */
+.fab, .toast { --floor: max(var(--bar, 0px), var(--foot, var(--safe-bottom)) + var(--strip, 0px)); }
 /* The one thing people come to do on this page; Android's own part, on iPhone it stands in the bar. */
-.fab { position: fixed; z-index: 2; inset-inline-end: var(--layout-screen-x); bottom: calc(var(--space-lg) + var(--foot, 0px) + var(--strip, 0px) + var(--safe-bottom)); display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 56px; min-height: 56px; justify-content: center; padding: 0 var(--space-lg); border: 0; border-radius: var(--radius-lg); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-raised); cursor: pointer; }
-@media (max-width: 899px) { [data-screen]:has(> .tabs) { --foot: 56px; } }
+.fab { position: fixed; z-index: 2; inset-inline-end: var(--layout-screen-x); bottom: calc(var(--floor) + var(--space-lg)); display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 56px; min-height: 56px; justify-content: center; padding: 0 var(--space-lg); border: 0; border-radius: var(--radius-lg); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-raised); cursor: pointer; }
+/* A bar on a page with tabs is written before them and stands above them. */
+[data-screen]:has(> .tabs) > .bar { bottom: calc(var(--foot, 0px) + var(--strip, 0px)); }
+@media (max-width: 899px) { [data-screen]:has(> .tabs) > .bar { --safe-bottom: 0px; } }
 
 /* Lists, cards, messages */
 .list > li { border-bottom: 1px solid var(--color-border); }
@@ -247,8 +251,9 @@ input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
 .empty > p { max-width: min(38ch, 100%); color: var(--color-text-muted); }
 /* The shape of what is coming: <span class="skeleton" style="height:64px"></span>. Out of the colour of the text, so that it shows on every ground. */
 .skeleton { --grey: color-mix(in srgb, currentColor 10%, transparent); display: block; min-height: 1em; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--grey) 25%, color-mix(in srgb, currentColor 18%, transparent) 50%, var(--grey) 75%) 0 0 / 300% 100%; animation: shimmer 1.6s linear infinite; }
-.toast { position: fixed; inset-inline: 0; bottom: calc(var(--space-lg) + var(--foot, 0px) + var(--strip, 0px) + var(--over-fab, 0px) + var(--safe-bottom)); z-index: 3; width: fit-content; max-width: min(92vw, 480px); margin-inline: auto; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-lg); min-height: 48px; border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); }
+.toast { position: fixed; inset-inline: 0; bottom: calc(var(--floor) + var(--over-fab, 0px) + var(--space-lg)); z-index: 3; width: fit-content; max-width: min(92vw, 480px); margin-inline: auto; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-lg); min-height: 48px; border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); }
 [data-screen]:has(.fab:not([data-only])) { --over-fab: calc(56px + var(--space-md)); } /* the button stays free */
+[data-screen]:has(.toast:not([hidden])) > main { margin-bottom: calc(48px + var(--space-lg)); } /* and so does the last one of a long page, once somebody scrolls to it */
 .toast :is(a, button, .button.quiet) { background: none; color: inherit; font-weight: 700; text-decoration: underline; }
 
 /*

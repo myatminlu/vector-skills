@@ -66,19 +66,14 @@ are not yours · 12 An icon that is missing
 ```
 
 A screen reader says "Adults, group", then "One adult less, button", and after a press the new number, because an
-`<output>` announces itself. So the buttons are never called "minus" and "plus". At an end the button has
-`aria-disabled="true"`, which keeps the focus where `disabled` would throw it away; if nobody can know why it ends, the
-reason stands beside it ("Ten for each order"). To make it count, put this into a file of your own before `shell.js`:
+`<output>` announces itself. So the buttons are never called "minus" and "plus". In the prototype it counts by itself. At
+an end the button gets `aria-disabled="true"`, which keeps the focus where `disabled` would throw it away; if nobody can
+know why it ends, the reason stands beside it ("Ten for each order"). What depends on the number, such as the sum in the
+bar, hears a `change` event:
 
 ```js
-document.addEventListener('click', ({ target }) => {
-  const pressed = target.closest('.stepper .icon-button');
-  if (!pressed || pressed.ariaDisabled === 'true') return;
-  const { min = 0, max = 99 } = pressed.parentElement.dataset;
-  const [less, number, more] = pressed.parentElement.children;
-  number.value = Number(number.value) + (pressed === more ? 1 : -1);
-  less.ariaDisabled = String(Number(number.value) <= min);
-  more.ariaDisabled = String(Number(number.value) >= max);
+document.addEventListener('change', ({ target }) => {
+  if (target.matches('.stepper')) showSum(Number(target.querySelector('output').value));
 });
 ```
 

@@ -108,8 +108,7 @@
   & :is(.button.wide, .bar > .button:not(.quiet)):active { border-radius: 12px; }
   & .icon-button.main { border: 4px solid transparent; background-clip: padding-box; }
   & .icon-button:not(.main):hover { background: color-mix(in srgb, currentColor 8%, transparent); }
-  & .fab { bottom: calc(16px + var(--foot, 0px) + var(--strip, 0px) + var(--safe-bottom)); padding: 0 16px; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); font-size: 1rem; font-weight: 500; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15); }
-  & [data-screen]:has(> .tabs) { --foot: 64px; }
+  & .fab { bottom: calc(var(--floor) + 16px); padding: 0 16px; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); font-size: 1rem; font-weight: 500; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15); }
 
   /* On or off, one of several, choices, search */
   & .switch { min-height: 56px; }
@@ -174,7 +173,7 @@
   & .list.grouped .field > :is(input, select, textarea) { border-radius: 0; background-color: transparent; }
 
   /* A short message, and maybe one way to take it back: at the bottom, above everything that stays there. */
-  & .toast { inset-inline: 12px; bottom: calc(12px + var(--foot, 0px) + var(--strip, 0px) + var(--over-fab, 0px) + var(--safe-bottom)); width: auto; max-width: 600px; min-height: 48px; justify-content: space-between; padding: 0 4px 0 16px; border-radius: 4px; background: var(--inverse-surface); color: var(--inverse-text); font-size: 0.875rem; }
+  & .toast { inset-inline: 12px; bottom: calc(var(--floor) + var(--over-fab, 0px) + 12px); width: auto; max-width: 600px; min-height: 48px; justify-content: space-between; padding: 0 4px 0 16px; border-radius: 4px; background: var(--inverse-surface); color: var(--inverse-text); font-size: 0.875rem; }
   & [data-screen]:has(.fab:not([data-only]), .fab[data-only~="android"]) { --over-fab: 72px; } /* above the button, which stays free */
   & .toast :is(a, button, .button.quiet) { color: var(--inverse-primary); font-weight: 500; text-decoration: none; }
 
@@ -220,11 +219,12 @@
 
   /* From 600 wide the places stand at the side. */
   @media (min-width: 600px) {
-    & [data-screen]:has(> .tabs) { padding-inline-start: 96px; --foot: 0px; }
+    & [data-screen]:has(> .tabs) { padding-inline-start: 96px; }
     & .tabs { position: fixed; inset: 0 auto 0 0; width: 96px; flex-direction: column; gap: 4px; padding: calc(44px + var(--safe-top)) 0 0; background: var(--color-bg); box-shadow: none; }
     &[dir="rtl"] .tabs { inset: 0 0 0 auto; }
     & .tabs a { flex: none; min-height: 64px; }
     & [data-screen]:has(> .tabs) .toast { inset-inline-start: 108px; }
+    & [data-screen]:has(> .tabs) > .bar { --safe-bottom: inherit; }
     & dialog:not(.full, .alert, .menu) { margin: auto auto 0; }
     & dialog.full { width: min(720px, 92vw); border-radius: 28px; background: var(--color-surface-raised); }
     & dialog.full .top { min-height: 64px; padding-top: 0; }
@@ -237,9 +237,9 @@
 
 /* The phone's own bars in a picture: clock and signs at the top, the handle at the bottom edge. */
 [data-frame][data-platform="android"] { --safe-top: 24px; --safe-bottom: 24px; }
-[data-frame][data-platform="android"]::before, [data-frame][data-platform="android"] dialog.full::before { content: "9:30"; position: fixed; inset: 0 0 auto; z-index: 9; height: 24px; padding-inline-start: 16px; pointer-events: none; color: var(--color-text); font: 500 14px / 24px var(--font-system); direction: ltr; text-align: left; }
+[data-frame][data-platform="android"]::before, [data-frame][data-platform="android"] dialog.full::before { content: "9:30"; position: fixed; inset: 0 0 auto; z-index: 9; height: 24px; padding-inline-start: 24px; pointer-events: none; color: var(--color-text); font: 500 14px / 24px var(--font-system); direction: ltr; text-align: left; }
 [data-frame][data-platform="android"] body::before, [data-frame][data-platform="android"] dialog.full .top::before {
-  content: ""; position: fixed; top: 5px; right: 16px; z-index: 9; width: 46px; height: 15px; pointer-events: none; background: var(--color-text);
+  content: ""; position: fixed; top: 5px; right: 24px; z-index: 9; width: 46px; height: 15px; pointer-events: none; background: var(--color-text);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 15'%3E%3Cpath d='M8 13.500.3 4A12 12 0 0 1 8 1.200 12 12 0 0 1 15.700 4zM30 1.500v12H18zM37 2.700h1.700V1.500h2.600v1.200H43c.6 0 1 .4 1 1v8.800c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V3.700c0-.6.4-1 1-1z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 [data-frame][data-platform="android"]::after, [data-frame][data-platform="android"] dialog:not(.alert, .menu)::after { content: ""; position: fixed; left: 50%; bottom: 10px; z-index: 9; width: 108px; height: 4px; translate: -50%; border-radius: 2px; background: var(--color-text); pointer-events: none; }

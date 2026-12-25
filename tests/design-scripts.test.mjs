@@ -630,6 +630,46 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     for (const kind of ['covered', 'flow-broken', 'form-silent', 'form-no-button', 'escape', 'over-budget']) assert.ok(out.includes(`${kind} `), `${kind} was not found\n${out}${read('walk-bad/review/check.md')}`);
   });
 
+  test('the pictures of the check show the phone whole in every state, and what came from an older version is named', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    const words = '<header class="top"><h1>Seats</h1></header><main class="stack"><p>Two seats are free.</p><p data-when="done" role="status">Both are yours.</p><button class="button wide" data-go="#/seats?state=sheet">Take both</button></main>';
+    await draw('whole/prototype', `<section data-screen="seats" data-title="Seats" data-states="ready, sheet, done">${words}
+      <dialog data-when="sheet" aria-labelledby="sure"><h2 id="sure">Take both seats?</h2><button class="button wide" data-go="#/seats?state=done">Take them</button></dialog></section>`, { settings: { platforms: ['ios', 'android'] }, options: ['--platform', 'ios,android'] });
+    // A folder that only leads elsewhere is read as well, one that leads into itself only once.
+    write('pictures of the hall/plan.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    fs.symlinkSync(path.join(tmp, 'pictures of the hall'), path.join(tmp, 'whole/prototype/hall'), 'junction');
+    fs.symlinkSync(path.join(tmp, 'whole/prototype'), path.join(tmp, 'whole/prototype/again'), 'junction');
+    await run(script, ['check', 'whole/prototype', '--no-dark']);
+    assert.doesNotMatch(read('whole/review/check.md'), /of this version/);
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 100, height: 100 });
+      for (const system of ['phone', 'android']) for (const state of ['ready', 'sheet', 'done']) {
+        const file = path.join(tmp, `whole/review/screens/${system}/seats-${state}.jpg`);
+        const { clock, lines } = await page.evaluate(async (data) => {
+          const image = new Image();
+          image.src = `data:image/jpeg;base64,${data}`;
+          await image.decode();
+          const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d');
+          canvas.drawImage(image, 0, 0);
+          const dark = (...area) => { const { data: pixels } = canvas.getImageData(...area); return Array.from({ length: pixels.length / 4 }, (_, i) => pixels[i * 4] + pixels[i * 4 + 1] + pixels[i * 4 + 2] < 240); };
+          const column = dark(image.width / 2, image.height - 24, 1, 24);
+          return { clock: dark(20, 4, 70, 44).filter(Boolean).length > 20, lines: column.filter((is, i) => is && !column[i - 1]).length };
+        }, fs.readFileSync(file).toString('base64'));
+        assert.deepEqual([clock, lines], [true, 1], `${system}, ${state}: the clock, and one line at the lower edge`);
+      }
+    } finally {
+      await browser.close();
+    }
+    fs.appendFileSync(path.join(tmp, 'whole/prototype/guide.js'), '\n// changed');
+    await run(script, ['check', 'whole/prototype', '--no-dark', '--fast']);
+    assert.match(read('whole/review/check.md'), /is not the one of this version: copy [^\n]*guide\.js/);
+    fs.rmSync(path.join(tmp, 'whole/prototype/guide.js'));
+    fs.appendFileSync(path.join(tmp, 'whole/prototype/shell.js'), '\n// changed');
+    await run(script, ['check', 'whole/prototype', '--no-dark', '--fast']);
+    assert.match(read('whole/review/check.md'), /are not those of this version: copy [^\n]*shell\.js and guide\.js/);
+  });
+
   test('prototype.mjs follows an order from the phone to the office, and looks only at what has changed', { skip: needs.browser }, async () => {
     const script = path.join(designer, 'scripts/prototype.mjs');
     await run(script, ['new', 'sides/prototype']);
@@ -820,6 +860,38 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     }
   });
 
+  test('a message that comes by itself covers no control: not in a bar, not in the tabs, not the last one of a long page', { skip: needs.browser }, async () => {
+    const tabs = '<nav class="tabs" aria-label="Main"><a href="#/plain" aria-current="page"><i data-icon="house"></i><span>Home</span></a><a href="#/bar"><i data-icon="film"></i><span>Films</span></a></nav>';
+    const bar = '<div class="bar"><p class="grow"><span>Row F, seats 5 and 6</span><strong>£19.00</strong></p><button class="button wide" type="button">Pay</button><button class="button second wide" type="button">Pay later</button></div>';
+    const screen = (name, foot) => `<section data-screen="${name}" data-title="${name}" data-states="ready, sheet"><header class="top"><h1>${name}</h1></header>
+      <main class="stack"><p style="height: 1200px">A long page</p><button class="button wide last" type="button">The last one</button></main><div class="toast" role="status">Kept for you</div>${foot}</section>`;
+    /** Which controls the message lies on, with the page scrolled to its end, and whether the bar stands above the tabs. */
+    const covered = async () => {
+      const root = document.querySelector('[data-screen]:not([hidden])');
+      const steady = () => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 60))); });
+      const box = (el) => el?.getBoundingClientRect();
+      const lies = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+      const under = () => [...root.querySelectorAll('.button, .tabs a')].filter((el) => lies(box(root.querySelector('.toast')), box(el))).map((el) => el.textContent.trim());
+      await steady();
+      const above = () => { const [low, high] = [box(root.querySelector('.tabs')), box(root.querySelector('.bar'))]; return !low || !high || low.width < innerWidth / 2 || low.top < innerHeight / 2 || high.bottom <= low.top + 0.5; };
+      const first = [under().filter((words) => words !== 'The last one'), above()];
+      scrollTo(0, 1e6);
+      await steady();
+      return { first, end: [under(), above()], gap: Math.round(Math.min(...[...root.querySelectorAll('.bar, .tabs')].map((el) => box(el).top).filter((top) => top > innerHeight / 2), innerHeight) - box(root.querySelector('.toast')).bottom) };
+    };
+    await drawn('covered', ['plain', 'bar', 'tabs', 'both'].map((name) => screen(name, { plain: '', bar, tabs, both: bar + tabs }[name])).join('\n'), async (show, page) => {
+      for (const [width, height] of [[402, 874], [820, 1180], [1280, 800]]) {
+        await page.setView({ width, height });
+        for (const platform of ['ios', 'android', 'web']) for (const name of ['plain', 'bar', 'tabs', 'both']) for (const frame of ['', '&still=1']) {
+          const { first, end, gap } = await show(`${name}?platform=${platform}${frame}`, covered);
+          const where = `${platform}, ${name}, ${width} px${frame}`;
+          assert.deepEqual([first, end], [[[], true], [[], true]], where);
+          assert.ok(gap >= 8 && gap <= 52, `${where}: ${gap} px above what stands there`);
+        }
+      }
+    });
+  });
+
   test('with large text a value goes under its name, and nothing leaves its row, its bar or its sheet', { skip: needs.browser }, async () => {
     const answers = '<button class="button second">Keep them</button><button class="button">Return 3</button>';
     const long = 'Kontobezeichnungsangabe@example.com'; // may be broken, but must not push its box out of the page
@@ -885,7 +957,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
   test('the examples for counting and paying in components-and-states.md do what stands there', { skip: needs.browser }, async () => {
     const reference = fs.readFileSync(path.join(designer, 'references/components-and-states.md'), 'utf8');
     const [counter, paying] = [...reference.matchAll(/```html\n([\s\S]*?)```/g)].map((match) => match[1]);
-    const [counting] = [...reference.matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]);
+    const [hearing] = [...reference.matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]);
     const html = `<section data-screen="pay" data-title="Pay" data-states="ready, wallet, card, refused, unknown"><header class="top"><h1>Payment</h1></header>
       <main><form data-go="#/ticket"><ul class="list grouped"><li><div class="line"><span class="grow">Adults</span>${counter}</div></li></ul></form></main>${paying}</section>
       <section data-screen="ticket" data-title="Ticket"><main><h1>Ticket</h1></main></section>`;
@@ -907,16 +979,16 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       const pressed = await page.evaluate(() => {
         const [less, number, more] = document.querySelector('.stepper').children;
         const press = (button, times) => { button.focus(); for (let i = 0; i < times; i += 1) button.click(); return [number.textContent, less.ariaDisabled, more.ariaDisabled, document.activeElement === button, location.hash.includes('pay')]; };
-        return [press(less, 3), press(more, 12), press(less, 1)];
+        return [press(less, 3), press(more, 12), press(less, 1), sums];
       });
-      assert.deepEqual(pressed, [['1', 'true', 'false', true, true], ['10', 'false', 'true', true, true], ['9', 'false', 'false', true, true]]);
+      assert.deepEqual(pressed, [['1', 'true', 'false', true, true], ['10', 'false', 'true', true, true], ['9', 'false', 'false', true, true], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 9]]);
       const { nodes } = await page.call('Accessibility.getFullAXTree');
       const heard = nodes.filter((node) => !node.ignored && ['group', 'button', 'status'].includes(node.role?.value)).map((node) => `${node.role.value} ${node.name?.value}${node.properties?.some(({ name, value }) => name === 'live' && value.value === 'polite') ? 'speaks' : ''}`);
       for (const said of ['group Adults', 'button One adult less', 'status speaks', 'button One adult more']) assert.ok(heard.includes(said), `${said}: ${heard}`);
       // What stands for the phone's own sheet does not wear the brand.
       const colours = () => { const sheet = document.querySelector('dialog[open]'); return [sheet, ...sheet.querySelectorAll('li, .button.second')].map((el) => getComputedStyle(el).backgroundColor); };
       for (const ground of await show('pay?state=wallet&platform=android', colours)) assert.ok(toOklch(parseColor(ground)).c < 0.004, ground);
-    }, { head: redBrand, script: counting });
+    }, { head: redBrand, script: `const sums = []; const showSum = (number) => sums.push(number);\n${hearing}` });
   });
 
   test('sheets, quiet red buttons and grey blocks can be seen and read on every ground, light and dark', { skip: needs.browser }, async () => {
@@ -1175,6 +1247,35 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(await run(script, ['check', 'sees/prototype', '--fast'], 1), /form-silent/);
     write(index, form('<button class="icon-button main" aria-label="Save" type="submit" form="f"><i data-icon="check"></i></button>'));
     await run(script, ['check', 'sees/prototype', '--fast']);
+  });
+
+  test('a form that a script draws anew is filled in once, and each field gets what is meant for it', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    const type = { Name: 'Su Su', Phone: '09 123 456', 'by-card': true };
+    const settings = { flows: [{ name: 'A seat', steps: [['seat', 'sends it', { type }], ['done']] }] };
+    const screens = '<section data-screen="seat" data-title="Seat"><main><form data-go="#/done"></form></main></section><section data-screen="done" data-title="Done"><main><h1>It is yours</h1></main></section>';
+    // It keeps what was typed and draws all fields again after every letter. A good one also puts the focus back.
+    const own = (back) => `const kept = {};
+      const show = () => {
+        document.querySelector('[data-screen=seat] form').innerHTML = [['family', 'Family name'], ['', 'Name'], ['', 'Phone of the shop'], ['', 'Phone']].map(([id, words], i) => '<label>' + words + ' <input ' + (id && 'id="' + id + '"') + ' data-at="' + i + '" value="' + (kept[i] ?? '') + '"></label>').join('')
+          + '<label><input type="radio" name="pay" id="by-card"' + (kept.card ? ' checked' : '') + '> By card</label><button class="button">Send</button>';
+        window.prototype.dress(document.querySelector('[data-screen=seat]'));
+      };
+      document.addEventListener('screen', ({ detail: { screen } }) => { if (screen === 'seat') show(); }, { once: true });
+      document.addEventListener('input', ({ target }) => {
+        if (target.type === 'radio') kept.card = true; else kept[target.dataset.at] = target.value;
+        show();
+        if (!${back} || target.type === 'radio') return;
+        const field = document.querySelector('[data-at="' + target.dataset.at + '"]');
+        field.focus();
+        field.setSelectionRange(99, 99);
+      });`;
+    await draw('anew/prototype', screens, { settings, own: own(true) });
+    // Name, phone and the circle pressed, 5 + 10 letters, and the button.
+    assert.match(await run(script, ['check', 'anew/prototype', '--no-dark', '--fast']), /A seat: 4 presses, 15 characters/);
+    await draw('torn/prototype', screens, { settings, own: own(false) });
+    await run(script, ['check', 'torn/prototype', '--no-dark', '--fast'], 1);
+    assert.match(read('torn/review/check.md'), /"Name" is drawn anew while somebody types in it/);
   });
 
   test('the bundled file opens as the product, and as the board when asked', { skip: needs.browser }, async () => {
@@ -1492,13 +1593,16 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(read('burmese/prototype/index.html'), /<html lang="my">[\s\S]*<h1[^>]*>သိမ်းထားသော စာအုပ်များ</);
     assert.match(read('burmese/tokens.json'), /Noto Sans Myanmar/);
     await run(script, ['texts', 'burmese/prototype']);
-    assert.match(read('burmese/TEXTS.csv'), /^\ufeffScreen,Key,Burmese \(my\),English \(en\),"Longest, in letters",Note\r\nSaved books,books\.title,သိမ်းထားသော စာအုပ်များ,Saved books,16,\r\n/);
+    assert.match(read('burmese/TEXTS.csv'), /^\ufeffScreen,Key,Burmese \(my\),English \(en\),"Longest, in letters",Note\r\nသိမ်းထားသော စာအုပ်များ,books\.title,သိမ်းထားသော စာအုပ်များ,Saved books,16,\r\n/);
     const browser = await launch();
     try {
       const page = await browser.newPage({ width: 200, height: 600 });
       await page.goto(`${pathToFileURL(path.join(tmp, 'burmese/prototype/index.html'))}?raw#/books`, { settle: 100 });
       const phrases = await page.evaluate(() => [...document.querySelectorAll('[data-screen=books] h1 whole-phrase')].map((el) => [el.textContent.replaceAll('\u2060', ''), el.getClientRects().length]));
       assert.deepEqual(phrases, [['သိမ်းထားသော', 1], ['စာအုပ်များ', 1]]);
+      // The names that the guide, the board and the table of texts show.
+      const names = await page.evaluate(() => [document.title, ...[...document.querySelectorAll('[data-title]')].map((el) => el.dataset.title), ...window.prototype.config.flows.flatMap(({ name, goal, steps }) => [name, goal, ...steps.map(([, words]) => words ?? 'စာ')])]);
+      assert.deepEqual(names.filter((words) => !/[က-အ]/.test(words) || /[A-Za-z]/.test(words)), []);
     } finally {
       await browser.close();
     }
@@ -1695,6 +1799,31 @@ General,nowhere,Nobody says this,ဘယ်သူမှ,16,"not seen on any scree
       const over = (await measure(page, 'texts')).filter((run) => run.over).map((run) => [run.text, run.over.text].sort());
       assert.deepEqual(over, [['Price per night', 'Total sum']]);
       assert.ok((await measure(page, 'clipped')).some((item) => item.text.startsWith('Search for a city')), 'a hint that is longer than its field');
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('contrast is measured where words can be seen: a sheet is scrolled on for it, and put back', { skip: needs.browser }, async () => {
+    const rows = (count, words) => Array.from({ length: count }, (_, i) => `<p>${words} ${i + 1}</p>`).join('');
+    write('hidden.html', `<!doctype html><html lang="en"><meta charset="utf-8"><title>Hidden</title><style>
+      body{margin:0;font:16px/24px sans-serif;background:#222;color:#fff} p{margin:0 0 16px} .long{height:1500px}
+      dialog{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;height:300px;padding:16px;border:0;box-sizing:border-box;overflow:auto;background:#fff;color:#222} .pale{color:#bbb}
+      .cards{display:flex;gap:16px;width:300px;overflow-x:auto;color:#222} .cards p{flex:none;width:200px;background:#fff} .slides{width:300px;height:24px;overflow:hidden;background:#fff;color:#222} .slides p{width:900px}</style>
+      <div class="slides"><p>First slide</p><p>A slide that nobody can scroll to</p></div>
+      <div class="cards"><p>Card one</p><p>Card two</p><p>Card three</p><p class="pale">A pale card at the end</p></div><p>Words on the page</p><div class="long"></div>
+      <dialog>${rows(20, 'Row of the sheet')}<p class="pale">A pale row at the end</p></dialog><script>document.querySelector('dialog').show(); document.querySelector('dialog').scrollTop = 40;</script>`);
+    const browser = await launch();
+    try {
+      const [page, lens] = [await browser.newPage({ width: 400, height: 600 }), await browser.newPage({ width: 100, height: 100 })];
+      await page.goto(path.join(tmp, 'hidden.html'));
+      await prepare(page);
+      const read = await textContrast(page, lens);
+      const ratio = (text) => read.find((run) => run.text === text)?.contrast?.ratio.toFixed(1);
+      assert.deepEqual(read.filter((run) => run.contrast?.ratio < run.need).map((run) => run.text), ['A pale card at the end', 'A pale row at the end']);
+      assert.deepEqual(['Row of the sheet 1', 'Row of the sheet 20', 'Card one', 'Card three'].map(ratio), ['15.9', '15.9', '15.9', '15.9']);
+      assert.equal(ratio('A slide that nobody can scroll to'), undefined, 'what nobody can see is not judged');
+      assert.deepEqual(await page.evaluate(() => [scrollY, document.querySelector('dialog').scrollTop, document.querySelector('.cards').scrollLeft, document.querySelector('.slides').scrollTop, getComputedStyle(document.querySelector('p')).color]), [0, 40, 0, 0, 'rgb(34, 34, 34)']);
     } finally {
       await browser.close();
     }

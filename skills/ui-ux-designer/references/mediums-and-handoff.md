@@ -68,8 +68,9 @@ screens, then every state. A click opens one. `--lang` makes the example start i
   or the look of the system is gone. `--platform ios` alone is right if the other system comes later.
 - **Styles:** `base.css` holds behaviour and plain shapes
   (`.top .tabs .stack .row .button .field .list .table .card .tag .notice .empty .skeleton .toast .choice`). Restyle
-  them in your own file `design.css`, linked after it, with the variables from `tokens.css` only. Do not edit
-  `shell.js`.
+  them in your own file `design.css`, linked after it, with the variables from `tokens.css` only. A value for one
+  system alone stands under `:root[data-platform="android"]`, with `light-dark(…, …)` for the two themes: without
+  `:root` the dark colours of `tokens.css` win over it. Do not edit `shell.js`.
 - **A tool for a whole working day:** `data-density="compact"` on the screen makes controls and rows lower for a mouse
   and leaves them alone for fingers. A wide table stands in `<div class="sideways">`, so that it scrolls and not the
   page.

@@ -17,7 +17,7 @@ import { count, drawAll, drawStyle, many, sortOut, writeReport } from './prototy
 import { canWalk, together, walkFlow, wrongWays } from './walk.mjs';
 
 const show = (file) => path.relative(process.cwd(), file) || '.';
-const SHELL = fileURLToPath(new URL('../../assets/prototype/shell.js', import.meta.url));
+const SHELL = fileURLToPath(new URL('../../assets/prototype/', import.meta.url));
 
 /** Runs inside the page: where every control leads, for each screen and state. */
 function readLinks() {
@@ -34,14 +34,14 @@ function readLinks() {
       // A dialog can be closed, which leads back to its screen.
       const dialog = links.some((el) => el.localName === 'dialog');
       if (dialog) targets.push({ target: `#/${name}`, words: 'close' });
-      const idle = [...root.querySelectorAll('button:not([data-go]):not([popovertarget]):not([command])')].filter((el) => inState(el, state) && !el.onclick && !(el.form && (el.type === 'reset' || el.form.dataset.go || el.form.method === 'dialog')) && !el.closest('details,dialog form[method=dialog]'));
+      const idle = [...root.querySelectorAll('button:not([data-go]):not([popovertarget]):not([command])')].filter((el) => inState(el, state) && !el.onclick && !(el.form && (el.type === 'reset' || el.form.dataset.go || el.form.method === 'dialog')) && !el.closest('details,dialog form[method=dialog],.stepper'));
       // What is still loading leads on by itself.
       const busy = [...root.querySelectorAll('[aria-busy="true"]')].some((el) => inState(el, state));
       places.push({ screen: name, state, targets, dialog, form: !!root.querySelector('form[data-go]'), busy, idle: idle.map((el) => (el.innerText || el.getAttribute('aria-label') || 'button').trim().slice(0, 40)) });
     }
   }
   const steps = config.flows.flatMap((flow) => flow.steps.map((step) => ({ flow: flow.name, target: [step].flat()[0] })));
-  const scripts = [...document.scripts].filter((script) => (script.src ? !/\/(icons(-\w+)?|shell)\.js$/.test(script.src) : !script.type.includes('json') && script.textContent.trim()));
+  const scripts = [...document.scripts].filter((script) => (script.src ? !/\/(icons(-\w+)?|shell|guide)\.js$/.test(script.src) : !script.type.includes('json') && script.textContent.trim()));
   const shell = [...document.scripts].find((script) => /\/shell\.js$/.test(script.src));
   const keys = new Set([...document.querySelectorAll('*')].flatMap((el) => [...el.attributes].filter(({ name }) => /^data-t(-|$)/.test(name)).map(({ value }) => value)));
   return {
@@ -270,11 +270,11 @@ async function work(browser, jobs, notes) {
 // ---------------------------------------------------------------------------------------------- what comes out of it
 
 /** What can be read from the links alone: dead ends, screens nobody reaches, buttons that do nothing. */
-function readStructure(info, { places, broken, ownScript, late, untranslated }, otherShell) {
+function readStructure(info, { places, broken, ownScript, late, untranslated }, older) {
   const signals = [];
   const add = (kind, place, what, detail = '') => signals.push({ kind, place, what, detail });
   if (late) add('error', 'index.html', 'your own script stands after shell.js', 'the board and the bundled file then run without it: put it before shell.js');
-  if (otherShell) add('shell', 'shell.js', 'is not the one of this version', `copy ${show(SHELL)} over it; what you changed in it belongs into a script of your own`);
+  if (older.length) add('shell', older.join(' and '), older.length > 1 ? 'are not those of this version' : 'is not the one of this version', `copy ${older.map((name) => show(path.join(SHELL, name))).join(' and ')} into the folder; what you changed in there belongs into a script of your own`);
   for (const { screen, state, target, words } of broken) add('link', [screen, state].filter(Boolean).join(' '), words ? `"${words}"` : 'step', target);
   for (const { lang, key } of untranslated) add('translation', lang, key);
   const reached = new Set();
@@ -383,7 +383,7 @@ export async function check(folder, values) {
       return pressed && typed ? [{ ...together([pressed.result, typed.result]), flow, folder: pressed.job.folder, budget: flow.budget }] : [];
     });
     const signals = [
-      ...readStructure(info, structure, !fs.readFileSync(path.join(folder, 'shell.js')).equals(fs.readFileSync(SHELL))),
+      ...readStructure(info, structure, ['shell.js', 'guide.js'].filter((name) => { const own = path.join(folder, name); return !fs.existsSync(own) || !fs.readFileSync(own).equals(fs.readFileSync(path.join(SHELL, name))); })),
       ...found.flatMap(({ result }) => result.signals ?? []),
       ...flows.flatMap(({ problems }) => problems),
       ...found.filter(({ job }) => job.kind === 'forms' || (job.flow && job.where)).flatMap(({ job, result }) => (result.problems ?? []).map((problem) => ({ ...problem, where: job.where }))),

@@ -219,6 +219,48 @@ function install() {
   };
 
   /** Every run of visible text with its style, and the boxes it covers, in page coordinates. */
+  /**
+   * What of a box can be seen, after everything around it that scrolls or cuts. If nothing is left: `by`, the frame that hides
+   * it. Boxes are measured from the top left of the page.
+   */
+  const inSight = (el, { x, y, width, height }) => {
+    let [left, right, top, bottom] = [x - scrollX, x - scrollX + width, y - scrollY, y - scrollY + height];
+    let { position } = getComputedStyle(el);
+    for (let node = el; node && node !== document.body && node !== document.documentElement; node = parentOf(node)) {
+      const style = getComputedStyle(node);
+      if (node !== el) {
+        if (position === 'fixed') break;
+        if (position === 'absolute' && style.position === 'static' && style.transform === 'none') continue;
+        position = style.position;
+      }
+      if (['inline', 'contents'].includes(style.display)) continue;
+      const own = node.getBoundingClientRect();
+      if (style.overflowX !== 'visible') [left, right] = [Math.max(left, own.left), Math.min(right, own.right)];
+      if (style.overflowY !== 'visible') [top, bottom] = [Math.max(top, own.top), Math.min(bottom, own.bottom)];
+      if (right - left < 1 || bottom - top < 1) return { by: node };
+    }
+    return { x: left + scrollX, y: top + scrollY, width: right - left, height: bottom - top };
+  };
+  const scrolls = (node) => { const { overflowX, overflowY } = getComputedStyle(node); return /auto|scroll/.test(overflowX + overflowY) && (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1); };
+
+  /** The texts found last, for `sight` and `reveal`: they are asked again after something has been scrolled. */
+  let last = [];
+  /** Where the letters of these texts can be seen now. `waits`: nowhere, but somebody can scroll them into sight. */
+  const sight = () => last.map(({ el, at, rects }) => {
+    const now = boxOf(el);
+    const parts = el.isConnected ? rects.map((r) => inSight(el, { x: r.x + now.x - at.x, y: (r.inkY ?? r.y) + now.y - at.y, width: r.width, height: r.ink ?? r.height })) : [];
+    const seen = parts.filter(({ by }) => !by);
+    return { rects: seen, waits: !seen.length && !!parts[0]?.by && scrolls(parts[0].by) };
+  });
+  const moved = new Map();
+  /** Scrolls one of these texts into the middle of everything around it that scrolls. `rest` puts all of it back. */
+  const reveal = (index) => {
+    const { el } = last[index];
+    for (const node of [document.scrollingElement, ...chain(el)]) if (!moved.has(node)) moved.set(node, [node.scrollLeft, node.scrollTop]);
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  };
+  const rest = () => { for (const [node, [left, top]] of moved) if (node.scrollLeft !== left || node.scrollTop !== top) node.scrollTo({ left, top, behavior: 'instant' }); moved.clear(); };
+
   const texts = () => {
     const found = [];
     const live = [];
@@ -280,6 +322,7 @@ function install() {
       else if (el.placeholder) add(el, el.placeholder, [inner], getComputedStyle(el, '::placeholder'), 'placeholder');
     }
     markPiles(found, live);
+    last = found.map(({ rects }, i) => ({ el: live[i].el, at: boxOf(live[i].el), rects }));
     return found;
   };
 
@@ -856,7 +899,7 @@ function install() {
     }
   };
 
-  window.__measure = { hideText, floating, liftFloating, putBack, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, spill, overflow, clipped, outside, splits, torn, cutAway, noRoom, spaceOut, enlarge, outline, scripts, fields, moving, focused, places, habits };
+  window.__measure = { hideText, floating, liftFloating, putBack, sight, reveal, rest, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, spill, overflow, clipped, outside, splits, torn, cutAway, noRoom, spaceOut, enlarge, outline, scripts, fields, moving, focused, places, habits };
 }
 
 export async function prepare(page) {
@@ -1014,50 +1057,67 @@ const HIDE_TEXT = `*,*::before,*::after{color:transparent!important;-webkit-text
   ::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important}
   ::selection{color:transparent!important;-webkit-text-fill-color:transparent!important;background-color:transparent!important}`;
 
+/** How often a sheet or a row is scrolled on to measure what it hides. A list longer than this repeats itself. */
+const SCROLLS = 12;
+
 /**
  * Contrast of every text run against the pixels that are really behind it, so gradients, photos and translucent layers
- * count. `lens` is a second, empty page used to read the screenshot.
+ * count. `lens` is a second, empty page used to read the screenshot. What only stands in sight after somebody has scrolled
+ * a sheet, a list or a row is scrolled there first; what nobody can scroll into sight gets no contrast.
  *
  * ratio = contrast with the typical (median) pixel; worst = with the least favourable tenth of the pixels.
  * A run whose ratio passes and whose worst fails sits on an uneven background: look at it.
  */
 export async function textContrast(page, lens) {
   const runs = await measure(page, 'texts');
-  const bars = await page.evaluate(() => window.__measure.floating());
-  const under = new Set(runs.filter((run) => !run.floating && run.rects.some((r) => bars.some((bar) => r.x < bar.x + bar.width && r.x + r.width > bar.x && r.y < bar.y + bar.height && r.y + r.height > bar.y))));
-  const picture = async () => (await page.screenshot({ fullPage: true, rough: true })).toString('base64');
-  let withBars;
-  let withoutBars;
+  const look = () => page.evaluate(() => ({ bars: window.__measure.floating(), sight: window.__measure.sight(), view: { x: scrollX, y: scrollY, width: innerWidth, height: innerHeight } }));
+  const meets = (r, bar) => r.x < bar.x + bar.width && r.x + r.width > bar.x && r.y < bar.y + bar.height && r.y + r.height > bar.y;
+  const picture = async (options) => (await page.screenshot({ ...options, rough: true })).toString('base64');
+  const { bars, sight } = await look();
+  const items = runs.map((run, index) => ({ index, run, ...sight[index], under: !run.floating && sight[index].rects.some((r) => bars.some((bar) => meets(r, bar))) }));
+  const pageWidth = await page.evaluate(() => Math.max(innerWidth, Math.min(document.scrollingElement.scrollWidth, 16384)));
+  const pictures = []; // each with the px it shows from side to side, and the texts that are read in it
   await page.evaluate((css) => window.__measure.hideText(css), HIDE_TEXT);
   try {
-    withBars = await picture();
+    pictures.push([await picture({ fullPage: true }), pageWidth, items.filter(({ rects, under }) => rects.length && !under)]);
     // Text that happens to lie under a fixed bar is judged by its own background, not by the bar.
-    if (under.size && await page.evaluate(() => window.__measure.liftFloating())) withoutBars = await picture();
+    const under = items.filter((item) => item.under);
+    if (under.length && await page.evaluate(() => window.__measure.liftFloating())) pictures.push([await picture({ fullPage: true }), pageWidth, under]);
+    await page.evaluate(() => window.__measure.putBack());
+    let waiting = items.filter(({ waits }) => waits);
+    for (let step = 0; waiting.length && step < SCROLLS; step += 1) {
+      await page.evaluate((index) => window.__measure.reveal(index), waiting[0].index);
+      const now = await look();
+      const inside = (r) => r.x >= now.view.x && r.y >= now.view.y && r.x + r.width <= now.view.x + now.view.width && r.y + r.height <= now.view.y + now.view.height;
+      const come = waiting.map(({ index, run }) => ({ index, run, rects: now.sight[index].rects.filter((r) => inside(r) && (run.floating || !now.bars.some((bar) => meets(r, bar)))).map((r) => ({ ...r, x: r.x - now.view.x, y: r.y - now.view.y })) })).filter(({ rects }) => rects.length);
+      if (come.length) pictures.push([await picture(), now.view.width, come]);
+      const done = new Set([waiting[0].index, ...come.map(({ index }) => index)]);
+      waiting = waiting.filter(({ index }) => !done.has(index));
+    }
   } finally {
-    await page.evaluate(() => { window.__measure.putBack(); window.__measure.hideText(null); });
+    await page.evaluate(() => { window.__measure.putBack(); window.__measure.rest(); window.__measure.hideText(null); });
   }
-  const pageWidth = await page.evaluate(() => Math.max(innerWidth, Math.min(document.scrollingElement.scrollWidth, 16384)));
-  const read = (image, items) => lens.evaluate(async (data, width, list) => {
+  const read = (image, width, list) => lens.evaluate(async (data, across, texts) => {
     const source = new Image();
     source.src = `data:image/png;base64,${data}`;
     await source.decode();
     const canvas = new OffscreenCanvas(source.width, source.height);
     const context = canvas.getContext('2d', { willReadFrequently: true });
     context.drawImage(source, 0, 0);
-    const scale = source.width / width;
+    const scale = source.width / across;
     const probe = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
     const rgba = (color) => { probe.clearRect(0, 0, 1, 1); probe.fillStyle = color; probe.fillRect(0, 0, 1, 1); return [...probe.getImageData(0, 0, 1, 1).data]; };
     const light = (v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
     const luminance = (r, g, b) => 0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b);
-    return list.map((item) => {
+    return texts.map((item) => {
       const [r, g, b, a] = rgba(item.color);
       const alpha = (a / 255) * item.opacity;
       const found = [];
       for (const rect of item.rects) {
         const x = Math.max(0, Math.floor(rect.x * scale));
-        const y = Math.max(0, Math.floor((rect.inkY ?? rect.y) * scale));
+        const y = Math.max(0, Math.floor(rect.y * scale));
         const w = Math.min(canvas.width - x, Math.ceil(rect.width * scale));
-        const h = Math.min(canvas.height - y, Math.ceil((rect.ink ?? rect.height) * scale));
+        const h = Math.min(canvas.height - y, Math.ceil(rect.height * scale));
         if (w < 1 || h < 1) continue;
         const { data: pixels } = context.getImageData(x, y, w, h);
         const step = Math.max(1, Math.floor((w * h) / 1500));
@@ -1075,11 +1135,9 @@ export async function textContrast(page, lens) {
       const seen = [r, g, b].map((v, i) => v * alpha + middle.rgb[i] * (1 - alpha));
       return { ratio: middle.ratio, worst: found[Math.floor(found.length * 0.1)].ratio, text: hex(seen), background: hex(middle.rgb) };
     });
-  }, image, pageWidth, items.map(({ color, opacity, rects }) => ({ color, opacity, rects })));
+  }, image, width, list.map(({ run: { color, opacity }, rects }) => ({ color, opacity, rects })));
   const measured = new Map();
-  for (const [image, group] of [[withBars, runs.filter((run) => !under.has(run))], [withoutBars, [...under]]]) {
-    if (group.length) (await read(image, group)).forEach((result, index) => measured.set(group[index], result));
-  }
+  for (const [image, width, list] of pictures) if (list.length) (await read(image, width, list)).forEach((result, i) => measured.set(list[i].run, result));
   // Without a letter or digit it is an icon (✕ ›): graphics need 3:1.
   return runs.map((run) => ({ ...run, contrast: measured.get(run), need: run.large || !/[\p{L}\p{N}]/u.test(run.text) ? 3 : 4.5 }));
 }

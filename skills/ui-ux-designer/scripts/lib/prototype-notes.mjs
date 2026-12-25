@@ -28,10 +28,20 @@ function cutUp(html) {
   };
 }
 
-const filesIn = (folder, except) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+/** Linked folders count too, one that leads back into itself only once; a link to nothing is left out. */
+const filesIn = (folder, except, above = [fs.realpathSync(folder)]) => fs.readdirSync(folder).flatMap((name) => {
+  const file = path.join(folder, name);
+  if (name.startsWith('.') || name === 'node_modules' || file === except || !fs.existsSync(file)) return [];
+  if (!fs.statSync(file).isDirectory()) return [file];
+  const real = fs.realpathSync(file);
+  return above.includes(real) ? [] : filesIn(file, except, [...above, real]);
+});
+
+/** Only what lies here itself: what a link leads to is not removed. */
+const ownFiles = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
   const file = path.join(folder, entry.name);
-  if (entry.name.startsWith('.') || entry.name === 'node_modules' || file === except) return [];
-  return entry.isDirectory() ? filesIn(file, except) : [file];
+  if (entry.isDirectory()) return ownFiles(file);
+  return entry.isFile() ? [file] : [];
 });
 
 /** Gives the stamp of a screen in one language: its own lines and words, all other files, this check and the browser. */
@@ -75,7 +85,7 @@ export function openNotes(work, { afresh = false } = {}) {
       const keys = new Set(jobs.map((job) => job.key));
       for (const key of Object.keys(done)) if (!keys.has(key)) delete done[key];
       const wanted = new Set(jobs.flatMap((job) => (done[job.key] ? job.files(done[job.key]) : [])).map((name) => path.join(work, name)));
-      for (const picture of filesIn(work)) if (/\.(jpg|html)$/.test(picture) && !wanted.has(picture)) fs.rmSync(picture, { force: true });
+      for (const picture of ownFiles(work)) if (/\.(jpg|html)$/.test(picture) && !wanted.has(picture)) fs.rmSync(picture, { force: true });
       for (const entry of fs.readdirSync(work, { withFileTypes: true })) if (entry.isDirectory() && !fs.readdirSync(path.join(work, entry.name)).length) fs.rmdirSync(path.join(work, entry.name));
     },
   };

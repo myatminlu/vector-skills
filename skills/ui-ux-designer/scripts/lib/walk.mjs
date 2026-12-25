@@ -109,17 +109,35 @@ function install() {
       .find((value) => { probe.value = value; return probe.value && probe.checkValidity(); }) ?? null;
   };
   const isText = (field) => field.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=date]):not([type=time]):not([type=datetime-local]):not([type=month]):not([type=week]):not([type=color]):not([type=range])');
+  /**
+   * Which of the names in `given` means this field: its whole label, its id or its name. A part of the label is enough where
+   * no other field is called just that: beside a field "Name", "Family name" is not meant by "Name".
+   */
+  const keyOf = (field, given, fields) => {
+    const low = (text) => clean(text).toLowerCase();
+    const called = (name) => (el) => low(nameOf(el)) === low(name) || [el.id, el.name].includes(name);
+    const names = Object.keys(given);
+    return names.find((name) => called(name)(field)) ?? names.find((name) => low(nameOf(field)).includes(low(name)) && !fields.some(called(name)));
+  };
+  /** The same field after a script has drawn it anew: what it is called, and which one of these it is. */
+  const again = (field, fields) => {
+    const call = (el) => [el.id || el.name || nameOf(el), el.type, /checkbox|radio/.test(el.type) ? el.value : ''].join(' | ');
+    return `${call(field)} | ${fields.filter((el) => call(el) === call(field)).indexOf(field)}`;
+  };
   const pending = (form, given) => [...(form?.elements ?? scope().querySelectorAll('input,select,textarea'))].filter((field) => field.matches('input:not([type=hidden]),select,textarea') && usable(field) && (field.checkVisibility() || field.labels?.[0]?.checkVisibility()))
-    .map((field) => {
+    .map((field, i, fields) => {
       const words = nameOf(field);
-      const key = Object.keys(given).find((name) => words.toLowerCase().includes(clean(name).toLowerCase()) || field.matches(`#${CSS.escape(name)},[name="${CSS.escape(name)}"]`));
+      const key = keyOf(field, given, fields);
       const choice = ['checkbox', 'radio'].includes(field.type);
       const empty = choice ? !(field.type === 'radio' ? form?.querySelector(`[name="${CSS.escape(field.name)}"]:checked`) : field.checked) : !field.value;
       if (key === undefined && !(field.required && empty && form)) return null;
-      return { field, words, value: key === undefined ? (choice ? true : sample(field)) : given[key], choice, text: isText(field), key };
+      return { field, words, value: key === undefined ? (choice ? true : sample(field)) : given[key], choice, text: isText(field), key, sign: again(field, fields) };
     }).filter(Boolean).filter((item, i, list) => item.field.type !== 'radio' || item.key !== undefined || list.findIndex((other) => other.field.name === item.field.name) === i);
 
   const seen = new Set();
+  /** The fields that had their turn since the last press, each with its sign. */
+  const had = new Set();
+  let latest = null;
   /** The field behind a label. */
   const control = (el) => (el?.localName === 'label' ? el.control ?? el : el);
   const twins = (el) => (el?.type === 'radio' && el.name ? [...document.querySelectorAll(`input[type=radio][name="${CSS.escape(el.name)}"]`)].filter((other) => other.form === el.form) : [el]);
@@ -139,9 +157,10 @@ function install() {
     /** The next field that still needs something before `press` can be pressed. */
     field(wanted, press, given) {
       const el = press ? label(press) : [...scope().querySelectorAll('button,input[type=submit]')].filter(usable).find((node) => goal(node) && arrives(goal(node), wanted));
-      const next = pending(el?.type === 'submit' ? el.form : null, given).find((item) => !('walked' in item.field.dataset));
+      const next = pending(el?.type === 'submit' ? el.form : null, given).find(({ field, sign }) => !had.has(field) && !had.has(sign));
       if (!next) return null;
-      next.field.dataset.walked = '';
+      had.add(next.field).add(next.sign);
+      latest = { field: next.field, place: here() };
       if (next.value === null) return { ...spot(next.field), words: next.words, missing: true };
       if (next.text || next.choice) { if (next.text) next.field.select?.(); return { ...spot(next.field), words: next.words, value: next.text ? String(next.value) : null, done: next.choice && next.field.checked === !!next.value }; }
       // A date or a list is a wheel of the system: here it is set directly.
@@ -149,7 +168,9 @@ function install() {
       for (const type of ['input', 'change']) next.field.dispatchEvent(new Event(type, { bubbles: true }));
       return { ...spot(next.field), words: next.words, value: next.field.localName === 'select' ? next.field.selectedOptions[0].text.trim() : String(next.value), set: next.field.localName === 'select' ? 'list' : 'picker' };
     },
-    forget() { for (const el of document.querySelectorAll('[data-walked]')) delete el.dataset.walked; },
+    forget: () => had.clear(),
+    /** Whether the field somebody was typing in is gone, and the rest of the letters went nowhere. */
+    torn: () => !latest.field.isConnected && here() === latest.place && !document.activeElement?.matches('input,select,textarea,[contenteditable]'),
     /** The address the last press wanted to open outside of the prototype. */
     left() { return left.splice(0).at(-1) ?? null; },
     /** Which of these words cannot be read here, in a text or in a field? */
@@ -321,7 +342,11 @@ export async function walkFlow(browser, { url, flow, screens, viewOf, lang, plat
           if (field.set || field.done) { total.presses += field.set ? 2 : 0; continue; }
           total.presses += 1;
           await page.click(field.x, field.y);
-          if (field.value !== null) { await page.type(field.value); total.characters += field.value.length; typing += field.value.length * (view.touch ? TIME.touchKey : TIME.key); }
+          if (field.value === null) continue;
+          await page.type(field.value);
+          total.characters += field.value.length;
+          typing += field.value.length * (view.touch ? TIME.touchKey : TIME.key);
+          if (await page.evaluate(() => window.__walk.torn())) { broken(`"${field.words}" is drawn anew while somebody types in it, so it loses the focus after the first letter: your own script may only change what stands around it`); lost = true; break; }
         }
         if (lost) break;
         const way = () => page.evaluate((...args) => window.__walk.way(...args), wanted, name);

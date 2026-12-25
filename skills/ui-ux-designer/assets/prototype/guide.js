@@ -348,7 +348,7 @@ window.prototypeGuide = ({ source, config, strings, languages, screens, parse, f
       for (const [name, value] of Object.entries(flow.steps[at].how.type)) {
         for (const { node } of frames) {
           const fields = [...scope(node.contentDocument).querySelectorAll('input,select,textarea')].filter(usable);
-          const field = fields.find((one) => [one.id, one.name].includes(name)) ?? fields.find((one) => nameOf(one).includes(clean(name)));
+          const field = fields.find((one) => [one.id, one.name].includes(name) || nameOf(one) === clean(name)) ?? fields.find((one) => nameOf(one).includes(clean(name)));
           if (!field) continue;
           if (isChoice(field)) { if (field.checked !== !!value) field.click(); continue; }
           field.value = value;

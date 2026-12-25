@@ -9,10 +9,15 @@
  *   Going somewhere   <a href="#/cart">, data-go="#/cart?state=empty" on a button or a form, data-go="back".
  *                     On a form it waits until every required field is right.
  *   Going by itself   data-after="1200 #/cart" on anything inside the state that is showing
- *   One system only   data-only="ios" or data-only="android web"; the systems stand in "platforms" of the first JSON block
+ *   One system only   data-only="ios" or data-only="android web"; the systems stand in "platforms" of the first JSON block.
+ *                     <html data-framework="expo"> draws what that framework builds differently: the title bar of Android
+ *   Not yours         <dialog data-only-model> stands for a page that the phone or somebody else draws (payment sheet, bank),
+ *                     on a <section> for a start page that is only for trying out: nobody builds it
  *   Shared parts      <template data-part="tabs">…</template> once, <nav data-use="tabs"></nav> where it belongs;
  *                     the link to the open screen gets aria-current (name another one with data-current="cart")
  *   A slider          <input type="range">: how far it stands is kept in --at (0 to 1), for the styles
+ *   A counter         <div class="stepper" data-min="1" data-max="10">, written out in base.css: it counts by itself, stops at
+ *                     its ends, and tells your own script with a "change" event; the number is the value of its <output>
  *   Icons             <i data-icon="search"></i>, names in icons.js; "back", "more", "share" and "close" are drawn the way
  *                     each system does it
  *   Menus, choices    <dialog class="menu"> and <dialog class="actions"> open at the button whose data-go leads to them
@@ -20,10 +25,11 @@
  *                     the other languages are in <script type="application/json" id="strings">. Words that only your own
  *                     script writes stand there in every language, the first one too: { "en": { "left": "{n} left" }, … }
  *
- * The first JSON block of index.html: "device", "flows", "start", "platforms", "widths", "guide" and "decided" (points of the
- * check that are right as they are, with the reason). A step of a flow is ["cart?state=empty", "taps Continue", how]. `check`
- * walks every flow and finds the control that leads on, and so does the guide. Only where your own script leads on, `how`
- * names it:
+ * The first JSON block of index.html: "device", "flows", "start", "platforms", "widths", "guide", "decided" (points of the
+ * check that are right as they are, with the reason) and "icons" (icons of your own with the names a phone has for them, SF
+ * Symbol and Material Symbol: "icons": {"ferry": ["ferry", "directions_boat"]}). A step of a flow is
+ * ["cart?state=empty", "taps Continue", how]. `check` walks every flow and finds the control that leads on, and so does the
+ * guide. Only where your own script leads on, `how` names it:
  *   { "press": "Pay" }                       the words on it, or a CSS selector: "#seat-4a"; a list for several in a row
  *   { "type": { "Phone": "09 123 456" } }    what goes into which field, by its label, id or name; true for a checkbox or a
  *                                            radio button, by its id: { "type": { "by-card": true } }
@@ -221,6 +227,29 @@
       }
     };
     const standAt = (el) => el.style.setProperty('--at', (el.value - (el.min || 0)) / ((el.max || 100) - (el.min || 0)));
+    /** Counts on by this much. At an end the button stays where it is and keeps the focus. */
+    const count = (el, by = 0) => {
+      const shown = el.querySelector('output');
+      const [less, more] = el.querySelectorAll('button');
+      if (!shown || !more || !/^\s*-?\d+\s*$/.test(shown.value)) return; // drawn in another way: that is up to its own script
+      const now = Number(shown.value) + by;
+      if (by) shown.value = now;
+      less.ariaDisabled = String(now <= (el.dataset.min ?? 0));
+      more.ariaDisabled = String(now >= (el.dataset.max ?? 99));
+      if (by) el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    /**
+     * How far up reaches what stays at the lower edge of a screen: the tabs in --foot, the bar in --bar. By these the styles
+     * place what stands above them, such as a toast, however high large text or a second button makes them.
+     */
+    const edge = new ResizeObserver((entries) => {
+      for (const screen of new Set(entries.map(({ target }) => target.closest('[data-screen]')).filter(Boolean))) {
+        const of = (name) => [...screen.querySelectorAll(name)].filter((el) => el.offsetHeight && !el.closest('dialog'));
+        const tabs = of('.tabs').map((el) => el.getBoundingClientRect()).find(({ width, bottom }) => width > innerWidth / 2 && Math.round(bottom) >= innerHeight); // not those at the side
+        if (tabs) screen.style.setProperty('--foot', `${innerHeight - tabs.top}px`); else screen.style.removeProperty('--foot');
+        screen.style.setProperty('--bar', `${Math.max(0, ...of('.bar').map((el) => el.offsetHeight + (Number.parseFloat(getComputedStyle(el).bottom) || 0)))}px`);
+      }
+    });
     const dress = (root) => {
       for (const el of root.querySelectorAll('[data-use]')) {
         const part = document.querySelector(`template[data-part="${el.dataset.use}"]`);
@@ -228,7 +257,9 @@
       }
       drawIcons(root);
       // Otherwise it would be the button that the Enter key presses in this form.
-      for (const button of root.querySelectorAll('form button[data-go]:not([type])')) button.type = 'button';
+      for (const button of root.querySelectorAll('form :is(button[data-go], .stepper button):not([type])')) button.type = 'button';
+      root.querySelectorAll('.stepper').forEach((el) => count(el));
+      root.querySelectorAll('.bar, .tabs').forEach((el) => edge.observe(el));
       askOurselves();
       keepPhrases(root);
     };
@@ -384,6 +415,11 @@
       event.preventDefault();
       pressed = link;
       go(link.dataset.go ?? link.getAttribute('href'));
+    });
+    document.addEventListener('click', (event) => {
+      const pressed = event.target.closest('.stepper button');
+      const whole = pressed?.closest('.stepper');
+      if (whole && pressed.ariaDisabled !== 'true' && !event.defaultPrevented) count(whole, pressed === whole.querySelector('button') ? -1 : 1);
     });
     // A field complains when it is left, not while someone is still typing, and stops as soon as it is right.
     const judge = (field) => field.willValidate && field.setAttribute('aria-invalid', String(!field.validity.valid));
