@@ -63,13 +63,14 @@ function newWalk(project, target) {
   const tools = [`jest-expo@${sdk}`, `jest@${sdk < 58 ? 29 : 30}`, '@testing-library/react-native@14', `react-dom@${react}`, ...(sdk === 53 ? ['query-string@7'] : [])];
   npm(to, `-D ${tools.join(' ')}`, 'The tools of the walk');
 
-  const walks = path.join(to, 'ux-run');
-  fs.mkdirSync(walks);
+  const walks = path.join(to, 'ux-run'), earlier = fs.existsSync(walks); // walks of an earlier review stay, their tools are renewed
+  fs.mkdirSync(walks, { recursive: true });
   for (const name of fs.readdirSync(KIT).filter((file) => file !== 'first.js')) fs.copyFileSync(path.join(KIT, name), path.join(walks, name));
   // An app with expo-router opens at a path, any other one with its first component.
   const first = fs.readFileSync(path.join(KIT, 'first.js'), 'utf8');
-  fs.writeFileSync(path.join(walks, 'first.test.js'), all['expo-router'] ? first : first.replaceAll("open('/'", "open(() => require('../App').default"));
+  if (!fs.existsSync(path.join(walks, 'first.test.js'))) fs.writeFileSync(path.join(walks, 'first.test.js'), all['expo-router'] ? first : first.replaceAll("open('/'", "open(() => require('../App').default"));
 
+  if (earlier) console.log('The project holds an ux-run/ already: its walks came along, with the tools of this version.');
   if (sdk > 58) console.log(`Expo SDK ${sdk} is newer than the ones this was tried with. If the first run ends in an error of the tools, go back to the source and say so.`);
   if (fs.existsSync(path.join(from, 'patches'))) console.log('The project repairs packages itself (patches/). That is not done in the copy: run `npx patch-package` there.');
   if (!fs.existsSync(path.join(from, 'package-lock.json'))) console.log('Without a package-lock.json npm has chosen the versions anew; they can differ from those of the app.');

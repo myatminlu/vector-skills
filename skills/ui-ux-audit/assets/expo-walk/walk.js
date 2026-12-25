@@ -56,11 +56,11 @@ const front = () => phone.alert ?? tidy(parts(covering() ?? screen.container)); 
 const without = (list, other) => { const rest = [...other]; return list.filter((one) => !rest.includes(one) || !rest.splice(rest.indexOf(one), 1)); };
 function look(all) { // the whole page when it is a new one, else what is new (+) and what is gone (-)
   const { name, params } = phone.navigation?.getCurrentRoute() ?? {};
-  const path = screen.getPathnameWithParams?.().replace(/__internal_\w+=[^&]*&?/g, '').replace(/[?&]$/, '') ?? `${name} ${JSON.stringify(params ?? {})}`;
+  const path = screen.getPathnameWithParams?.().replace(/__internal_\w+=[^&]*&?/g, '').replace(/[?&]$/, '') ?? (name ? `${name} ${JSON.stringify(params ?? {})}` : ''); // without a router there is only one place
   const state = (one) => [one.field && `"${one.text}"`, one.off && 'disabled', one.on === true && 'on', one.on === false && 'off'].filter(Boolean).join(', ');
   const old = last, list = [...tidy(parts(screen.container)), ...(phone.alert ?? [])].map((one) => (one.press ? `[${one.name}${state(one) && ` (${state(one)})`}]` : one.name));
   last = { path, list };
-  if (all || old?.path !== path) return say(`PAGE ${path}\n          ${list.join(' | ')}`);
+  if (all || old?.path !== path) return say(`${`PAGE ${path}`.trim()}\n          ${list.join(' | ')}`);
   for (const [sign, some] of [['+', without(list, old.list)], ['-', without(old.list, list)]]) if (some.length) say(`${sign} ${some.join(' | ')}`);
 }
 

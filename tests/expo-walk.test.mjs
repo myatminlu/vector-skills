@@ -73,6 +73,8 @@ describe('expo-walk.mjs', { concurrency: 4 }, () => {
       write(`${name}/package.json`, { dependencies: { expo, ...more } });
       for (const file of ['src/ios/Bar.tsx', '.env', 'ios/Podfile', 'android/build.gradle', '.git/HEAD', 'node_modules/left/index.js', 'patches/left+1.patch']) write(`${name}/${file}`, 'x');
     }
+    write('ferry/ux-run/again.test.js', 'an earlier walk');
+    write('ferry/ux-run/walk.js', 'an earlier tool');
     const before = files('bakery');
     const said = await run(['new', 'bakery', 'walk'], 0, env);
     assert.deepEqual(files('bakery'), before);
@@ -82,7 +84,9 @@ describe('expo-walk.mjs', { concurrency: 4 }, () => {
     for (const kept of ['src/ios/Bar.tsx', '.env', 'ux-run/walk.js', 'ux-run/phone.js', 'ux-run/native.js', 'ux-run/jest.config.js']) assert.ok(fs.existsSync(path.join(tmp, 'walk', kept)), kept);
     for (const left of ['ios', 'android', '.git', 'node_modules/left', 'ux-run/first.js']) assert.ok(!fs.existsSync(path.join(tmp, 'walk', left)), left);
     assert.match(read('walk/ux-run/first.test.js'), /await open\('\/'\);/);
-    await run(['new', 'ferry'], 0, { ...env, CONFLICT: '1' });
+    assert.match(await run(['new', 'ferry'], 0, { ...env, CONFLICT: '1' }), /holds an ux-run\/ already/);
+    assert.equal(read('ferry-walk/ux-run/again.test.js'), 'an earlier walk');
+    assert.equal(read('ferry-walk/ux-run/walk.js'), fs.readFileSync(path.join(skill, 'assets/expo-walk/walk.js'), 'utf8'));
     assert.match(read('ferry-walk/ux-run/first.test.js'), /await open\(\(\) => require\('\.\.\/App'\)\.default\);/);
     execFileSync(process.execPath, ['--check', path.join(tmp, 'ferry-walk/ux-run/first.test.js')]);
     const asked = read('asked.txt').split('\n');
