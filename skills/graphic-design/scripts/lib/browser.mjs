@@ -526,5 +526,7 @@ export async function runMain(main) {
     if (!(error instanceof UserError)) throw error;
     console.error(`✖ ${error.message}`);
     process.exitCode = 2;
+    // A browser that nobody closed any more would keep the script waiting for ever.
+    for (const [child] of running) child.kill('SIGKILL');
   }
 }

@@ -12,7 +12,8 @@
  *
  * Options: --out <dir> · --no-pdf · --browser <path> · --paper letter (the PDF for readers in North America; else A4)
  *          --font <name or file>   the letters of the report, from Fontsource or a file. Without it Source Sans 3, or the
- *                                  Noto font of the script (Burmese, Thai, Khmer, Hindi, Arabic …); "none" embeds nothing
+ *                                  Noto font of the script (Burmese, Thai, Khmer, Hindi, Arabic …); "none" embeds nothing.
+ *                                  Own files: one for the text, one for the headings, each with its --font
  *
  * assets/findings.example.json shows the fields, assets/findings.two-papers.json those for two papers. A place in a
  * picture is [x, y, width, height], as parts of the picture (0 to 1) or in its pixels, or simply the words that stand
@@ -289,13 +290,24 @@ async function prepareEvidence(browser, data, out) {
   await page.close();
 }
 
-/** { css, family } with the font inside, so that the report looks the same on every computer. */
-async function lettersFor(data, asked) {
+const WEIGHTS = [[/thin|hairline/, 100], [/(extra|ultra)[-_ ]?light/, 200], [/light/, 300], [/medium/, 500], [/(extra|ultra)[-_ ]?bold/, 800], [/semi|demi/, 600], [/bold/, 700], [/black|heavy/, 900], [/regular|book|roman|normal/, 400]];
+/** The weight of a font file, by its name ("Brand-SemiBold.woff2"). A file that names none is taken for one that holds all. */
+const weightOf = (file) => WEIGHTS.find(([words]) => words.test(path.basename(file).toLowerCase()))?.[1] ?? '1 999';
+
+/** { fonts, family } with the font inside, so that the report looks the same on every computer. */
+async function lettersFor(data, given = []) {
+  const [asked] = given;
   if (asked === 'none') return {};
-  if (asked && fs.existsSync(asked)) {
-    const kind = { '.woff2': 'woff2', '.woff': 'woff', '.ttf': 'truetype', '.otf': 'opentype' }[path.extname(asked).toLowerCase()];
-    if (!kind) throw new UserError('--font takes a .woff2, .woff, .ttf or .otf file, or the name of an open font.');
-    return { family: 'Report', fonts: `@font-face{font-family:"Report";font-weight:1 999;src:url(data:font/${kind};base64,${fs.readFileSync(asked).toString('base64')}) format("${kind}")}` };
+  if (given.length > 1 || fs.existsSync(asked ?? '')) {
+    const faces = given.map((file) => {
+      if (!fs.existsSync(file)) throw new UserError(`--font: there is no file ${file}.`);
+      const kind = { '.woff2': 'woff2', '.woff': 'woff', '.ttf': 'truetype', '.otf': 'opentype' }[path.extname(file).toLowerCase()];
+      if (!kind) throw new UserError('--font takes a .woff2, .woff, .ttf or .otf file, or the name of an open font.');
+      const weight = weightOf(file);
+      return { weight, css: `@font-face{font-family:"Report";font-weight:${weight};src:url(data:font/${kind};base64,${fs.readFileSync(file).toString('base64')}) format("${kind}")}` };
+    });
+    if (faces.every(({ weight }) => weight < 600)) console.error('! --font: this file has no bold letters, so the browser thickens the headings itself. Give the bold file as well: --font Brand-Regular.ttf --font Brand-SemiBold.ttf');
+    return { family: 'Report', fonts: faces.map(({ css }) => css).join('') };
   }
   const [language] = String(data.language ?? 'en').toLowerCase().split('-');
   // Languages with thousands of signs would make the file heavy; every computer that reads them has letters for them.
@@ -382,7 +394,7 @@ async function buildPaper(browser, { data, t, name, kind, look, out, pdf, pages:
 await runMain(async () => {
   let parsed;
   try {
-    parsed = parseArgs({ allowPositionals: true, allowNegative: true, options: { out: { type: 'string' }, check: { type: 'boolean' }, pdf: { type: 'boolean', default: true }, pages: { type: 'boolean' }, font: { type: 'string' }, paper: { type: 'string', default: 'a4' }, labels: { type: 'string' }, browser: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+    parsed = parseArgs({ allowPositionals: true, allowNegative: true, options: { out: { type: 'string' }, check: { type: 'boolean' }, pdf: { type: 'boolean', default: true }, pages: { type: 'boolean' }, font: { type: 'string', multiple: true }, paper: { type: 'string', default: 'a4' }, labels: { type: 'string' }, browser: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   } catch (error) {
     throw new UserError(error.message);
   }

@@ -197,6 +197,15 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(page, /--title:1\.65;--text:1\.85/);
     assert.match(page, /@top-left/);
 
+    // The brand's own letters: a file by its weight, and a missing one ends the script instead of leaving it waiting.
+    fs.writeFileSync(path.join(tmp, 'tongue/Brand-Regular.ttf'), '');
+    fs.writeFileSync(path.join(tmp, 'tongue/Brand-SemiBold.ttf'), '');
+    const letters = (...files) => files.flatMap((file) => ['--font', `tongue/${file}`]);
+    assert.match(await run(path.join(audit, 'scripts/report.mjs'), ['tongue/my.json', '--out', 'tongue/own', '--no-pdf', ...letters('Brand-Regular.ttf')]), /no bold letters/);
+    assert.doesNotMatch(await run(path.join(audit, 'scripts/report.mjs'), ['tongue/my.json', '--out', 'tongue/own', '--no-pdf', ...letters('Brand-Regular.ttf', 'Brand-SemiBold.ttf')]), /no bold letters/);
+    assert.match(read('tongue/own/report.html'), /font-weight:400;src[\s\S]*font-weight:600;src/);
+    assert.match(await run(path.join(audit, 'scripts/report.mjs'), ['tongue/my.json', '--out', 'tongue/own', '--no-pdf', ...letters('Brand-Regular.ttf', 'gone.ttf')], 2), /there is no file tongue\/gone\.ttf/);
+
     write('tongue/ar.json', JSON.stringify({ ...example, language: 'ar', labels: { decisions: 'قرارات مطلوبة' }, plan }));
     const arabic = await run(path.join(audit, 'scripts/report.mjs'), ['tongue/ar.json', '--out', 'tongue/ar', '--font', 'none', '--no-pdf']);
     assert.match(arabic, /still in English: .*“Rehearsal with real people” \(rehearsal\)/);
