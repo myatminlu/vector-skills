@@ -179,7 +179,7 @@ On the case-study project, onboarding copy said the AI would address the user by
 ## 9. Screenshots and listing text
 
 - **Provenance.** Capture from the right platform's simulator with a clean status bar. On the case-study project an asset generator produced "iPhone" frames from Android captures; the reviewer saw the Android status bar.
-- **Compose with a template**, not by hand: an HTML page that takes a capture and a caption, rendered headlessly at the store's exact sizes, with no alpha channel. Rebuilding frames in an image tool loses the layout every time.
+- **Compose with a template**, not by hand: an HTML page that takes a capture and a caption, rendered headlessly at the store's exact sizes, with no alpha channel. Rebuilding frames in an image tool loses the layout every time. The `graphic-design` skill designs and renders them, with the feature graphic and the icon; the rules of this section still decide.
 - **Whose account is on screen?** Ask before publishing a personal account's data.
 - **Review notes**: what the app does, the demo account, how to reach paid features, where consent appears, where account deletion is.
 - **Reply drafts**: when a rejection arrives, the owner needs text to send — write it (`03-rejections.md`).

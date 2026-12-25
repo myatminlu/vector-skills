@@ -1,6 +1,6 @@
 # vector-skills
 
-Agent skills for [Claude Code](https://claude.com/claude-code), [Antigravity](https://antigravity.google), [Cursor](https://cursor.com), [Codex](https://openai.com/codex), and any coding agent that reads `SKILL.md` skills: a **React Native / Expo mobile app builder**, **App Store and Google Play submission and rejection handling**, **NestJS backend guidelines**, engineering workflows for implementing, debugging, reviewing, and refactoring code, and **careful decision making** on someone's behalf. Each skill teaches the agent a domain — how to think, what rules to follow, what mistakes to avoid — distilled from shipping real products, so you don't have to re-explain it every session.
+Agent skills for [Claude Code](https://claude.com/claude-code), [Antigravity](https://antigravity.google), [Cursor](https://cursor.com), [Codex](https://openai.com/codex), and any coding agent that reads `SKILL.md` skills: **UI/UX design** and **UX audits** for web and apps, a **React Native / Expo mobile app builder**, **App Store and Google Play submission and rejection handling**, **NestJS backend guidelines**, engineering workflows for implementing, debugging, reviewing, and refactoring code, and **careful decision making** on someone's behalf. Each skill teaches the agent a domain — how to think, what rules to follow, what mistakes to avoid — distilled from shipping real products, so you don't have to re-explain it every session.
 
 ```bash
 npx skills add myatminlu/vector-skills                                      # all skills (skills.sh)
@@ -8,6 +8,15 @@ npx skills add myatminlu/vector-skills --skill react-native-expo-app-builder  # 
 ```
 
 ## Skills in this collection
+
+### Design
+
+| Skill | What it does |
+|---|---|
+| [`ui-ux-designer`](./skills/ui-ux-designer/) | Design the UX flow and the UI of a **website, web app, dashboard or mobile app**, from an idea or an existing product to screens a team can build. Brief, user flow, structure and wording come first; then a **clickable HTML prototype** (phone and desktop, light and dark, every state, several languages) on top of **colour and type tokens** for CSS, Tailwind 4, React Native and Figma. A script goes through every screen for contrast, tap targets, cut text, dead ends and missing translations and draws contact sheets, so the agent looks at its own work and improves it before the hand-off. 110 numbered product rules, and line heights measured for Burmese and other tall scripts. SKILL.md + 9 reference files + prototype shell + scripts + evals. |
+| [`ui-ux-audit`](./skills/ui-ux-audit/) | Audit the UX and UI of a **website, web app, iOS or Android app** without changing it: walk real tasks as a user, capture every screen and state, measure contrast on the real pixels, tap targets, keyboard focus, reflow, cut text and WCAG 2.2 AA, try what happens when the network fails, and turn a **narrated screen recording** into timed evidence. Ends in a **report that gets fixed** (HTML, PDF or Markdown, in the reader's language): what is wrong, for whom, how it should be, how to check it, split for UI/UX, front-end and back-end. SKILL.md + 8 reference files + scripts + evals. |
+
+Their scripts are plain Node (20 or newer) without npm packages and use the Chrome, Edge, Brave or Chromium that is already installed; screen recordings also need [ffmpeg](https://ffmpeg.org). Nothing is uploaded anywhere.
 
 ### Mobile apps — React Native and Expo
 
@@ -30,7 +39,7 @@ npx skills add myatminlu/vector-skills --skill react-native-expo-app-builder  # 
 | [`bug-fixing`](./skills/bug-fixing/) | Disciplined defect workflow — reproduce, read the real code, find the true root cause, design the minimal correct fix at the right layer, verify it, then hunt for clones of the same defect. Covers crashes, wrong output, flaky tests, regressions, races, leaks, perf degradation, works-locally-not-in-prod. SKILL.md + 3 reference files (root-cause techniques, anti-patterns, report templates) + evals. |
 | [`code-quality-check`](./skills/code-quality-check/) | Read-only, evidence-backed quality review producing severity-ranked findings, a scorecard, and a merge/ship verdict. For PR/diff review, pre-merge gates, and second opinions on agent- or teammate-written code. Hands off to the implementation workflow rather than writing the fix. SKILL.md + 6 reference files + `scripts/repo_signals.py` + evals. |
 | [`decision-making`](./skills/decision-making/) | A careful, auditable way to decide on someone's behalf: frame the real problem, treat claims as claims until checked, widen the options, weigh likelihood, consequence and reversibility, take the long view, name the trade-off against the person's priorities, check for bias and pressure, question big decisions with a council (a blind second opinion, advocate, opponent, the person's voice and a doubter), then decide with a confidence and a tripwire, and learn without confusing outcome with judgement. Knows what must never be decided without the human. SKILL.md + 5 reference files + evals. |
-| [`project-structure-refactoring`](./skills/project-structure-refactoring/) | Cross-language project structure and structural refactoring: screaming-architecture / feature-first layout principles, safe staged restructuring (inventory → mapping table → approval gate → green stages), git mv history preservation, god-file splitting (symbol-level mapping, shrinking facades, extraction order), silent-breaker census (CI path filters, CODEOWNERS, Dockerfiles, dotted-path strings), and per-stack reference layouts for JS/TS (Node, React, Next.js, Expo), Python (src layout, FastAPI, Django), Go (cmd/internal), and monorepos (apps/packages, workspaces). Structural only — hands code-level refactoring to `code-implementation`. SKILL.md + 7 reference files + evals. |
+| [`project-structure-refactoring`](./skills/project-structure-refactoring/) | Cross-language project structure and structural refactoring: screaming-architecture / feature-first layout principles, safe staged restructuring (inventory → mapping table → approval gate → green stages), git mv history preservation, god-file splitting (symbol-level mapping, shrinking facades, extraction order), silent-breaker census (CI path filters, CODEOWNERS, Dockerfiles, dotted-path strings), and per-stack reference layouts for JS/TS (Node, React, Next.js, Expo), Python (src layout, FastAPI, Django), Go (cmd/internal), and monorepos (apps/packages, workspaces). Structural only — hands code-level refactoring to `code-implementation`. SKILL.md + 8 reference files + evals. |
 | [`codebase-audit`](./skills/codebase-audit/) | Forensic whole-codebase audit and staged refactor plan — maps the system, verifies features are actually wired end to end, finds duplicated services and copy-pasted modules, band-aid fixes, dead code, and legacy-vs-new implementations living side by side. Emits a numbered report set. SKILL.md + 4 reference files + evals. |
 
 (More skills planned — `react-frontend-guidelines`, etc.)
@@ -40,7 +49,7 @@ npx skills add myatminlu/vector-skills --skill react-native-expo-app-builder  # 
 - **Mobile skills (real production app case study):** Distilled from shipping a 39-screen Expo app (AI chat, subscriptions, two languages, phone + tablet) through 4 App Store rejections, 21 PRs, and 165 tagged prompts — moving store compliance, release builds, and verification harnesses into Day 0/1 rather than post-build retrofits.
 - **Weekly Expo SDK canary:** [`.github/workflows/expo-starter-canary.yml`](./.github/workflows/expo-starter-canary.yml) builds the starter on `latest` Expo SDK every week across `none`, `auth`, and `all` module matrices (typecheck, lint, unit tests, iOS + Android bundle export, and contract smoke test).
 - **Backend coverage benchmark (`nestjs-dev-guidelines`):** Evaluated statically against three production NestJS 10/11 microservices (covering BullMQ, webhooks, SSE streaming, file uploads, multi-tenancy, and mixed validation/logging conventions), scoring **94.4–94.9 / 100** feature readiness compared to **57.3–58.0 / 100** for generic baseline checklists.
-- **Deterministic evals & cross-OS CI:** **112 built-in evals** across all 9 skills plus [`.github/workflows/validate.yml`](./.github/workflows/validate.yml) running validation and starter script tests across Ubuntu, macOS, and Windows.
+- **Deterministic evals & cross-OS CI:** **132 built-in evals** across all 11 skills plus [`.github/workflows/validate.yml`](./.github/workflows/validate.yml) running validation and starter script tests across Ubuntu, macOS, and Windows.
 
 ## Build a React Native app with an AI agent — FAQ
 
@@ -67,7 +76,9 @@ Paste the reviewer's whole message. `app-store-play-store-submission` runs a rej
 ### 1. Via `skills` CLI (recommended — Claude Code, Cursor, Codex, Antigravity, OpenCode, etc.)
 
 ```bash
-npx skills add myatminlu/vector-skills
+npx skills add myatminlu/vector-skills                                       # opens a list to choose from; inside a coding agent it installs all
+npx skills add myatminlu/vector-skills --skill ui-ux-audit                   # one skill
+npx skills add myatminlu/vector-skills --skill '*' -a claude-code -y         # scripts and CI: all skills, no questions
 ```
 
 ### 2. Via Ecosystem Plugin Manifests
@@ -77,6 +88,12 @@ npx skills add myatminlu/vector-skills
   /plugin marketplace add myatminlu/vector-skills
   /plugin install vector-skills@vector-skills
   ```
+- **Codex:**
+  ```bash
+  codex plugin marketplace add myatminlu/vector-skills
+  codex plugin add vector-skills@vector-skills
+  ```
+  Codex 0.176 and newer shows the model only the names of skills. Call one by name: `$ui-ux-audit` after `npx skills add`, `$vector-skills:ui-ux-audit` with the plugin.
 - **Antigravity / Cursor:** Repository ships native [`.antigravity-plugin/plugin.json`](./.antigravity-plugin/plugin.json) and [`.cursor-plugin/plugin.json`](./.cursor-plugin/plugin.json) manifests.
 
 ### 3. Standalone Expo Starter CLI (no agent required)
@@ -95,24 +112,26 @@ ln -s <local-path>/vector-skills/skills/nestjs-dev-guidelines ~/.claude/skills/n
 ## Updating
 
 ```bash
-npx skills update
+npx skills update --discover                          # updates, and adds skills that are new in this collection
+claude plugin marketplace update vector-skills        # Claude Code plugin
+claude plugin update vector-skills@vector-skills
 ```
 
 ## Validation, authoring & evals
 
-Run repository-wide validation and starter unit tests (`npm run check`) before committing:
+Run repository-wide validation and the script tests (`npm run check`) before committing:
 
 ```bash
 python3 scripts/validate-skills.py --sync   # sync shared scripts/assets & validate all skills, manifests, and links
-npm run check                               # runs validate-skills.py + node --test tests/starter-scripts.test.mjs
+npm run check                               # runs validate-skills.py + node --test tests/*.test.mjs
 ```
 
 ### Authoring conventions
 
 - Keep `SKILL.md` scannable (≤ 500 lines). Deep dives go in `references/`.
-- Each reference file: TL;DR → rules (good/bad code) → anti-patterns → review checklist.
+- Rule references (NestJS, project structure): TL;DR → rules (good/bad code) → anti-patterns → review checklist. Workflow references: free form, each for one moment of the work.
 - Write `description` in the frontmatter so agents trigger the skill reliably (concrete keywords + "use when X" framing). Stay **≤ 980 characters** (safe margin under the 1,024-character limit).
-- Add `evals/evals.json` with 5–10 substantive test tasks (`must_include`, optional `must_not_include` and `must_match_regex`).
+- Add `evals/evals.json` with at least 5 substantive test tasks (`must_include` or `must_match_regex`, optional `must_not_include` and `must_not_match_regex`).
 - See [CONTRIBUTING.md](./CONTRIBUTING.md) for full guidelines.
 
 ### Running evals

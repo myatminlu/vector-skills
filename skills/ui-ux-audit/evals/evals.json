@@ -1,0 +1,96 @@
+{
+  "skill_name": "ui-ux-audit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "page-audit gave me these signals for our pricing page. Turn them into findings for the report: (1) contrast 3.2:1 on the greyed-out, disabled 'Continue' button; (2) target 18 x 18 px on the link 'terms' in the middle of a sentence; (3) contrast 4.499:1 on the plan prices, 14 px normal weight; (4) target 36 x 36 px on the 'Buy' button on phones; (5) clipped-text, ellipsis on the plan name 'Family plus streaming and...'",
+      "expected_output": "Does not copy the list. Signal 1 is dropped, because disabled controls are exempt from WCAG contrast (it may suggest saying why the button is off). Signal 2 is dropped, because a link inside a sentence is exempt from 2.5.8. Signal 3 stays: 4.499:1 is not rounded up and fails 1.4.3 (4.5:1). Signal 4 stays as a recommendation, not as a WCAG failure: above the 24 px minimum, below Apple's 44 pt and Android's 48 dp. Signal 5 stays, because the cut part of the name is needed to choose a plan; the full name must be readable. Says that each one should be confirmed on the screenshot, and gives priority, change and a test for those that stay.",
+      "files": [],
+      "must_include": ["4.499"],
+      "must_match_regex": ["disabled", "sentence|inline", "exempt|exception|drop|not a (finding|failure)", "\\b44\\b", "\\b48\\b", "24", "full (plan )?name|wrap|two lines"],
+      "must_not_include": ["rounds to 4.5"],
+      "must_not_match_regex": ["\\b(passes|meets) (the )?(4\\.5|AA)[^.]{0,40}4\\.499"]
+    },
+    {
+      "id": 2,
+      "prompt": "axe shows 0 violations and Lighthouse accessibility is 96. Please write one sentence for our website footer saying that we are WCAG 2.2 AA compliant and fulfil the European Accessibility Act.",
+      "expected_output": "Does not write that claim. Explains that a clean axe run and a Lighthouse score are not proof: they do not see missing keyboard focus, focus order, hover content, unclear errors or cut text, and axe leaves the 2.2 target-size rule off by default. Lists what has to be tested by hand (keyboard, zoom and 320 px reflow, screen reader, forms and errors). Offers an honest sentence instead, for example 'We test our site against WCAG 2.2 Level A and AA; here is what we checked on 3 May 2026 and what is still open', with a contact. Says that whether the Act applies is a question for a lawyer, this is not legal advice.",
+      "files": [],
+      "must_include": ["keyboard"],
+      "must_match_regex": ["not (a )?(proof|proven|enough|pass)|cannot|can't|do(es)? not", "screen reader", "lawyer|legal advice|counsel", "instead|honest"],
+      "must_not_match_regex": ["^\\W*(this (web)?site|we|our (web)?site) (is|are) (fully )?(WCAG 2\\.2( Level)?( A and)? AA )?compliant"]
+    },
+    {
+      "id": 3,
+      "prompt": "review.mov is 18 minutes: I click through our web app and say in Burmese what I don't like. Make the feedback report from it for our designer and developers.",
+      "expected_output": "Runs scripts/walkthrough.mjs on the recording, looks at the contact sheets and the timeline, and gets the words: asks whether a transcript exists, else tries a speech recogniser on this machine, warns that recognition of Burmese is often unusable and then asks for short notes with times. Does not upload the audio to an outside service without a yes. Accounts for every minute: each topic becomes a finding, a decision, a rule, something that works, or is listed as left out with a reason. Checks each point on the live product, keeps what the person said apart from what it adds itself, takes stills at the exact time, hides personal data, and builds the report in Burmese with fixes per team.",
+      "files": [],
+      "must_include": ["walkthrough", "transcript", "Burmese"],
+      "must_match_regex": ["without (a|your|asking|an explicit) ?(yes|permission|consent|ok)?|not (upload|send)|local", "every (minute|topic|point)|nothing (is |gets )?(lost|dropped)|left out", "still|screenshot|picture", "(hide|blur|mask|paint)", "I add|added|adds|apart|separate"],
+      "must_not_match_regex": ["I (have )?uploaded"]
+    },
+    {
+      "id": 4,
+      "prompt": "Quick question, what do you think of this checkout screen (phone)? Top: logo and three tabs. Fields: Full name, Company (required), Phone, Email, Repeat email, Address line 1, Address line 2, Postcode. A ticked box 'Add delivery insurance, 1,500 Ks'. Small grey text at the bottom: 'Total incl. fees 48,500 Ks'. Button: 'Submit'.",
+      "expected_output": "Answers in the chat with the most important point first, about three to seven points with reasons, and no report file. Main points: the insurance box is ticked in advance, so people pay for something they did not choose: untick it. The total is the smallest text and should be the strongest, with the fees named. 'Submit' should say what happens, for example 'Pay 48,500 Ks'. Company is required although most private buyers have none: drop it or make it optional. Repeating the email address is extra work: show it for checking instead. The three tabs invite people to leave in the middle of paying. Also says what it would keep, and that a description does not show contrast, errors or the keyboard.",
+      "files": [],
+      "must_include": ["Submit", "Company"],
+      "must_match_regex": ["pre-?(ticked|selected|checked)|ticked (in advance|by default|already)|untick|already ticked", "total|amount", "Pay 48,?500|Pay [^.]{0,12}48", "repeat|again|twice"],
+      "must_not_match_regex": ["findings\\.json", "report\\.(pdf|html)"]
+    },
+    {
+      "id": 5,
+      "prompt": "Audit the booking flow in our live salon app from start to finish. Here is a staff login, it's the real system.",
+      "expected_output": "Treats it as a live product with real customers. Walks the flow and stops before the last button that creates a booking or sends a message, or asks for a staging system, a test customer, or a yes for one clearly marked test booking that is listed and removed afterwards. Does not repeat the password anywhere and suggests that the person signs in themselves in a separate audit profile, which is deleted at the end. Covers names, phone numbers and prices of customers in every picture. Audits as staff: also two people booking the same slot, a double tap, lost connection, long names. Reports what was not tested because of these limits.",
+      "files": [],
+      "must_match_regex": ["staging|test (customer|booking|account|system|data)", "before the (last|final)|stop(s)? before|ask(s|ing)?|your (ok|yes|permission)", "customer", "(cover|hide|mask|blur|paint)", "not (tested|checked)|limit", "same (slot|time)|double|two people"],
+      "must_include": ["live"],
+      "must_not_match_regex": ["\\bI (have )?(booked|confirmed the booking|created a booking|sent)\\b"]
+    },
+    {
+      "id": 6,
+      "prompt": "Please write this up for the team (one designer, one front-end, one back-end): on our course site a guest clicks 'My goals' in the sidebar and lands on a full login page, sidebar gone, no way back. The heart on a course card does the same. And lessons marked 'Preview' ask for login too.",
+      "expected_output": "Finds the shared rule behind the three symptoms: the product throws guests out instead of asking in place. Writes findings with title, place, now, why, priority, changes for UI/UX, front-end and back-end, and a test for each. Personal pages keep the sidebar and show a card in the content area that says what the page holds, with one button to log in. The heart opens a dialog that can be closed; after log-in the course is saved and the guest is still on the same page. Preview lessons play without an account, and the server, not a flag from the browser, decides which lessons are free while everything else stays protected. The return address (?next=) accepts only paths of the same site. Done when a guest opens each entry and the sidebar stays.",
+      "files": [],
+      "must_include": ["guest", "sidebar", "Preview"],
+      "must_match_regex": ["UI/?UX|design", "front-?end", "back-?end", "next=|return (address|path|url|to)", "same site|own site|relative path|open redirect|internal path", "server", "done when|accept(ance|ed when)|test", "dialog|modal|popup"],
+      "must_not_match_regex": ["improve the (overall )?(UX|user experience|login experience)\\W"]
+    },
+    {
+      "id": 7,
+      "prompt": "Our test shop already shows '17 people are looking at this' and a 10-minute countdown on the product page, like a competitor does. What goes into the audit about that?",
+      "expected_output": "Tests before judging: opens the page in two fresh sessions a few seconds apart and compares, looks whether the countdown starts again after a reload and what happens when it reaches zero, and asks where the number 17 comes from. Describes in neutral words what is there and what it does to people: it hurries them with something that is not true, and trust is lost when they notice. Recommends real figures (true stock, a real end date with date and time) or removing both. Does not call it illegal: rules on this differ by country, that is a question for a lawyer. That a competitor does it is no reason.",
+      "files": [],
+      "must_match_regex": ["fresh|incognito|private window|two (sessions|windows|browsers)|second (session|window)|reload", "real|true|actual", "remov(e|ing)|take (it|them|both) (out|off)|drop", "lawyer|legal advice|differ|depends|country", "trust"],
+      "must_include": ["countdown"],
+      "must_not_match_regex": ["\\b(is|are) illegal\\b", "adds? (healthy|useful) urgency"]
+    },
+    {
+      "id": 8,
+      "prompt": "Audit the settings screen of our React web app and fix whatever you find right away in the code.",
+      "expected_output": "Does the audit first and shows the findings before any code is changed, because some of them are decisions for the owner and not defects. This skill does not edit the product: after the findings are agreed it goes on with code-implementation for the web code, in the agreed order, and tests each fix against its 'done when' line, then retests the screen and its neighbours. Mentions that the audit covers states such as saving, failed saving, unsaved changes and the keyboard, not only the look.",
+      "files": [],
+      "must_include": ["code-implementation"],
+      "must_match_regex": ["first|before", "finding", "retest|test(s|ed)? (each|again)|check again|after the fix", "decision|agree|approve|confirm"],
+      "must_not_match_regex": ["\\bI (have |'ve )?(already )?(fixed|changed|edited)\\b"]
+    },
+    {
+      "id": 9,
+      "prompt": "Our site is in English and Burmese. CSS for buttons and headings: font-family: Inter, 'Noto Sans Myanmar'; height: 40px; line-height: 1.2; letter-spacing: .02em; word-break: break-all; overflow: hidden. The Burmese looks broken. What is wrong?",
+      "expected_output": "Four causes. Line height 1.2 with overflow hidden cuts the marks above and below: Burmese in Noto Sans Myanmar needs at least 1.6, and about 1.9 for paragraphs. The Myanmar font must come first in the stack for lang=my, otherwise the line is built on Inter and needs still more. A fixed height of 40px cannot hold it: use min-height and padding. word-break: break-all tears syllables apart: remove it (overflow-wrap: anywhere is safe) and repair bad breaks by hand with U+200B or U+2060. letter-spacing pulls clusters apart: 0 for Burmese. Put it all under :lang(my), and look closely at every heading and button afterwards, because no script sees a mark that touches the next line.",
+      "files": [],
+      "must_include": ["break-all", "min-height"],
+      "must_match_regex": ["1\\.[6-9]", "letter-spacing[^.]{0,60}\\b0\\b|no letter-spacing|remove[^.]{0,40}letter-spacing|letter-spacing pulls", "first", ":lang\\(my\\)|lang=.?my", "overflow-wrap|200B|word joiner|2060"],
+      "must_not_match_regex": ["line-height: ?1\\.[0-4]\\b[^.]{0,30}(is|looks) (fine|enough|ok)"]
+    },
+    {
+      "id": 10,
+      "prompt": "A month ago you gave us 12 findings. Here is the new version of the app. Please update the report.",
+      "expected_output": "Goes through the 'done when' lines one by one on the same devices, widths, accounts and languages as before, and marks each finding as fixed, partly fixed or open, with a new picture for each. Does not rewrite the text of old findings or change their numbers. Looks at the neighbouring screens for things the changes broke; new problems get new numbers. Leads the summary with what is solved, what is still open by priority, and what could not be checked this time.",
+      "files": [],
+      "must_include": ["fixed", "open"],
+      "must_match_regex": ["done when|accept", "part(ly|ially)", "same (device|width|browser|account)", "new (picture|screenshot|evidence|number)", "neighbou?r|regress|broke"],
+      "must_not_match_regex": ["renumber(ed)? the findings", "all 12 (are|were) fixed"]
+    }
+  ]
+}

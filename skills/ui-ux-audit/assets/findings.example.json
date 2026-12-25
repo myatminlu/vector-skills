@@ -1,0 +1,46 @@
+{
+  "title": "Course shop – guest walkthrough",
+  "language": "en",
+  "summary": "A guest can look around, and loses the whole screen at the first tap on anything personal. Fix the sign-in wall and the free previews first.",
+  "about": [
+    ["Product", "https://demo.example.com, web, 1280 px and 390 px"],
+    ["Source", "review.mov (20:24), checked again on the live site"],
+    ["Date", "2026-12-25"],
+    ["For", "Design, front-end and back-end teams"]
+  ],
+  "teams": ["UI/UX", "Front-end", "Back-end"],
+  "rules": [
+    { "title": "Personal pages", "text": "A guest who opens a personal page keeps the navigation. The content area says what the page will hold and offers to sign in." },
+    { "title": "Actions inside content", "text": "Save, follow or subscribe opens a sign-in dialog that can be closed. After signing in, the action is done and the person is where they were." }
+  ],
+  "works": ["Search shows results while typing and keeps the words when you come back."],
+  "findings": [
+    {
+      "id": "1",
+      "title": "A personal tab replaces the whole app with the log-in page",
+      "where": "`/my-items`, `/notifications`",
+      "time": "01:45–04:25",
+      "priority": "high",
+      "confidence": "seen",
+      "size": "M",
+      "now": [
+        "A guest taps `My items`. The sidebar disappears and the full log-in page opens.",
+        "The log-in page has no way back. The browser's back button returns to it once more."
+      ],
+      "why": "People who only wanted to look around think they have left the product, and leave it.",
+      "fix": {
+        "UI/UX": ["Design a sign-in card for the content area: what this page will show, one button `Log in to continue`. The sidebar stays, with the tab highlighted."],
+        "Front-end": ["Render the card inside the app layout instead of redirecting.", "Send the current address along as `?next=` and accept only paths of this site."]
+      },
+      "risks": ["`next` must never lead to another site."],
+      "accept": ["A guest opens each personal tab: the sidebar stays and the card explains the page.", "After log-in the same tab opens with its content."],
+      "evidence": [
+        { "image": "walkthrough/stills/02-02.png", "caption": "02:02 – `My items` as a guest: no sidebar, no way back", "crop": [0.1, 0.1, 0.8, 0.8], "mark": [[0.4, 0.3, 0.2, 0.4]], "hide": [] }
+      ]
+    }
+  ],
+  "order": [{ "name": "First", "goal": "A guest never gets stuck.", "findings": ["1"] }],
+  "decisions": [{ "id": "D1", "question": "May guests save items before they have an account?", "options": ["Yes, kept on this device and moved over after sign-up (recommended)", "No, the dialog asks first"], "findings": ["1"] }],
+  "later": ["Sign in with a passkey."],
+  "notChecked": ["Payment: no test card was available."]
+}

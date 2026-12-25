@@ -1,6 +1,7 @@
-# Validates skill frontmatter, relative paths, eval schemas, grade.py self-tests, shared-asset parity,
-# plugin manifests, release hygiene (no backups, run output, local data or secrets tracked), and starter
-# script tests across Linux, macOS, and Windows.
+# Validates skill frontmatter, relative paths, eval schemas, grade.py self-tests, shared-file parity, scripts that parse,
+# README counts, plugin manifests, release hygiene (no backups, run output, local data or secrets tracked), and runs the
+# script tests across Linux, macOS, and Windows. The runners have Chrome; ffmpeg is installed on Linux only, and tests
+# that need it are skipped elsewhere.
 name: Validate skills and scripts
 
 on:
@@ -27,5 +28,8 @@ jobs:
           python-version: '3.12'
       - name: Validate skills, evals, manifests, and shared assets
         run: python scripts/validate-skills.py
-      - name: Run starter script and guard unit tests
-        run: node --test tests/starter-scripts.test.mjs
+      - name: Install ffmpeg for the video and motion tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+      - name: Run script tests
+        run: node --test "tests/*.test.mjs"

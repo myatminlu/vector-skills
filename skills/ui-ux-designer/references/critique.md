@@ -1,0 +1,98 @@
+# Looking at your own work
+
+A check by script tells you that nothing is broken. Whether it is good, you find out by looking, the way a critical
+colleague would. At least two rounds; the first version is never the one to hand over.
+
+Contents: 1 The loop · 2 What to look at · 3 Questions for each sheet · 4 Faults that generated screens have · 5 Fresh
+eyes · 6 Testing with people · 7 When to stop
+
+## 1. The loop
+
+1. `prototype.mjs check`, and fix what must be fixed.
+2. **Open the pictures and look.** Not the code: the pictures. Zoom into anything small.
+3. Write down what you see in plain words, worst first: "On *Pay* I see the picture first, the amount last."
+4. Change causes, not symptoms: if four screens feel crowded, the spacing scale or the content is wrong.
+5. Check again. Compare old and new side by side. Is it better, or only different?
+
+Change one thing at a time when you compare looks. Keep the previous version until the new one has won.
+
+## 2. What to look at
+
+| Picture | For |
+|---|---|
+| `flow-1.jpg` … | Does the story hold? Does every step lead to the next, does the end feel like an end? |
+| `states.jpg` | Do empty, error and loading belong to the same product? Do things jump between loading and ready? |
+| `wide.jpg` | Is the room used, or is it a phone in the middle of a field? |
+| `dark.jpg` | Glare, vanished borders, pictures with white boxes |
+| `my.jpg` and other languages | Cut marks, breaks inside words, buttons in two lines, mixed fonts |
+| `style.jpg` | One set of sizes and colours, or many that nearly match? |
+| The prototype itself | Click the main task with the keyboard only, then at 200 % zoom |
+
+## 3. Questions for each sheet
+
+**Task** – Can I say in five seconds what this screen is for and what to press? Is anything on it that does not help? Do
+I have to remember something? What if I am in a hurry, wrong, or back after a week?
+
+**Order** – What do I see first, second, third at a quarter of the size? Is that the right order? Do equal things look
+equal, and different things different?
+
+**Words** – Read only the headings and buttons. Is it a conversation? Does each button say what happens? Is one thing
+called one name?
+
+**Craft** – Edges in line? Distances from the scale? Text never touching a border? Icons of one weight? One accent, one
+main button?
+
+**Character** – Does it belong to this trade and this brief? Would the logo of another company fit as well?
+
+Then the numbered rules for the groups your flow touches: `references/product-patterns.md`, for tools
+`references/work-tools.md`.
+
+## 4. Faults that generated screens have
+
+| Look for | Repair |
+|---|---|
+| Everything is a card of the same size | List, table or plain text; size by importance |
+| Grey small text for things that matter | Normal size and colour; remove what does not matter |
+| A home page that greets, shows statistics and offers nothing | The first task at the top |
+| Three buttons of equal weight | One main one, the others quiet |
+| Perfect sample data: short names, round numbers, all pictures there | The longest name, no picture, 0, 1 and 4,812 |
+| States missing or all alike: an icon, "Something went wrong" | What happened here, what is kept, what to do |
+| A bar at the bottom covers the last row or the button | Space under the content; test with the keyboard open |
+| Labels that sound good: "Explore", "Manage", "Insights" | The thing that is there: "Courses", "Staff", "Sales" |
+| Icons without words, or a different icon for the same thing | Words; one icon for one meaning |
+| Decoration in the place of a missing thought: blobs, badges, gradients | Take it away; if the page is empty then, the content is missing |
+| The wide version is the phone stretched | Another arrangement: list beside detail, summary beside form |
+| Second language only in the switch | Every screen in it, looked at closely |
+| Screens that forget: the chosen date is gone one step later | Carry it along and show it |
+
+## 5. Fresh eyes
+
+You know too much after an hour. If you can start another agent, give it only the pictures or the bundled file and the
+task, not your reasons:
+
+> You are Aye, 34, on a phone. You want to move your appointment from Saturday to Sunday. Here are the screens in order.
+> Say for each what you understand, what you would press and why, and where you hesitate. Then name the three worst
+> problems. Do not suggest a new style.
+
+Compare its path with yours. Where it hesitates, people will. Do not argue with it; change the screen or note why not.
+If nobody else is there, do something else first, then start with the last screen and go backwards.
+
+## 6. Testing with people
+
+Five people of the right kind find most of the big problems. Prepare for the owner, half a page:
+
+- the wish in their own words, without any label from the screen: "You cannot come on Saturday. What do you do?";
+- the prototype on their own phone; they speak while they act, you are silent;
+- write down where they stop, what they press first, what they say, whether they get there; not whether they like it;
+- at the end one question: "What would you expect to happen now?"
+
+Change after each round of a few people, not after each person.
+
+## 7. When to stop
+
+- Nothing in `check.md` must be fixed; everything "to decide" is decided and noted.
+- Two rounds of looking, and the last one found only small things.
+- The main task works from its real start to its real end in the prototype, in all states, languages, themes, phone and
+  wide.
+- You can give the reason for each screen, and for the one thing people will remember.
+- What you are not sure of is written down as a question for a test, not hidden.

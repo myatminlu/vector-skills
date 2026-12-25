@@ -1,0 +1,118 @@
+# Work tools: admin, dashboards, front desk, editors
+
+Rules for products people work in for hours, often under time pressure, often sharing a machine: back office, booking
+and payment, content management, reports. They add to `product-patterns.md`. Cite the number in a finding or ticket
+(`W7`).
+
+The first rule decides most of the others: **a person who is in the middle of a job can finish it from where they are.**
+
+Contents: 1 Joined work · 2 Structure · 3 Lists, filters, reports · 4 Roles and people · 5 Money, records, several
+people at once · 6 Time and place · 7 Changing a tool that is in use
+
+## 1. Joined work
+
+- **W1 · Join every chain of screens that belongs to one job.** New product + missing category + opening stock; new
+  person + account + branch + services; arrival + bill + payment. If creating a thing always leads to the same next
+  step, offer that step in the same form.
+  *Check:* write down one real job and count how often the person has to leave a screen and come back.
+- **W2 · When work moves on, the receiving screen says what to do now**, or why it cannot be done yet.
+- **W3 · Save early, finish later.** The first part of a long job is stored soon, the record is marked "not ready yet",
+  and nobody can use it by mistake.
+- **W4 · "Save for later" frees the desk.** The screen is empty for the next customer and says where the saved work
+  went. "New" puts work aside; "Discard" deletes, after a question.
+- **W5 · Never ask for one amount, name or number twice.** The payment starts with the amount due, the branch with the
+  current one.
+
+## 2. Structure
+
+- **W6 · The menu follows the working day.** The page where a role's work starts is on top and is the landing page of
+  that role. What the front desk looks at first stands first.
+- **W7 · One group, one audience.** Content for the customers' app does not stand among customer records.
+- **W8 · Pick the container by the job.** One short decision: a dialog. Details or a quick edit of a table row: a side
+  panel. Several connected parts: a page with its own address. First creation of something with stages: numbered steps,
+  one topic each. Later changes: tabs or edit in place, never the wizard again.
+- **W9 · View, edit and create share one structure**, so people always work in the same picture. Edit where you look: a
+  card has its own Save and Cancel. The form that creates a thing asks for the thing itself (the film, not only its
+  title), and editing reaches everything that can be changed about it.
+- **W10 · Compare in a quiet list, edit one thing in its own panel.** No stack of open forms.
+- **W11 · Lists of the same kind work the same way** and are managed in one place, while their data stays separate.
+- **W12 · A big form folds, moves and deletes its blocks**, so ten are as easy as two. One item at a time is the normal
+  way, bulk add is an extra. What belongs to the parent (its own items, its files, its add button) stands together
+  before the children.
+- **W13 · A reused form keeps only the fields that mean something for this object.** What follows from the parts (total
+  length, sum) is shown, not asked. A review step for a tiny edit goes.
+- **W14 · The work surface gets the window:** full width, one scroll, controls that shrink to a line. Fix the height to
+  the window only while it is at least about 600 px high; below that let the page scroll.
+
+## 3. Lists, filters, reports
+
+- **W15 · A list named after a thing has one row for each thing**, and its total counts those things. Extra facts are a
+  count and small badges.
+- **W16 · Every total opens** down to the people or items behind it. An average alone tells nobody what to do; it says
+  how it is worked out and leaves out rows without data.
+- **W17 · All filters stand in one bar, live in the address, and say what they do** ("12 branches"). Growing sets use a
+  searchable list with a one-line summary ("North, South, +3 more").
+- **W18 · Waiting work stands out** in the list, by word and colour, and is first.
+- **W19 · Rows are reachable without a mouse:** a real link or button in the row, not only a clickable row. Numbers
+  align right, the header stays visible, long names wrap before they are cut.
+- **W20 · Design for the tenth branch.** Test with 30 branches, 20 reports, 8 or more columns, 1,000 rows, the longest
+  real names.
+- **W21 · An export holds exactly what is filtered**, amounts and dates as real values. In CSV, text typed by people
+  that begins with `=`, `+`, `-`, `@`, a tab or a line break is made harmless; numbers stay numbers. Exports of personal
+  data are limited to roles that need them and are recorded.
+
+## 4. Roles and people
+
+- **W22 · Hiding a button is not a permission.** One small table, role × data and action, confirmed by the owner, is
+  checked on the server. Who someone is comes from the session, never from the request. No session: 401. No right: 403.
+- **W23 · A right works in every action that belongs to it.** If a person can see and press a button, it works for them.
+- **W24 · One person is one record**, however many modules need them. Before a field goes, say which screens used it and
+  what happens to the data.
+- **W25 · Everyone whose work or pay is recorded can see their own part** and say that it is wrong. An objection never
+  changes the record by itself.
+- **W26 · A password set by someone else is temporary.** The person changes it at first sign-in. If the owner wants it
+  otherwise, record who decided, when, and why: afterwards nobody can prove who did something.
+- **W27 · Only people who manage accounts learn whether a name is taken.** Everyone else gets a neutral answer. The live
+  check while typing is a courtesy; the unique rule in the database is the guarantee.
+- **W28 · Show only the personal data the task needs.** Mask the rest.
+- **W29 · A phone number that opens an account is an identity.** Store one form (E.164), accept every way people write
+  it, link it only after proof.
+
+## 5. Money, records, several people at once
+
+- **W30 · Money and history are never rewritten.** Things that records point to are switched off, not deleted. Mistakes
+  are corrected with a new entry and a reason. A changed rule counts from now on: say so on the page. The log keeps
+  before and after.
+- **W31 · The payment screen does the arithmetic.** Every row has a name, the due amount is filled in, "Short by 5,000"
+  says what is missing, a chosen method can be un-chosen, quick amounts are the notes people really carry.
+- **W32 · Expect two people and one nervous finger.** The same request twice gives the first result once more; a
+  different request on changed data gives a conflict (409) that says who changed it and when. One transaction, a version
+  number, a unique or overlap rule in the database.
+  *Check:* open the same record in two windows and save both; press "Pay" twice; pull the network after the first press.
+- **W33 · The cart is emptied only after the server has said yes.**
+
+## 6. Time and place
+
+- **W34 · One date control everywhere:** `‹ date ›`, a calendar, typing, keyboard, Esc. "Today" appears only when
+  another day is open.
+- **W35 · The time zone belongs to the branch**, not to the browser. "Today" and day closing follow it. A personal
+  streak follows the day of the person.
+- **W36 · Fit the place of use.** Names in both languages, room for tall scripts, a language switch within two taps at
+  shift change, scanners that end with Enter, a customer standing opposite, bright light, a weak network.
+
+## 7. Changing a tool that is in use
+
+- **W37 · What the live version can do is the minimum of the new one.** Put old and new side by side, page by page,
+  before replacing anything.
+- **W38 · Write down what works well and protect it** with tests before changing the screens beside it.
+- **W39 · A guess looks like a guess until the owner confirms it.** Show the question, the value in use, an "Assumed"
+  mark, one line on the effect, and a button that records who confirmed it and when. Look first at guesses that allow
+  everything ("no limit" for the lowest role).
+- **W40 · A matter of taste becomes a decision before it becomes code:** two options, one recommendation, who decides,
+  what happens meanwhile.
+
+## Short checklist
+
+One real job without leaving the page · the same record in two windows · every role signed in once, also by direct
+address · totals against rows · yesterday, today and midnight in another time zone · 30 branches · a refund, a
+correction, a cancelled draft · the keyboard alone for one hour's typical work.

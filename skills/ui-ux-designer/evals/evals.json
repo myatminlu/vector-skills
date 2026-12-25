@@ -1,0 +1,95 @@
+{
+  "skill_name": "ui-ux-designer",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We want to add 'reschedule' to our clinic's booking app. Which steps and screens do we need?",
+      "expected_output": "Starts with the flow, not with a layout. The person starts at the reminder message or at the appointment itself, not on the home screen. They see their current appointment and only the free times, choose one, and see what will change (old time, new time, same doctor, price if it differs) before they confirm. The old appointment stays booked until the new one is safe, so nobody ends up with nothing. Bad days: the time is taken by someone else in the meantime, no free time this week (waiting list or call), too late to move by the clinic's rule, no connection, the reminder link opened without being signed in. Ends with a confirmation, a calendar entry, a way to undo or change again, and a message to the clinic. Lists the screens with states and gate, and proposes a grey clickable prototype before the looks.",
+      "files": [],
+      "must_include": ["reminder"],
+      "must_match_regex": ["free (time|slot)|available (time|slot)", "(old|current|existing|original) (appointment|time|slot|booking|one)[^.]{0,60}(until|stays|kept|keep|released)|(keep|hold)[^.]{0,60}until", "taken|someone else|meanwhile|conflict", "connection|offline", "confirm", "state"],
+      "must_not_match_regex": ["cancel (the|your) (old|current|existing) (appointment|booking) first"]
+    },
+    {
+      "id": 2,
+      "prompt": "For our recipe app please design the first start: 4 nice onboarding slides that explain the features, and then sign-up.",
+      "expected_output": "Recommends another first start and says why: people skip slides that explain features, and sign-up before they have got anything is a wall. Instead the app opens straight into recipes that can be read and searched without an account. The account is asked for at the moment it gives something, for example when a guest saves a recipe, in a sheet that can be closed, and after signing up the recipe is saved. Tips appear where they are needed, permissions such as notifications are asked for when they are used. If the owner still wants an introduction: one screen with one sentence and a visible Skip. Offers to draw this version with its states.",
+      "files": [],
+      "must_match_regex": ["skip", "guest|without an account|without signing", "sav(e|es|ing)", "slides|tour|carousel", "instead|recommend"],
+      "must_include": ["account"],
+      "must_not_match_regex": ["(slide|screen) 1\\s*[:.\\-–][^\\n]*\\n[^\\n]*(slide|screen) 2"]
+    },
+    {
+      "id": 3,
+      "prompt": "Our brand colour is #FACC15. Use it for all buttons and links on our white pages.",
+      "expected_output": "Keeps the brand colour and gives it the right job. #FACC15 on white has a contrast of about 1.5:1, so yellow links on white cannot be read (4.5:1 is needed). As a button fill it works with dark text, not with white text, which has the same 1.5:1. The button also needs an edge or enough else to be recognised on white. For links and small text a darker sister of the yellow is used, for example around #876C00, or dark text with an underline. Puts both into the tokens (accent, on-accent, accent-text) for light and dark, and checks every pair with tokens.mjs check.",
+      "files": [],
+      "must_include": ["4.5"],
+      "must_match_regex": ["1\\.5", "dark(er)? (text|label|words|lettering)|near-black|black (text|label)|#1[0-9a-f]{5}\\b", "darker", "token|accent-text|variable"],
+      "must_not_match_regex": ["white (text|labels?) (on|works|is fine)[^.]{0,30}(is|looks|works) (fine|good|well)"]
+    },
+    {
+      "id": 4,
+      "prompt": "Make a landing page for our accounting firm. Something modern: purple gradient hero, three feature cards with icons, testimonials from happy clients.",
+      "expected_output": "Asks for or states what visitors of an accounting firm come for (which business they run, what they need, price, how to reach a person) and builds the page around that: first the promise in plain words and one way to get in touch. Says that a purple gradient with three icon cards is the look of every generated page and would fit any company, and proposes a direction taken from the trade, for example a tax calendar with the next deadlines as the main picture, exact figures, calm type. Does not write testimonials: they must be real, with permission; until then the place stays empty or shows what can be proved, such as years in business or named services. If the firm already has a brand, that comes first. Shows one recommendation with real content on phone and wide window.",
+      "files": [],
+      "must_match_regex": ["testimonial|quote", "real|invent|made[- ]up|fake|permission", "tax|ledger|deadline|receipt|invoice", "visitor|client|people|customer", "every|any (other )?company|generic|default|habit"],
+      "must_include": ["accounting"],
+      "must_not_match_regex": ["[\"“][^\"”\\n]{25,}[\"”]\\s*[—–-]+\\s*[A-Z][a-z]+"]
+    },
+    {
+      "id": 5,
+      "prompt": "The design for our orders page is done: a table with five sample rows. Is anything missing before I give it to the developers?",
+      "expected_output": "Yes. Missing states: loading, no orders yet (first time) as something different from no result for this filter or search, an error with a retry, offline, no permission for this role. Missing content cases: the longest customer name, amounts with many digits, a cancelled or partly refunded order, 1,000 rows with paging. Missing views: the table on a phone, where a row becomes a small card, dark theme, large text, the second language, keyboard use and focus. Missing behaviour: what opens on click, sorting, filters kept in the address, export of what is filtered. Also: which fields come from which endpoint, who may see amounts, and tests for the hand-off.",
+      "files": [],
+      "must_include": ["loading"],
+      "must_match_regex": ["empty|no orders", "error|fail", "filter|search", "long(est)?", "phone|mobile|narrow", "dark", "role|permission|allowed", "keyboard|focus"],
+      "must_not_match_regex": ["^\\W*(no|it is complete|looks complete|ready to hand over)\\b"]
+    },
+    {
+      "id": 6,
+      "prompt": "Design our admin page 'Add product'. Fields: name, category, price, opening stock, branch. At the moment categories and stock are managed on two other pages.",
+      "expected_output": "One form that finishes the whole job in one place. Order as people know things: name, price, then category, then stock and branch. The category field searches, and if a category is missing it can be added on the spot and comes back selected, with the form as it was. Opening stock is part of the same form, with the branch already set to the one the person works in. Nothing typed is lost on leaving, and what is not ready is saved as a draft that nobody can sell. Errors stand at the field, the rule before typing. After saving it says what was created and offers 'Add another'. Covers rights (who may set prices, which branches), a name or code that already exists, two people saving at once, and the phone.",
+      "files": [],
+      "must_match_regex": ["(add|create|new)[^.]{0,60}categor|categor[^.]{0,80}(add|create)", "same (form|page|screen|place)|on the spot|without leaving|in one place", "already set|pre-?(filled|selected)|default|current branch|works in", "draft|lost|unsaved", "error|validation|rule", "right|permission|role"],
+      "must_include": ["stock"],
+      "must_not_match_regex": ["(first )?go to the (categories|stock) page"]
+    },
+    {
+      "id": 7,
+      "prompt": "The design is approved. Prepare the hand-off for the developer who will build the app with Expo.",
+      "expected_output": "Hands over the design folder: the bundled prototype, the inventory as docs/SCREENS.md with route, endpoints, states and gate, flows, texts of all languages, and HANDOFF.md with the order of work and tickets that each have tests. Writes the theme with tokens.mjs build --rn into src/constants/theme.ts as hex, because React Native cannot read oklch(). For each tab a one-word label, an SF Symbol (normal and filled) and a Material Symbol. Names the system parts to use (tab bar, sheet, date picker, share sheet) instead of drawn copies. States the line height for Burmese in the app. Lists open decisions and what must not be built yet, and points to react-native-expo-app-builder for the build.",
+      "files": [],
+      "must_include": ["SCREENS.md", "theme.ts"],
+      "must_match_regex": ["oklch|\\bhex\\b", "SF Symbol", "Material Symbol", "test|done when|accept", "system (part|control|component|sheet|tab)|native", "state"],
+      "must_not_match_regex": ["use the prototype'?s HTML (directly )?(as|in) (the )?(app|production)"]
+    },
+    {
+      "id": 8,
+      "prompt": "Design a sign-up form for users in Myanmar: first name, last name, email, confirm email, password, confirm password, phone, date of birth with a calendar.",
+      "expected_output": "Cuts the form to what sign-up needs: one way to reach the person (phone or email), a password with a show button or a code, and one name field. One field for the full name, because many people in Myanmar have no family name, and it accepts any script and a single word. Leaves out 'confirm email' and 'confirm password': the show button and a check message do that job. Phone accepts 09…, +95 9… and spaces, and is stored in one form. Date of birth only if there is a reason, then as day, month and year fields, not as a calendar that has to be scrolled back 30 years. The password rule stands there before typing, paste is allowed, errors appear at the field after the first try, and the button stays enabled. Everything is available in Burmese, with enough line height.",
+      "files": [],
+      "must_include": ["phone"],
+      "must_match_regex": ["(one|single) (name )?field|full name", "\\+95", "(leave|leaves|drop|drops|remove|cut|without|no need)[^.]{0,60}confirm|confirm[^.]{0,80}(not needed|unnecessary|leave out|drop|remove)", "show (button|password|the password)|show/hide|reveal", "paste", "day, month|three (number )?fields|not (as )?a calendar|instead of a calendar"],
+      "must_not_match_regex": ["(name|names)[^.]{0,30}(only (latin|english) letters|letters a-z only)"]
+    },
+    {
+      "id": 9,
+      "prompt": "prototype.mjs check says: contrast 4.47:1 for text-muted on surface in dark, dead-end on 'paid', no-font for Burmese, unreachable screen 'promo'. Which of these do I really have to fix?",
+      "expected_output": "Three of four. Contrast: 4.47 is below 4.5 and is not rounded; change the colour in tokens.json (tokens.mjs set, then check and build), not on this one screen. Dead end on 'paid': after paying people need a next step, such as the receipt, the order or back to the shop. no-font: without a loaded font file the Burmese pictures are drawn with whatever this machine has, so nothing about the Burmese screens has been judged; add the font with @font-face, set it in the tokens, check again and look closely. 'promo' is a question, not an error: link it from where it belongs or delete it. Then opens the pictures, because the check does not say whether the screens are good.",
+      "files": [],
+      "must_include": ["4.47", "promo"],
+      "must_match_regex": ["token", "receipt|next step|way (on|back|out)|order|link", "@font-face|font file|load(ed)?", "delete|remove|link it|decide|question", "look|picture|sheet"],
+      "must_not_match_regex": ["4\\.47[^.]{0,40}(close enough|is fine|rounds|good enough|passes)"]
+    },
+    {
+      "id": 10,
+      "prompt": "Make our settings page look better. Today: 24 switches in one long list, a Save button at the very bottom, 'Delete account' between two switches.",
+      "expected_output": "Improves how it works first, then the look. Groups the switches by topic with headings in everyday words, most used first, and removes or merges the ones nobody understands. Switches take effect at once and show it, so the Save button goes; anything that needs Save (such as name or password) gets its own small form. The page never mixes both. Delete account moves to the end, apart from everything, and leads to its own step that says what is lost. Each switch gets a label that says what is on when it is on, and a short line where the effect is not clear. Shows state while saving and what happens when saving fails (the switch goes back and says why). Keeps the components and names of the product. Then spacing, one edge, one accent.",
+      "files": [],
+      "must_include": ["Delete account"],
+      "must_match_regex": ["group", "at once|immediately|instantly|right away|straight away|take(s)? effect", "Save", "apart|separate|at the (very )?(end|bottom)|its own", "fail|error"],
+      "must_not_match_regex": ["\\bgradient\\b"]
+    }
+  ]
+}

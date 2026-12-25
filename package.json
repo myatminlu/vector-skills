@@ -1,7 +1,7 @@
 {
   "name": "vector-skills",
-  "version": "1.1.0",
-  "description": "Agent skills for Expo/React Native apps, App Store & Google Play submissions, NestJS backends, and senior engineering workflows.",
+  "version": "1.2.0",
+  "description": "Production-grade agent skills for designing, building and shipping products: UI/UX design and audits, Expo/React Native apps, App Store and Google Play submission, NestJS backends, and senior engineering workflows.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -16,7 +16,7 @@
   },
   "scripts": {
     "validate": "node -e \"const {spawnSync}=require('child_process');let r=spawnSync('python3',['scripts/validate-skills.py'],{stdio:'inherit'});if(r.error)r=spawnSync('python',['scripts/validate-skills.py'],{stdio:'inherit'});process.exit(r.status??1)\"",
-    "test": "node --test tests/starter-scripts.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "check": "npm run validate && npm test"
   },
   "engines": {

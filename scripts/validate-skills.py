@@ -8,6 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import re
@@ -15,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +40,29 @@ SHARED_EXPO_FILES = [
     ),
 ]
 
+# A skill is installed alone, so what several skills need is copied into each of them. These are the copies of the design
+# and media skills: a file at the same path in another skill has to be the same file. Edit the one in ui-ux-audit.
+SHARED_OWNER = SKILLS_DIR / "ui-ux-audit"
+SHARED_SAME_PATH = [
+    "scripts/contrast.mjs",
+    "scripts/lib/browser.mjs",
+    "scripts/lib/color.mjs",
+    "scripts/lib/measure.mjs",
+    "scripts/lib/media.mjs",
+    "scripts/lib/sheet.mjs",
+    "references/languages.md",
+    "references/platform-rules.md",
+    "references/product-patterns.md",
+    "references/work-tools.md",
+]
+
+# In these older skills some reference answers do not pass their own checks yet. Widen the checks (a regex with the other
+# spellings), then take the skill off the list. Do not add a word to the answer only to please the check.
+ANSWERS_NOT_CHECKED = {
+    "bug-fixing", "code-implementation", "code-quality-check", "codebase-audit", "decision-making", "nestjs-dev-guidelines",
+    "react-native-expo-app-builder",
+}
+
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -45,6 +70,21 @@ def sha256(path: Path) -> str:
 
 def skill_dirs() -> list[Path]:
     return sorted(p for p in SKILLS_DIR.iterdir() if p.is_dir() and not p.name.startswith("."))
+
+
+def plain_yaml_problem(val: str) -> str | None:
+    """Why a one-line value breaks YAML, or None. Installers skip a skill with broken frontmatter and only print a warning."""
+    if val[:1] in ("'", '"'):
+        quote = val[0]
+        body = val[1:-1].replace("''", "") if quote == "'" else re.sub(r"\\.", "", val[1:-1])
+        return None if len(val) >= 2 and val[-1] == quote and quote not in body else "the quote at the start does not enclose the whole value"
+    if val[:1] and val[0] in "[]{},&*#!|>%@`" or re.match(r"[-?:](\s|$)", val):
+        return f"starts with {val[0]!r}"
+    if ": " in val or val.endswith(":"):
+        return "contains a colon followed by a space; use another word or a comma"
+    if " #" in val:
+        return "contains ' #', which starts a comment"
+    return None
 
 
 def parse_frontmatter(text: str) -> dict[str, str]:
@@ -72,6 +112,9 @@ def parse_frontmatter(text: str) -> dict[str, str]:
             joined = " ".join(s.strip() for s in block if s.strip()) if val.startswith(">") else "\n".join(block).strip()
             fm[key] = joined
             continue
+        problem = plain_yaml_problem(val)
+        if problem:
+            raise ValueError(f"{key} is not valid YAML: {problem}")
         if (val.startswith("'") and val.endswith("'") and len(val) >= 2):
             val = val[1:-1].replace("''", "'")
         elif (val.startswith('"') and val.endswith('"') and len(val) >= 2):
@@ -90,6 +133,26 @@ def sync_shared() -> None:
     for src, dst in SHARED_EXPO_FILES:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
+    for src, dst in shared_copies():
+        shutil.copy2(src, dst)
+
+
+def shared_copies() -> list[tuple[Path, Path]]:
+    return [(SHARED_OWNER / rel, sdir / rel) for rel in SHARED_SAME_PATH for sdir in skill_dirs() if sdir != SHARED_OWNER and (sdir / rel).is_file()]
+
+
+def broken_paths(sdir: Path, text: str) -> list[str]:
+    """Backticked files of the skill that do not exist. A line may also name a file of the starter app or of another skill."""
+    broken = []
+    for line in text.splitlines():
+        for match in re.finditer(r"`((?:references|scripts|assets|evals)/[^`\s]+)", line):
+            rel = match.group(1).rstrip(".,;:")
+            if "<" in rel or "*" in rel:
+                continue
+            places = [sdir, sdir / "assets" / "starter" / "core"] + [other for other in skill_dirs() if other != sdir and other.name in line]
+            if not any((place / rel).exists() for place in places):
+                broken.append(rel)
+    return broken
 
 
 def validate_skill(sdir: Path, errors: list[str]) -> int:
@@ -110,6 +173,8 @@ def validate_skill(sdir: Path, errors: list[str]) -> int:
         errors.append(f"{name}: invalid frontmatter ({exc})")
         fm = {}
 
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name) or len(name) > 64:
+        errors.append(f"{name}: a skill folder has lower-case words joined by single hyphens, at most 64 characters")
     if fm.get("name") != name:
         errors.append(f"{name}: frontmatter name {fm.get('name')!r} != folder {name!r}")
     desc = fm.get("description", "")
@@ -118,12 +183,12 @@ def validate_skill(sdir: Path, errors: list[str]) -> int:
     elif len(desc) > MAX_DESC_CHARS:
         errors.append(f"{name}: description is {len(desc)} chars (max {MAX_DESC_CHARS})")
 
-    for match in re.finditer(r"`((?:references|scripts|assets|evals)/[^`\s]+)`", text):
-        rel = match.group(1).rstrip(".,;:")
-        if "<" in rel or "*" in rel:
-            continue
-        if not (sdir / rel).exists():
-            errors.append(f"{name}: broken path reference in SKILL.md -> {rel}")
+    for doc in [skill_md, *sorted((sdir / "references").glob("*.md"))]:
+        for rel in broken_paths(sdir, doc.read_text(encoding="utf-8")):
+            errors.append(f"{name}: broken path reference in {doc.relative_to(sdir).as_posix()} -> {rel}")
+    for doc in sorted((sdir / "references").glob("*.md")):
+        if doc.name not in text:
+            errors.append(f"{name}: SKILL.md never mentions references/{doc.name}, so no agent will read it")
 
     evals_path = sdir / "evals" / "evals.json"
     if not evals_path.is_file():
@@ -154,20 +219,22 @@ def validate_skill(sdir: Path, errors: list[str]) -> int:
         for req in ("prompt", "expected_output"):
             if not isinstance(ev.get(req), str) or not ev[req].strip():
                 errors.append(f"{name}: eval {eid} missing non-empty {req}")
-        must = ev.get("must_include")
-        if not isinstance(must, list) or not must:
-            errors.append(f"{name}: eval {eid} must define a non-empty must_include list")
-        for opt_key in ("must_not_include", "must_match_regex"):
-            if opt_key in ev:
-                val = ev[opt_key]
-                if not isinstance(val, list) or any(not isinstance(x, str) or not x for x in val):
-                    errors.append(f"{name}: eval {eid} {opt_key} must be a list of non-empty strings")
-                elif opt_key == "must_match_regex":
-                    for pat in val:
-                        try:
-                            re.compile(pat, re.IGNORECASE)
-                        except re.error as exc:
-                            errors.append(f"{name}: eval {eid} invalid regex {pat!r}: {exc}")
+        if not ev.get("must_include") and not ev.get("must_match_regex"):
+            errors.append(f"{name}: eval {eid} needs a must_include or must_match_regex list")
+        for key in ("must_include", "must_not_include", "must_match_regex", "must_not_match_regex"):
+            val = ev.get(key, [])
+            if not isinstance(val, list) or any(not isinstance(x, str) or not x.strip() for x in val):
+                errors.append(f"{name}: eval {eid} {key} must be a list of non-empty strings")
+                continue
+            for pat in val if key.endswith("regex") else []:
+                try:
+                    re.compile(pat, re.IGNORECASE)
+                except re.error as exc:
+                    errors.append(f"{name}: eval {eid} invalid regex {pat!r}: {exc}")
+    if name not in ANSWERS_NOT_CHECKED:
+        answers = json.dumps([{"id": ev.get("id"), "response": ev.get("expected_output", "")} for ev in evals])
+        graded = subprocess.run([sys.executable, str(CANONICAL_GRADE), "-", "--quiet", "--evals", str(evals_path)], input=answers, text=True, capture_output=True, encoding="utf-8")
+        errors.extend(f"{name}: reference answer does not pass its own check: {line}" for line in graded.stdout.splitlines() if line.startswith("FAIL"))
     return len(evals)
 
 
@@ -184,6 +251,79 @@ def validate_shared_parity(errors: list[str]) -> None:
         elif sha256(src) != sha256(dst):
             errors.append(f"shared Expo asset drifted ({src.name}); run `python3 scripts/validate-skills.py --sync`")
 
+    for src, dst in shared_copies():
+        if sha256(src) != sha256(dst):
+            errors.append(f"{dst.relative_to(ROOT).as_posix()} differs from {src.relative_to(ROOT).as_posix()}; edit that one and run `python3 scripts/validate-skills.py --sync`")
+
+
+def validate_scripts(errors: list[str]) -> int:
+    """Every script of a skill parses, and imports only files that are installed with it."""
+    scripts = sorted(p for sdir in skill_dirs() for p in sdir.rglob("*") if p.suffix in (".py", ".mjs", ".js", ".cjs") and p.is_file() and "node_modules" not in p.parts)
+    node = shutil.which("node")
+
+    def check(path: Path) -> list[str]:
+        rel = path.relative_to(ROOT).as_posix()
+        if path.suffix == ".py":
+            try:
+                ast.parse(path.read_text(encoding="utf-8"), rel)
+            except SyntaxError as exc:
+                return [f"{rel}: {exc}"]
+            return []
+        found = []
+        if node:
+            run = subprocess.run([node, "--check", str(path)], capture_output=True, text=True, encoding="utf-8")
+            if run.returncode:
+                found.append(f"{rel}: {next((line for line in run.stderr.splitlines() if 'Error' in line), run.stderr[:200])}")
+        folder = next(parent for parent in path.parents if parent.parent == SKILLS_DIR)
+        if path.suffix == ".mjs":
+            for target in re.findall(r"""(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}/[^'"$]+)['"]""", path.read_text(encoding="utf-8")):
+                resolved = (path.parent / target).resolve()
+                if folder not in resolved.parents:
+                    found.append(f"{rel}: imports {target} from outside the skill, which is missing when the skill is installed alone")
+                elif not resolved.is_file() and "assets/starter" not in rel:
+                    found.append(f"{rel}: imports {target}, which does not exist")
+        return found
+
+    with ThreadPoolExecutor(8) as pool:
+        for found in pool.map(check, scripts):
+            errors.extend(found)
+    if not node:
+        errors.append("node was not found, so the scripts could not be checked")
+    return len(scripts)
+
+
+def validate_links(errors: list[str]) -> None:
+    """Relative Markdown links lead to a file, in the skills and in the documents at the root."""
+    for doc in [*sorted(ROOT.glob("*.md")), *(p for sdir in skill_dirs() for p in sorted(sdir.rglob("*.md")) if "node_modules" not in p.parts)]:
+        text = re.sub(r"```.*?```|`[^`\n]*`", "", doc.read_text(encoding="utf-8"), flags=re.DOTALL)
+        for target in re.findall(r"\]\(([^)\s#]+)(?:#[^)\s]*)?\)", text):
+            if re.match(r"[a-z]+:", target, re.IGNORECASE) or "<" in target:
+                continue
+            if not (doc.parent / target).exists():
+                errors.append(f"{doc.relative_to(ROOT).as_posix()}: broken link -> {target}")
+
+
+def validate_readme(errors: list[str], total_evals: int) -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    names = [s.name for s in skill_dirs()]
+    for name in names:
+        if not re.search(rf"^\| \[`{re.escape(name)}`\]\(\./skills/{re.escape(name)}/\) \|", text, re.MULTILINE):
+            errors.append(f"README.md has no table row for {name}")
+    counts = re.search(r"\*\*(\d+) built-in evals\*\* across all (\d+) skills", text)
+    if not counts or (int(counts[1]), int(counts[2])) != (total_evals, len(names)):
+        errors.append(f"README.md must say '**{total_evals} built-in evals** across all {len(names)} skills', it says {counts and counts[0]!r}")
+
+
+def self_test_frontmatter(errors: list[str]) -> None:
+    must_fail = ["Not for: greenfield", "ends with a colon:", "a list #1", "[draft] audit", "'half quoted", '"quoted" and more', "- item", "@home", "'it's'"]
+    must_pass = ["Audit a page, app or flow (also at 10:30)", '"Not for: greenfield"', "'it''s fine: yes'", "https://example.com is fine", "C#1 is fine", "-webkit prefix"]
+    for value in must_fail:
+        if not plain_yaml_problem(value):
+            errors.append(f"frontmatter self-test: {value!r} should be refused")
+    for value in must_pass:
+        if plain_yaml_problem(value):
+            errors.append(f"frontmatter self-test: {value!r} should pass, got {plain_yaml_problem(value)}")
+
 
 def self_test_grade_py(errors: list[str]) -> None:
     with tempfile.TemporaryDirectory() as tmp:
@@ -199,6 +339,7 @@ def self_test_grade_py(errors: list[str]) -> None:
                     "must_include": ["root cause", "boundary"],
                     "must_not_include": ["ignore error"],
                     "must_match_regex": [r"\.(?:ts|py|js):\d+"],
+                    "must_not_match_regex": [r"rewrit\w+ everything"],
                 }
             ],
         }), encoding="utf-8")
@@ -222,6 +363,10 @@ def self_test_grade_py(errors: list[str]) -> None:
         forbid = run_grade([{"id": 1, "response": "Root cause at boundary (app.ts:42); ignore error."}])
         if forbid.returncode == 0 or "forbidden:" not in forbid.stdout:
             errors.append(f"grade.py self-test must_not_include case failed: {forbid.stdout}")
+
+        forbid_rx = run_grade([{"id": 1, "response": "Root cause at boundary (app.ts:42), so I am rewriting everything."}])
+        if forbid_rx.returncode == 0 or "forbidden:" not in forbid_rx.stdout:
+            errors.append(f"grade.py self-test must_not_match_regex case failed: {forbid_rx.stdout}")
 
         bad_rx = run_grade([{"id": 1, "response": "Root cause at boundary without line ref."}])
         if bad_rx.returncode == 0 or "missing:" not in bad_rx.stdout:
@@ -347,6 +492,7 @@ def validate_manifests(errors: list[str]) -> None:
         ROOT / ".cursor-plugin" / "plugin.json",
     ]
     versions: dict[str, str] = {}
+    listed_as: dict[str, tuple[str, str]] = {}
     actual_skills = {s.name for s in skill_dirs()}
 
     for mp in manifest_paths:
@@ -367,11 +513,14 @@ def validate_manifests(errors: list[str]) -> None:
                 errors.append("marketplace.json missing plugins[0].version")
             else:
                 versions[rel] = plugins[0]["version"]
+                listed_as[rel] = (plugins[0].get("description", ""), ", ".join(plugins[0].get("keywords", [])))
         else:
             if "version" not in data:
                 errors.append(f"{rel} missing version")
             else:
                 versions[rel] = data["version"]
+                if rel != "package.json":
+                    listed_as[rel] = (data.get("description", ""), ", ".join(data.get("keywords", [])))
 
         if rel == ".claude-plugin/plugin.json":
             declared = {Path(p).name for p in data.get("skills", [])}
@@ -381,8 +530,13 @@ def validate_manifests(errors: list[str]) -> None:
                 if not (ROOT / p / "SKILL.md").is_file():
                     errors.append(f".claude-plugin/plugin.json broken skill path: {p}")
 
+    newest = re.search(r"^## \[(\d+\.\d+\.\d+)\]", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.MULTILINE)
+    versions["CHANGELOG.md"] = newest[1] if newest else "none"
     if len(set(versions.values())) > 1:
-        errors.append(f"manifest versions do not match: {versions}")
+        errors.append(f"versions do not match (installed plugins update only when the version changes): {versions}")
+    for which, label in enumerate(("description", "keywords")):
+        if len({entry[which] for entry in listed_as.values()}) > 1:
+            errors.append(f"plugin manifests have different {label}: {sorted(listed_as)}")
 
 
 def main() -> int:
@@ -397,6 +551,10 @@ def main() -> int:
     sdirs = skill_dirs()
     total_evals = sum(validate_skill(s, errors) for s in sdirs)
     validate_shared_parity(errors)
+    scripts = validate_scripts(errors)
+    validate_links(errors)
+    validate_readme(errors, total_evals)
+    self_test_frontmatter(errors)
     self_test_grade_py(errors)
     validate_manifests(errors)
     self_test_release_hygiene(errors)
@@ -407,7 +565,7 @@ def main() -> int:
             print(f"ERROR: {err}", file=sys.stderr)
         return 1
 
-    print(f"OK: {len(sdirs)} skills, {total_evals} evals, 5 manifests, grade.py self-tests, shared-asset parity, and release hygiene ({tracked} tracked files) passed.")
+    print(f"OK: {len(sdirs)} skills, {total_evals} evals, 5 manifests, {scripts} scripts, self-tests, shared-file parity, and release hygiene ({tracked} tracked files) passed.")
     return 0
 
 

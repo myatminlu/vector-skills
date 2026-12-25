@@ -22,6 +22,7 @@ This skill exists to prevent both. Follow the phases in order. Do not skip phase
 - **Pure defect diagnosis and bug fixes** (crashes, wrong output, flaky tests, regressions, races, memory leaks) → hand off to `bug-fixing` (which pairs deterministic reproduction with Five Whys root-cause analysis).
 - **Pure folder/file moves and layout restructuring** → use `project-structure-refactoring` for the move plan and staged green commits, then return here for any follow-up code-level refactoring.
 - **Read-only reviews** → `code-quality-check` (single file/PR) or `codebase-audit` (whole repo).
+- **What a screen should look like and how it should work** → `ui-ux-designer` first, then build it here; judging an existing one → `ui-ux-audit`.
 
 ---
 

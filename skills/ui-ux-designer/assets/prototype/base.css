@@ -1,0 +1,107 @@
+/*
+ * What every screen needs and what is easy to forget: focus, touch sizes, states, reduced motion, safe areas, long words,
+ * scripts taller than Latin. All looks come from tokens.css. The shapes below are plain on purpose: restyle them until
+ * they carry the direction you chose, and keep their behaviour.
+ */
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }
+body { font: 400 1rem / max(1.5 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-body); overflow-wrap: break-word; }
+img, svg, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+h1, h2, h3, p { text-wrap: pretty; }
+ul, ol { padding: 0; list-style: none; }
+a { color: var(--color-accent-text); text-underline-offset: 0.18em; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+[tabindex="-1"]:focus { outline: none; }
+[data-icon] { display: inline-flex; flex: none; width: 1.375rem; height: 1.375rem; }
+[data-icon] svg { width: 100%; height: 100%; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Layout: a screen is a bar, a part that grows, and maybe something at the bottom that stays in reach. */
+[data-screen] { min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: auto; padding: var(--space-lg) max(var(--layout-screen-x), env(safe-area-inset-left)) var(--space-block); }
+.stack { display: flex; flex-direction: column; gap: var(--gap, var(--space-lg)); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap, var(--space-sm)); }
+.push { margin-inline-start: auto; }
+.narrow { width: 100%; max-width: var(--layout-form-width); margin-inline: auto; }
+.reading { max-width: var(--layout-reading-width); }
+.muted { color: var(--color-text-muted); }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-sm); min-height: 56px; padding-top: env(safe-area-inset-top); background: var(--color-bg); border-bottom: 1px solid var(--color-border); }
+/* An icon button is wider than its icon, so it moves out until the icon stands on the edge of the content. */
+.top > .icon-button:first-child { margin-inline-start: -13px; }
+.top > .icon-button:last-child { margin-inline-end: -13px; }
+.tabs { position: sticky; bottom: 0; z-index: 2; display: flex; padding-bottom: env(safe-area-inset-bottom); background: var(--color-bg); border-top: 1px solid var(--color-border); }
+.tabs a { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 0.75rem; color: var(--color-text-muted); text-decoration: none; }
+.tabs a[aria-current] { color: var(--color-accent-text); font-weight: 600; }
+/* In a wide window the bar lines up with the content, and the tabs stand at the side: the bottom edge is far from everything there. */
+.top { padding-inline: max(var(--layout-screen-x), (100% - var(--layout-max-width)) / 2 + var(--layout-screen-x)); }
+@media (min-width: 900px) {
+  [data-screen]:has(> .tabs) { padding-inline-start: 96px; }
+  .tabs { position: fixed; inset: 0 auto 0 0; width: 96px; flex-direction: column; gap: var(--space-sm); padding: var(--space-lg) 0; border-top: 0; border-inline-end: 1px solid var(--color-border); }
+  [dir="rtl"] .tabs { inset: 0 0 0 auto; }
+  .tabs a { flex: none; min-height: 64px; }
+}
+
+/* Controls: at least 48 px high, and every one has a pressed, busy and disabled look. */
+.button { min-height: var(--layout-control-height); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-xl); border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard); }
+.button:active { background: var(--color-accent-hover); }
+.button.second { background: transparent; border-color: var(--color-control-border); color: var(--color-text); }
+.button.quiet { background: transparent; color: var(--color-accent-text); padding-inline: var(--space-md); }
+.button.danger { background: var(--color-danger); color: var(--color-on-danger); }
+.button.second:active, .button.quiet:active { background: var(--color-surface); }
+.button.wide { width: 100%; }
+.button[aria-busy="true"] { pointer-events: none; }
+.button[aria-busy="true"]::before { content: ""; width: 1.1em; height: 1.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn 0.8s linear infinite; }
+.button:disabled, .button[aria-disabled="true"] { background: var(--color-surface); border-color: transparent; color: var(--color-text-faint); cursor: not-allowed; }
+.icon-button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; cursor: pointer; }
+@media (hover: hover) {
+  .button:not(.second, .quiet, .danger, :disabled, [aria-disabled="true"]):hover { background: var(--color-accent-hover); }
+  .button.second:hover, .button.quiet:hover, .icon-button:hover { background: var(--color-surface); }
+}
+
+/* A field: label, hint, control, then what is wrong and how to put it right. The message shows once aria-invalid is true. */
+.field { display: grid; gap: var(--space-xs); }
+.field > label, .field > .label { font-weight: 600; }
+.field .hint { color: var(--color-text-muted); font-size: 0.875rem; }
+.field input, .field select, .field textarea { width: 100%; min-height: var(--layout-control-height); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-md); background: var(--color-bg); font-size: max(1rem, 16px); }
+.field ::placeholder { color: var(--color-text-faint); opacity: 1; }
+.field .error { display: none; color: var(--color-danger-text); font-size: 0.875rem; }
+.field:has([aria-invalid="true"]) .error { display: block; }
+.field [aria-invalid="true"] { border-color: var(--color-danger-text); }
+.choice { display: flex; align-items: center; gap: var(--space-md); min-height: var(--layout-control-height); cursor: pointer; }
+.choice input { flex: none; width: 1.375rem; height: 1.375rem; accent-color: var(--color-accent-text); }
+
+/* Lists, cards, messages */
+.list > li { border-bottom: 1px solid var(--color-border); }
+.list > li > :is(a, button) { width: 100%; min-height: 64px; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md) 0; border: 0; background: none; color: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+.grow { flex: 1; min-width: 0; }
+.card { padding: var(--space-lg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
+.tag { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 2px var(--space-sm); border-radius: var(--radius-sm); background: var(--tone-soft, var(--color-surface)); color: var(--tone-text, var(--color-text-muted)); font-size: 0.8125rem; font-weight: 600; }
+.notice { display: flex; gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-md); background: var(--tone-soft, var(--color-surface)); }
+.notice [data-icon] { color: var(--tone-text, inherit); }
+.good { --tone-soft: var(--color-success-soft); --tone-text: var(--color-success-text); }
+.bad { --tone-soft: var(--color-danger-soft); --tone-text: var(--color-danger-text); }
+.careful { --tone-soft: var(--color-warning-soft); --tone-text: var(--color-warning-text); }
+.about { --tone-soft: var(--color-info-soft); --tone-text: var(--color-info-text); }
+.brand { --tone-soft: var(--color-accent-soft); --tone-text: var(--color-accent-text); }
+/* Nothing here yet, no result, an error, sign-in needed: what is the case, why, and one way on. */
+.empty { flex: 1; display: grid; align-content: center; justify-items: center; gap: var(--space-md); padding: var(--space-xxxl) var(--space-lg); text-align: center; }
+.empty p { max-width: 38ch; color: var(--color-text-muted); }
+.skeleton { display: block; min-height: 1em; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-border) 50%, var(--color-surface) 75%) 0 0 / 300% 100%; animation: shimmer 1.6s linear infinite; }
+.toast { position: fixed; inset-inline: 0; bottom: calc(var(--space-lg) + env(safe-area-inset-bottom)); z-index: 3; width: fit-content; max-width: min(92vw, 480px); margin-inline: auto; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-lg); min-height: 48px; border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); }
+@media (max-width: 899px) { [data-screen]:has(> .tabs) .toast { bottom: calc(56px + var(--space-md) + env(safe-area-inset-bottom)); } }
+.toast :is(a, button, .button.quiet) { background: none; color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* A dialog is a sheet from the bottom on a phone and a box in the middle on a larger window. */
+dialog { width: 100%; max-width: none; max-height: 88dvh; margin: auto 0 0; padding: var(--space-xxl) var(--layout-screen-x) calc(var(--space-xxl) + env(safe-area-inset-bottom)); border: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--color-surface-raised); color: inherit; box-shadow: var(--shadow-raised); overflow: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: var(--color-scrim); }
+@media (min-width: 700px) { dialog { width: min(480px, 92vw); margin: auto; border-radius: var(--radius-lg); padding: var(--space-xxl); } }
+
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .button[aria-busy="true"]::before { border-right-color: currentColor; opacity: 0.6; }
+}

@@ -1,0 +1,22 @@
+# Brief: <product or feature>
+
+**In one sentence:** <who> can <do what> <how much better than today>.
+
+| | |
+|---|---|
+| People | <who, where, how often, on what device, what they know already> |
+| Main task | <their wish in their words> |
+| Other tasks | <second, third> |
+| The business needs | <sale, booking, fewer calls; how it will be noticed> |
+| Platforms, languages | <web phone + desktop / iPhone / Android; en, my> |
+| Exists already | <brand, components, API, texts, pictures: where> |
+| Fixed | <date, technology, rules> |
+| Not in this job | <what people might expect and will not get now> |
+
+## Assumptions
+
+- <what I decided because nobody could say, and what changes if it is wrong>
+
+## Will show that it works
+
+- <something that can be seen or counted: "moves an appointment in under a minute without calling">

@@ -30,6 +30,8 @@ This file is about shortening that loop: read the design completely, settle the 
 | Two or three reference apps ("it should feel like…") | The feel no static frame carries | Ask — the reference apps arrived on day 2 as phone screenshots and changed the whole shell |
 | What "native" means to the owner | Component choices | Ask (section 3) |
 
+If there is no design, or only a few of its screens, make it first with the `ui-ux-designer` skill: its hand-off folder holds these parts, including the tokens as `src/constants/theme.ts`. Icons, splash and store pictures come from `graphic-design`.
+
 ## 2. The screen inventory
 
 Before any code, turn the design into a table — one row per screen, like the example row below — and save it as `docs/SCREENS.md`. It is the coverage matrix of Phase 0 and the map every later phase uses.
