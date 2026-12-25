@@ -32,7 +32,7 @@ Four witnesses, the best first. Name in the report which one you had.
 | Source | `node <this skill>/scripts/native-parts.mjs ./app` lists every part as system, changed or drawn, with file and line | knows names, not whether a screen is ever reached or how it looks |
 | Accessibility tree | `uiautomator dump`, `maestro hierarchy`, Accessibility Inspector: a tab bar is a tab bar there, a switch is a switch | a careful own part can carry the same role |
 | Behaviour | hold a tab, pull a sheet down, set large text, switch on Reduce Transparency (section 3) | needs the running app |
-| Picture | `node <this skill>/scripts/screen-measure.mjs home.png` measures bars, rows, buttons and margins and compares them with the parts of this system and the one before | one odd value is a hint, three in the same part are evidence. A good copy has the same numbers |
+| Picture | `node <this skill>/scripts/screen-measure.mjs home.png` measures bars, rows, buttons and margins and compares them with the parts of this system and the one before | one sign says little, three of one kind say much. A good copy has the same numbers |
 
 Look at the version of the system too: a bar without glass on iOS 18 is right, on iOS 26 it is a question. About one
 iPhone in five still ran a version without glass in June 2026.
@@ -61,8 +61,9 @@ what happens on failure: these go under "not checked", with a word on why they m
 
 - Ask for each page in light and dark, at the largest text size, scrolled so that something lies under the bars.
 - Measure before you say "too small" or "too close". `--zoom` enlarges a place with a fine ruler, `--area` gives the
-  colour of the words, the ground and the contrast. For a picture that was cut or made smaller say how wide the screen
-  is (`--width 402`), for Android give the density.
+  colour of the words, the ground and the contrast (from a JPG often only a range: ask for the PNG). For a picture that
+  was cut or made smaller say how wide the screen is (`--width 402`). Android: where the script says ASSUMED it found
+  no part of the system to take the scale from; give the density (`adb shell wm density`).
 - "Not measurable" is an answer: a photo behind glass has no single contrast.
 - Signs of a copy or an old look stand in `native-ios.md`, 7 and `native-android.md`, 8.
 

@@ -10,6 +10,10 @@
  *   node screen-measure.mjs home.png --area 48,540,1110,156         one place: text colour, background, contrast, letter height
  *   node screen-measure.mjs home.png --zoom 0,2400,1206,222         one place enlarged, with a fine ruler
  *
+ * The scale comes from the size of the picture (iPhone, iPad) or from a part that Android draws in one size: the gesture handle, the
+ * bar with the three buttons, a selected tab, a switch. Where nothing gives it, the script asks for --width or --density, or says
+ * ASSUMED: then every size is only as good as the assumption.
+ *
  * --area and --zoom can be given several times. Four numbers: left, top, width, height in px of the picture; with pt or dp at
  * the end in points (16,180,370,52pt); parts of the picture when all are 1 or less (0.05,0.7,0.9,0.06).
  * Options: --platform ios|android|web · --crop <left,top,width,height> only this part, for a phone in a frame · --json ·
@@ -17,6 +21,9 @@
  *
  * Writes for each picture <name>.md with all numbers, <name>-overview.jpg with rulers and <name>-parts.jpg with the bars enlarged.
  * Reads PNG, JPG and WebP. Nothing leaves the machine.
+ *
+ * Known limits: a card with a picture up to its edge can come out as two boxes, the picture and the rest. Of a box behind a dialog
+ * or a bar only the part that can be seen is measured.
  *
  * Equal numbers do not prove a system part: a drawn copy can have them too. The code or the accessibility tree decides.
  * "Not measurable" is an answer (a photo behind glass, a bar in the colour of the page): do not put a guess in its place.
@@ -33,7 +40,8 @@ import { escapeHtml } from './lib/sheet.mjs';
 
 /**
  * Points wide and high, px per point, models, safe area at the top and bottom, corner radius of the display.
- * The sizes come from Apple's screenshot page. Safe areas and radii were read by others on devices and simulators.
+ * The sizes come from Apple's screenshot page. Safe areas (iOS and iPadOS 26 and later) and radii were read by others on devices
+ * and simulators. null: no reading, or devices of one size differ.
  */
 const DEVICES = [
   [440, 956, 3, 'iPhone 18 Pro Max, 17 Pro Max, 16 Pro Max', 62, 34, 62],
@@ -55,10 +63,10 @@ const DEVICES = [
   [1024, 1366, 2, 'iPad Air 13-inch, iPad Pro 12.9-inch', 32, 20, 18],
   [834, 1210, 2, 'iPad Pro 11-inch (M4, M5)', 32, 20, 30],
   [834, 1194, 2, 'iPad Pro 11-inch (1st to 4th)', 32, 20, 18],
-  [834, 1112, 2, 'iPad Pro 10.5-inch, iPad Air (3rd)', null, 0, 0],
+  [834, 1112, 2, 'iPad Pro 10.5-inch, iPad Air (3rd)', null, null, 0],
   [820, 1180, 2, 'iPad Air 11-inch, iPad Air (4th, 5th), iPad (A16, 10th)', 32, 20, null],
-  [810, 1080, 2, 'iPad (7th to 9th)', 20, 0, 0],
-  [768, 1024, 2, 'iPad 9.7-inch, iPad mini up to the 5th', 20, 0, 0],
+  [810, 1080, 2, 'iPad (7th to 9th)', null, null, 0],
+  [768, 1024, 2, 'iPad 9.7-inch, iPad mini up to the 5th', null, null, 0],
   [756, 1158, 2, 'iPad mini (A20 Pro)', 32, 20, null],
   [744, 1133, 2, 'iPad mini (A17 Pro, 6th)', 32, 20, 21.5],
 ].map(([width, height, scale, models, top, bottom, corner]) => ({ width, height, scale, models, top, bottom, corner, pad: models.startsWith('iPad') }));
@@ -69,9 +77,10 @@ const ANDROID_WIDTH = 1080 / 2.625; // 411.4 dp, the width of a phone at 1080 px
 const KNOWN = {
   ios: [
     ['#0088FF', 'blue #0088FF', 'blue #007AFF', 'the system blue since iOS 26', 'now'],
-    ['#0091FF', 'blue #0091FF in dark mode', 'blue #007AFF', 'the system blue since iOS 26, dark mode', 'now'],
+    ['#0091FF', 'blue #0091FF in dark mode', 'blue #007AFF in light mode', 'the system blue since iOS 26, dark mode', 'now'],
     ['#007AFF', 'blue #0088FF', 'blue #007AFF', 'the system blue before iOS 26', 'before'],
     ['#FF383C', 'red #FF383C', 'red #FF3B30', 'the system red since iOS 26', 'now'],
+    ['#FF4245', 'red #FF4245 in dark mode', 'red #FF3B30 in light mode', 'the system red since iOS 26, dark mode', 'now'],
     ['#FF3B30', 'red #FF383C', 'red #FF3B30', 'the system red before iOS 26', 'before'],
   ],
   android: [
@@ -241,10 +250,31 @@ function islandOf({ d, w, h }) {
   return best;
 }
 
-const insets = (device, landscape) =>
-  landscape
-    ? { top: device.pad ? device.top : 0, bottom: device.bottom ? 20 : 0, left: device.pad ? 0 : device.top, right: device.pad ? 0 : device.top }
-    : { top: device.top, bottom: device.bottom, left: 0, right: device.models.includes('outer') ? 84 : 0 };
+/** The safe areas of a device as it is held. Nobody has read them for iPhone Duo and for phones with a Home button in landscape. */
+function insets({ top, bottom, pad, models }, landscape) {
+  if (!landscape || pad) return { top, bottom, left: 0, right: models.includes('outer') ? 84 : 0 };
+  return bottom && !models.includes('Duo') ? { top: 0, bottom: 20, left: top, right: top } : { top: null, bottom: null, left: null, right: null };
+}
+
+/** Px per dp from the handle of the gesture navigation, which Android draws 108 wide, 4 thick and 10 above the edge. Null when there is none of that build. */
+function handleScale(pic, s) {
+  const pill = pillIn({ ...pic, s }, (pic.h - 2) / s, pic.h / s - 32, 70, 170);
+  if (!pill) return null;
+  const density = Math.round((pill.width * s * 16) / 108) * 10;
+  const k = (s * 160) / density;
+  return near(pill.width * k, 108, 1.2) && near(pill.height * k, 4, 0.5) && near(pill.bottom * k, 10, 0.6) ? density / 160 : null;
+}
+
+/** The same from the bar with the three buttons, which Android draws 48 high, when it has a ground of its own. */
+function keysScale(pic, s) {
+  const at = { ...pic, s };
+  const edge = edgesAcross(at, pic.h - 76 * s, pic.h - 30 * s, 'below').at(-1);
+  const keys = edge && contents(at, 0, edge.end + 1, pic.w / s, pic.h / s - edge.end - 2);
+  if (evenly(keys) !== 3 || keys.some((k) => k.end - k.x > 30)) return null;
+  const high = pic.h - edge.y * s;
+  const density = [320, 360, 400, 420, 440, 450, 480, 540, 560, 640].find((v) => near((high * 160) / v, 48, 0.4) && (pic.w * 160) / v >= 320);
+  return density ? density / 160 : null;
+}
 
 /** How many px one point has. Returns { ask } when nobody can tell: with a wrong scale every number would be wrong. */
 function scaleOf(pic, { platform, width, density, cropped }) {
@@ -295,6 +325,7 @@ function scaleOf(pic, { platform, width, density, cropped }) {
         s,
         width: W,
         height: H,
+        landscape: w > h && W > 480 && !wide.some((o) => near(W, o.width, 0.3)), // a low part of an upright screen is wider than high
         scaled: !wide.some((o) => near(s, o.scale, 0.001)),
         pad: wide.length ? wide.every((o) => o.pad) : W > 500,
         models: unique(wide.map((o) => o.models)).join(', ') || null,
@@ -317,6 +348,7 @@ function scaleOf(pic, { platform, width, density, cropped }) {
       width: W,
       height: H,
       whole: Math.max(W, H) / Math.min(W, H) > 1.6,
+      landscape: w > h && W > 480,
       scaled: !!width && ![720, 1080, 1440].includes(Math.min(w, h)),
       safe: { bottom: 24 },
       notes,
@@ -329,6 +361,7 @@ function scaleOf(pic, { platform, width, density, cropped }) {
       };
     return open({ platform: 'web', unit: 'px', s: w / width, width, height: tenth((h * width) / w), whole: true, safe: { top: 0, bottom: 0, left: 0, right: 0 } });
   }
+  if (Math.max(w, h) < 200) return { ask: `${name} is only ${size}: too small to tell its scale. Ask for the original screenshot.` };
   if (platform !== 'android') {
     const exact = DEVICES.filter((o) => (o.width * o.scale === w && o.height * o.scale === h) || (o.width * o.scale === h && o.height * o.scale === w));
     if (exact.length) return known(exact[0], exact[0].scale);
@@ -338,7 +371,10 @@ function scaleOf(pic, { platform, width, density, cropped }) {
   const android = [720, 1080, 1440].includes(short) && ratio > 1.7 && ratio < 2.4;
   if (platform === 'android' || (!platform && android && (near(long, (short * 13) / 6, 0.6) || !DEVICES.some((o) => near(long, (short * o.height) / o.width, 1))))) {
     if (ratio < 1.6) return { ask: `${name} is ${size}, no whole phone screen. For Android give the density (adb shell wm density): --platform android --density 420.` };
-    const s = short / ANDROID_WIDTH;
+    const usual = short / ANDROID_WIDTH;
+    const [handle, keys] = landscape ? [] : [handleScale(pic, usual), keysScale(pic, usual)];
+    const read = handle ?? keys;
+    const s = read ?? usual;
     const twin = short === 1080 && long === 2340 ? ' An iPhone 13 mini or 12 mini can send this size too (then: --width 375).' : '';
     return open({
       platform: 'android',
@@ -347,12 +383,17 @@ function scaleOf(pic, { platform, width, density, cropped }) {
       width: tenth(w / s),
       height: tenth(h / s),
       whole: true,
-      assumed: true,
+      assumed: !read,
+      source:
+        read &&
+        `density ${s * 160}, read from the ${handle ? `handle at the lower edge (${Math.round(108 * s)} px are 108 dp)` : `three buttons at the lower edge (their bar of ${Math.round(48 * s)} px is 48 dp)`}`,
       safe: { bottom: 24 },
-      notes: [
-        `ASSUMED: a screen ${tenth(ANDROID_WIDTH)} dp wide, as most phones are set. If this one is set differently, every number below is wrong by the same share. ` +
-          `Make sure with --density <number of "adb shell wm density"> or --width <dp>.${twin}`,
-      ],
+      notes: read
+        ? []
+        : [
+            `ASSUMED: a screen ${tenth(ANDROID_WIDTH)} dp wide, the phone of Google's guides. If this one is set differently, for example to 360 dp, every number below is wrong by the same share. ` +
+              `Make sure with --density <number of "adb shell wm density"> or --width <dp>.${twin}`,
+          ],
     });
   }
   if (frame) return { ask: `${framed} Measure only its screen: ${inside}. Points wide: 402 for iPhone 18 Pro, 17 Pro, 17 and 16 Pro, about 412 for Android.` };
@@ -503,12 +544,13 @@ function jumpFrom({ d, s, soft }, i, out, room, along) {
   if (!edge) return null;
   const top = Math.max(...edge.steps.map((o) => o.size));
   const steps = edge.steps.filter((o) => o.size >= top * 0.2);
-  return { at: steps.reduce((sum, o) => sum + o.k * o.size, 0) / steps.reduce((sum, o) => sum + o.size, 0), size: edge.size };
+  return { at: steps.reduce((sum, o) => sum + o.k * o.size, 0) / steps.reduce((sum, o) => sum + o.size, 0), size: edge.size, sharp: top / edge.size };
 }
 
 /**
- * Where the mean colour along an outline jumps for the last time, when the outline moves outwards px by px. Glass has a bright
- * ring and a thin dark line around it: a line of about one px counts by its middle. A shadow is too soft to count.
+ * Where the mean colour along an outline jumps for the last time, when the outline moves outwards px by px. A line of about one
+ * px counts by its middle, a shadow is too soft to count. Glass has a bright ring and a thin dark line around it: `ring` is the
+ * place between both, where glass ends, and `bright` says whether the ring was seen.
  * points: [x, y, direction outwards x, y], the last pixel inside. Returns the distance in px and the colour outside, or null.
  */
 function lastEdge({ d, w, h, s, soft }, points, from = 0) {
@@ -550,12 +592,18 @@ function lastEdge({ d, w, h, s, soft }, points, from = 0) {
       };
     })
     .filter((e) => !e.soft);
-  const strong = edges.filter((e) => e.size >= Math.max(2, ...edges.map((o) => o.size * share)) && e.at <= 2.3 * s + 0.5);
+  const strong = edges.filter((e) => e.size >= Math.max(soft ? 5 : 2, ...edges.map((o) => o.size * share)) && e.at <= 2.3 * s + 0.5);
   const last = strong.at(-1);
   const before = strong.at(-2);
   if (!last) return null;
+  const line = before && before.up !== last.up;
+  const ring = line && last.up > 0 && last.at - before.at <= Math.max(1.7, 0.85 * s) ? before.at : null;
   return {
-    at: before && before.up !== last.up && last.at - before.at <= 1.35 ? (last.at + before.at) / 2 : last.at,
+    at: line && last.at - before.at <= 1.35 && s > 1.2 ? (last.at + before.at) / 2 : last.at,
+    ring,
+    bright: ring !== null && edges.some((e) => e.up > 0 && e.at < ring),
+    first: means[0],
+    size: Math.max(last.size, before?.size ?? 0),
     outside: means[Math.min(means.length - 1, Math.round(last.at) - from + 2)],
   };
 }
@@ -611,17 +659,29 @@ function boxOf(pic, label, a) {
     }
     side.offset = median(seen.filter(Boolean).map((j) => j.at)) || 0;
     side.clear = seen.filter((j) => j && j.size >= 3).length / seen.length;
-    const far = lastEdge(
+    side.sharp = median(seen.filter(Boolean).map((j) => j.sharp)) || 0;
+    side.far = lastEdge(
       pic,
       use.map((k) => {
         const p = side.at(k) / 4;
         return [p % w, Math.floor(p / w), Math.sign(side.out) * (Math.abs(side.out) === 4 ? 1 : 0), Math.sign(side.out) * (Math.abs(side.out) === 4 ? 0 : 1)];
       }),
     );
-    side.rim = far && far.at - side.offset > 0.6 ? Math.min(far.at, side.room) - side.offset : 0;
-    side.outside = far?.outside;
+    side.outside = side.far?.outside;
   }
-  if (sides.some((side) => side.clear < 0.7)) return null; // fades into its surroundings: a gradient, not a box
+  // The middle of its colours: one pixel of a JPG alone can be off.
+  const spots = [];
+  for (let y = a.y0; y < a.y1; y += 1 + (H >> 6)) for (let x = a.x0; x < a.x1; x += 1 + (W >> 6)) if (label[y * w + x] === a.id) spots.push((y * w + x) * 4);
+  if (!spots.length) return null;
+  const tone = [0, 1, 2].map((c) => median(spots.map((i) => d[i + c])));
+  const color = hex(...tone);
+  const glass = sides.some(({ far }) => far?.bright || (far?.ring != null && light(far.first, 0) - light(tone, 0) >= 2));
+  for (const side of sides.filter((o) => o.far)) {
+    const at = (glass ? side.far.ring : null) ?? side.far.at;
+    side.rim = at - side.offset > 0.6 ? Math.min(at, side.room) - side.offset : 0;
+    side.faint = side.clear < 0.7 && side.far.size >= 6; // light glass on a light ground: its ring is hardly lighter, the line around it is clear
+  }
+  if (sides.some((side) => side.clear < 0.7 && !side.faint)) return null; // fades into its surroundings: a gradient, not a box
   const box = { x0: a.x0 + l - sides[0].offset, y0: a.y0 + t - sides[1].offset, x1: a.x0 + r + 1 + sides[2].offset, y1: a.y0 + b + 1 + sides[3].offset };
   // Every point of a round corner names its radius: with u and v from the two sides, r = u + v + √(2uv).
   const half = Math.min(box.x1 - box.x0, box.y1 - box.y0) / 2;
@@ -660,10 +720,7 @@ function boxOf(pic, label, a) {
       while (k < half && !(list[from + step * k] >= 0 && Math.abs(list[from + step * k] - end) <= Math.max(1, 0.5 * s))) k++;
       return k;
     };
-    const [flat, steep] = [
-      leaves(farY ? bottom : top, farY ? b : t, farX ? r : l, farX ? -1 : 1),
-      leaves(farX ? right : left, farX ? r : l, farY ? b : t, farY ? -1 : 1),
-    ];
+    const [flat, steep] = [leaves(farY ? bottom : top, farY ? b : t, farX ? r : l, farX ? -1 : 1), leaves(farX ? right : left, farX ? r : l, farY ? b : t, farY ? -1 : 1)];
     cut[n] = Math.max(flat, steep) < 7 * s ? null : flat < 0.6 * steep ? 'flat' : steep < 0.6 * flat ? 'steep' : null;
     if (radii.length < 2) return 0;
     return quantile(radii, 0.8) - quantile(radii, 0.2) <= Math.max(2.5, median(radii) * 0.25) ? Math.min(median(radii), half) : NaN;
@@ -694,11 +751,6 @@ function boxOf(pic, label, a) {
     count(bottom[x] < 0 ? Infinity : box.y1 - a.y0 - bottom[x] - 1 - inset(radius[near0 ? 3 : 2], k));
   }
   if (good / all < 0.85) return null;
-  // The middle of its colours: one pixel of a JPG alone can be off.
-  const spots = [];
-  for (let y = a.y0; y < a.y1; y += 1 + (H >> 6)) for (let x = a.x0; x < a.x1; x += 1 + (W >> 6)) if (label[y * w + x] === a.id) spots.push((y * w + x) * 4);
-  if (!spots.length) return null;
-  const color = hex(...[0, 1, 2].map((c) => median(spots.map((i) => d[i + c]))));
   const alike = (one, two, by) => jump([...one, ...two], 0, 3) <= by;
   // A rim (a border, the bright ring of glass) belongs to the box when it runs all round, when the same colour lies behind it on
   // all sides (a thumb in its track has the track on one side), or when it makes a round button round. A gap to an equal box is no rim.
@@ -720,8 +772,8 @@ function boxOf(pic, label, a) {
     box.y0 -= sides[1].rim;
     box.x1 += sides[2].rim;
     box.y1 += sides[3].rim;
-  }
-  return { ...box, corners: corners.map((c) => (c ? c + rim : c)), rim, bare, fit: good / all, color };
+  } else if (sides.some((side) => side.faint)) return null;
+  return { ...box, corners: corners.map((c) => (c ? c + rim : c)), rim, bare, fit: good / all, sharp: Math.min(1, ...free.map((side) => side.sharp)), color };
 }
 
 /**
@@ -747,13 +799,15 @@ function findBoxes(pic, colors) {
     const rough = palette(pic, 20);
     ways.push(areasOf(pic, (p, q) => rough.of[p] !== 0 && rough.of[p] === rough.of[q]));
   }
-  for (const { label, list } of ways)
+  for (const [way, { label, list }] of ways.entries())
     for (const a of list) {
       const W = (a.x1 - a.x0) / s;
       const H = (a.y1 - a.y0) / s;
-      if (Math.min(W, H) < 10 || Math.max(W, H) < 20 || a.n < 0.08 * W * H * s * s) continue;
+      const knob = W > 14 && W < 18 && near(W, H, 1); // of a switch on Android that is off
+      if (Math.min(W, H) < 10 || (Math.max(W, H) < 20 && !knob) || a.n < 0.08 * W * H * s * s) continue;
       const box = boxOf(pic, label, a);
       if (!box) continue;
+      box.rough = way === 2;
       // A letter such as o, C or e has the outline of a box too, but a hole in it.
       const whole = W * H - box.corners.reduce((sum, c) => sum + 0.215 * ((c || 0) / s) ** 2, 0);
       if (Math.max(W, H) >= 48 || a.n / s ** 2 >= whole * 0.72) all.push(box);
@@ -770,7 +824,29 @@ function findBoxes(pic, colors) {
   };
   all.sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0) || b.fit - a.fit);
   const kept = [];
-  for (const box of all) if (!kept.some((k) => same(box, k))) kept.push(box);
+  const sound = (o) => o.fit - (o.corners.some(Number.isNaN) ? 0.1 : 0);
+  for (const box of all) {
+    const twin = kept.findIndex((k) => same(box, k));
+    const old = kept[twin];
+    if (!old) kept.push(box);
+    else if (Math.abs(box.y1 - box.y0 - old.y1 + old.y0) < 4 * s && Math.abs(box.x1 - box.x0 - old.x1 + old.x0) < 4 * s && sound(box) > sound(old) - 0.05)
+      if ((old.rough && !box.rough) || (box.sharp >= 0.5 && old.sharp < 0.4)) kept[twin] = box; // the larger one ends in a ripple or in the shadow
+  }
+  const halo = (a) => a.rough && all.some((b) => !b.rough && b.color === a.color && b.x0 > a.x0 && b.y0 > a.y0 && b.x1 < a.x1 && b.y1 < a.y1 && b.x1 - b.x0 > (a.x1 - a.x0) * 0.75); // the shadow around a box
+  for (let n = kept.length - 1; n >= 0; n--) if (halo(kept[n])) kept.splice(n, 1);
+  // Two neighbours cannot both own the line between them: it is a gap between tiles or a line between rows, and no rim.
+  const over = (a, b, [from, to]) => Math.min(a[to], b[to]) - Math.max(a[from], b[from]);
+  const [X, Y] = [
+    ['x0', 'x1'],
+    ['y0', 'y1'],
+  ];
+  const share = (a, b, thin, long) =>
+    over(a, b, thin) > 0.4 * a.rim && over(a, b, thin) < 1.6 * a.rim && over(a, b, long) > 0.5 * Math.min(a[long[1]] - a[long[0]], b[long[1]] - b[long[0]]);
+  const tiles = kept.filter((a) => a.rim && kept.some((b) => b !== a && b.rim && (share(a, b, X, Y) || share(a, b, Y, X))));
+  for (const a of tiles)
+    Object.assign(a, { rimmed: { x0: a.x0, y0: a.y0, x1: a.x1, y1: a.y1 } }, a.bare, { corners: a.corners.map((c) => (c ? Math.max(0, c - a.rim) : c)), rim: 0 });
+  const beside = (a) =>
+    kept.some((b) => b !== a && Math.abs(b.y0 - a.y0) < 0.8 * s && Math.abs(b.y1 - a.y1) < 0.8 * s && Math.min(Math.abs(b.x0 - a.x1), Math.abs(a.x0 - b.x1)) < 1.4 * s);
   // A line from side to side, or a picture in the upper half of a card, cuts a box in two: put the parts together again.
   const flat = (box, a, b) => (box.corners[a] || 0) < 2 * s && (box.corners[b] || 0) < 2 * s;
   for (let n = 0; n < kept.length; n++) {
@@ -784,15 +860,24 @@ function findBoxes(pic, colors) {
         b.y0 - a.y1 < 1.4 * s &&
         flat(a, 2, 3) &&
         flat(b, 0, 1) &&
-        (a.x0 > s || a.x1 < w - s),
+        (a.x0 > s || a.x1 < w - s) &&
+        !(beside(a) && beside(b)), // tiles of a mosaic
     );
     if (m < 0) continue;
     const b = kept[m];
-    kept[n] = { ...(a.y1 - a.y0 > b.y1 - b.y0 ? a : b), x0: a.x0, x1: a.x1, y0: a.y0, y1: b.y1, corners: [a.corners[0], a.corners[1], b.corners[2], b.corners[3]] };
+    const bare = { x0: a.x0, x1: a.x1, y0: a.y0, y1: b.y1 };
+    const { x0, x1 } = a.rimmed ?? b.rimmed ?? bare;
+    const rimmed = (a.rimmed || b.rimmed) && { x0, x1, y0: (a.rimmed ?? a).y0, y1: (b.rimmed ?? b).y1 };
+    kept[n] = { ...(a.y1 - a.y0 > b.y1 - b.y0 ? a : b), ...bare, corners: [a.corners[0], a.corners[1], b.corners[2], b.corners[3]], rimmed, joined: true };
     kept.splice(m, 1);
     n = -1;
   }
-  return kept.map(({ x0, y0, x1, y1, corners, rim, bare, color }) => {
+  // What ends less than a point before the edge of the picture ends with it: the last row is a line or a ring of light.
+  const snap = (v, end) => (v < s ? 0 : end - v < s ? end : v);
+  return kept.map((one) => {
+    const { bare, rim, color, ...o } = one.joined && one.rimmed ? { ...one, ...one.rimmed, bare: one, rim: one.x0 - one.rimmed.x0 } : one; // a table with a line around it
+    const corners = one.corners.map((c) => (c ? c + rim - one.rim : c));
+    const [x0, y0, x1, y1] = [snap(o.x0, w), snap(o.y0, h), snap(o.x1, w), snap(o.y1, h)];
     const round = corners.map((c) => c / s);
     const clear = round.filter((c) => !Number.isNaN(c));
     const width = (x1 - x0) / s;
@@ -917,12 +1002,14 @@ function edgesAcross(pic, from, to, side) {
         });
         if (b - a >= 1 && c - b >= 0 && c - a >= (pic.soft ? 7 : 4)) falling++;
       }
-      const [first, last] = [middle(runs[0]), middle(runs.at(-1))];
+      const ends = [middle(runs[0]), middle(runs.at(-1))];
+      const thin = ends[1] - ends[0] <= 6 * s;
+      const [first, last] = thin ? ends : side === 'below' ? [ends[1], ends[1]] : [ends[0], ends[0]]; // the grain of a photo beside the edge is no line
       const tone = (y) => [0, 1, 2].map((c) => median(xs.map((x) => d[(Math.min(h - 1, Math.max(0, y)) * w + x) * 4 + c])));
       return {
         y: first / s,
         end: last / s,
-        line: runs.length > 1 ? { thick: (last - first) / s, color: colorAt(pic, xs[3], Math.floor((first + last) / 2)) } : null,
+        line: runs.length > 1 && thin ? { thick: (last - first) / s, color: colorAt(pic, xs[3], Math.floor((first + last) / 2)) } : null,
         above: tone(y0 - 1 - q),
         below: tone(y1 + q),
         colorChange: differ >= xs.length * 0.5,
@@ -1095,14 +1182,14 @@ function outlineTools({ d, w, h, s }) {
 function glassBox(pic, x0, x1, y0, y1, sides) {
   const { w, h, s } = pic;
   const back = -Math.round(1.5 * s) - 1;
-  const more = sides.map(
-    (points) =>
-      lastEdge(
-        pic,
-        points.map(([x, y, nx, ny]) => [x - nx / 2, y - ny / 2, nx, ny]),
-        back,
-      )?.at ?? 0,
-  );
+  const more = sides.map((points) => {
+    const far = lastEdge(
+      pic,
+      points.map(([x, y, nx, ny]) => [x - nx / 2, y - ny / 2, nx, ny]),
+      back,
+    );
+    return (far?.bright ? far.ring : far?.at) ?? 0;
+  });
   const box = { x: (x0 - more[0]) / s, y: (y0 - more[1]) / s, right: (w - x1 - more[2]) / s, bottom: (h - y1 - more[3]) / s };
   const width = w / s - box.x - box.right;
   const height = h / s - box.y - box.bottom;
@@ -1175,22 +1262,29 @@ function glassCircles(pic, bar) {
   });
 }
 
-/** The bar the system draws in the middle of the lower edge: home indicator (iPhone) or gesture handle (Android). */
-function handleOf(pic) {
+/** A small pill in the middle between two heights (points): the bar of the system at the lower edge, or the grabber of a sheet. */
+function pillIn(pic, from, to, least, most) {
   const { d, w, h, s } = pic;
   const cx = w >> 1;
   const runs = [];
-  for (let y = h - 2; y > h - 28 * s; y--) {
+  const step = from < to ? 1 : -1;
+  for (let y = Math.round(from * s); (to * s - y) * step > 0 && y >= 0 && y < h; y += step) {
     const i = (y * w + cx) * 4;
     let [l, r] = [cx, cx];
     while (l > 0 && jump(d, (y * w + l - 1) * 4, i) <= 10) l--;
     while (r < w - 1 && jump(d, (y * w + r + 1) * 4, i) <= 10) r++;
     const long = (r - l + 1) / s;
-    if (long > 80 && long < 170 && Math.abs(l + r + 1 - w) <= 3 * s) runs.push({ y, long });
+    if (long > least && long < most && Math.abs(l + r + 1 - w) <= 3 * s) runs.push({ y, long, ink: jump(d, (y * w + Math.max(0, l - Math.round(3 * s))) * 4, i) });
     else if (runs.length) break;
   }
-  const tall = runs.length / s;
-  return tall >= 2.4 && tall <= 7 ? { width: Math.max(...runs.map((r) => r.long)), height: tall, bottom: (h - runs[0].y - 1) / s } : null;
+  if (!runs.length) return null;
+  // The first and the last row are covered in part only: every row counts as much as it differs from the ground.
+  const full = Math.max(...runs.map((r) => r.ink)) || 1;
+  const rows = runs.map((r) => ({ ...r, share: r.ink / full })).sort((a, b) => a.y - b.y);
+  const sum = (list) => list.reduce((all, r) => all + r.share, 0);
+  const from0 = rows.findIndex((r) => r.share > 0.9);
+  const tall = sum(rows) / s;
+  return tall >= 2.4 && tall <= 7 ? { width: Math.max(...rows.map((r) => r.long)), height: tall, bottom: (h - rows[from0].y - sum(rows.slice(from0))) / s } : null;
 }
 
 /** The most common left and right end of what is written or drawn between two heights (points), when lines share one. */
@@ -1234,8 +1328,20 @@ function textEdges(pic, y0, y1, page) {
 
 const inside = (a, b, by = 1) => a.x >= b.x - by && a.y >= b.y - by && a.x + a.width <= b.x + b.width + by && a.y + a.height <= b.y + b.height + by && a !== b;
 
+/** One of several boxes that stand side by side with hardly a gap: a tile of a mosaic. */
+const isTile = (boxes) => (b) => boxes.some((o) => o !== b && near(o.y, b.y, 1.3) && near(Math.max(o.x - b.x - b.width, b.x - o.x - o.width), 2, 2.4));
+/** Where several tiles side by side begin, or end on the page, stands the edge of a grid and not that of a bar. One row alone can be a bar with a box for each tab. */
+const atTiles = (boxes, W, page) => {
+  const wide = (row) => row.length > 1 && row.reduce((sum, b) => sum + b.width, 0) > W * 0.6;
+  const onPage = (e) => !e.line && !e.shadow && jump([...e.below, ...channels(page)], 0, 3) <= 3;
+  return (e) => {
+    const above = wide(boxes.filter((b) => near(b.y + b.height, e.y, 1.3)));
+    return (above && onPage(e)) || (wide(boxes.filter((b) => near(b.y, e.end, 1.3))) && (above || !evenly(e.groups)));
+  };
+};
+
 /** The band at the lower edge: attached, floating, only symbols, nothing, or not measurable. */
-function bottomOf(pic, screen, boxes, lines, page) {
+function bottomOf(pic, screen, boxes, lines, page, handle) {
   const { h, s } = pic;
   const W = pic.w / s;
   const H = h / s;
@@ -1245,42 +1351,49 @@ function bottomOf(pic, screen, boxes, lines, page) {
     const b = boxes.find((o) => inside(o, bar) && o.height >= 22 && o.height < bar.height - 2 && o.width >= 34 && o.width < bar.width * 0.5 && o.shape !== 'box');
     return b?.bare && b.y - bar.y < 3 ? { ...b, ...b.bare } : b; // the ring of the bar lies so near that it was taken for a rim of the pill
   };
-  const keys = boxes.filter((b) => b.bottom < 330 && b.width > 24 && b.width < 50 && b.height > 34 && b.height < 56 && b.corner !== null);
-  if (keys.length >= 18) return { kind: 'keyboard', key: { width: median(keys.map((k) => k.width)), height: median(keys.map((k) => k.height)) } };
+  const keyboard = keyboardOf(boxes, W, H);
+  if (keyboard) return keyboard;
+
+  // Edges over the full width with another colour, a shadow or a row of symbols below them. A line alone can belong to a list.
+  const [isTiles, tile] = [atTiles(boxes, W, page), isTile(boxes)];
+  const edges = edgesAcross(pic, h - zone * s, h - 3 * s, 'below')
+    .map((e) => ({ ...e, height: H - e.y }))
+    .filter((e) => e.height >= 28)
+    .map((e, i, all) => {
+      const next = all[i + 1]?.y ?? H - safe;
+      return { ...e, groups: contents(pic, 0, e.end + 1, W, Math.min((next > e.end + 24 ? next : H) - e.end - 2, 62)) };
+    })
+    .filter((e) => !isTiles(e));
+  // Android with three buttons: the lowest 48 belong to the system, and the app ends above them.
+  const keys = screen.platform === 'android' && !handle && near(edges.at(-1)?.height ?? 0, 48, 1) && evenly(edges.at(-1).groups) === 3 ? edges.pop() : null;
+  const under = keys?.height ?? 0;
+  const system = keys && { system: under };
 
   // Floating boxes: free on three sides, and not the last of several equal ones (a list). Several on one line belong together.
   const free = boxes.filter(
     (b) =>
       b.x >= 4 &&
       b.right >= 4 &&
-      b.bottom >= 1.5 &&
-      b.bottom <= 62 &&
+      b.bottom >= under + 1.5 &&
+      b.bottom <= under + 62 &&
       b.height >= 40 &&
       b.height <= 110 &&
-      b.y > H - zone &&
+      b.y > H - under - (screen.whole ? zone : Math.min(170, H * 0.8)) &&
+      !tile(b) &&
       !boxes.some((o) => o.y < b.y - b.height && near(o.x, b.x, 1.5) && near(o.width, b.width, 1.5) && near(o.height, b.height, 1.5)),
   );
   const outer = free
     .filter((b) => !free.some((o) => inside(b, o)))
     .map((b) => ({ ...b, groups: contents(pic, b.x + 3, b.y + 3, b.width - 6, b.height - 6, Math.max(0, (b.corner ?? 0) - 3)) }));
-  const main = outer.sort((m, n) => evenly(n.groups) - evenly(m.groups) || n.width - m.width)[0];
+  const main = outer.filter((b) => b.y > H - under - zone || evenly(b.groups)).sort((m, n) => evenly(n.groups) - evenly(m.groups) || n.width - m.width)[0];
   const sure = main && evenly(main.groups) > 0;
 
-  // Attached: an edge over the whole width with another colour, a shadow or a row of symbols below it. A line alone can belong to a list.
-  const edges = edgesAcross(pic, h - zone * s, h - 3 * s, 'below')
-    .map((e) => ({ ...e, height: H - e.y }))
-    .filter((e) => e.height >= 28);
-  for (const [i, e] of edges.entries()) {
-    const next = edges[i + 1]?.y ?? H - safe;
-    e.groups = contents(pic, 0, e.end + 1, W, Math.min((next > e.end + 24 ? next : H) - e.end - 2, 62));
-  }
   // A strip with the page again below it is a heading or a gap between two parts. Its lower edge can still be the edge of a band.
   const strip = (e, next) => e?.colorChange && next?.colorChange && next.height > 60 && jump([...e.above, ...next.below], 0, 3) <= 3;
   const bands = edges.filter((e, i) => (e.colorChange || e.shadow) && !strip(e, edges[i + 1]) && !(strip(edges[i - 1], e) && e.height > 110));
   const bar = edges.find((e) => evenly(e.groups)) ?? bands.find((e) => !main || main.y > e.y - 2);
   if (bar && !sure) {
     const own = { x: 0, y: bar.y, width: W, height: bar.height, right: 0, bottom: 0 };
-    const system = edges.find((e) => e.y > bar.y + 20 && e.colorChange)?.height ?? null;
     const color = colorAt(pic, Math.round(3 * s), Math.min(h - 1, Math.round((bar.end + 4) * s)));
     return {
       kind: 'attached',
@@ -1294,7 +1407,7 @@ function bottomOf(pic, screen, boxes, lines, page) {
       items: evenly(bar.groups),
       groups: bar.groups?.length ?? null,
       selected: pill(own),
-      system,
+      system: keys?.height ?? edges.find((e) => e.y > bar.y + 20 && e.colorChange)?.height ?? null,
     };
   }
   const plate = boxes.find(
@@ -1302,7 +1415,7 @@ function bottomOf(pic, screen, boxes, lines, page) {
   );
   if (plate && !sure) {
     const groups = contents(pic, 0, plate.y + 4, W, Math.min(60, plate.height - 8));
-    return { kind: 'attached', ...plate, corner: plate.corners[0], colorChange: true, items: evenly(groups), groups: groups?.length ?? null, selected: pill(plate) };
+    return { kind: 'attached', ...plate, corner: plate.corners[0], colorChange: true, items: evenly(groups), groups: groups?.length ?? null, selected: pill(plate), ...system };
   }
 
   // Glass over a picture shows only its outline, and a flat box in it is the selected item. A bar in the colour of the page shows only its symbols.
@@ -1310,14 +1423,16 @@ function bottomOf(pic, screen, boxes, lines, page) {
   const float = glass && (!main || (inside(main, glass, 2) && main.width < glass.width * 0.8)) ? glass : main;
   const beside = !float ? [] : outer.filter((b) => b !== float && !inside(b, float, 2) && near(b.y + b.height / 2, float.y + float.height / 2, 3));
   if (float && !beside.length) beside.push(...glassCircles(pic, float));
-  const plain = (groups) => groups && jump([...groups.ground, ...channels(page)], 0, 3) <= 8 && groups.every((g) => g.end - g.x <= 84);
+  const button = (g) => boxes.some((b) => b.height > 40 && b.x <= g.x + 2 && b.x + b.width >= g.end - 2 && b.width < W * 0.5 && b.y + b.height > H - under - 90);
+  const plain = (groups) => groups && jump([...groups.ground, ...channels(page)], 0, 3) <= 12 && groups.every((g) => g.end - g.x <= 84) && !groups.every(button);
   const symbols =
-    sure || float === glass ? null : [50, 64, 82].map((height) => contents(pic, 0, H - safe - height, W, height - 2)).find((groups) => plain(groups) && evenly(groups));
+    sure || float === glass ? null : [50, 64, 82].map((height) => contents(pic, 0, H - (under || safe) - height, W, height - 2)).find((groups) => plain(groups) && evenly(groups));
   if (symbols)
     return {
       kind: 'symbols',
+      ...system,
       items: evenly(symbols),
-      selected: boxes.find((b) => b.y > H - safe - 90 && b.height >= 26 && b.height <= 60 && b.width >= 46 && b.width <= 110 && b.shape === 'capsule'),
+      selected: boxes.find((b) => b.y > H - (under || safe) - 90 && b.height >= 26 && b.height <= 60 && b.width >= 46 && b.width <= 110 && b.shape === 'capsule'),
     };
   const group = beside.length > 0 && float.shape !== 'box'; // a row of covers near the edge is no bar
   if (float && (sure || float === glass || group || float.width >= W * 0.55)) {
@@ -1325,6 +1440,7 @@ function bottomOf(pic, screen, boxes, lines, page) {
     const next = beside.sort((m, n) => m.x - n.x).map((b) => ({ ...b, gap: b.x > float.x ? b.x - float.x - float.width : float.x - b.x - b.width }));
     return {
       kind: sure || float === glass || group ? 'floating' : 'box',
+      ...system,
       ...float,
       items: evenly(float.groups),
       groups: float.groups?.length ?? null,
@@ -1335,9 +1451,44 @@ function bottomOf(pic, screen, boxes, lines, page) {
     };
   }
   const sheet = boxes.find(sheetIn(W));
-  if (sheet) return { kind: 'sheet', sheet };
-  return { kind: contents(pic, 0, H - Math.min(zone, 110), W, Math.min(zone, 110)) ? 'none' : 'unclear' };
+  if (sheet) return { kind: 'sheet', sheet, ...system };
+  return { kind: contents(pic, 0, H - under - Math.min(zone, 110), W, Math.min(zone, 110)) ? 'none' : 'unclear', ...system };
 }
+
+/** A keyboard: many keys of the size of a letter, or three columns of keys over the whole width (numbers). */
+function keyboardOf(boxes, W, H) {
+  const keys = boxes.filter((b) => b.bottom < 330 && b.height > 34 && b.height < 58 && b.corner !== null);
+  const letters = keys.filter((b) => b.width > 24 && b.width < 50 && b.height < 56);
+  const wide = keys.filter((b) => b.width > W * 0.28 && b.width < W * 0.335);
+  const rows = distinct(
+    wide.map((b) => b.y),
+    1.5,
+  ).filter((y) => {
+    const row = wide.filter((b) => near(b.y, y, 1.5)).sort((m, n) => m.x - n.x);
+    return row.length === 3 && row[0].x < 9 && row[2].right < 9 && row[1].x - row[0].x - row[0].width < 9;
+  });
+  const set = letters.length >= 18 ? letters : rows.length >= 2 ? wide : null;
+  if (!set) return null;
+  const first = Math.min(...set.map((b) => b.y));
+  const plate = boxes.find((b) => b.x < 1.5 && b.right < 1.5 && b.bottom < 2 && b.y < first && b.height < 430);
+  const y = plate?.y ?? first;
+  const key = { width: median(set.map((k) => k.width)), height: median(set.map((k) => k.height)) };
+  return {
+    kind: 'keyboard',
+    key,
+    plate: Boolean(plate),
+    x: 0,
+    y,
+    width: W,
+    height: H - y,
+    right: 0,
+    bottom: 0,
+    corner: null,
+    corners: plate?.corners ?? null,
+    color: plate?.color ?? null,
+  };
+}
+
 /** A sheet: a high box with round upper corners that stands at the lower edge or a little above it. */
 const sheetIn = (W) => (b) => b.height > 170 && b.bottom <= 12 && b.width >= W * 0.9 && b.y > 60 && Math.min(b.corners[0] ?? 0, b.corners[1] ?? 0) > 6;
 const lineNear = (lines, y, W) => {
@@ -1346,7 +1497,7 @@ const lineNear = (lines, y, W) => {
 };
 
 /** The upper edge: a band with an end, the buttons that stand there, or nothing of its own. */
-function topOf(pic, screen, boxes, lines) {
+function topOf(pic, screen, boxes, lines, page) {
   const { h, s } = pic;
   const W = pic.w / s;
   const H = h / s;
@@ -1363,7 +1514,8 @@ function topOf(pic, screen, boxes, lines) {
       (b.x < W * 0.4 || b.right < W * 0.4) &&
       b.shape !== 'box',
   );
-  const all = edgesAcross(pic, 3 * s, zone * s, 'above').filter((e) => e.end > start + 20 || !start);
+  const isTiles = atTiles(boxes, W, page);
+  const all = edgesAcross(pic, 3 * s, zone * s, 'above').filter((e) => (e.end > start + 20 || !start) && !isTiles(e));
   // Where a bar can end. A line alone counts only there, and only once: it can be a separator of the list.
   const [least, most] = screen.platform === 'android' ? [70, 120] : screen.platform === 'web' ? [30, 130] : screen.landscape ? [30, 60] : [start + 40, start + 70];
   const single = (e) => e.end >= least && e.end <= most && !lines.some((l) => l.width >= W * 0.9 && l.y > e.end + 20 && near(l.y - e.end, 52, 14));
@@ -1389,28 +1541,35 @@ function topOf(pic, screen, boxes, lines) {
 function rowsOf(pic, boxes, lines) {
   const W = pic.w / pic.s;
   const found = [];
+  const owned = new Set();
   const used = new Set();
   const equal = (list, by = 0.9) => list.length > 0 && Math.max(...list) - Math.min(...list) <= by;
   const gapsOf = (list) => list.slice(1).map((v, i) => v - list[i]);
   for (const box of boxes.filter((b) => b.width >= Math.min(W * 0.5, 240) && b.height >= 60).reverse()) {
     // the smallest box around a line owns it
     const all = lines.filter(
-      (l) => !used.has(l) && l.x >= box.x - 2 && l.end <= box.x + box.width + 2 && l.y > box.y + 14 && l.y < box.y + box.height - 14 && l.width >= box.width * 0.4,
+      (l) => !owned.has(l) && l.x >= box.x - 2 && l.end <= box.x + box.width + 2 && l.y > box.y + 14 && l.y < box.y + box.height - 14 && l.width >= box.width * 0.4,
     );
     const cuts = all.filter((l) => l.strength >= Math.max(...all.map((o) => o.strength)) * 0.45); // the ripples of a JPG are weaker
     if (!cuts.length) continue;
     const at = [box.y, ...cuts.map((l) => l.y), box.y + box.height];
     const heights = gapsOf(at);
-    cuts.forEach((l) => used.add(l));
+    cuts.forEach((l) => owned.add(l));
     // One line somewhere in a box makes no rows.
     if (Math.max(...heights) > 120 || (heights.length === 2 && Math.max(...heights) > Math.min(...heights) * 1.25)) continue;
+    cuts.forEach((l) => used.add(l));
+    // The first and the last row can hold the border of the box too: then the lines between them know the distance.
+    const mean = box.height / heights.length;
+    const inner = cuts.length > 1 ? (cuts.at(-1).y - cuts[0].y) / (cuts.length - 1) : mean;
+    const pitch = near(mean, inner, 0.4) ? mean : inner;
+    const even = heights.every((v, i) => near(v, pitch, Math.max(0.9, (i % (heights.length - 1) ? 1.6 : 2.1) / pic.s)));
     const start = median(cuts.map((l) => l.x - box.x));
     const end = median(cuts.map((l) => box.x + box.width - l.end));
     const full = box.x < 1 && box.right < 1;
     found.push({
       what: full ? 'list' : 'group',
       n: heights.length,
-      heights: heights.every((v) => near(v, box.height / heights.length, Math.max(0.9, 1.6 / pic.s))) ? [box.height / heights.length] : heights,
+      heights: even ? [pitch] : heights,
       x: box.x,
       y: box.y,
       width: box.width,
@@ -1455,7 +1614,19 @@ function rowsOf(pic, boxes, lines) {
     if (set) set.push(b);
     else sets.push([b]);
   }
-  for (const set of sets) {
+  // Boxes under each other are split where the distance grows: two groups of rows are two sets.
+  const runs = (set) => {
+    const [one, two, ...more] = set;
+    if (!two || set.some((o) => !near(o.x, one.x, 1.5))) return [set];
+    const gaps = gapsOf([one, two, ...more].map((o) => o.y));
+    const list = [[one]];
+    set.slice(1).forEach((o, n) => {
+      if (gaps[n] > Math.min(gaps[n - 1] ?? Infinity, gaps[n + 1] ?? Infinity) + 0.9) list.push([o]);
+      else list.at(-1).push(o);
+    });
+    return list;
+  };
+  for (const set of sets.flatMap(runs)) {
     const [b] = set;
     const columns = distinct(
       set.map((o) => o.x).sort((m, n) => m - n),
@@ -1466,33 +1637,48 @@ function rowsOf(pic, boxes, lines) {
     const across = gapsOf(columns);
     const pitch = down.length ? median(down) : 0;
     const gap = pitch - b.height;
-    const base = { width: b.width, height: b.height, corner: b.corner, shape: b.shape, x: columns[0], y: first[0] };
+    const base = { width: median(set.map((o) => o.width)), height: median(set.map((o) => o.height)), corner: b.corner, shape: b.shape, x: columns[0], y: first[0] };
     if (columns.length > 1 && set.length >= columns.length * first.length * 0.8 && equal(across, 1.6) && median(across) >= b.width && set.length >= 3) {
-      found.push({ what: 'grid', ...base, columns: columns.length, n: first.length, gapX: median(across) - b.width, gapY: equal(down) ? gap : null });
+      found.push({
+        what: 'grid',
+        ...base,
+        end: Math.max(...set.map((o) => o.x + o.width)),
+        columns: columns.length,
+        n: first.length,
+        gapX: median(across) - base.width,
+        gapY: equal(down) ? pitch - base.height : null,
+      });
       continue;
     }
     if (columns.length > 1 || first.length < 2 || !equal(down) || gap < 1.2) continue;
-    if (b.width >= W * 0.5 && gap <= 60) found.push({ what: gap <= 3.2 && b.height >= 40 ? 'blocks' : 'cards', ...base, n: first.length, heights: [b.height], gap });
+    if (b.width >= W * 0.5 && gap <= 60)
+      found.push({ what: gap <= 3.2 && b.height >= 40 ? 'blocks' : 'cards', ...base, n: first.length, heights: [b.height], gap, outer: b.corners[0], inner: b.corners[2] });
     else if (b.width < W * 0.5 && first.length >= 3 && b.height <= 72) found.push({ what: 'marks', ...base, n: first.length, heights: [pitch] });
   }
   // Lines or round marks at the same distance as the rows around them say nothing new.
   const step = (r) => r.heights?.length === 1 && r.heights[0] + (r.gap ?? 0);
-  const end = (r) => r.y + (r.what === 'marks' ? (r.n - 1) * step(r) + r.height : r.what === 'blocks' ? r.n * step(r) : r.height);
+  const end = (r) =>
+    r.y + (r.what === 'marks' ? (r.n - 1) * step(r) + r.height : r.what === 'blocks' ? r.n * step(r) : r.what === 'grid' ? r.n * r.height + (r.n - 1) * (r.gapY ?? 0) : r.height);
   const told = (r) =>
     (r.what === 'marks' || r.what === 'lines') &&
-    found.some((o) => ['group', 'list', 'blocks'].includes(o.what) && step(o) && near(step(o), step(r), 1.2) && r.y >= o.y - 2 && end(r) <= end(o) + 2);
-  return found.filter((r) => !told(r)).sort((a, b) => a.y - b.y);
+    found.some((o) => ['group', 'list', 'blocks'].includes(o.what) && (step(o) ? near(step(o), step(r), 1.2) : r.what === 'marks') && r.y >= o.y - 2 && end(r) <= end(o) + 2);
+  const between = (r) => r.what === 'lines' && found.some((o) => o.what === 'grid' && r.y >= o.y - 2 && end(r) <= end(o) + 2);
+  return found.filter((r) => !told(r) && !between(r)).sort((a, b) => a.y - b.y);
 }
 
-/** Boxes with a second box inside that have the build of a switch or of a segmented control. */
-function controlsOf(boxes) {
+const blockCorners = ({ outer, inner }) => (outer == null || inner == null ? '' : `corners ${Math.round(outer)} outside and ${Math.round(inner)} between the rows, `);
+
+/** Boxes with a second box inside that have the build of a switch or of a segmented control. `dots` are too small to be named alone. */
+function controlsOf(boxes, dots) {
   const found = [];
-  for (const b of boxes.filter((o) => o.shape === 'capsule' || (o.corner !== null && o.corner > 4))) {
+  const isRound = (o) => o.shape === 'capsule' || o.corners.filter((c) => c >= o.height * 0.44).length >= 3; // the shadow of the knob can hide one corner
+  for (const b of boxes.filter((o) => isRound(o) || (o.corner !== null && o.corner > 4))) {
     const parts = boxes.filter((o) => inside(o, b, 0.4) && o.height >= b.height * 0.55);
-    if (b.width >= 32 && b.width <= 74 && b.height >= 13 && b.height <= 36 && b.shape === 'capsule' && parts.length === 1) {
+    if (!parts.length) parts.push(...dots.filter((o) => inside(o, b, 0.4) && near(o.y + o.height / 2, b.y + b.height / 2, 1)));
+    if (b.width >= 32 && b.width <= 74 && b.height >= 13 && b.height <= 38 && isRound(b) && parts.length === 1) {
       const [k] = parts;
       const atEnd = Math.min(k.x - b.x, b.x + b.width - k.x - k.width);
-      if (atEnd < 8 && k.width < b.width * 0.75) found.push({ what: 'switch', ...b, knob: k });
+      if (atEnd < 9 && k.width < b.width * 0.75 && k.height < b.height - 2) found.push({ what: 'switch', ...b, shape: 'capsule', corner: b.corner ?? b.height / 2, knob: k });
     }
     if (b.width >= 120 && b.height >= 26 && b.height <= 46) {
       const thumb = parts.find((k) => near(b.height - k.height, 4, 1.8) && k.width >= 40 && k.width < b.width * 0.7 && k.y - b.y > 0.8);
@@ -1502,46 +1688,95 @@ function controlsOf(boxes) {
   return found;
 }
 
+/** Parts that Android draws in one size tell the density when nothing else does. Their build has to fit too: the knob, the corner. */
+function densityFrom(screen, { bottom, controls, boxes }) {
+  const parts = [
+    ['selected tab', bottom.selected, 56, 32, () => true],
+    ...controls.filter((c) => c.what === 'switch').map((c) => ['switch', c, 52, 32, (k) => [24, 16].some((v) => near(c.knob.height * k, v, 0.8))]),
+    ...boxes.filter((b) => b.y > screen.height * 0.6).map((b) => ['floating button', b, 56, 56, (k) => near(b.corner * k, 16, 1) && near(b.right * k, 16, 0.6)]),
+  ];
+  for (const [name, b, width, height, fits] of parts) {
+    if (!b) continue;
+    const density = Math.round((b.width * screen.s * 16) / width) * 10;
+    const k = (screen.s * 160) / density;
+    if (near(b.width * k, width, 0.6) && near(b.height * k, height, 0.6) && fits(k) && screen.width * k >= 320 && screen.width * k <= 480)
+      return { name, density, size: `${width} × ${height}` };
+  }
+  return null;
+}
+
+/** How far the content stands from the sides: wide boxes know it best, then grids, lines, marks, and last the lines of text that begin at the same place. */
+function marginsOf(pic, { content, rows, page, from, to }) {
+  const W = pic.w / pic.s;
+  const isSide = (v) => v > 1.5 && (W > 500 || v <= 36);
+  const text = textEdges(pic, from, to, page);
+  const told = (left, right, by) => ({ left, right, by, text: text.left });
+  const wide = content.filter((b) => b.width >= W * 0.55 && b.right > 1.5 && isSide(b.x));
+  const pairs = wide.map((b) => wide.filter((o) => near(o.x, b.x) && near(o.right, b.right))).sort((a, b) => b.length - a.length)[0];
+  if (pairs) {
+    const [left, right] = ['x', 'right'].map((key) => median(pairs.map((b) => b[key])));
+    const by = plural(pairs.length, 'wide box', 'wide boxes');
+    if (pairs.length > 1 || W > 500) return told(left, right, by);
+    // One wide box alone can hang on one side, as in a chat, or stand further out, as a player above the tabs: the side counts that most boxes share.
+    const outer = content.filter((b) => b.width >= 40 && b.height >= 26 && !content.some((o) => inside(b, o)));
+    const [l, r] = [
+      ['x', left],
+      ['right', right],
+    ].map(([key, own]) => {
+      const list = outer.map((b) => b[key]).filter(isSide);
+      const votes = (v) => list.filter((o) => near(o, v, 1.5)).length;
+      return list.sort((a, b) => a - b).reduce((best, v) => (votes(v) > votes(best) ? v : best), own);
+    });
+    return told(l, r, l === left && r === right ? by : 'the sides that most boxes share');
+  }
+  const grid = rows.find((r) => (r.what === 'grid' || (r.what === 'cards' && r.x > 1.5)) && (W > 500 || r.x <= 48));
+  if (grid) return told(grid.x, W - (grid.end ?? grid.x + grid.width), 'grid');
+  const textRight = text.right !== null && text.right <= 48 ? text.right : null;
+  const ruled = rows.find((r) => ['lines', 'list'].includes(r.what) && isSide(r.lines.start));
+  if (ruled) return told(ruled.lines.start, isSide(ruled.lines.end) ? ruled.lines.end : textRight, 'lines between the rows');
+  const marks = rows.find((r) => r.what === 'marks' && isSide(r.x) && r.x < (text.left ?? 0) - 4);
+  if (marks) return told(marks.x, textRight, 'marks of the rows');
+  return told(text.left, textRight, text.left === null ? null : 'text');
+}
+
 function measure(pic, screen) {
   const W = pic.w / pic.s;
   const H = pic.h / pic.s;
   const colors = palette(pic);
   const page = colors.colors[0]?.hex ?? '#FFFFFF';
   const statusEnd = screen.whole ? (screen.safe.top ?? (screen.platform === 'android' ? 24 : 0)) : 0;
-  const sheet = (b) => b.y > 20 && Math.min(b.corners[0] ?? 0, b.corners[1] ?? 0) > 5; // it covers the page and often has its colour
-  const boxes = findBoxes(pic, colors).filter(
-    (b) => b.y + b.height > statusEnd - 1 && (b.width < W - 1.5 || sheet(b) || (b.height < H * 0.9 && jump([...channels(b.color), ...channels(page)], 0, 3) > 3)),
+  const covers = (b) => b.y > 20 && Math.min(b.corners[0] ?? 0, b.corners[1] ?? 0) > 5; // a sheet lies over the page and often has its colour
+  const isCutout = (b) => screen.platform === 'ios' && b.y < 16 && near(b.x, b.right, 1) && near(b.width, 126, 2) && near(b.height, 37, 1.5); // the Dynamic Island
+  const found = findBoxes(pic, colors).filter(
+    (b) => !isCutout(b) && b.y + b.height > statusEnd - 1 && (b.width < W - 1.5 || covers(b) || (b.height < H * 0.9 && jump([...channels(b.color), ...channels(page)], 0, 3) > 3)),
   );
+  const isDot = (b) => Math.max(b.width, b.height) < 20;
+  const isHole = (b) => Math.max(b.width, b.height) < 30 && jump([...channels(b.color), ...channels(page)], 0, 3) <= 3 && !found.some((o) => inside(b, o)); // of a big letter
+  const boxes = found.filter((b) => !isDot(b) && !isHole(b));
   const lines = thinLines(pic);
-  const bottom = bottomOf(pic, screen, boxes, lines, page);
-  const top = topOf(pic, screen, boxes, lines);
-  const handle = handleOf(pic);
+  const handle = pillIn(pic, (pic.h - 2) / pic.s, H - 28, 80, 170);
+  const bottom = bottomOf(pic, screen, boxes, lines, page, handle);
+  const top = topOf(pic, screen, boxes, lines, page);
+  const sheet = bottom.kind === 'keyboard' ? null : (boxes.find(sheetIn(W)) ?? null);
+  const grabber = sheet && pillIn(pic, sheet.y + 2.5, sheet.y + (screen.platform === 'android' ? 30 : 20), 28, 70);
   // Android: the zone of the gesture handle, of the three buttons, or not known.
   if (screen.platform === 'android') screen.safe = { bottom: handle ? 24 : bottom.system && bottom.system < 60 ? bottom.system : null };
   const from = top.end ?? Math.max(statusEnd, ...top.buttons.map((b) => b.y + b.height));
   const to = bottom.y ?? H - (screen.safe.bottom ?? 0);
-  const content = boxes.filter((b) => b.y >= from - 2 && b.y + b.height <= H && b.y < to - 8);
+  const isTab = (b) => bottom.y === undefined && Math.max(b.width, b.height) < 30 && b.y > H - 110; // a symbol of a bar whose edge is not seen
+  const content = boxes.filter((b) => b.y >= from - 2 && b.y + b.height <= H && b.y < to - 8 && !isTab(b));
   const rows = rowsOf(
     pic,
     content,
     lines.filter((l) => l.y > from + 2 && l.y < to - 2),
   );
-  // Margins: wide boxes know them best, then the lines of text that begin at the same place.
-  const wide = content.filter((b) => b.width >= W * 0.55 && b.x > 1.5 && b.right > 1.5);
-  const pairs = wide.map((b) => wide.filter((o) => near(o.x, b.x) && near(o.right, b.right))).sort((a, b) => b.length - a.length)[0];
-  const text = textEdges(pic, from + 2, to - 2, page);
-  const grid = pairs ? null : rows.find((r) => r.what === 'grid' || (r.what === 'cards' && r.x > 1.5));
-  const gridEnd = grid && grid.x + (grid.columns ?? 1) * grid.width + ((grid.columns ?? 1) - 1) * (grid.gapX ?? 0);
-  const margins = pairs
-    ? { left: median(pairs.map((b) => b.x)), right: median(pairs.map((b) => b.right)), by: plural(pairs.length, 'wide box', 'wide boxes'), text: text.left }
-    : grid
-      ? { left: grid.x, right: W - gridEnd, by: 'grid', text: text.left }
-      : { left: text.left, right: text.right !== null && text.right <= 48 ? text.right : null, by: text.left !== null ? 'text' : null, text: text.left };
+  const margins = marginsOf(pic, { content: content.filter((b) => !(sheet && b.x === sheet.x && b.y === sheet.y)), rows, page, from: from + 2, to: to - 2 }); // a sheet stands over the page
   const known = (KNOWN[screen.platform] ?? []).flatMap(([code, now, before, verdict, sign]) => {
     const c = colors.colors.find((o) => jump([...channels(o.hex), ...channels(code)], 0, 3) <= (pic.soft ? 4 : 2));
     return c ? [{ hex: c.hex, share: c.share, now, before, verdict, sign }] : [];
   });
-  return { page, bottom, top, margins, rows, controls: controlsOf(boxes), boxes, lines, colors: colors.colors.filter((c) => c.share >= 0.001).slice(0, 10), known, handle };
+  const shown = colors.colors.filter((c) => c.share >= 0.001).slice(0, 10);
+  return { page, bottom, top, margins, rows, controls: controlsOf(boxes, found.filter(isDot)), boxes, lines, colors: shown, known, handle, sheet: sheet && { ...sheet, grabber } };
 }
 
 // ------------------------------------------------------------------------------------------------ comparison
@@ -1551,20 +1786,31 @@ function measure(pic, screen) {
  * Apple's pictures (Apple prints none); those for Android stand in Google's component code. Returns rows and counted signs.
  */
 function compare(screen, found) {
+  /** Whose switch this is. The old one of iOS (51 × 31) and that of Android (52 × 32) differ by 1, so the knob decides: 27 against 24 or 16. */
+  const switchOf = ({ width, height, knob }, by) => {
+    if (near(width, 63.5, by + 0.5) && near(height, 28, by)) return 'ios';
+    if (!near(width, 51.5, by + 0.5) || !near(height, 31.5, by + 0.5)) return null;
+    return knob.height / height > 0.82 ? 'old' : 'android';
+  };
   const rows = [];
   const signs = { now: 0, before: 0, own: 0 };
   const { bottom, top, controls } = found;
   const by = screen.scaled ? 2 : 1;
   const t = number(screen);
   const is = (value, target, tolerance = by) => value !== null && Math.abs(value - target) <= tolerance;
+  const alike = (a, b) =>
+    a.what === b.what && is(a.corner ?? 0, b.corner ?? 0, 2) && [a, a.knob].every((o, n) => is(o.width, [b, b.knob][n].width) && is(o.height, [b, b.knob][n].height));
+  const kinds = controls.filter((c, n) => !controls.slice(0, n).some((o) => alike(c, o)));
   const say = (part, measured, now, before, verdict, sign) => {
-    if (rows.some((r) => r.part === part && r.measured === measured)) return; // two equal switches are one sign
+    if (rows.some((r) => r.part === part && r.measured === measured)) return;
+    if (part === screen.by) [verdict, sign] = ['the scale was read from it', null];
+    if (screen.assumed && sign === 'own') [verdict, sign] = [`${verdict}, or the assumed scale is wrong`, null];
+    if (sign && !rows.some((r) => r.part === part && r.sign === sign)) signs[sign]++; // two switches are one sign
     rows.push({ part, measured, now, before, verdict, sign: sign ?? null });
-    if (sign) signs[sign]++;
   };
   const groups = found.rows.filter((r) => r.what === 'group' || r.what === 'list');
   const even = distinct(
-    found.rows.filter((r) => ['group', 'list', 'lines', 'marks'].includes(r.what) && r.heights.length === 1).map((r) => t(r.heights[0])),
+    found.rows.filter((r) => ['group', 'list', 'lines', 'marks'].includes(r.what)).flatMap((r) => r.heights.filter((v, i, all) => all.length === 1 || v > 43).map(t)), // a low one among others is cut
     by,
   );
   const blocks = found.rows.filter((r) => r.what === 'blocks');
@@ -1572,9 +1818,27 @@ function compare(screen, found) {
     for (const c of found.known) say('colour', `${c.hex}, ${share(c.share)} of the picture`, c.now, c.before, c.verdict, c.sign);
   };
 
+  /** Since iOS 26 a sheet that is not at full height floats 8 from three edges. At full height it touches the sides, as before. */
+  const compareSheet = () => {
+    const { sheet } = found;
+    const now = 'lower than the screen: 8 from the sides and the bottom; at full height: upper corners about 38';
+    const before = 'touches the edges at every height';
+    const [least, most] = [Math.min(sheet.x, sheet.right, sheet.bottom), Math.max(sheet.x, sheet.right, sheet.bottom)];
+    const upper = sheet.corners.slice(0, 2);
+    const round = `upper corners ${unique(upper.map((c) => (c === null ? '?' : Math.round(c)))).join(' / ')}`;
+    const part = (text, verdict, sign) => say('sheet', text, now, before, verdict, sign);
+    if (is(least, 8, 1.5) && is(most, 8, 1.5)) part(`${t(sheet.x)} from the sides and ${t(sheet.bottom)} from the bottom, ${round}`, 'matches', 'now');
+    if (most >= 1 || !screen.whole || !screen.safe.bottom) return;
+    const text = `touches the edges, ${t(sheet.y)} from the top, ${round}`;
+    if (sheet.y <= (screen.safe.top ?? 50) + 28) {
+      if (upper.every((c) => is(c, 38, 2.5))) part(text, 'matches a sheet at full height', 'now');
+    } else if (sheet.grabber) part(text, 'like before iOS 26', 'before');
+    else part(text, 'a sheet like before iOS 26, or a panel of the page: no grabber was found', null);
+  };
+
   if (screen.platform === 'ios') {
     const OLD = 'like before iOS 26';
-    const phone = !screen.pad && !screen.landscape;
+    const phone = !screen.pad && !screen.landscape && screen.width < 460; // the bars of iPad and iPhone Duo have no known sizes
     const barNow = 'floating capsule 62 high, 21 from the sides and the bottom, no line';
     const barOld = 'on the edge over the full width, 49 + 34 high, line on top';
     if (phone && bottom.kind === 'attached') {
@@ -1583,27 +1847,30 @@ function compare(screen, found) {
       const text = `on the edge, ${t(own)} + ${safe} high, ${bottom.line ? 'line on top' : 'no line'}`;
       const flutter = !screen.scaled && is(own, 50, 0.6);
       const drawn = bottom.line?.thick > 1.5 ? ', but with a thick line of its own' : '';
-      const verdict = is(own, 49) ? `${OLD}${flutter ? ' (50 is the bar that Flutter draws)' : ''}${drawn}` : `on the edge ${OLD}, own height`;
-      if (bottom.items || bottom.groups === null) say('bar at the bottom', text, barNow, barOld, verdict, is(own, 49) ? 'before' : 'own');
+      const verdict = is(own, 49)
+        ? `${OLD}${flutter ? ' (50 is the bar that Flutter draws)' : ''}${drawn}`
+        : `on the edge ${OLD}, ${screen.whole ? 'own height' : 'height not judged: the picture may be cut below'}`;
+      if (bottom.items || bottom.groups === null) say('bar at the bottom', text, barNow, barOld, verdict, is(own, 49) ? 'before' : screen.whole ? 'own' : null);
       else
         say(
           'band at the bottom',
           text,
           'no band: glass buttons stand on the page',
-          '49 + 34 for a tab bar, 44 + 34 for a toolbar',
+          'a band over the full width, 49 + 34 high under tabs',
           'look at what stands in it: no row of tabs was found',
         );
     }
     if (phone && bottom.kind === 'floating') {
       const left = Math.min(bottom.x, ...bottom.beside.map((b) => b.x));
       const right = Math.min(bottom.right, ...bottom.beside.map((b) => b.right));
-      const away = [left, right, bottom.bottom];
+      const away = [left, right, ...(screen.whole ? [bottom.bottom] : [])]; // below, a picture can be cut
       const text = `floating, ${t(bottom.height)} high, ${t(left)} / ${t(right)} from the sides, ${t(bottom.bottom)} from the bottom`;
       const tall = is(bottom.height, 62);
       const small = is(bottom.height, 48.5, by + 0.5);
       const placed = away.every((v) => is(v, 21));
       const drawn = away.every((v) => v >= 23 && v <= 30);
       const tool = small && (bottom.width <= screen.width * 0.66 || bottom.beside.length > 0);
+      const field = !tall && !tool && bottom.items === 0;
       const verdict =
         tall && placed
           ? 'matches'
@@ -1613,8 +1880,10 @@ function compare(screen, found) {
               ? 'height matches, own distances'
               : tool
                 ? 'like a toolbar (48 to 49 high) or a minimised tab bar'
-                : `own height${placed ? '' : ' and distances'}`;
-      say('bar at the bottom', text, barNow, barOld, verdict, (tall && (placed || drawn)) || tool ? 'now' : 'own');
+                : field
+                  ? 'no row of tabs in it: a field or a button of the page'
+                  : `own height${placed ? '' : ' and distances'}`;
+      say('bar at the bottom', text, barNow, barOld, verdict, (tall && (placed || drawn)) || tool ? 'now' : field ? null : 'own');
       const pill = bottom.selected;
       const circle = bottom.beside.find((b) => b.shape === 'circle' && b.x > bottom.x);
       if (pill) {
@@ -1633,21 +1902,29 @@ function compare(screen, found) {
         say('round button beside the bar', `${t(circle.height)}, gap ${t(circle.gap)}`, 'search button 62, gap 8', 'none', good ? 'matches' : 'own measures', good ? 'now' : 'own');
       }
     }
-    if (bottom.kind === 'symbols')
-      say('bar at the bottom', `${bottom.items} symbols, no edge around them`, barNow, barOld, 'height not measurable: the bar has the colour of the page, or there is none');
+    if (bottom.kind === 'symbols') {
+      say('bar at the bottom', `${bottom.items} symbols, no clear edge around them`, barNow, barOld, 'height not measurable: the bar has the colour of the page, or there is none');
+      if (phone && bottom.selected && is(bottom.selected.height, 54))
+        say(
+          'selected tab',
+          `${bottom.selected.shape} ${t(bottom.selected.height)} high`,
+          'capsule 54 high, 4 inside the bar',
+          'no shape behind it, only the tint',
+          'matches',
+          'now',
+        );
+    }
     if (bottom.kind === 'unclear') say('bar at the bottom', 'not measurable', barNow, barOld, 'uneven ground: look at the enlarged part');
     if (screen.landscape && !screen.pad && ['attached', 'floating'].includes(bottom.kind) && bottom.items) {
-      const now = 'floating capsule about 46 high, as wide as its tabs, 20 from the bottom';
-      const before = 'on the edge, 32 + 21 high';
-      const old = bottom.kind === 'attached' && is(bottom.height - 21, 32);
-      const fits = bottom.kind === 'floating' && is(bottom.height, 46, by + 0.5) && is(bottom.bottom, 20, by + 1);
+      const edge = bottom.kind === 'attached';
+      const fits = !edge && is(bottom.height, 46, by + 0.5) && is(bottom.bottom, 20, by + 1);
       say(
         'bar at the bottom',
-        bottom.kind === 'attached' ? `on the edge, ${t(bottom.height - 21)} + 21 high` : `floating, ${t(bottom.height)} high, ${t(bottom.bottom)} from the bottom`,
-        now,
-        before,
-        fits ? 'matches' : old ? OLD : 'own height',
-        fits ? 'now' : old ? 'before' : 'own',
+        edge ? `on the edge, ${t(bottom.height)} high in all` : `floating, ${t(bottom.height)} high, ${t(bottom.bottom)} from the bottom`,
+        'floating capsule about 46 high, as wide as its tabs, about 20 from the bottom',
+        'on the edge over the full width',
+        fits ? 'matches' : edge ? `on the edge ${OLD}; what height it had there is not known here` : 'own height',
+        fits ? 'now' : edge ? null : 'own',
       );
     }
     if (top.kind === 'edge' && screen.safe.top) {
@@ -1675,7 +1952,7 @@ function compare(screen, found) {
       const side = screen.width >= 414 ? 20 : 16;
       const off = top.buttons.map((b) => Math.min(b.x, b.right)).filter((v) => v < 40);
       const high = top.buttons.every((b) => is(b.height, 44));
-      const placed = off.every((v) => is(v, side) || is(v, 16));
+      const placed = off.every((v) => is(v, side));
       const text = `${distinct(
         top.buttons.map((b) => t(b.height)),
         0.6,
@@ -1724,7 +2001,8 @@ function compare(screen, found) {
     if (cards.length) {
       const end = median(cards.map((g) => g.lines.end));
       const start = median(cards.map((g) => g.lines.start));
-      if (is(end, 16, 2) || is(end, 0, 1.6))
+      if (start < 1 && end < 1) say('lines between rows', 'from side to side', 'end 16 before both sides', 'begin at the text, run to the right side', 'own', 'own');
+      else if (is(end, 16, 2) || is(end, 0, 1.6))
         say(
           'lines between rows',
           end > 8 ? `end ${t(end)} before the right side` : 'run to the right side',
@@ -1733,19 +2011,17 @@ function compare(screen, found) {
           end > 8 ? 'matches' : OLD,
           end > 8 ? 'now' : 'before',
         );
-      else if (start < 1 && end < 1) say('lines between rows', 'from side to side', 'end 16 before both sides', 'run to the right side', 'own');
     }
-    for (const c of controls.slice(0, 5)) {
+    for (const c of kinds.slice(0, 5)) {
       if (c.what === 'switch') {
-        const now = is(c.width, 63.5, by + 0.5) && is(c.height, 28);
-        const old = is(c.width, 51) && is(c.height, 31);
+        const kind = switchOf(c, by);
         say(
           'switch',
           `${t(c.width)} × ${t(c.height)}, knob ${t(c.knob.width)} × ${t(c.knob.height)}`,
           '63 to 64 × 28, long knob',
           '51 × 31, round knob',
-          now ? 'matches' : old ? OLD : 'own measures',
-          now ? 'now' : old ? 'before' : 'own',
+          { ios: 'matches', old: OLD, android: 'like the switch of Android (52 × 32)' }[kind] ?? 'own measures',
+          { ios: 'now', old: 'before' }[kind] ?? 'own',
         );
       } else {
         const round = c.shape === 'capsule';
@@ -1753,7 +2029,7 @@ function compare(screen, found) {
           'segmented control',
           `${t(c.height)} high, ${round ? 'capsule' : `corner ${c.corner === null ? '?' : Math.round(c.corner)}`}`,
           '32 high (50 in the large size), capsule',
-          '32 high, small corners',
+          'small corners, no capsule',
           round && is(c.height, 50) ? 'as high as the large size' : !is(c.height, 32) ? 'own height' : round ? 'matches' : OLD,
           round && is(c.height, 50) ? null : !is(c.height, 32) ? 'own' : round ? 'now' : 'before',
         );
@@ -1766,25 +2042,32 @@ function compare(screen, found) {
         say('box in the middle', size(b, t), 'alert 320 wide, corner about 34', 'alert 270 wide, corner 14', 'like an alert', 'now');
       if (phone && middle && is(b.width, 270) && is(b.corner, 14, 2))
         say('box in the middle', size(b, t), 'alert 320 wide, corner about 34', 'alert 270 wide, corner 14', `alert ${OLD}`, 'before');
-      if (phone && b.height > 170 && [b.x, b.right, b.bottom].every((v) => is(v, 8, 1.5)))
-        say(
-          'sheet',
-          `${t(b.x)} from the sides and ${t(b.bottom)} from the bottom`,
-          'half sheet 8 from the sides and the bottom, corner about 38',
-          'touches the edges',
-          'matches',
-          'now',
-        );
-      if (phone && b.height > 170 && b.width >= screen.width - 1 && b.bottom < 1 && b.y > 90 && Math.min(b.corners[0] ?? 0, b.corners[1] ?? 0) > 6)
-        say('sheet', `touches the edges, ${t(b.y)} from the top`, 'half sheet 8 from the sides and the bottom, corner about 38', 'touches the edges', OLD, 'before');
     }
+    if (phone && found.sheet) compareSheet();
+    if ((screen.pad || (!screen.landscape && !phone)) && (bottom.items || top.kind === 'edge' || top.buttons.length))
+      say('bars', 'see above', '–', '–', 'not compared: no measured sizes of the bars are known for this device');
     known();
   }
 
   if (screen.platform === 'android') {
+    if (found.sheet && Math.max(found.sheet.x, found.sheet.right) < 1 && screen.whole) {
+      const { corners, grabber, y } = found.sheet;
+      const fits = corners.slice(0, 2).every((c) => is(c, 28, by + 1));
+      const round = unique(corners.slice(0, 2).map((c) => (c === null ? '?' : Math.round(c)))).join(' / ');
+      const held = grabber ? `handle ${t(grabber.width)} × ${t(grabber.height)}` : 'no handle found';
+      say(
+        'sheet',
+        `${t(y)} from the top, upper corners ${round}, ${held}`,
+        'upper corners 28, handle 32 × 4',
+        '–',
+        !grabber ? 'a sheet or a panel of the page' : fits ? 'matches' : 'own corners',
+        !grabber ? null : fits ? 'now' : 'own',
+      );
+    }
     const NOW = 'current Material 3';
     const M2 = 'like Material 2';
-    const barNow = 'navigation bar 64 high + system bar, pill 56 × 32, no line and no shadow';
+    const wide = screen.width >= 600;
+    const barNow = `navigation bar 64 high + system bar, pill ${wide ? '40 high' : '56 × 32'}, no line and no shadow`;
     const barOld = '80 with pill 64 × 32 (Material 3 before the update, still allowed); 56 with shadow and no pill (Material 2)';
     if (bottom.kind === 'attached') {
       // Below the bar: the gesture handle, the three buttons, or nothing when the page ends above them.
@@ -1799,7 +2082,7 @@ function compare(screen, found) {
       const sum = best ? ` (${t(bottom.height - best.system)} + ${t(best.system)})` : '';
       const text = `on the edge, ${t(bottom.height)} high${sum}, ${bottom.shadow ? 'shadow' : bottom.line ? 'line' : 'no shadow, no line'}`;
       const verdict = !best ? 'own height' : best.bar === 64 ? 'matches' : best.bar === 80 ? 'like Material 3 before the update' : `${M2} (bottom navigation)`;
-      if (bottom.items || bottom.groups === null)
+      if (bottom.items || bottom.groups === null || pill)
         say(
           'bar at the bottom',
           text,
@@ -1819,12 +2102,13 @@ function compare(screen, found) {
     }
     if (bottom.selected && bottom.kind !== 'floating') {
       const p = bottom.selected;
-      const now = is(p.width, 56) && is(p.height, 32);
+      const beside = wide && is(p.height, 40); // the word stands beside the symbol
+      const now = beside || (is(p.width, 56) && is(p.height, 32));
       const old = is(p.width, 64) && is(p.height, 32);
       say(
         'selected tab',
         `pill ${size(p, t)}`,
-        '56 × 32',
+        wide ? '40 high with the word beside the symbol, or 56 × 32 with the word below' : '56 × 32',
         '64 × 32 (Material 3 before the update), none (Material 2)',
         now ? 'matches' : old ? 'like Material 3 before the update' : 'own measures',
         now ? 'now' : old ? 'before' : 'own',
@@ -1832,17 +2116,18 @@ function compare(screen, found) {
     }
     if (bottom.kind === 'floating') {
       const tool = is(bottom.height, 64) && !(bottom.items && bottom.width > screen.width * 0.7);
+      const field = !tool && bottom.items === 0;
       say(
         'bar at the bottom',
         `floating, ${size(bottom, t)}, ${t(bottom.bottom)} from the bottom`,
         'floating toolbar 64 high for actions; the navigation bar stands on the edge',
         'none',
-        tool ? 'like a floating toolbar' : 'own form: floating tab bars belong to the iPhone since iOS 26',
-        tool ? 'now' : 'own',
+        tool ? 'like a floating toolbar' : field ? 'no row of tabs in it: a field or a button of the page' : 'own form: floating tab bars belong to the iPhone since iOS 26',
+        tool ? 'now' : field ? null : 'own',
       );
     }
     if (bottom.kind === 'symbols')
-      say('bar at the bottom', `${bottom.items} symbols, no edge around them`, barNow, barOld, 'height not measurable: the bar has the colour of the page');
+      say('bar at the bottom', `${bottom.items} symbols, no clear edge around them`, barNow, barOld, 'height not measurable: the bar has the colour of the page');
     if (bottom.kind === 'unclear') say('bar at the bottom', 'not measurable', barNow, barOld, 'uneven ground: look at the enlarged part');
     if (top.kind === 'edge') {
       const mark = top.shadow ? 'shadow below' : top.line ? 'line below' : 'no shadow, no line';
@@ -1869,7 +2154,8 @@ function compare(screen, found) {
         b.width >= 38 &&
         b.width <= 100 &&
         b.y > screen.height * 0.6 &&
-        !inside(b, bottom.kind === 'attached' ? bottom : { x: 0, y: 0, width: 0, height: 0 }),
+        !inside(b, bottom.kind === 'attached' ? bottom : { x: 0, y: 0, width: 0, height: 0 }) &&
+        !(bottom.items === 0 && !is(bottom.height, 64) && bottom.beside?.some((o) => near(o.x, b.x, 1) && near(o.y, b.y, 1))), // the button that sends a message
     );
     if (fab) {
       const now = [
@@ -1889,16 +2175,18 @@ function compare(screen, found) {
     }
     if (blocks.length) {
       const b = blocks[0];
-      const fits = [56, 72, 88].some((v) => is(b.height, v)) || b.height > 88;
+      const high = [56, 72, 88].some((v) => is(b.height, v)) || b.height > 88;
+      const round = b.outer == null || b.inner == null || (is(b.outer, 16, by + 1) && is(b.inner, 4, by + 1));
+      const fits = high && round;
       say(
         'list rows as blocks',
         `${distinct(
           blocks.map((r) => t(r.height)),
           by,
-        ).join(' and ')} high, ${t(b.gap)} apart`,
+        ).join(' and ')} high, ${t(b.gap)} apart, ${blockCorners(b)}`.replace(/, $/, ''),
         'segmented list: rows of 56, 72 or 88, 2 apart, outer corners 16, inner 4',
         'rows without blocks, or one card with lines',
-        fits ? 'matches' : 'own height',
+        fits ? 'matches' : high ? 'height matches, own corners' : 'own height',
         fits ? 'now' : 'own',
       );
     }
@@ -1926,15 +2214,15 @@ function compare(screen, found) {
         is(c, 12, by + 0.5) ? 'matches' : is(c, 4, 1.2) ? M2 : 'own corner',
         is(c, 12, by + 0.5) ? 'now' : is(c, 4, 1.2) ? 'before' : 'own',
       );
-    for (const c of controls.filter((o) => o.what === 'switch').slice(0, 2)) {
-      const now = is(c.width, 52) && is(c.height, 32);
+    for (const c of kinds.filter((o) => o.what === 'switch').slice(0, 2)) {
+      const kind = switchOf(c, by);
       say(
         'switch',
-        size(c, t),
-        '52 × 32',
+        `${size(c, t)}, knob ${size(c.knob, t)}`,
+        '52 × 32, knob 24, or 16 when off',
         '34 × 14 with a knob of 20 (Material 2)',
-        now ? 'matches' : is(c.width, 51) || is(c.width, 63.5) ? 'like the switch of an iPhone' : 'own measures',
-        now ? 'now' : 'own',
+        kind === 'android' ? 'matches' : kind ? 'like the switch of an iPhone' : 'own measures',
+        kind === 'android' ? 'now' : 'own',
       );
     }
     for (const b of found.boxes)
@@ -1971,10 +2259,10 @@ const corner = (b) =>
         : b.corner
           ? `corner ${Math.round(b.corner)}`
           : `corners ${b.corners.map((c) => (c === null ? '?' : Math.round(c))).join(' / ')}`;
-const accuracy = (screen) => Math.max(0.3, (screen.scaled ? 1.3 : 0.9) / screen.s).toFixed(1);
+const accuracy = (screen) => Math.max(0.5, (screen.scaled ? 1.3 : 0.9) / screen.s).toFixed(1);
 
 /** What was found, in words: lines for the screen, and numbered parts for the picture and the table. */
-function describe(screen, found, soft) {
+function describe(screen, found) {
   const t = number(screen);
   const { width: W, height: H } = screen;
   const { bottom, top } = found;
@@ -1996,7 +2284,14 @@ function describe(screen, found, soft) {
     });
     return text;
   };
-  const from = (b) => (near(b.x, b.right, 1.5) ? `${t(b.x)} from both sides` : b.x < b.right ? `${t(b.x)} from the left` : `${t(b.right)} from the right`);
+  const from = (b) =>
+    Math.max(b.x, b.right) < 1
+      ? 'over the full width'
+      : near(b.x, b.right, 1.5)
+        ? `${t(b.x)} from both sides`
+        : b.x < b.right
+          ? `${t(b.x)} from the left`
+          : `${t(b.right)} from the right`;
   const edge = (e, where) =>
     [e.line ? `line ${t(e.line.thick)} thick ${where}, ${e.line.color}` : `no line ${where}`, e.shadow && `shadow ${where}`, e.colorChange === false && 'same colour as the page']
       .filter(Boolean)
@@ -2005,7 +2300,8 @@ function describe(screen, found, soft) {
   const lines = { bottom: [], top: [], rows: [], more: [] };
 
   if (bottom.kind === 'attached') {
-    const safe = screen.platform === 'ios' && screen.safe.bottom ? ` (${t(bottom.height - screen.safe.bottom)} + ${screen.safe.bottom} safe area)` : '';
+    const [below, name] = screen.platform === 'ios' ? [screen.safe.bottom, 'safe area'] : [bottom.system, 'bar of the system'];
+    const safe = below ? ` (${t(bottom.height - below)} + ${t(below)} ${name})` : '';
     lines.bottom.push(
       add(
         bottom.items ? 'tab bar' : 'band at the bottom',
@@ -2045,17 +2341,17 @@ function describe(screen, found, soft) {
   } else
     lines.bottom.push(
       {
-        keyboard: () => `a keyboard, keys ${size(bottom.key, t)}`,
-        none: () => 'no bar found',
-        sheet: () => `a sheet or a keyboard covers the lower part, ${size(bottom.sheet, t)}; no bar can be seen`,
+        keyboard: () => add('keyboard', bottom, `a keyboard, ${bottom.plate ? `${t(bottom.height)} high, ` : ''}keys ${size(bottom.key, t)}`),
+        none: () => (bottom.system ? `no bar of the app found, only that of the system with three buttons, ${t(bottom.system)} high` : 'no bar found'),
+        sheet: () => add('sheet or panel', bottom.sheet, `a sheet or a panel of the page stands at the lower edge, ${size(bottom.sheet, t)}; no bar is seen in it`),
         symbols: () =>
-          `${bottom.items} symbols at equal distances near the lower edge, without an edge around them: ` +
-          'a bar in the colour of the page, or the last row of the page. Its height is not measurable',
+          `${bottom.items} symbols at equal distances near the lower edge, without a clear edge around them: ` +
+          `a bar in the colour of the page, ${screen.platform === 'android' && bottom.items === 3 && !found.handle ? 'the three buttons of the system, ' : ''}or the last row of the page. Its height is not measurable`,
         unclear: () => 'not measurable: uneven ground (a picture or a gradient) and no edge that stands out. Look at the enlarged part',
       }[bottom.kind](),
     );
   if (bottom.kind === 'floating' && !bottom.selected && (bottom.items || bottom.byOutline))
-    lines.bottom.push(`no shape behind the selected item found${screen.scaled || soft ? ' (a small or lossy picture can hide it: look at the enlarged part)' : ''}`);
+    lines.bottom.push('no shape with a clear edge behind the selected item: a faint one is not measurable, look at the enlarged part');
   if (bottom.selected)
     lines.bottom.push(
       add(
@@ -2080,7 +2376,10 @@ function describe(screen, found, soft) {
         `a band that ends ${t(top.end)} from the top${start}, ${edge(top, 'below')}, ${top.color}${others}`,
       ),
     );
-  } else lines.top.push(top.kind === 'unclear' ? 'not measurable: uneven ground (a picture or a gradient) and no edge that stands out' : 'no band with its own colour, no line');
+  } else
+    lines.top.push(
+      top.kind === 'unclear' ? 'not measurable: uneven ground (a picture or a gradient) and no edge that stands out' : 'no band found that ends with a straight edge or a line',
+    );
   for (const b of [...top.buttons].sort((m, n) => m.x - n.x).slice(0, 4))
     lines.top.push(add('button at the top', b, `button ${size(b, t)}, ${corner(b)}, ${from(b)}, ${t(b.y)} from the top, ${b.color}`));
 
@@ -2090,7 +2389,7 @@ function describe(screen, found, soft) {
     const at =
       r.lines &&
       (near(a, e, 0.6)
-        ? a
+        ? a > 1.2
           ? `lines end ${a} before both sides`
           : 'lines from side to side'
         : e < 1
@@ -2109,7 +2408,7 @@ function describe(screen, found, soft) {
         const what = r.n > 1 ? `grid of ${r.columns} columns and ${r.n} rows` : `${r.columns} boxes side by side`;
         return `${what}, each ${size(r, t)}, ${turn}, ${r.n > 1 && r.gapY !== null ? `gaps ${t(r.gapX)} across and ${t(r.gapY)} down` : `gap ${t(r.gapX)}`}`;
       },
-      blocks: () => `${r.n} rows of ${heights}, each a block of its own, ${t(r.gap)} apart, ${sides}`,
+      blocks: () => `${r.n} rows of ${heights}, each a block of its own, ${t(r.gap)} apart, ${blockCorners(r)}${sides}`,
       cards: () => `${r.n} boxes ${size(r, t)}, ${turn}, gap ${t(r.gap)}`,
       marks: () => `${r.n} ${shape} ${size(r, t)}, one every ${heights}: rows ${heights} high`,
     }[r.what]();
@@ -2127,9 +2426,16 @@ function describe(screen, found, soft) {
   const inRow = (b) =>
     found.rows.some((r) => ['grid', 'cards', 'blocks', 'marks'].includes(r.what) && near(b.width, r.width, 1.2) && near(b.height, r.height, 1.2)) ||
     found.controls.some((c) => same(b, c.knob));
-  const rest = found.boxes.filter((b) => !parts.some((p) => same(b, p)) && !inRow(b));
+  const isKey = (b) => bottom.kind === 'keyboard' && b.y > bottom.y - 1;
+  const bars = [...(bottom.x === undefined ? [] : [bottom, ...(bottom.beside ?? [])]), ...top.buttons];
+  const isSymbol = (b) => Math.max(b.width, b.height) < 30 && bars.some((bar) => inside(b, bar)); // the sheet of a calendar, a lens
+  const isBand = (b) => Math.max(b.x, b.right) < 1 && bottom.kind === 'attached' && (b.y > bottom.y - 1.5 || (b.y < 1 && near(b.y + b.height, bottom.y, 1.5))); // a bar once more, or the page above it
+  const rest = found.boxes.filter((b) => !parts.some((p) => same(b, p)) && !inRow(b) && !isKey(b) && !isSymbol(b) && !isBand(b));
   const named = parts.length;
-  rest.forEach((b) => add('box', b, `box ${size(b, t)}, ${corner(b)}, ${from(b)}, ${b.color}`));
+  for (const b of rest) {
+    const name = found.sheet && same(b, found.sheet) ? 'sheet or panel' : 'box';
+    add(name, b, `${name} ${size(b, t)}, ${corner(b)}, ${from(b)}, ${b.color}`);
+  }
   const { left, right, by, text } = found.margins;
   const own = by === 'text' ? 'text; letters begin about 1 after their margin' : by;
   const apart = text !== null && by !== 'text' && !near(text, left, 1.5) ? `; text begins at ${t(text)}` : '';
@@ -2140,13 +2446,38 @@ function describe(screen, found, soft) {
 const unitOf = (screen) => (!screen ? 'px of the picture' : screen.unit === 'px' ? 'CSS px' : screen.unit);
 const headline = (pic, screen) =>
   `${pic.w} × ${pic.h} px = ${screen.width} × ${screen.height} ${unitOf(screen)}, ${Number(screen.s.toFixed(3))} px per ${unitOf(screen)}` +
-  `${screen.models ? `: ${screen.models}` : ''}${screen.scaled ? ', picture made smaller' : ''}`;
+  `${screen.models || screen.source ? `: ${screen.models ?? screen.source}` : ''}${screen.scaled ? ', picture made smaller' : ''}`;
 
 // ------------------------------------------------------------------------------------------------ one area: text on its ground
 
 const verdictOf = (ratio) =>
   ratio >= 4.5 ? 'passes AA for all text' : ratio >= 3 ? 'only large text (24 px, or 18.66 px bold), icons and control borders' : 'too weak for text and for icons';
 const ratioOf = (one, two) => contrast(...[one, two].map(([r, g, b]) => ({ r: r / 255, g: g / 255, b: b / 255, a: 1 })));
+
+/**
+ * Thin strokes in a JPG or in a smaller picture have no pixel in their own colour: a JPG keeps colour at half the resolution, a
+ * smaller picture mixes ink and ground. But the mean of all pixels around the writing lies on the line from the ground to the
+ * ink, and the brightness says how far the ink is away. Returns the likely colour and the contrasts between which the truth
+ * lies: with known colours it did in 19 of 20 trials.
+ */
+function thinInk(colors, ground, strongest) {
+  const way = [0, 1, 2].map((c) => colors.reduce((sum, o) => sum + o[c] - ground[c], 0));
+  const all = Math.abs(light(way, 0));
+  const steps = colors
+    .map((o) => (light(o, 0) - light(ground, 0)) * Math.sign(light(way, 0)))
+    .filter((v) => v > 12)
+    .sort((a, b) => b - a);
+  // Ink and ground are about equally bright: only their colour differs, and that is blurred.
+  if (all < 0.3 * Math.hypot(...way) || steps.length < 6) return { color: strongest, sure: false, between: [1 / 1.5, 1.5].map((v) => ratioOf(strongest, ground) * v) };
+  const top = (some) => {
+    const list = steps.slice(0, Math.max(3, Math.ceil(steps.length * some)));
+    return list.reduce((sum, v) => sum + v, 0) / list.length;
+  };
+  const at = (step) => ground.map((v, c) => Math.min(255, Math.max(0, v + (way[c] / all) * step)));
+  const end = at(top(0.05) * 1.08);
+  const full = light(end, 0) > 230 ? [255, 255, 255] : light(end, 0) < 25 ? [0, 0, 0] : end;
+  return { color: at(top(0.2)), sure: false, between: [at(top(0.3) / 1.08), full].map((c) => ratioOf(c, ground)).sort((a, b) => a - b) };
+}
 
 /**
  * The writing in one area (px) with round corners, without the shapes in `skip`. The most common colour is the ground. Thin
@@ -2197,6 +2528,11 @@ function inkOf(pic, [x, y, w, h], round = 0, skip = []) {
     if (last && row - last[1] <= Math.max(1, 0.12 * (last[1] - last[0]))) last[1] = row + 1;
     else spans.push([row, row + 1]);
   });
+  for (let n = spans.length - 2; n >= 0; n--) {
+    const [dots, letters] = [spans[n], spans[n + 1]];
+    const high = letters[1] - letters[0];
+    if (dots[1] - dots[0] <= 0.35 * high && letters[0] - dots[1] <= 0.25 * high) spans.splice(n, 2, [dots[0], letters[1]]);
+  }
   const inks = [];
   const lines = [];
   const shapes = [];
@@ -2213,26 +2549,29 @@ function inkOf(pic, [x, y, w, h], round = 0, skip = []) {
     );
     const line = { x: x + x0, y: y + y0, width: x1 - x0, height: y1 - y0 };
     cuts ||= x0 === 0 || y0 === 0 || x1 === w || y1 === h;
-    // Clean pixels: three of the four neighbours have the same colour, in a JPG all four.
+    // Clean pixels: three of the four neighbours have the same colour. Where strokes are blended or 1 px thin, all four.
+    const [equal, needed] = [soft ? Math.min(8, strongest * 0.08) : 3, pic.blurred || s < 1.5 ? 4 : 3];
     const kinds = [];
     const sides = (k) => [k % w > 0 ? k - 1 : -1, k % w < w - 1 ? k + 1 : -1, k - w, k + w];
     for (const k of own) {
       const i = at(k);
-      if (sides(k).filter((n) => n >= 0 && n < w * h && jump(d, i, at(n)) <= (soft ? 8 : 3)).length < (soft ? 4 : 3)) continue;
+      if (sides(k).filter((n) => n >= 0 && n < w * h && jump(d, i, at(n)) <= equal).length < needed) continue;
       let kind = kinds.find((o) => far(i, o.first) <= 14);
       if (!kind && kinds.length < 60) kinds.push((kind = { first: [d[i], d[i + 1], d[i + 2]], all: [] }));
       kind?.all.push(i);
     }
     const clean = kinds
-      .filter((o) => o.all.length >= Math.max(5, own.length * 0.015))
+      .filter((o) => o.all.length >= Math.max(5, own.length * 0.015) && (!soft || Math.abs(light(o.first, 0) - light(ground, 0)) > 0.35 * far(o.all[0], ground)))
       .sort((p, q) => q.all.length - p.all.length)
       .slice(0, 3);
     const found = clean.map((o) => ({ color: mean(o.all), sure: true }));
     if (!clean.length) {
-      const sorted = [...own].sort((p, q) => off[q] - off[p]).map(at);
-      const top = (some) => mean(sorted.slice(0, Math.max(3, Math.ceil(sorted.length * some))));
-      // A smaller picture or a JPG makes thin strokes weaker, and at their edges stronger, than they are: tried out, the truth lies between these two.
-      found.push(pic.blurred ? { color: top(0.3), sure: false, between: [0.6, 0.05].map((some) => ratioOf(top(some), ground)) } : { color: top(0.01), sure: false });
+      const m = Math.ceil(2 * s);
+      const around = (k) => k % w >= x0 - m && k % w < x1 + m && k >= (y0 - m) * w && k < (y1 + m) * w;
+      const best = [...own].sort((p, q) => off[q] - off[p]).slice(0, Math.max(3, Math.ceil(own.length * (pic.blurred ? 0.05 : 0.01))));
+      const color = mean(best.map(at));
+      const colors = () => list.filter(around).map((k) => [d[at(k)], d[at(k) + 1], d[at(k) + 2]]);
+      found.push(pic.blurred ? thinInk(colors(), ground, color) : { color, sure: false });
     }
     for (const o of found) o.ratio = ratioOf(o.color, ground);
     // A filled shape or a separator is no writing.
@@ -2360,8 +2699,8 @@ function measureArea(pic, box, scale) {
 const CSS = `*{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font:15px/1.4 system-ui,sans-serif}main{padding:14px;width:max-content}
 h1{font-size:17px;margin:0 0 10px}h2{font-size:15px;margin:16px 0 6px}canvas,svg{display:block}.row{display:flex;gap:18px;align-items:flex-start}
 .look{display:grid;grid-template-columns:auto auto auto;width:max-content}.shot{position:relative}.shot svg{position:absolute;inset:0;overflow:visible}
-ol{margin:0;padding:0;list-style:none;width:460px}li{margin:0 0 7px;padding-left:34px;position:relative}
-li b{position:absolute;left:0;min-width:26px;text-align:center;background:#e5007a;color:#fff;font-size:13px;line-height:20px;border-radius:3px}
+ol{margin:12px 0 0;padding:0;list-style:none;width:460px}li{margin:0 0 8px;padding-left:32px;position:relative}
+li b{position:absolute;left:0;width:20px;text-align:right;color:#e5007a;font-weight:600;font-variant-numeric:tabular-nums}
 i{display:inline-block;width:1.1em;height:1.1em;border:1px solid #888;vertical-align:-3px;margin-right:6px}p{margin:4px 0;max-width:1100px}`;
 const MARK = '#E5007A';
 const SAFE = '#008FB3';
@@ -2457,8 +2796,8 @@ async function drawOverview(page, file, pic, screen, words) {
     .filter((p) => p.y < H);
   const taken = [];
   list.forEach((p, n) => {
-    let [x, y] = [Math.max(0, p.x * k), Math.max(0, p.y * k)];
-    while (taken.some(([a, b]) => Math.abs(a - x) < 24 && Math.abs(b - y) < 17)) x += 25;
+    let [x, y] = [Math.max(0, p.x * k) + 4, Math.max(0, p.y * k) + 13];
+    while (taken.some(([a, b]) => Math.abs(a - x) < 20 && Math.abs(b - y) < 14)) x += 21;
     taken.push([x, y]);
     const [l, u, r, o] = [p.x, p.y, p.x + p.width, p.y + p.height].map((v) => v * k);
     const turn = [0, 1, 2, 3].map((i) => Math.min(p.corner ?? p.corners?.[i] ?? 0, p.height / 2) * k);
@@ -2473,8 +2812,8 @@ async function drawOverview(page, file, pic, screen, words) {
       return `${i ? 'L' : 'M'}${x0} ${y0}A${c} ${c} 0 0 1 ${x1} ${y1}`;
     });
     over.push(
-      `<path d="${outline.join('')}Z" fill="none" stroke="${MARK}"/><rect x="${x}" y="${y}" width="22" height="16" rx="3" fill="${MARK}"/>`,
-      `<text x="${x + 11}" y="${y + 12}" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">${n + 1}</text>`,
+      `<path d="${outline.join('')}Z" fill="none" stroke="${MARK}"/>`,
+      `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${MARK}" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="13" font-weight="600">${n + 1}</text>`,
     );
   });
   const names = list.map((p, n) => `<li><b>${n + 1}</b>${escapeHtml(p.text)}</li>`).join('');
@@ -2514,7 +2853,7 @@ async function drawParts(page, file, pic, screen, found) {
   };
   const from = bottom.y !== undefined ? Math.max(0, Math.min(bottom.y, bottom.above?.y ?? Infinity) - 14) : Math.max(0, H - 120);
   const to = Math.min(H * 0.6, Math.max(top.end ?? 0, ...top.buttons.map((b) => b.y + b.height), (screen.safe.top ?? 24) + 48) + 14);
-  const what = bottom.kind === 'box' ? 'box' : 'bar';
+  const what = ['box', 'keyboard'].includes(bottom.kind) ? bottom.kind : 'bar';
   const below = [
     bottom.y !== undefined && [bottom.y, `${what} begins, ${t(bottom.height)} high`],
     bottom.y !== undefined && bottom.bottom > 1 && [H - bottom.bottom, `${what} ends`],
@@ -2597,7 +2936,8 @@ function areaText(pic, screen, area) {
     ];
   const ratio = (r) => (pic.soft ? `about ${r.toFixed(1)}:1` : ratioText(r));
   const says = ({ sure, ratio: r, between }) => {
-    if (sure) return `${ratio(r)}, ${verdictOf(r)} (sure: the strokes have clean pixels)`;
+    if (sure && pic.soft && verdictOf(r / 1.1) !== verdictOf(r * 1.1)) return `${ratio(r)}, too near to a limit for a lossy picture: ask for the PNG`;
+    if (sure) return `${ratio(r)}, ${verdictOf(r)} (${pic.soft ? 'the strokes have clean pixels: right to about a tenth' : 'sure: the strokes have clean pixels'})`;
     if (between) {
       const [from, to] = between.map((v) => v.toFixed(1));
       const span = from === to ? '' : `somewhere from ${from} to ${to}, `;
@@ -2624,7 +2964,7 @@ function areaText(pic, screen, area) {
     lines.push(`Letters ${heights.slice(0, 4).join(', ')} ${unit} high from the highest to the lowest ink, ${written}`);
     // The height says something about the type size when equal lines are there and none of them is cut or a single symbol.
     if (screen && !area.cuts && area.lines.every((l) => l.width > 1.5 * l.height && l.height / per > high / 1.36)) {
-      const [tails, none] = [high / 0.95, high / 0.71].map(Math.round);
+      const [tails, none] = [high / 0.95, high / 0.745].map(Math.round); // from words in four typefaces, right to about 1
       const which = heights.length > 1 ? 'as high as the highest' : 'of this height';
       lines.push(`        Latin text ${which} is set in about ${tails} ${unit} if it has letters with tails (g, p, y), in about ${none} if not`);
     }
@@ -2766,10 +3106,16 @@ function markdown(pic, screen, found, words, compared, names) {
       SOURCE[screen.platform],
       '',
     );
-  const { top, bottom } = screen.safe;
+  const { top, bottom, left, right } = screen.safe;
   if (screen.platform === 'ios' && screen.whole && (top || bottom)) {
+    const sides = left && left === right ? `, ${left} at both sides` : right ? `, ${right} at the right` : '';
+    const older = screen.pad
+      ? ' (iPadOS 26 and later, in a window that fills the screen; 24 at the top before)'
+      : screen.landscape
+        ? ' (iOS 26 and later; 21 at the bottom before)'
+        : '';
     const round = screen.corner ? `; the display has corners of ${screen.corner}` : '';
-    out.push(`Safe areas of this device: ${top ?? 'not known'} at the top, ${bottom ?? 'not known'} at the bottom${round}.`, '');
+    out.push(`Safe areas of this device: ${top ?? 'not known'} at the top, ${bottom ?? 'not known'} at the bottom${sides}${older}${round}.`, '');
   }
   out.push(
     '## What stands where',
@@ -2898,7 +3244,12 @@ await runMain(async () => {
   const browser = await launch({ browser: values.browser });
   try {
     const page = await browser.newPage({ width: 1600, height: 900 });
-    fs.mkdirSync(out, { recursive: true });
+    try {
+      fs.mkdirSync(out, { recursive: true });
+      fs.accessSync(out, fs.constants.W_OK);
+    } catch (error) {
+      throw new UserError(`--out ${out} is no folder that can be written to (${error.code}).`);
+    }
     for (const file of files)
       results.push(
         file.problem
@@ -2928,8 +3279,21 @@ await runMain(async () => {
                 });
               }
               pic.s = screen.s;
-              const found = measure(pic, screen);
-              const words = describe(screen, found, pic.soft);
+              let found = measure(pic, screen);
+              const read = screen.assumed && densityFrom(screen, found);
+              if (read) {
+                Object.assign(screen, scaleOf(pic, { platform: 'android', density: read.density }), {
+                  by: read.name,
+                  source: `density ${read.density}, read from the ${read.name}`,
+                  notes: [
+                    `The scale rests on the ${read.name} being Android's own, ${read.size} dp. If the app draws another one, every number below is wrong by the same share. ` +
+                      'Make sure with --density <number of "adb shell wm density"> or --width <dp>.',
+                  ],
+                });
+                pic.s = screen.s;
+                found = measure(pic, screen);
+              }
+              const words = describe(screen, found);
               const compared = compare(screen, found);
               const names = [`${base}.md`, `${base}-overview.jpg`, `${base}-parts.jpg`];
               await drawOverview(page, save(names[1]), pic, screen, words);
