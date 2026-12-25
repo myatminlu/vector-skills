@@ -140,9 +140,6 @@ export function freeArea({ top = 0, bottom = 0, left = 0, right = 0, buttons }, 
   return `M${x1} ${y1}H${x2}${beside}H${x1}Z`;
 }
 
-/** Times and notes under the pictures of a sheet as plain text, for drawSheets({ css }). */
-export const QUIET = 'b{background:none;padding:0;margin-right:10px;font-variant-numeric:tabular-nums}i{color:#b4bac3}';
-
 /** Titles and small pictures that a caption lies on: [{ place, time }]. Compared by what is drawn, at an eighth of the size. */
 export async function collisions(film, captions) {
   const drawn = async (files, [width, height, left, top]) => {
@@ -211,5 +208,5 @@ export async function drawSound(browser, film, mix, target) {
   const { every, voices, music } = mix.levels;
   const layers = [...(music ? [{ list: music, colour: '#e0861a' }] : []), { list: voices, colour: '#2463c4' }];
   const rows = soundRows(film.duration, { every, layers, cuts: film.pieces.map((piece) => ({ time: film.time(piece.start), label: piece.id, faint: piece.continues })), grounds: mix.holes.map(([from, to]) => [from, to, '#ffc9c9']) });
-  await paint(browser, `<h1>${escapeHtml(path.basename(target).replace(/-sound\.jpg$/, ''))}: ${mix.silent ? 'no sound' : `${mix.after.loudness.toFixed(1)} LUFS, true peak ${mix.after.peak.toFixed(1)} dB`}</h1>Blue = voices, orange = music and effects, dark lines = cuts with the number of the piece, red ground = complete silence. Dashed lines: -20 and -40 dB.<br><br>${rows}`, `body{background:#eceef1}${ROWS}`, target, 1640);
+  await paint(browser, `<h1>${escapeHtml(path.basename(target).replace(/-sound\.jpg$/, ''))}: ${mix.silent ? 'no sound' : `${mix.after.loudness.toFixed(1)} LUFS, true peak ${mix.after.peak.toFixed(1)} dB`}</h1>Blue = voices, orange = music and effects, dark lines = cuts with the number of the piece, red ground = complete silence. Dashed lines: -20 and -40 dB.<br><br>${rows}`, `body{background:#fff;color:#1c1c1c}${ROWS}`, target, 1640);
 }

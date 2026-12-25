@@ -22,7 +22,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
-import { QUIET, ROWS, paint, soundRows } from './lib/draw.mjs';
+import { ROWS, paint, soundRows } from './lib/draw.mjs';
 import { crashed, numbers, oneLine, openMedia, run, show, writeJson, workFolder } from './lib/edit.mjs';
 import { STEP } from './lib/hear.mjs';
 import { clock, inTurns, seconds } from './lib/media.mjs';
@@ -93,7 +93,7 @@ await run(async () => {
     // A sheet for every recording, and one with a row for each.
     const names = new Map();
     const sheetName = (clip) => { let name = clip.name.replace(/\.\w+$/, '').replace(/[<>:"/\\|?*%#\s]+/g, '-'); while ([...names.values()].includes(name)) name += '-2'; names.set(clip, name); return `${name}.jpg`; };
-    const CSS = `body{background:#23262b;color:#fff}h1{font-size:19px;margin:0 0 2px}p{margin:2px 0}.ask{color:#ffb4a8}.does{color:#b4bac3}main{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:10px 0}figure{margin:0}img{width:100%;display:block;border-radius:4px}figcaption{padding:3px 0;font-size:13px;color:#d5d9df;font-variant-numeric:tabular-nums}${ROWS}.row time{color:#c9cdd4}text{fill:#ddd}`;
+    const CSS = `body{background:#fff;color:#1c1c1c}h1{font-size:19px;font-weight:600;margin:0 0 2px}p{margin:2px 0}.ask{color:#a61b1b}.does{color:#5c5c5c}main{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:10px 0}figure{margin:0}img{width:100%;display:block;outline:1px solid #d9d9d9}figcaption{padding:3px 0;font-size:13px;color:#5c5c5c;font-variant-numeric:tabular-nums}${ROWS}.row time{color:#5c5c5c}text{fill:#5c5c5c}`;
     const wave = ({ media, used }, width, high, row) => {
       const every = Math.max(1, Math.ceil(used.levels.length / 30_000 / STEP / 20)) * 0.05;
       const n = Math.round(every / STEP);
@@ -112,7 +112,7 @@ await run(async () => {
     const overview = [];
     for (let i = 0; i < rows.length; i += 12) {
       const target = path.join(out, rows.length > 12 ? `overview-${i / 12 + 1}.jpg` : 'overview.jpg');
-      await paint(browser, rows.slice(i, i + 12).join(''), `${CSS}section{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:10px;border-top:1px solid #444;padding:10px 0;align-items:start}section .row{grid-column:2/-1}section img{max-height:230px;object-fit:contain;object-position:left top}h1 b{display:inline-block;min-width:1.4em;color:#b4bac3;font-weight:600}`, target, 1640);
+      await paint(browser, rows.slice(i, i + 12).join(''), `${CSS}section{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:10px;border-top:1px solid #d9d9d9;padding:10px 0;align-items:start}section .row{grid-column:2/-1}section img{max-height:230px;object-fit:contain;object-position:left top}h1 b{display:inline-block;min-width:1.4em;color:#5c5c5c;font-weight:600}`, target, 1640);
       overview.push(target);
     }
 
@@ -150,7 +150,7 @@ async function closer(files, many, out, values) {
       return fs.existsSync(image) ? { image, badge: clock(at, true).slice(0, -1) } : null;
     }), 4)).filter(Boolean);
     const tall = media.video.height > media.video.width;
-    const [sheet] = await drawSheets(browser, { folder: out, name: `${media.name.replace(/\.\w+$/, '').replace(/[<>:"/\\|?*%#\s]+/g, '-')}-${Number(from.toFixed(2))}-${Number(to.toFixed(2))}`, title: `${media.name}: a picture every ${((to - from) / count).toFixed(2)} s`, cells, columns: tall ? 10 : 6, rows: 10, width: 1960, css: QUIET });
+    const [sheet] = await drawSheets(browser, { folder: out, name: `${media.name.replace(/\.\w+$/, '').replace(/[<>:"/\\|?*%#\s]+/g, '-')}-${Number(from.toFixed(2))}-${Number(to.toFixed(2))}`, title: `${media.name}: a picture every ${((to - from) / count).toFixed(2)} s`, cells, columns: tall ? 10 : 6, rows: 10, width: 1960 });
     console.log(`Look at ${show(path.join(out, sheet))}. The times are those of the recording, as edit.json wants them.`);
     return 0;
   } finally {

@@ -16,13 +16,10 @@ import { drawSheets, escapeHtml } from './sheet.mjs';
 
 const THUMB = [160, 90];
 
-/** White paper and grey words: the only colours on a sheet are those of the film. These pages also go to clients. */
-export const PAPER = 'body{background:#fff;color:#1c1c1c}h1{font-weight:600}main:not(.own) img{border-radius:0;outline:1px solid #d9d9d9}b{background:none;padding:0;margin-right:8px;font-weight:600}i{color:#5c5c5c}';
-
 /** drawSheets takes a # in an address for its end, and folders are called "Client #3": it draws in a place of its own, then the pictures move. */
-export async function sheetsInto(browser, { folder, css = '', ...options }) {
+export async function sheetsInto(browser, { folder, ...options }) {
   const own = workFolder();
-  const names = await drawSheets(browser, { ...options, css: PAPER + css, folder: own });
+  const names = await drawSheets(browser, { ...options, folder: own });
   fs.mkdirSync(folder, { recursive: true });
   for (const name of names) fs.copyFileSync(path.join(own, name), path.join(folder, name));
   return names;

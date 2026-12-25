@@ -14,10 +14,11 @@ import { pathToFileURL } from 'node:url';
 
 export const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-const CSS = `body{margin:0;padding:16px;background:#23262b;color:#fff;font:15px/1.35 system-ui}h1{font-size:19px;margin:0 0 12px}
-main{display:grid;gap:18px 16px;align-items:start}figure{margin:0;min-width:0}img{max-width:100%;display:block}main:not(.own) img{width:100%;border-radius:6px}
+// White paper and grey words: the only colours on a sheet are those of the pictures. These pages also go to clients.
+const CSS = `body{margin:0;padding:16px;background:#fff;color:#1c1c1c;font:15px/1.35 system-ui}h1{font-size:19px;font-weight:600;margin:0 0 12px}
+main{display:grid;gap:18px 16px;align-items:start}figure{margin:0;min-width:0}img{max-width:100%;display:block}main:not(.own) img{width:100%;outline:1px solid #d9d9d9}
 .clear img{background:repeating-conic-gradient(#8a8f98 0 25%,#b9bdc4 0 50%) 0/24px 24px}
-figcaption{padding:5px 0;overflow-wrap:anywhere}b{background:#e5007a;padding:0 6px;margin-right:5px}i{color:#ffd479;font-style:normal}`;
+figcaption{padding:5px 0;overflow-wrap:anywhere}b{font-weight:600;font-variant-numeric:tabular-nums;margin-right:8px}i{color:#5c5c5c;font-style:normal}`;
 
 /**
  * One cell = { image, badge, text, note }; image is the path of a picture. ownSize shows pictures at their real size in

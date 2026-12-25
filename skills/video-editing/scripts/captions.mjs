@@ -32,7 +32,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
-import { QUIET, coveredZone } from './lib/draw.mjs';
+import { coveredZone } from './lib/draw.mjs';
 import { boxOf, digest, numbers, openMedia, pieceAt, planEdit, readText, resultOf, run, show, toRate, windowOf, workFolder } from './lib/edit.mjs';
 import { levelsOf, speechIn } from './lib/hear.mjs';
 import { LAST_RESORT, fontsUsed } from './lib/measure.mjs';
@@ -386,7 +386,7 @@ async function sheet(browser, { film, cues, images, home, width, height, top, hi
       fs.writeFileSync(image, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${ground}${covered ? coveredZone(covered, width, height) : ''}<image href="data:image/png;base64,${fs.readFileSync(path.join(home, picture)).toString('base64')}" y="${top}" width="${width}" height="${high}"/></svg>`);
       return { image, badge: clock((cue.from * fps.den) / fps.num, true).slice(0, -2), text: `${cue.seconds.toFixed(1)} s`, note: `${(cue.count / cue.seconds).toFixed(0)} characters a second` };
     }), 4);
-    await drawSheets(browser, { folder: home, name: 'sheet', title: `Captions at ${width} × ${height}${covered ? `. Dark = covered by the app${purpose ? '' : ' (the strictest of Shorts, Reels and TikTok)'}` : ''}`, cells, columns: height > width ? 6 : 3, width: 1900, css: QUIET });
+    await drawSheets(browser, { folder: home, name: 'sheet', title: `Captions at ${width} × ${height}${covered ? `. Dark = covered by the app${purpose ? '' : ' (the strictest of Shorts, Reels and TikTok)'}` : ''}`, cells, columns: height > width ? 6 : 3, width: 1900 });
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

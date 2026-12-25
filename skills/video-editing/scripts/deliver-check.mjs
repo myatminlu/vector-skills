@@ -338,7 +338,7 @@ async function draw(browser, { media, target, seen, heard, spots, picture, purpo
       sections.push(`<h2>Sound. Dashed lines: -20 and -40 dB, red ground: complete silence</h2>${soundRows(duration, { every, layers: [{ list, colour: '#5b93f0' }], grounds: runs(heard.levels, (level) => level < -75, 15).map(([from, to]) => [from * STEP, to * STEP, '#ffc9c9']), width: 1560, high: 70 })}`);
     }
     await paint(browser, `<h1>${escapeHtml(media.name)} for ${escapeHtml(target.name)}</h1>${sections.join('')}`,
-      `body{background:#23262b;color:#fff}h2{font-size:15px;margin:14px 0 6px;font-weight:600}main{display:grid;gap:8px}figure{margin:0;position:relative}img{width:100%;display:block;border-radius:4px}figcaption{font-size:13px;color:#d5d9df;padding:2px 0}.zone{position:absolute;left:0;top:0;width:100%;height:calc(100% - 23px)}${ROWS}.row time{color:#c9cdd4}h1{font-size:19px}text{fill:#ddd}`, picture, 1640);
+      `body{background:#fff;color:#1c1c1c}h2{font-size:15px;margin:14px 0 6px;font-weight:600}main{display:grid;gap:8px}figure{margin:0;position:relative}img{width:100%;display:block;outline:1px solid #d9d9d9}figcaption{font-size:13px;color:#5c5c5c;padding:2px 0}.zone{position:absolute;left:0;top:0;width:100%;height:calc(100% - 23px)}${ROWS}.row time{color:#5c5c5c}h1{font-size:19px;font-weight:600}text{fill:#5c5c5c}`, picture, 1640);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

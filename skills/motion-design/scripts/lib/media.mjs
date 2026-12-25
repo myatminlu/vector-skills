@@ -37,6 +37,11 @@ const listed = (kind, name) => (lists[kind] ??= spawnSync(tools().ffmpeg, ['-hid
 export const hasFilter = (name) => listed('filters', name);
 export const hasEncoder = (name) => listed('encoders', name);
 
+/** A script that is stopped takes its ffmpeg along; left alone, it would go on until its film is finished. */
+const running = new Set();
+process.on('exit', () => { for (const child of running) child.kill('SIGKILL'); });
+for (const [signal, number] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) process.on(signal, () => process.exit(128 + number));
+
 /**
  * Runs ffmpeg (or ffprobe) and resolves with { stdout, stderr }; when it fails, its own last words are the message.
  * input: a Buffer, or an (async) iterable of Buffers for `-i -`. onData: gets stdout piece by piece, nothing is kept then.
@@ -53,6 +58,8 @@ export async function ffmpeg(args, { input, onData, onProgress, tool = 'ffmpeg' 
     args = args.with(at, version[0] >= 7 ? '-/filter_complex' : '-filter_complex_script').with(at + 1, long);
   }
   const child = spawn(tools()[tool], tool === 'ffmpeg' ? ['-hide_banner', '-nostdin', ...(onProgress ? ['-stats', '-stats_period', '1'] : []), ...args] : args, { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+  running.add(child);
+  child.on('close', () => running.delete(child));
   const chunks = [];
   let stderr = '';
   child.stdout.on('data', onData ?? ((chunk) => chunks.push(chunk)));
@@ -61,7 +68,7 @@ export async function ffmpeg(args, { input, onData, onProgress, tool = 'ffmpeg' 
     const [, done] = (onProgress && String(chunk).match(/ time=(\d+:\d+:[\d.]+)/)) || [];
     if (done) onProgress(seconds(done));
   });
-  const ended = new Promise((resolve, reject) => { child.on('error', reject); child.on('close', resolve); });
+  const ended = new Promise((resolve, reject) => { child.on('error', reject); child.on('close', (code, signal) => resolve(code ?? signal)); });
   if (input) {
     let gone = false;
     child.stdin.on('error', () => { gone = true; }); // ffmpeg stopped reading: its exit code says why
@@ -73,6 +80,7 @@ export async function ffmpeg(args, { input, onData, onProgress, tool = 'ffmpeg' 
     child.stdin.end();
   }
   const code = await ended.finally(() => { if (long) fs.rmSync(path.dirname(long), { recursive: true, force: true }); });
+  if (typeof code === 'string') throw new UserError(`${tool} was ended by ${code} before it had finished. SIGSEGV is a fault of this build (${tools()[tool]}): try another one. SIGKILL is mostly too little memory.`);
   if (code !== 0) {
     const words = stderr.split(/[\r\n]+/).map((line) => line.trim()).filter((line) => line && !/^(frame=|size=|Conversion failed|Press \[q\]|\s*Metadata)/.test(line));
     throw new UserError(`${tool} failed: ${words.slice(-3).join(' · ').slice(0, 600) || `exit code ${code}`}`);
@@ -141,7 +149,7 @@ export const grab = (file, at, target, { width, video } = {}) => {
   const jpeg = /\.jpe?g$/i.test(target);
   const silent = video && (!video.matrix || video.matrix === 'unknown') && Math.min(video.width, video.height) >= 700;
   const scale = [width && `min(${width}\\,iw):-2`, silent && 'in_color_matrix=bt709', jpeg && 'out_color_matrix=bt601:out_range=pc'].filter(Boolean).join(':');
-  return ffmpeg(['-v', 'error', '-y', '-ss', at.toFixed(3), '-i', file, '-frames:v', '1', '-update', '1', ...(scale ? ['-vf', `scale=${scale}${jpeg ? ',format=yuvj444p' : ''}`] : []), ...(jpeg ? ['-q:v', '3'] : []), target]);
+  return ffmpeg(['-v', 'error', '-y', '-ss', Math.max(0, at - 0.001).toFixed(6), '-i', file, '-frames:v', '1', '-update', '1', ...(scale ? ['-vf', `scale=${scale}${jpeg ? ',format=yuvj444p' : ''}`] : []), ...(jpeg ? ['-q:v', '3'] : []), target]);
 };
 
 /** 83.5 → "01:23"; with `exact`, "01:23.500". */

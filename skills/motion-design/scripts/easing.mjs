@@ -226,27 +226,27 @@ function describe(curve, distance, wanted) {
 // ------------------------------------------------------------------------------------------------ the picture
 
 async function plot(browser, curves, file) {
-  const COLOURS = ['#2f81f7', '#e5007a', '#1a9e5a', '#d97706', '#8b5cf6', '#0ea5b7'];
+  const COLOURS = ['#1f6fd0', '#c22f1f', '#1b7f4b', '#b86a00', '#6d4fc0', '#0b7f92'];
   const longest = Math.max(...curves.map((curve) => curve.ms));
   const [w, h] = [620, 420];
   const top = Math.max(1.05, ...curves.map((curve) => 1.03 + overshoot(curve).by));
   const x = (ms) => 50 + (ms / longest) * (w - 80);
   const y = (way) => h - 40 - (way / top) * (h - 60);
   const grid = longest > 1500 ? 500 : longest > 600 ? 200 : 100;
-  const lines = Array.from({ length: Math.floor(longest / grid) + 1 }, (_, i) => `<path d="M${x(i * grid)} 20V${h - 40}" stroke="#444a53"/><text x="${x(i * grid)}" y="${h - 18}" text-anchor="middle">${i * grid} ms</text>`).join('');
+  const lines = Array.from({ length: Math.floor(longest / grid) + 1 }, (_, i) => `<path d="M${x(i * grid)} 20V${h - 40}" stroke="#e0e0e0"/><text x="${x(i * grid)}" y="${h - 18}" text-anchor="middle">${i * grid} ms</text>`).join('');
   const drawn = curves.map((curve, i) => `<path fill="none" stroke-width="3" stroke="${COLOURS[i]}" d="${Array.from({ length: 241 }, (_, k) => `${k ? 'L' : 'M'}${x((k / 240) * curve.ms).toFixed(1)} ${y(curve.place(k / 240)).toFixed(1)}`).join('')}"/>`).join('');
   const rows = curves.map((curve, i) => {
     const over = overshoot(curve).by;
     const track = [24, 30, 60, 120].map((fps, r) => {
       const count = Math.ceil((curve.ms * fps) / 1000);
       const dots = Array.from({ length: count + 1 }, (_, k) => `<circle cx="${(20 + (curve.place(Math.min(1, (k * 1000) / fps / curve.ms)) / (1 + over)) * 640).toFixed(1)}" cy="${14 + r * 24}" r="5" fill="${COLOURS[i]}" fill-opacity=".75"/>`).join('');
-      return `<path d="M20 ${14 + r * 24}H660" stroke="#444a53"/>${dots}<text x="676" y="${19 + r * 24}">${fps} fps · ${Math.round(largestStep(curve, fps) * 100)} %</text>`;
+      return `<path d="M20 ${14 + r * 24}H660" stroke="#e0e0e0"/>${dots}<text x="676" y="${19 + r * 24}">${fps} fps · ${Math.round(largestStep(curve, fps) * 100)} %</text>`;
     }).join('');
     return `<h2><b style="background:${COLOURS[i]}"></b>${escapeHtml(curve.name)}${curve.note ? ` <small>${escapeHtml(curve.note)}</small>` : ''}</h2><svg width="790" height="104">${track}</svg>`;
   }).join('');
   const page = await browser.newPage({ width: 1520, height: 900, scale: 1 });
-  await page.goto(`data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:20px;width:max-content;display:flex;gap:28px;background:#23262b;color:#fff;font:15px system-ui}h1{font-size:19px;margin:0 0 8px}h2{font-size:15px;margin:14px 0 4px}h2:first-of-type{margin-top:0}small{font-weight:400;color:#aab2bd}b{display:inline-block;width:13px;height:13px;margin-right:8px}svg{display:block}text{fill:#cfd5dd;font:13px system-ui}</style>
-    <section><h1>Way over time</h1><svg width="${w}" height="${h}">${lines}<path d="M50 ${y(1)}H${w - 30}" stroke="#cfd5dd" stroke-dasharray="4 5"/><text x="44" y="${y(1) + 4}" text-anchor="end">there</text>${drawn}</svg></section>
+  await page.goto(`data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:20px;width:max-content;display:flex;gap:28px;background:#fff;color:#1c1c1c;font:15px system-ui}h1{font-size:19px;font-weight:600;margin:0 0 8px}h2{font-size:15px;font-weight:600;margin:14px 0 4px}h2:first-of-type{margin-top:0}small{font-weight:400;color:#5c5c5c}b{display:inline-block;width:13px;height:13px;margin-right:8px}svg{display:block}text{fill:#5c5c5c;font:13px system-ui}</style>
+    <section><h1>Way over time</h1><svg width="${w}" height="${h}">${lines}<path d="M50 ${y(1)}H${w - 30}" stroke="#8c8c8c" stroke-dasharray="4 5"/><text x="44" y="${y(1) + 4}" text-anchor="end">there</text>${drawn}</svg></section>
     <section><h1>Where it is in each frame, and its largest step</h1>${rows}</section>`)}`, { settle: 50 });
   const box = await page.evaluate(() => { const { width, height } = document.body.getBoundingClientRect(); return { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) }; });
   fs.mkdirSync(path.dirname(file), { recursive: true });

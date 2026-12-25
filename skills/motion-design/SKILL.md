@@ -84,10 +84,30 @@ Without a browser or without ffmpeg you can still write the scene or the interfa
 | The same in SwiftUI, Jetpack Compose or React Native; the recording of a phone's screen | `references/native-motion.md` |
 | Which curve, how long, which spring; "it feels stiff, slow, nervous, cheap" | `references/timing-and-easing.md` |
 | **Every time you have rendered or built something;** somebody else's film; is it safe | `references/judging-motion.md` |
+| A question: "why does it limp", "which spring", "can this file go on the site" | The answer is the work: "An answer in the chat" below, with the file of this table that it belongs to |
 | Which format, how heavy, how it gets into a page; Lottie, Rive, After Effects, Figma; licences; limits of platforms | `references/formats-and-delivery.md` |
 
 Something small, such as one button or one curve, needs no storyboard: read the one reference, build it, check it with `--do` and
 `--interrupt`, answer.
+
+**An answer in the chat,** when somebody asks about a curve, a piece of code, a storyboard or a file, has to be usable the same
+hour:
+
+- **The answer first,** in one or two sentences, with the cause in it: "It limps because `ease` slows down at the seam." Then each
+  thing they named, one by one. How you work comes last, or not at all.
+- **Finished, not described.** Code comes back whole, with their names in it, ready to paste. A storyboard has the seconds, what is
+  seen, what moves and the exact words. A specification has from and to, length, curve, delay, what happens when somebody interrupts
+  it, and what is left with reduced motion.
+- **Repaired code was run** and pressed twice in quick succession before it goes out. If it could not be run, one sentence says that
+  nobody has seen it move.
+- **Calculate, and show the sum:** words and seconds, pixels for each frame, flashes in a second, megabytes. Too much text shows
+  itself in the sum, and so does a jump.
+- **What nobody named and what comes next.** The end of the movement, the second press while it runs, the other platform, the frame
+  that a feed shows before anybody presses play.
+- **Both cases,** if it hangs on something you were not told: what holds in the feed, and what on the wall in the hall.
+- **A way out for today,** if there is no time: the smallest change that takes the fault away, and what that gives up.
+- **A check they can do themselves:** record the screen and step through it picture by picture, switch on "reduce motion".
+- Our scripts only for people who are going to run them.
 
 ## How a scene is built
 

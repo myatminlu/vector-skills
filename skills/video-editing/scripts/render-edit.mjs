@@ -31,7 +31,7 @@ import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
 import { RATE, boxOf, cutsOf, damageIn, digest, numbers, pieceAt, planEdit, readJson, resultOf, run, show, windowOf, workFolder, writeHalf } from './lib/edit.mjs';
-import { QUIET, collisions, drawPage, drawSound, drawStill, freeArea, gridded, labelStrip } from './lib/draw.mjs';
+import { collisions, drawPage, drawSound, drawStill, freeArea, gridded, labelStrip } from './lib/draw.mjs';
 import { measure } from './lib/hear.mjs';
 import { clock, ffmpeg, hasEncoder, inTurns, probe, seconds } from './lib/media.mjs';
 import { mixSound, soundNotes } from './lib/mix.mjs';
@@ -279,13 +279,13 @@ async function sheets(film, browser, file, { from, to, strip, captions }) {
       const [a, b] = [piece.start - 1 - (crossfade ?? black)?.before || piece.start - 1, piece.start + ((crossfade ?? black)?.after ?? 0)];
       const image = path.join(folder, `c${i}.jpg`);
       const small = `${crop}scale=${tall ? 180 : 320}:-2`;
-      await ffmpeg(['-v', 'error', '-y', '-ss', at(Math.max(from, a)), '-i', file, '-ss', at(Math.min(to - 1, b)), '-i', file, '-filter_complex', `[0:v]${small},setpts=0,pad=iw+6:ih:0:0:color=0x23262b[a];[1:v]${small},setpts=0[b];[a][b]hstack`, '-frames:v', '1', '-update', '1', '-q:v', '3', image]);
+      await ffmpeg(['-v', 'error', '-y', '-ss', at(Math.max(from, a)), '-i', file, '-ss', at(Math.min(to - 1, b)), '-i', file, '-filter_complex', `[0:v]${small},setpts=0,pad=iw+6:ih:0:0:color=white[a];[1:v]${small},setpts=0[b];[a][b]hstack`, '-frames:v', '1', '-update', '1', '-q:v', '3', image]);
       const before = film.pieces[piece.index - 1];
       const jump = before.media && before.media.file === piece.media?.file && before.kind === 'film' ? piece.from - (before.from + film.time(before.frames) * before.speed) : null;
       return { image, badge: clock(film.time(piece.start), true).slice(0, -2), text: `${before.id} → ${piece.id}`, note: piece.continues ? 'runs on, only the crop changes' : jump === null ? `${before.media?.name ?? before.kind} → ${piece.media?.name ?? piece.kind}` : `${Math.abs(jump) < 0.05 ? 'the same moment' : jump > 0 ? `${jump.toFixed(1)} s taken out` : `goes back ${(-jump).toFixed(1)} s`}${crossfade ? ', crossfade' : ''}` };
     }), 4);
     const name = path.basename(base);
-    if (pairs.length) written.push(...(await drawSheets(browser, { folder: path.dirname(file), name: `${name}-cuts`, title: `${name}: last picture before and first picture after every cut${cuts.length > 240 ? ` (the first 240 of ${cuts.length})` : ''}`, cells: pairs, columns: tall ? 5 : 3, rows: tall ? 5 : 8, width: 1960, css: QUIET })).map((sheet) => path.join(path.dirname(file), sheet)));
+    if (pairs.length) written.push(...(await drawSheets(browser, { folder: path.dirname(file), name: `${name}-cuts`, title: `${name}: last picture before and first picture after every cut${cuts.length > 240 ? ` (the first 240 of ${cuts.length})` : ''}`, cells: pairs, columns: tall ? 5 : 3, rows: tall ? 5 : 8, width: 1960 })).map((sheet) => path.join(path.dirname(file), sheet)));
     // A part is rendered to look closely at a cut or a movement, so its pictures may lie closer together.
     const every = Math.max(from > 0 || to < film.frames ? 0.1 : 1, film.time(to - from) / 40);
     const shots = Array.from({ length: Math.max(1, Math.floor(film.time(to - from) / every)) }, (_, i) => Math.min(to - 1, from + film.count((i + 0.5) * every)));
@@ -294,7 +294,7 @@ async function sheets(film, browser, file, { from, to, strip, captions }) {
       await ffmpeg(['-v', 'error', '-y', '-ss', at(frame), '-i', file, '-frames:v', '1', '-update', '1', '-vf', `${crop}scale=${tall ? 260 : 400}:-2`, '-q:v', '3', image]);
       return { image, badge: clock(film.time(frame), true).slice(0, -2), text: `piece ${pieceAt(film, frame).id}` };
     }), 4);
-    written.push(...(await drawSheets(browser, { folder: path.dirname(file), name: `${name}-film`, title: `${name}: a picture every ${every.toFixed(1)} s${captions ? '' : ', without captions'}`, cells, columns: tall ? 8 : 5, rows: 8, width: 1960, css: QUIET })).map((sheet) => path.join(path.dirname(file), sheet)));
+    written.push(...(await drawSheets(browser, { folder: path.dirname(file), name: `${name}-film`, title: `${name}: a picture every ${every.toFixed(1)} s${captions ? '' : ', without captions'}`, cells, columns: tall ? 8 : 5, rows: 8, width: 1960 })).map((sheet) => path.join(path.dirname(file), sheet)));
     return written;
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
@@ -330,7 +330,7 @@ async function focusSheets(film, browser, target, covered) {
         return { image, badge: item.id ? `piece ${item.id}` : item.place, text: `${item.media.name} ${item.kind === 'still' ? '' : clock(at, true).slice(0, -2)}`, note: `focus ${JSON.stringify(moves ? item.focus : item.focus[0])}${moves || item.zoom[0] !== 1 ? ` zoom ${JSON.stringify(moves ? item.zoom : item.zoom[0])}` : ''}${item.aimed ? '' : ' (not set)'}` };
       }));
     }), 4)).flat();
-    const names = await drawSheets(browser, { folder: target, name: resultOf(film, 'focus'), title: `What stays of every picture at ${film.width} × ${film.height}. Focus is [across, down], 0 to 1${whole ? '. Inside: what the app leaves free; captions stand below the dashed line' : ''}`, cells, columns: 4, rows: 6, width: 1960, css: QUIET });
+    const names = await drawSheets(browser, { folder: target, name: resultOf(film, 'focus'), title: `What stays of every picture at ${film.width} × ${film.height}. Focus is [across, down], 0 to 1${whole ? '. Inside: what the app leaves free; captions stand below the dashed line' : ''}`, cells, columns: 4, rows: 6, width: 1960 });
     console.log(`Look at ${names.map((name) => show(path.join(target, name))).join(', ')}\nThe bright part stays, at the beginning and at the end of a piece. Write the place that must be in it as "focus": [across, down] into the piece, or into its source for all of its pieces.${whole ? ' A mouth belongs above the dashed line.' : ''}`);
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });

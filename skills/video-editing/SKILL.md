@@ -77,9 +77,30 @@ one line, nothing is encoded twice, and the person can read and correct the cut.
 | Only the sound repaired | `references/sound.md`, "Only the sound is bad" |
 | "Is this ready to upload?" | `deliver-check.mjs film.mp4 --for reel`, look at its picture, answer with what must change first |
 | To go on in Premiere, Resolve or Final Cut | Steps 1 to 4, then `export-edit.mjs edit/edit.json --to premiere-xml,fcpxml`. Colour, noise reduction and ducking do not travel, so stop early; captions go along as `.srt` |
+| A question, a transcript or a list of facts, and no recording | The answer is the work: "An answer in the chat" below |
+| Their own ffmpeg command or script, or one small step that needs no project | `references/ffmpeg.md` |
 | Two cameras, a separate recorder, a podcast with two people | `sync.mjs` before anything is cut. With a microphone each, the rough cut gives every line to the camera and microphone of the person who speaks (`references/sound.md`, "Two people") |
 
 A small wish stays a small job: do it, check it, answer in five lines.
+
+**An answer in the chat,** when there is a question, a transcript, a command or a list of facts and no recording, has to be
+usable the same hour:
+
+- **The answer first,** in one or two sentences: "Yes, after two changes", "No, it drifts, one shift will not cure it". Then
+  each thing they named, one by one. How you work comes last, or not at all: they want the cut, not the steps to one.
+- **Finished, not described.** A cut list has in and out of every piece, the words as they are said, the length of each
+  piece and the total. Captions stand there as a file, with their line breaks. A command comes back whole and repaired, with
+  one sentence on what the old one did. A crop is four numbers.
+- **A repaired command was run** on a short test film before it goes out, and its pictures and seconds were counted
+  (`references/ffmpeg.md`). If there is no ffmpeg, one sentence says so.
+- **Calculate, and show the sum:** seconds, frames, characters for each second, pixels, LU, megabytes. What people can
+  check they believe, and half of the traps are in the sums.
+- **What nobody named and what comes next.** The answer that now belongs to another question, the word that a cut takes
+  away, the music that a company's account may not use, the same fault in the next file.
+- **Both cases,** if it hangs on something you were not told: what holds if the recorder ran freely, and what if it did not.
+- **A way out for today,** if there is no time: the smallest change with which it can still go up, and what that gives up.
+- **A check they can do themselves:** the first and the last minute with headphones, once on a phone without sound.
+- Our scripts only for people who are going to run them.
 
 ## The work
 
@@ -167,6 +188,7 @@ When nobody answers, go on with the sensible choice, keep the list of decisions,
 | `references/edit-file.md` | You write or change edit.json. `assets/edit.example.json` shows every field once |
 | `references/sound.md` | A recording is noisy, one-sided or too quiet, music comes in, or only the sound has to be repaired |
 | `references/picture.md` | Mixed cameras or frame rates, another shape, colour, screen recordings, photos |
+| `references/ffmpeg.md` | Somebody brings a command that "ran through" and is wrong, or wants one: what ends without an error, commands to copy, how to count |
 | `references/captions.md` | You need a transcript, captions, a translation, or work in Burmese, Khmer or Lao |
 | `references/delivery.md` | At the start for rights, at the end for files, export, labels, archive and the message |
 

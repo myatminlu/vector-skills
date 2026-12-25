@@ -18,7 +18,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
-import { QUIET, gridded } from './lib/draw.mjs';
+import { gridded } from './lib/draw.mjs';
 import { oneLine, openMedia, readEdit, run, show, workFolder } from './lib/edit.mjs';
 import { develop, lookTable } from './lib/look.mjs';
 import { clock, ffmpeg, seconds } from './lib/media.mjs';
@@ -61,7 +61,7 @@ await run(async () => {
       fs.writeFileSync(svg, gridded(jpg, shot.width, shot.height, marks(which, shot)));
       return { image: svg, badge, text: `${shot.name} ${clock(shot.at, true).slice(0, -2)}`, note };
     };
-    const sheet = async (cells) => { const [name] = await drawSheets(browser, { folder, name: `match-${other.name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')}`, title: 'The same thing must have the same colour. Places are [across, down], 0 to 1', cells, columns: cells.length, width: 1960, css: QUIET }); return show(path.join(folder, name)); };
+    const sheet = async (cells) => { const [name] = await drawSheets(browser, { folder, name: `match-${other.name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')}`, title: 'The same thing must have the same colour. Places are [across, down], 0 to 1', cells, columns: cells.length, width: 1960 }); return show(path.join(folder, name)); };
 
     if (!pairs.length) {
       console.log(`Look at ${await sheet([await cell(right, right.color, 0, 'looks right'), await cell(other, other.color, 1, 'to change')])}\nChoose one to three plain things that are in both pictures and get the same light: a wall, a shirt, paper, the same person's skin.\nNever the skin of two different people. Then add --same across,down=across,down for each of them.`);
