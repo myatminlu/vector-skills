@@ -43,7 +43,9 @@ node <this skill>/scripts/failure-states.mjs https://shop.example/orders --api /
 
 - **Signed-in pages:** `--login --profile .audit-profile` opens a window in which the person signs in and closes it.
   After that `--profile .audit-profile` audits as that account. The folder holds a live session: add it to `.gitignore`,
-  delete it at the end.
+  delete it at the end. Google and some others refuse to sign anyone in in a window that a program opened: ask for a test
+  account with e-mail and password. On a machine without a screen, sign that account in by script: open the sign-in page
+  with `--profile` and an `--eval` that fills in the form and sends it.
 - **States behind a click** (menu, dialog, tab, filled form): `--name` and `--eval`.
 - **`failure-states.mjs`** changes the answers of the server only inside its own browser: late, 500, offline, empty,
   very long. It cannot change data that the server writes into the HTML; there, use an account without data and one with

@@ -22,7 +22,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { launch, runMain, sleep, UserError } from './lib/browser.mjs';
+import { launch, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
 import { focusWalk, fontsUsed, LAST_RESORT, LOWEST_LINE, measure, prepare, tallScript, textContrast, unnamed, wake } from './lib/measure.mjs';
 
 const TOUCH_MAX_WIDTH = 900; // narrower than this is captured as a touch device
@@ -322,6 +322,27 @@ function report(pages, browserVersion) {
   return `${lines.join('\n')}\n`;
 }
 
+/** Opens a normal window in which a person signs in, and waits until they have closed it. */
+async function signIn(program, profile, url) {
+  if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
+    throw new UserError('--login opens a window, and this machine has no screen. Run it on a computer with one, or sign a test account in\nby script: open the sign-in page with --profile <folder> and an --eval that fills in the form and sends it.');
+  }
+  const browser = await launch({ browser: program, headed: true, profile });
+  const blank = (await browser.call('Target.getTargets')).targetInfos.find((target) => target.type === 'page');
+  await browser.call('Target.createTarget', { url, newWindow: true, width: 1280, height: 900 });
+  if (blank) await browser.call('Target.closeTarget', { targetId: blank.targetId });
+  console.log('Sign in in the window that opened, then close it.');
+  const limit = Date.now() + 15 * 60_000;
+  let open = true;
+  while (open && Date.now() < limit) {
+    await sleep(500);
+    open = await browser.keepSession().catch(() => false); // with its last window the browser itself may be gone
+  }
+  await browser.close();
+  console.log(`${open ? 'The window was still open after 15 minutes. ' : ''}The session is kept in ${profile}. Audit with --profile ${profile}, do not commit the folder, and delete it at the end.`);
+  return 0;
+}
+
 await runMain(async () => {
   let parsed;
   try {
@@ -346,13 +367,7 @@ await runMain(async () => {
 
   if (values.login) {
     if (!values.profile) throw new UserError('--login needs --profile <folder> to keep the session in. Do not commit that folder.');
-    const browser = await launch({ browser: values.browser, headed: true, profile: values.profile });
-    const page = await browser.newPage({ width: 1280, height: 800 });
-    await page.goto(positionals[0]).catch(() => {});
-    console.log('Sign in in the window that opened, then close it.');
-    await page.waitFor('Inspector.detached', undefined, 15 * 60_000).catch(() => {});
-    await browser.close();
-    return 0;
+    return signIn(values.browser, values.profile, toUrl(positionals[0]));
   }
 
   const options = { out: path.resolve(values.out), widths, name: positionals.length === 1 ? values.name : undefined, eval: values.eval, focus: values.focus, axe: values.axe === undefined ? null : resolveAxe(values.axe) };

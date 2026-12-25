@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import { execFile, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { findBrowser } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
+import { findBrowser, launch } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
 import { contrast, parseColor } from '../skills/ui-ux-audit/scripts/lib/color.mjs';
 import { readTranscript } from '../skills/ui-ux-audit/scripts/lib/media.mjs';
 
@@ -103,6 +104,28 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     const kinds = (folder) => JSON.stringify(JSON.parse(read(`${folder}/signals.json`)));
     for (const kind of ['contrast', 'no-name', 'sideways-scroll', 'clipped-text', 'small-field']) assert.ok(kinds('bad').includes(kind), `${kind} was not found\n${read('bad/signals.md')}`);
     assert.ok(!/"kind":"(contrast|no-name|sideways-scroll|clipped-text|small-field)"/.test(kinds('good')), read('good/signals.md'));
+  });
+
+  test('a browser profile keeps somebody signed in, also with a cookie that ends with the browser', { skip: needs.browser }, async () => {
+    const server = http.createServer((request, response) => {
+      if (request.url === '/login') response.setHeader('set-cookie', 'sid=1; HttpOnly; Path=/');
+      response.setHeader('content-type', 'text/html').end(`<title>${request.headers.cookie ?? 'nobody'}</title>`);
+    });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    try {
+      const title = async (address) => {
+        const browser = await launch({ profile: path.join(tmp, 'profile') });
+        const page = await browser.newPage();
+        await page.goto(`http://127.0.0.1:${server.address().port}${address}`);
+        const text = await page.evaluate(() => document.title);
+        await browser.close();
+        return text;
+      };
+      assert.equal(await title('/login'), 'nobody');
+      assert.equal(await title('/orders'), 'sid=1');
+    } finally {
+      server.close();
+    }
   });
 
   test('page-audit.mjs measures contrast on a page whose security policy forbids foreign styles', { skip: needs.browser }, async () => {

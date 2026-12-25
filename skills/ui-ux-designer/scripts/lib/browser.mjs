@@ -113,7 +113,8 @@ export async function launch({ browser: explicit, headed = false, profile, args 
   }
   const flags = [
     `--user-data-dir=${userDataDir}`, '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
-    // Quiet: no updates, sync, reports or downloads of its own. Only the pages it is given go on the network.
+    // Quiet: no updates, sync, reports or downloads of its own. Only the pages it is given go on the network; a window
+    // that a person can see (headed) still greets Google when it starts, as every Chrome does.
     '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--disable-default-apps',
     '--disable-domain-reliability', '--disable-client-side-phishing-detection', '--metrics-recording-only', '--password-store=basic', '--use-mock-keychain',
     '--disable-features=Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,OptimizationHintsFetching,OptimizationGuideModelDownloading,OptimizationTargetPrediction,CalculateNativeWinOcclusion',
@@ -177,9 +178,25 @@ export async function launch({ browser: explicit, headed = false, profile, args 
   });
 
   const { product } = await send('Browser.getVersion');
+  // A browser forgets session cookies when it closes. A profile is given so that somebody stays signed in: keep them too.
+  const sessionFile = profile && path.join(userDataDir, 'session-cookies.json');
+  if (profile && fs.existsSync(sessionFile)) await send('Storage.setCookies', { cookies: JSON.parse(fs.readFileSync(sessionFile, 'utf8')) });
+  const keepSession = async () => {
+    const { cookies } = await send('Storage.getCookies');
+    const { targetInfos } = await send('Target.getTargets');
+    // Once its last window is closed, the browser has already forgotten them.
+    if (!targetInfos.some((target) => target.type === 'page')) return false;
+    const kept = cookies.filter((cookie) => cookie.session).map(({ name, value, domain, path: at, secure, httpOnly, sameSite, partitionKey }) => ({ name, value, domain, path: at, secure, httpOnly, sameSite, partitionKey }));
+    fs.writeFileSync(sessionFile, JSON.stringify(kept), { mode: 0o600 });
+    return true;
+  };
 
   return {
     version: product,
+    /** A DevTools command to the browser itself, not to one of its pages. */
+    call: (method, params) => send(method, params),
+    /** Writes the session cookies into the profile. Returns whether a window is still open. */
+    keepSession,
     async newPage(view = {}) {
       // A window of its own: tabs behind another tab get no frames, and two of them asked for a picture at once wait forever.
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true });
@@ -190,6 +207,7 @@ export async function launch({ browser: explicit, headed = false, profile, args 
     },
     async close() {
       if (!closed) {
+        if (profile) await keepSession().catch(() => {});
         const gone = new Promise((resolve) => { child.once('exit', resolve); });
         send('Browser.close').catch(() => {});
         await Promise.race([gone, new Promise((resolve) => { setTimeout(resolve, 5000).unref(); })]);
