@@ -68,6 +68,8 @@ Requests that the skills had never seen were answered twice by the same model, o
 
 These are answers in a chat, where the model does well without help too. The harmful advice and the weaker answers that the judges named have been turned into rules since, so the table describes the versions before.
 
+Seven whole jobs were also done twice, from the request to the finished files, and one judge for each opened, pressed and measured both results without knowing which was which. With the skill the result was better in three (an app design for iPhone and Android, a flyer with a sticker and social pictures, a logo animation), without it in four (a website design, two audits, a cut film), each time by a little. What the better side did stands in the skills since; it has not been measured again.
+
 The right skill for a request: 84 requests, among them near misses and some that need no skill, and three choosers who saw only names and descriptions. 251 of 252 choices were right.
 
 What this does not show: one run each on 25 December 2026, few requests, and judges that are the same kind of model as the writers. [`scripts/bench.py`](./scripts/bench.py) repeats the comparison for any skill, and [CONTRIBUTING.md](./CONTRIBUTING.md) says how.
