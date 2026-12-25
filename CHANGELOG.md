@@ -22,6 +22,7 @@ All notable changes to `vector-skills` will be documented in this file.
 ### Changed
 - One sentence describes the collection in all manifests, with keywords for design, motion and video.
 - `react-native-expo-app-builder`, `app-store-play-store-submission`, `code-implementation` and `codebase-audit` name the new skill for work that belongs there.
+- The re-review template of `code-quality-check` states its results in words instead of emoji.
 
 ### Fixed
 - `.cursor-plugin/plugin.json` had an `author.url`, which Cursor's plugin schema does not allow.

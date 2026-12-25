@@ -158,9 +158,9 @@ Verification is the point — do not accept "fixed" on assertion.
 
 | Finding | Claimed | Verified | Notes |
 |---|---|---|---|
-| F-01 authz gap | fixed | ✅ confirmed | check added at `api/exports.py:34`, test at `tests/test_exports.py:88` |
-| F-03 tax rounding | fixed | ⚠️ partial | checkout path fixed; `jobs/invoice_backfill.py:104` unchanged |
-| F-07 missing timeout | fixed | ❌ not fixed | timeout added to one of three clients |
+| F-01 authz gap | fixed | confirmed | check added at `api/exports.py:34`, test at `tests/test_exports.py:88` |
+| F-03 tax rounding | fixed | partial | checkout path fixed; `jobs/invoice_backfill.py:104` unchanged |
+| F-07 missing timeout | fixed | not fixed | timeout added to one of three clients |
 
 **New issues introduced by the fixes:** <finding blocks, or "none">
 **Updated verdict:** <…>

@@ -186,11 +186,10 @@ export function markdown(data, t) {
   let shown = 0;
   const pictures = (evidence) => list(evidence).map((e) => { shown += 1; return `![${(e.caption ?? '').replace(/[[\]]/g, '')}](${e.file})\n\n${t.figure} ${shown}: ${e.caption ?? ''}`; });
   const { teams } = data;
-  const out = [`# ${data.title}`, list(data.summary).join('\n\n')];
+  const out = [`# ${data.title}`, list(data.summary).join('\n\n'), items(list(data.about).map(([term, value]) => `${term}: ${value}`))];
   const part = (title, ...body) => { if (body.some(Boolean)) out.push(`## ${title}`, ...body); };
   part(t.order, items(list(data.order).map((step) => `**${step.name}** (${list(step.findings).join(', ')})${step.goal ? `: ${step.goal}` : ''}${step.teams ? ` ${teams.filter((team) => step.teams[team]).map((team) => `${team}: ${step.teams[team]}`).join(' ')}` : ''}`), '1'));
   part(t.decisions, ...list(data.decisions).flatMap((d) => [`**${d.id}. ${d.question}** (${t.affects}: ${list(d.findings).join(', ') || '–'})`, items(d.options), ...pictures(d.evidence)]));
-  out.push(items(list(data.about).map(([term, value]) => `${term}: ${value}`)));
   part(t.rules, talk(data.rules));
   part(t.works, talk(data.works));
   part(t.summary, items([...PRIORITIES.map((name) => `${t[name]}: ${t[`${name}Means`]}`), `${t.size}: ${['S', 'M', 'L'].map((name) => `${name} = ${t[name]}`).join(', ')}`]),
