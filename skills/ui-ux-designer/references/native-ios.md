@@ -40,6 +40,11 @@ the look of iOS 15 to 18. When Reduce Transparency is on, the system's glass tur
 follows what the person has set between clear and tinted. No app can ask for that setting, so an own copy cannot follow
 it. Glass is never faded in or out with its opacity: it switches off.
 
+**Before iOS 26** the system's own parts take their old look by themselves: a flat bar over the whole width, no glass,
+nothing to do. Only own glass needs a second branch: `if #available(iOS 26, *)`, and a plain fill or a material in the
+other. In Expo `GlassView` draws nothing at all there, nor on Android, so its words float without a ground: ask
+`isLiquidGlassAvailable()` and give the plain version a background. Draw one screen in the old look and read it too.
+
 ## 3. Sizes
 
 Points on an iPhone of 402 × 874 (17, 17 Pro, 18 Pro), upright, default text size.

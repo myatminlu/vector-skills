@@ -116,8 +116,8 @@ Ask for framework and version first: it can decide the level by itself.
 **Search list for an Expo or React Native project.** Drawn: `expo-router/ui`, `js-tabs`, `tabBar=`,
 `createBottomTabNavigator`, `headerShown: false` with an own row, `<Modal transparent>`, `BlurView`, `snapToInterval`,
 `accessibilityRole="switch"` on a `View`. System: `expo-router/native-tabs`, `Stack.Toolbar`,
-`presentation: "formSheet"`, `@expo/ui`. The system's part, but changed: `headerStyle.backgroundColor` (no longer glass),
-`contentStyle` on a sheet, a colour on the tab bar. A drawn part is a question, not a fault: ask for its reason.
+`presentation: "formSheet"`, `@expo/ui`. The system's part, but changed: `headerStyle.backgroundColor` (no longer
+glass), `contentStyle` on a sheet, a colour on the tab bar. A drawn part is a question, not a fault: ask for its reason.
 
 **Large text** is where drawn parts fail first, and each framework has its own trap:
 
@@ -177,7 +177,7 @@ differences:
 | The fourth answer is missing | Android, `Alert` shows three |
 | "More" opens nothing | Android, `ActionSheetIOS` |
 | The choices come from the bottom edge instead of out of the button | iPhone, `ActionSheetIOS`: take the menu or the confirmation of `@expo/ui` |
-| A tab that is switched off opens through a link | Expo native tabs: guard the page, not the tab |
+| A tab with `disabled` still opens through a link; one with `hidden` opens in no way, and its link ends on the first tab | Expo native tabs: guard the page, not the tab. A page that needs no tab lies outside the tabs |
 | A link from outside opens a sheet over nothing | Expo: the sheet needs an `anchor` |
 | Swiping a carousel leaves the page | iOS 26 and later: back works on the whole width |
 | Back does not close an own sheet | Android 16 with target 36 |

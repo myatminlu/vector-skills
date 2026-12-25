@@ -76,7 +76,10 @@ people at once · 6 Time and place · 7 Changing a tool that is in use · 8 Coun
   check while typing is a courtesy; the unique rule in the database is the guarantee.
 - **W28 · Show only the personal data the task needs.** Mask the rest.
 - **W29 · A phone number that opens an account is an identity.** Store one form (E.164), accept every way people write
-  it, link it only after proof.
+  it, link it only after proof. Numbers change hands: operators give unused ones to somebody new. A code sent to the
+  number proves who holds it today, not who opened the account. So before an old account with money, orders or
+  messages opens on a new device, ask for a second thing (the PIN, a link by e-mail, a passkey, a fact from the last
+  order), and let the new owner of a number start an empty account.
 
 ## 5. Money, records, several people at once
 
