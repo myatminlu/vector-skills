@@ -457,7 +457,7 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
      * clip is in CSS px from the top left of the page. transparent keeps the page's own transparency.
      * rough is for measuring only: one pixel per CSS px, quick to make, not for people to look at.
      * Returns the image; also writes it when path is given. Chrome cannot draw more than 16384 device px on a side,
-     * so a longer full page is cut there (the result then has .cut = true).
+     * so a longer full page is cut there (the result then has .cut = true). .area is what it shows, null for the window.
      */
     async screenshot({ path: file, clip, fullPage = false, transparent = false, rough = false, format, quality } = {}) {
       const type = format ?? (/\.jpe?g$/i.test(file ?? '') ? 'jpeg' : /\.webp$/i.test(file ?? '') ? 'webp' : 'png');
@@ -476,7 +476,7 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
           ...(area ? { clip: { ...area, scale: rough ? 1 / view.scale : 1 }, captureBeyondViewport: true } : {}),
         }, 60_000);
         const image = Buffer.from(data, 'base64');
-        image.cut = cut;
+        Object.assign(image, { cut, area: area ?? null });
         if (file) {
           fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
           fs.writeFileSync(file, image);

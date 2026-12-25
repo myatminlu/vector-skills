@@ -26,8 +26,8 @@ Contents: 1 What to claim · 2 Order of work · 3 The criteria · 4 Traps · 5 A
 
 ## 2. Order of work
 
-1. `page-audit.mjs` on each important screen and state: contrast against real pixels, names, labels, targets, sideways
-   scrolling at every width, text at 200 %, text spacing, focus.
+1. `page-audit.mjs` on each important screen and state: contrast against real pixels, names, labels, targets, what has no
+   room between 320 and 1440 px, text at 200 %, text spacing, focus.
 2. **Keyboard only, one whole task:** Tab, Shift+Tab, Enter, Space, arrows, Esc. Is everything reachable, in an order
    that makes sense, always visible? Does a dialog take the focus, keep it while it is open, close with Esc and give it
    back? `flow-walk.mjs` walks a task by keyboard and says what it could not reach; whether the order makes sense you

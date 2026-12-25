@@ -8,6 +8,8 @@
  * Everything here is a measurement, not a verdict. A person or an agent still looks at the screenshot.
  */
 
+import fs from 'node:fs';
+
 /** Runs inside the page and leaves window.__measure behind. It must not use anything from this file's scope. */
 function install() {
   if (window.__measure) return;
@@ -32,10 +34,17 @@ function install() {
     const style = getComputedStyle(el);
     return (box.width <= 1 && box.height <= 1 && style.overflowX !== 'visible') || /inset\(50%|inset\(100%/.test(style.clipPath) || (style.position === 'absolute' && /rect\(0/.test(style.clip));
   };
+  /** Put beside the page, where no scrolling leads: a link that comes into view with the focus, a field that is a trap for robots. */
+  const beside = (el, box) => {
+    if (box.bottom > 0 && box.right > 0) return false;
+    const leftwards = getComputedStyle(document.documentElement).direction === 'rtl'; // such a page scrolls to the left
+    const off = (left, top) => box.bottom + top <= 0 || (box.right + left <= 0 && !leftwards);
+    return off(scrollX, scrollY) || (off(0, 0) && chain(el).some((node) => getComputedStyle(node).position === 'fixed'));
+  };
   const shown = (el) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) return false;
     const box = el.getBoundingClientRect();
-    return box.width >= 1 && box.height >= 1 && !(box.width <= 1 && box.height <= 1) && !chain(el).slice(0, 4).some(forReaders);
+    return box.width >= 1 && box.height >= 1 && !(box.width <= 1 && box.height <= 1) && !chain(el).slice(0, 4).some(forReaders) && !beside(el, box);
   };
   const words = (el) => (el.getAttribute?.('aria-label') || [...(el.labels ?? [])].map((label) => label.innerText).join(' ') || el.innerText || el.placeholder || el.value || el.alt || el.title || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
@@ -274,11 +283,19 @@ function install() {
     return found;
   };
 
+  /** By how many px the page scrolls sideways. One that hides what sticks out does not scroll: `cutAway` says what is lost there. */
+  const spill = () => {
+    const page = document.scrollingElement;
+    const [root, body] = [document.documentElement, document.body].map((el) => getComputedStyle(el).overflowX);
+    const extra = page.scrollWidth - page.clientWidth;
+    return extra <= 1 || /hidden|clip/.test(root === 'visible' ? body : root) ? 0 : extra;
+  };
+
   /** What sticks out of the page on the right, outermost first. Content inside its own scroller does not count. */
   const overflow = () => {
     const page = document.scrollingElement;
-    const extra = page.scrollWidth - page.clientWidth;
-    if (extra <= 1) return { extra: 0, culprits: [] };
+    const extra = spill();
+    if (!extra) return { extra, culprits: [] };
     const out = all('*').filter((el) => {
       const box = el.getBoundingClientRect();
       if (box.right + scrollX <= page.clientWidth + 1 || box.width === 0) return false;
@@ -371,9 +388,12 @@ function install() {
       const nodes = textNodes(el);
       if (!nodes.length || !shown(el) || el.matches('textarea,select,option')) continue;
       const style = getComputedStyle(el);
-      if (['hidden', 'clip'].includes(style.overflowX) && el.scrollWidth > el.clientWidth + 1 && style.display !== 'inline') {
-        const dots = style.textOverflow === 'ellipsis';
-        add(el, words(el), dots ? 'ends in an ellipsis' : 'cut at the side', dots);
+      let block = el; // a link in a cell is cut by the cell
+      while (['inline', 'contents'].includes(getComputedStyle(block).display) && parentOf(block)) block = parentOf(block);
+      const own = getComputedStyle(block);
+      if (['hidden', 'clip'].includes(own.overflowX) && block.scrollWidth > block.clientWidth + 1) {
+        const dots = own.textOverflow === 'ellipsis';
+        add(block, words(block), dots ? 'ends in an ellipsis' : 'cut at the side', dots);
       }
       if (style.writingMode !== 'horizontal-tb') continue;
       const cutter = cutterOf(el);
@@ -527,6 +547,95 @@ function install() {
     return found;
   };
 
+  /**
+   * The nearest frame that cuts this box away: 'side' or 'height', and nothing scrolls it into view. A row of slides that is
+   * pushed along, a drawer that waits outside and a part that is folded together hide on purpose and do not count.
+   * `lost` says how much has to be missing, from the px that lie outside and the share that is still to be seen. `inside`: the
+   * box is something in the element, such as its letters, which the element itself may cut.
+   */
+  const frameOver = (el, box, lost, inside = false) => {
+    let [left, right, top, bottom] = [box.left, box.right, box.top, box.bottom];
+    let { position } = getComputedStyle(el);
+    let [moved, placed] = [false, null];
+    for (let node = el; node; node = parentOf(node)) {
+      const style = getComputedStyle(node);
+      const whole = node === document.body || node === document.documentElement;
+      if (node !== el) {
+        if (position === 'fixed') return null;
+        if (position === 'absolute' && style.position === 'static' && style.transform === 'none' && !whole) continue;
+        position = style.position;
+      }
+      if (['inline', 'contents'].includes(style.display)) continue;
+      if ((node !== el || inside) && (style.overflowX !== 'visible' || style.overflowY !== 'visible')) {
+        const own = node.getBoundingClientRect();
+        const px = (name) => Number.parseFloat(style[name]) || 0;
+        // What the page itself cuts ends at the window. Downwards a page always scrolls.
+        const frame = whole ? { left: 0, right: document.documentElement.clientWidth, top: -1e6, bottom: 1e6 }
+          : { left: own.left + px('borderLeftWidth'), right: own.right - px('borderRightWidth'), top: own.top + px('borderTopWidth'), bottom: own.bottom - px('borderBottomWidth') };
+        if (frame.right - frame.left < 24 || frame.bottom - frame.top < 24) return null; // folded together
+        const away = placed && (placed.left >= frame.right - 1 || placed.right <= frame.left + 1 || placed.top >= frame.bottom - 1 || placed.bottom <= frame.top + 1);
+        if (moved || away || style.scrollSnapType !== 'none') return null;
+        for (const [way, from, to, start, end] of [['side', left, right, frame.left, frame.right], ['height', top, bottom, frame.top, frame.bottom]]) {
+          const rule = way === 'side' ? style.overflowX : style.overflowY;
+          const scrolls = ['auto', 'scroll'].includes(rule) && (way === 'side' ? node.scrollWidth > node.clientWidth + 1 : node.scrollHeight > node.clientHeight + 1);
+          if (rule === 'visible') continue;
+          if (!scrolls && lost(way, Math.max(start - from, to - end), (Math.min(to, end) - Math.max(from, start)) / Math.max(1, to - from))) return { frame: node, way };
+          // Scrolled into view it stands inside, so the next frame outwards has to cut the frame itself.
+          if (way === 'side') [left, right] = [Math.max(left, start), Math.min(right, end)]; else [top, bottom] = [Math.max(top, start), Math.min(bottom, end)];
+          if (way === 'side' ? right <= left : bottom <= top) { if (way === 'side') [left, right] = [start, end]; else [top, bottom] = [start, end]; }
+        }
+      }
+      if (style.transform !== 'none' || style.translate !== 'none') moved = true;
+      if (['absolute', 'fixed'].includes(style.position)) placed = node.getBoundingClientRect();
+      if (node === document.documentElement) return null;
+    }
+    return null;
+  };
+
+  /**
+   * Parts of the page that a frame cuts away although nothing scrolls there: controls that nobody can reach with a finger, and
+   * letters behind the side of a card. One entry for each frame.
+   */
+  const cutAway = () => {
+    const found = new Map();
+    const note = (frame, kind, text) => { const entry = found.get(frame) ?? { controls: new Set(), texts: new Set() }; entry[kind].add(text); found.set(frame, entry); };
+    for (const el of all(INTERACTIVE)) {
+      if (!shown(el) || el.closest('[inert],[aria-hidden=true]')) continue;
+      const hit = frameOver(el, el.getBoundingClientRect(), (way, px, seen) => px > 2 && seen < 0.5);
+      if (hit) note(hit.frame, 'controls', words(el) || nameOf(el));
+    }
+    const range = document.createRange();
+    for (const el of all('*')) {
+      const nodes = textNodes(el);
+      if (!nodes.length || !shown(el) || el.closest(`svg,[aria-hidden=true],[inert],${INTERACTIVE}`) || el.matches('option,textarea,select')) continue;
+      for (const node of nodes) {
+        range.selectNodeContents(node);
+        const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+        if (!rects.length) continue;
+        const box = { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)), top: rects[0].top, bottom: rects.at(-1).bottom };
+        const hit = frameOver(el, box, (way, px) => way === 'side' && px > 2, true);
+        // What a box cuts of its own words is told by `clipped`.
+        if (hit && hit.frame !== el && getComputedStyle(hit.frame).textOverflow !== 'ellipsis') { note(hit.frame, 'texts', node.data.replace(/\s+/g, ' ').trim().slice(0, 40)); break; }
+      }
+    }
+    return [...found].map(([frame, { controls, texts: letters }]) => {
+      const names = [...new Set([...controls, ...letters])];
+      const how = [controls.size && `${controls.size} control${controls.size > 1 ? 's' : ''}`, letters.size && `${letters.size} text${letters.size > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+      const box = frame === document.body || frame === document.documentElement ? { x: 0, y: 0, width: innerWidth, height: innerHeight } : boxOf(frame);
+      return { selector: nameOf(frame), text: names.slice(0, 4).join(', ').slice(0, 80), how: `${how} cut away, and nothing scrolls there`, ...round(box) };
+    });
+  };
+
+  /** All that has no room at the present width, each with its kind. */
+  const noRoom = () => {
+    const { extra, culprits } = overflow();
+    const list = (kind, items) => items.map((item) => ({ kind, ...item }));
+    return [
+      ...(extra ? list('wide', culprits.length ? culprits : [{ selector: '', text: '' }]).map((item) => ({ ...item, extra, how: `${extra} px too wide` })) : []),
+      ...list('torn', torn()), ...list('outside', outside()), ...list('clipped', clipped()), ...list('cutAway', cutAway()),
+    ];
+  };
+
   /** Gives the text the spacing a reader may set (WCAG 1.4.12). It says "at least", so nothing is made tighter. */
   const spaceOut = () => {
     const probe = document.createElement('div');
@@ -573,7 +682,9 @@ function install() {
   };
 
   const outline = () => {
-    const headings = all('h1,h2,h3,h4,h5,h6,[role=heading]').filter(shown).map((el) => ({ level: Number(el.getAttribute('aria-level') ?? el.localName.slice(1)) || 2, text: words(el) }));
+    // A heading that is only read out belongs to the outline too.
+    const readOut = (el) => el.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true }) && !el.closest('[aria-hidden=true],[inert]');
+    const headings = all('h1,h2,h3,h4,h5,h6,[role=heading]').filter(readOut).map((el) => ({ level: Number(el.getAttribute('aria-level') ?? el.localName.slice(1)) || 2, text: words(el) }));
     const count = (selector) => document.querySelectorAll(selector).length;
     return {
       title: document.title, lang: document.documentElement.lang, viewport: document.querySelector('meta[name=viewport]')?.content ?? null, headings,
@@ -725,7 +836,15 @@ function install() {
     const hits = points.map(([x, y]) => document.elementFromPoint(x, y));
     const family = chain(el);
     const mine = (hit) => hit && (el.contains(hit) || family.includes(hit) || [...(el.labels ?? [])].some((label) => label.contains(hit)));
-    return { selector: nameOf(el), text: words(el), tag: el.localName, visible: shown(drawn), inView, outline: getComputedStyle(drawn).outlineStyle !== 'none' && Number.parseFloat(getComputedStyle(drawn).outlineWidth) > 0, coveredBy: inView && points.length && !hits.some(mine) ? nameOf(hits[0] ?? document.body) : null, ...round(boxOf(drawn)) };
+    // The ring may also be drawn on what holds the control: its label, a frame with an icon in it, a whole row.
+    let around = box;
+    for (const node of [...(el.labels ?? []), ...chain(drawn).slice(1, 4)]) {
+      const other = node.getBoundingClientRect();
+      const both = { left: Math.min(around.left, other.left), top: Math.min(around.top, other.top), right: Math.max(around.right, other.right), bottom: Math.max(around.bottom, other.bottom) };
+      if (node === document.body || both.bottom - both.top > box.height + 120 || both.right - both.left > 1600) break;
+      around = both;
+    }
+    return { around: { x: around.left + scrollX, y: around.top + scrollY, width: around.right - around.left, height: around.bottom - around.top }, selector: nameOf(el), text: words(el), tag: el.localName, visible: shown(drawn), inView, outline: getComputedStyle(drawn).outlineStyle !== 'none' && Number.parseFloat(getComputedStyle(drawn).outlineWidth) > 0, coveredBy: inView && points.length && !hits.some(mine) ? nameOf(hits[0] ?? document.body) : null, ...round(boxOf(drawn)) };
   };
 
   const cover = new CSSStyleSheet();
@@ -737,7 +856,7 @@ function install() {
     }
   };
 
-  window.__measure = { hideText, floating, liftFloating, putBack, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, overflow, clipped, outside, splits, torn, spaceOut, enlarge, outline, scripts, fields, moving, focused, places, habits };
+  window.__measure = { hideText, floating, liftFloating, putBack, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, spill, overflow, clipped, outside, splits, torn, cutAway, noRoom, spaceOut, enlarge, outline, scripts, fields, moving, focused, places, habits };
 }
 
 export async function prepare(page) {
@@ -754,6 +873,75 @@ export const HABITS = {
 export async function measure(page, what) {
   await prepare(page);
   return page.evaluate((name) => window.__measure[name](), what);
+}
+
+/**
+ * Writes <file>.boxes.json beside a picture of the page: where every text and control stands in it, in parts of its width and
+ * height, so that a report can mark or cover a place by its words. `area` is what the picture shows, in CSS px from the top
+ * left of the page; without it, the window.
+ */
+export async function keepPlaces(page, file, area) {
+  const [x, y, width, height] = area ? [area.x, area.y, area.width, area.height] : await page.evaluate(() => [scrollX, scrollY, innerWidth, innerHeight]);
+  const part = (value) => Math.round(value * 10_000) / 10_000;
+  const boxes = (await measure(page, 'places')).map((box) => {
+    const [left, top, right, bottom] = [Math.max(0, box.x - x), Math.max(0, box.y - y), Math.min(width, box.x - x + box.width), Math.min(height, box.y - y + box.height)];
+    return { text: box.text, selector: box.selector, x: part(left / width), y: part(top / height), width: part((right - left) / width), height: part((bottom - top) / height) };
+  }).filter((box) => box.width > 0 && box.height > 0);
+  fs.writeFileSync(`${file}.boxes.json`, `[\n${boxes.map((box, i) => JSON.stringify(i ? box : { picture: Math.round(width), ...box })).join(',\n')}\n]\n`);
+}
+
+/** Takes a picture and keeps the places in it. `options` are those of page.screenshot: fullPage, clip, quality. */
+export async function snap(page, file, options = {}) {
+  const image = await page.screenshot({ ...options, path: file });
+  await keepPlaces(page, file, image.area);
+  return image;
+}
+
+/** Runs inside the page: the last widths before one of its style sheets changes something. */
+function readBreakpoints() {
+  const found = new Set();
+  const px = (value, unit) => Number(value) * (unit === 'px' ? 1 : 16);
+  const read = (media) => {
+    const text = media?.mediaText ?? '';
+    for (const [, way, value, unit] of text.matchAll(/(min|max)-width:\s*([\d.]+)(px|em|rem)/g)) found.add(way === 'min' ? Math.ceil(px(value, unit)) - 1 : Math.floor(px(value, unit)));
+    for (const [, sign, value, unit] of text.matchAll(/width\s*([<>]=?)\s*([\d.]+)(px|em|rem)/g)) found.add(/^(>=|<)$/.test(sign) ? Math.ceil(px(value, unit)) - 1 : Math.floor(px(value, unit)));
+    for (const [, value, unit, sign] of text.matchAll(/([\d.]+)(px|em|rem)\s*([<>]=?)\s*width/g)) found.add(/^(<=|>)$/.test(sign) ? Math.ceil(px(value, unit)) - 1 : Math.floor(px(value, unit)));
+  };
+  const visit = (rules) => { for (const rule of rules) { read(rule.media); if (rule.styleSheet) look(rule.styleSheet); else if (rule.cssRules) visit(rule.cssRules); } };
+  const look = (sheet) => { read(sheet.media); try { visit(sheet.cssRules); } catch { /* of another origin */ } };
+  for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) look(sheet);
+  return [...found].sort((a, b) => a - b);
+}
+export const breakpoints = (page) => page.evaluate(readBreakpoints);
+
+/** Common windows between the narrowest and the widest one, and both sides of every place where the styles change. */
+export function widthsBetween(points, from, to) {
+  const sides = points.flatMap((point) => [point, point + 1]);
+  const common = [360, 600, 768, 820, 1024, 1160].filter((width) => !sides.some((side) => Math.abs(side - width) < 30));
+  return [...new Set([...sides, ...common])].filter((width) => width > from + 20 && width < to - 20).sort((a, b) => a - b).slice(0, 14);
+}
+
+/**
+ * Nobody draws the widths in between, and that is where things break. Goes through them and says what has no room there:
+ * [{ kind, selector, text, how, widths, boxes }], each thing once, `boxes` with its place at each width.
+ * kind: 'wide', 'torn', 'outside', 'clipped' or 'cutAway'.
+ */
+export async function sweep(page, widths) {
+  const found = new Map();
+  for (const width of widths) {
+    await page.setView({ width });
+    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))); }));
+    for (const item of await measure(page, 'noRoom')) {
+      if (item.intended) continue;
+      // A word is torn elsewhere at each width, and a frame cuts away more or less.
+      const key = `${item.kind}|${item.kind === 'wide' ? '' : item.kind === 'cutAway' ? item.selector : item.text?.replace('|', '') || item.selector}`;
+      if (!found.has(key)) found.set(key, { ...item, widths: [], boxes: new Map() });
+      const entry = found.get(key);
+      if (!entry.boxes.has(width)) entry.widths.push(width);
+      entry.boxes.set(width, { x: item.x, y: item.y, width: item.width, height: item.height });
+    }
+  }
+  return [...found.values()];
 }
 
 /** Controls and images whose accessible name, as the browser computes it, is empty. */
@@ -823,7 +1011,8 @@ export function wake(page) {
 const HIDE_TEXT = `*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;
   text-decoration-color:transparent!important;caret-color:transparent!important;transition:none!important;animation-play-state:paused!important}
   svg text,svg tspan,svg textPath{fill:transparent!important;stroke:transparent!important}
-  ::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important}`;
+  ::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important}
+  ::selection{color:transparent!important;-webkit-text-fill-color:transparent!important;background-color:transparent!important}`;
 
 /**
  * Contrast of every text run against the pixels that are really behind it, so gradients, photos and translucent layers
@@ -913,28 +1102,33 @@ export async function focusWalk(page, lens, limit = 40) {
     const previous = stops.at(-1);
     stop.stuck = !!previous && previous.selector === stop.selector && previous.x === stop.x && previous.y === stop.y;
     if (stop.inView && stop.visible) {
-      const margin = 8;
-      const clip = { x: Math.max(0, stop.x - margin), y: Math.max(0, stop.y - margin), width: Math.min(stop.width + margin * 2, 1600), height: Math.min(stop.height + margin * 2, 900) };
-      const withFocus = await page.screenshot({ clip, rough: true });
-      // Take focus away without moving the page, look again, and give it back.
-      await page.evaluate(() => { window.__held = document.activeElement; window.__at = [scrollX, scrollY]; window.__held.blur(); scrollTo(...window.__at); });
-      const without = await page.screenshot({ clip, rough: true });
-      await page.evaluate(() => { window.__held.focus({ preventScroll: true, focusVisible: true }); scrollTo(...window.__at); });
-      stop.changed = await lens.evaluate(async (first, second) => {
-        const read = async (data) => {
-          const picture = new Image();
-          picture.src = `data:image/png;base64,${data}`;
-          await picture.decode();
-          const context = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
-          context.drawImage(picture, 0, 0);
-          return context.getImageData(0, 0, picture.width, picture.height).data;
-        };
-        const [a, b] = [await read(first), await read(second)];
-        let count = 0;
-        for (let i = 0; i < Math.min(a.length, b.length); i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) count += 1;
-        return count;
-      }, withFocus.toString('base64'), without.toString('base64'));
+      const change = async ({ x, y, width, height }) => {
+        const margin = 8;
+        const clip = { x: Math.max(0, x - margin), y: Math.max(0, y - margin), width: Math.min(width + margin * 2, 1600), height: Math.min(height + margin * 2, 900) };
+        const withFocus = await page.screenshot({ clip, rough: true });
+        // Take focus away without moving the page, look again, and give it back.
+        await page.evaluate(() => { window.__held = document.activeElement; window.__at = [scrollX, scrollY]; window.__held.blur(); scrollTo(...window.__at); });
+        const without = await page.screenshot({ clip, rough: true });
+        await page.evaluate(() => { window.__held.focus({ preventScroll: true, focusVisible: true }); scrollTo(...window.__at); });
+        return lens.evaluate(async (first, second) => {
+          const read = async (data) => {
+            const picture = new Image();
+            picture.src = `data:image/png;base64,${data}`;
+            await picture.decode();
+            const context = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+            context.drawImage(picture, 0, 0);
+            return context.getImageData(0, 0, picture.width, picture.height).data;
+          };
+          const [a, b] = [await read(first), await read(second)];
+          let count = 0;
+          for (let i = 0; i < Math.min(a.length, b.length); i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) count += 1;
+          return count;
+        }, withFocus.toString('base64'), without.toString('base64'));
+      };
+      stop.changed = await change(stop);
+      if (stop.changed < 12) stop.changed = await change(stop.around);
     }
+    delete stop.around;
     stops.push(stop);
     if (stop.stuck) break;
   }

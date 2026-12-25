@@ -112,9 +112,9 @@ never `said`.
   faces, addresses, numbers, balances. The script writes a new picture, so what is hidden is really gone.
 - Hide real people, not invented ones. Names from the test data stay visible, and `about` says so once: a grey bar over
   the one thing that matters proves nothing.
-- **A place is the words that stand there** (`"mark": "Log in"`), if `page-audit.mjs` or `flow-walk.mjs` took the
-  picture: they leave a list of all words beside it. Otherwise `[x, y, width, height]`, as parts of the picture or in
-  its pixels.
+- **A place is the words that stand there** (`"mark": "Log in"`), if `page-audit.mjs`, `flow-walk.mjs` or `snap` in a
+  script of your own (`capture.md`, 3) took the picture: they leave a list of all words beside it. Otherwise
+  `[x, y, width, height]`, as parts of the picture or in its pixels.
 - The caption tells what to look at: "`My items` as a guest: no sidebar, no way back". Not "Screenshot of the page".
 - In screenshots from a browser window keep the address bar as proof; cut off tabs, bookmarks and other windows.
 - Two rules, two prices, two times that contradict each other are a `table`, not a picture.

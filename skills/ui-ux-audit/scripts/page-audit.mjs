@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Captures web pages at several widths and measures what can be measured: sideways scrolling at every width from 320 to
- * 1440 px, target sizes, text contrast against the real pixels behind it, clipped text, text at 200 %, text spacing, names
- * and labels, language, headings, zoom, keyboard focus, reduced motion, layout shift and console errors.
+ * 1440 px, what has no room in the widths in between, target sizes, text contrast against the real pixels behind it, text at
+ * 200 %, text spacing, names and labels, language, headings, zoom, keyboard focus, reduced motion, layout shift and errors.
  *
  *   node page-audit.mjs https://example.com/pricing design/index.html
  *   node page-audit.mjs http://localhost:3000/ --name menu-open --eval "document.querySelector('#menu').click()"
@@ -29,9 +29,11 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { cookiesFor, launch, resultPath, runCode, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
-import { focusWalk, fontsUsed, HABITS, LAST_RESORT, LOWEST_LINE, measure, prepare, tallScript, textContrast, unnamed, wake } from './lib/measure.mjs';
+import { breakpoints, focusWalk, fontsUsed, HABITS, LAST_RESORT, LOWEST_LINE, measure, prepare, snap, sweep, tallScript, textContrast, unnamed, wake, widthsBetween } from './lib/measure.mjs';
 
 const TOUCH_MAX_WIDTH = 900; // narrower than this is captured as a touch device
+/** What has no room, as measure.mjs calls it and as it stands in the report. */
+const NO_ROOM = { torn: 'torn-word', outside: 'outside-box', clipped: 'clipped-text', cutAway: 'cut-away' };
 /** What each check means, and what a person has to look at before it is a finding. */
 const CHECKS = {
   'sideways-scroll': ['1.4.10', 'The page is wider than the screen', 'Is it a table, map or code block (allowed, but only inside its own scroller), or is content cut off?'],
@@ -45,6 +47,9 @@ const CHECKS = {
   'no-alt': ['1.1.1', 'Image without an alt attribute', 'Informative: describe it. Decorative: alt="".'],
   'fake-control': ['2.1.1', 'Looks clickable but is not a control', 'Try it with the keyboard. If it does something, it must be a button or a link.'],
   'clipped-text': ['', 'Text cut off by its own box', 'Read what is lost. An ellipsis on a name or a price is still a problem.'],
+  'cut-away': ['', 'Part of the page is cut away by its frame, and nothing scrolls there', 'Look at the picture. A row of slides, a closed drawer or a text behind "Show more" is fine. Otherwise nobody reaches it with a finger or the mouse.'],
+  'outside-box': ['', 'Text sticks out of the box drawn round it', 'Look at the picture: a label wider than its button, a line below the edge of its card.'],
+  'torn-word': ['', 'Words torn in two at the end of a line (| marks the place)', 'The column is too narrow at this width. More room, smaller type, or `hyphens: auto` with the right `lang`.'],
   'text-on-text': ['', 'Two texts are drawn over each other', 'Look at the picture: can both be read?'],
   'large-text': ['1.4.4', 'Text is lost when it is set to 200 %', 'Look at the picture that ends in "text-200". Fixed heights of tiles, buttons and headers are the usual cause.'],
   'text-spacing': ['1.4.12', 'Text is lost when the reader increases spacing', 'Fixed heights are the usual cause.'],
@@ -84,6 +89,16 @@ function wrongLanguage(lang, letters) {
   const fitting = (letters[wanted] ?? 0) + (wanted === 'ja' ? letters.zh ?? 0 : 0);
   const [most, count] = Object.entries(letters).sort((a, b) => b[1] - a[1])[0] ?? ['latin', 0];
   return count < 40 || most === wanted || count < 2 * fitting ? null : `lang="${lang}", but ${count} of ${total} letters are ${SCRIPT_NAME[most]}: a screen reader picks the wrong voice, the browser the wrong line breaks`;
+}
+
+/** [768, 820, 1023] of all widths looked at as "768 to 1023". */
+function spans(widths, all) {
+  const runs = [];
+  for (const width of widths) {
+    const run = runs.at(-1);
+    if (run && all.indexOf(width) === all.indexOf(run.at(-1)) + 1) run.push(width); else runs.push([width]);
+  }
+  return runs.map((run) => (run.length > 2 ? `${run[0]} to ${run.at(-1)}` : run.join(', '))).join(', ');
 }
 
 const slug = (target) => target.replace(/^(https?|file):\/\//, '').replace(/[?#].*$/, '').replace(/\.html?$/, '').split('/').filter(Boolean).slice(-2).join('-').replace(/[^\w.-]+/g, '-') || 'page';
@@ -150,12 +165,12 @@ async function auditPage(browser, lens, target, options) {
     return page;
   };
 
-  /** Where everything stands in a picture of the page, in parts of its width and height. */
-  const keepPlaces = (places, file, image, scale) => {
-    const [width, height] = [image.readUInt32BE(16) / scale, image.readUInt32BE(20) / scale];
-    const part = (value) => Math.round(value * 10_000) / 10_000;
-    const inside = places.filter((box) => box.y < height && box.x < width).map((box) => ({ text: box.text, selector: box.selector, x: part(box.x / width), y: part(box.y / height), width: part(box.width / width), height: part(box.height / height) }));
-    fs.writeFileSync(`${file}.boxes.json`, `[\n${inside.map((box, i) => JSON.stringify(i ? box : { picture: Math.round(width), ...box })).join(',\n')}\n]\n`);
+  /** What has no room at this width. */
+  const tight = (width, items) => {
+    for (const { kind, how, extra, ...item } of items) {
+      if (kind === 'wide') add('sideways-scroll', width, item, `page is ${extra} px wider than ${width === 320 ? '320 px (400 % zoom on a laptop)' : `the ${width} px screen`}`);
+      else add(NO_ROOM[kind], width, item, how ?? 'the line ends inside this word');
+    }
   };
 
   const measureText = async (page, width, scheme = '') => {
@@ -182,15 +197,11 @@ async function auditPage(browser, lens, target, options) {
   const atWidth = async (width, index) => {
     const touch = width < TOUCH_MAX_WIDTH;
     const page = await open({ width, height: touch ? Math.round(Math.min(width * 2.16, 1180)) : 800, scale: touch ? 2 : 1, mobile: touch });
-    const first = await page.screenshot({ path: shot(`${label}-${width}-first-screen`) });
-    const full = await page.screenshot({ path: shot(`${label}-${width}`), fullPage: true });
-    const places = await measure(page, 'places');
-    keepPlaces(places, shot(`${label}-${width}-first-screen`), first, touch ? 2 : 1);
-    keepPlaces(places, shot(`${label}-${width}`), full, touch ? 2 : 1);
+    await snap(page, shot(`${label}-${width}-first-screen`));
+    const full = await snap(page, shot(`${label}-${width}`), { fullPage: true });
     shots.push(`${label}-${width}-first-screen.png`, `${label}-${width}.png${full.cut ? ' (cut at 16384 px)' : ''}`);
 
-    const { extra, culprits } = await measure(page, 'overflow');
-    if (extra) for (const item of culprits.length ? culprits : [{}]) add('sideways-scroll', width, item, `page is ${extra} px wider than the ${width} px screen`);
+    tight(width, await measure(page, 'noRoom'));
 
     for (const item of await measure(page, 'targets')) {
       if (item.disabled || item.native || item.inline) continue;
@@ -198,7 +209,6 @@ async function auditPage(browser, lens, target, options) {
       if (item.under24 && item.crowdedBy) add('target-too-small', width, item, `${size}, too close to ${item.crowdedBy}`);
       else if (touch && (item.width < 43.5 || item.height < 43.5)) add('target-small-for-touch', width, item, size);
     }
-    for (const item of await measure(page, 'clipped')) add('clipped-text', width, item, item.how);
     for (const item of await measure(page, 'splits')) if (item.torn) add('torn-syllable', width, item, `the line ends in "${item.text}"`);
     if (touch) for (const field of await measure(page, 'fields')) if (field.px < 16 && !/checkbox|radio|range|color|file/.test(field.type)) add('small-field', width, { ...field, text: field.label || field.placeholder }, `${field.px} px`);
     await measureText(page, width);
@@ -264,12 +274,16 @@ async function auditPage(browser, lens, target, options) {
     await page.close();
   };
 
+  /** The page in the widths in between, kept open for pictures of what is found there, and the widths it was looked at. */
+  let between;
+  let tried = [];
   // Between the usual widths: a tablet held upright, half a laptop window. Returns the ranges in which the page is too wide.
   const acrossWidths = async () => {
     const page = await open({ width: 1440, height: 800, scale: 1, mobile: false });
+    between = page;
     const extra = async (width) => {
       await page.setView({ width });
-      return page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth))); }));
+      return page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.__measure.spill()))); }));
     };
     /** The last width that behaves like `like`, looked for between it and `other`. */
     const edge = async (like, other) => { let [a, b] = [like, other]; while (Math.abs(a - b) > 1) { const middle = Math.round((a + b) / 2); if ((await extra(middle)) > 1) a = middle; else b = middle; } return a; };
@@ -286,10 +300,11 @@ async function auditPage(browser, lens, target, options) {
       if ([...options.widths, 320].some((width) => width >= found.from && width <= found.to)) continue;
       await extra(found.worst);
       found.culprits = (await measure(page, 'overflow')).culprits;
-      await page.screenshot({ path: shot(`${label}-${found.worst}`), fullPage: true });
+      await snap(page, shot(`${label}-${found.worst}`), { fullPage: true });
       shots.push(`${label}-${found.worst}.png`);
     }
-    await page.close();
+    tried = widthsBetween(await breakpoints(page), 320, 1440).filter((width) => !options.widths.includes(width));
+    for (const { boxes, ...item } of await sweep(page, tried)) if (item.kind !== 'wide') for (const [width, box] of boxes) tight(width, [{ ...item, ...box }]);
     return ranges;
   };
 
@@ -297,10 +312,10 @@ async function auditPage(browser, lens, target, options) {
   const atReflow = async () => {
     if (options.widths.includes(320)) return;
     const page = await open({ width: 320, height: 640, scale: 1, mobile: true });
-    const { extra, culprits } = await measure(page, 'overflow');
-    if (extra) {
-      for (const item of culprits.length ? culprits : [{}]) add('sideways-scroll', 320, item, `page is ${extra} px wider than 320 px (400 % zoom on a laptop)`);
-      await page.screenshot({ path: shot(`${label}-320`), fullPage: true });
+    const found = (await measure(page, 'noRoom')).filter(({ kind, intended }) => kind !== 'torn' && !intended); // so narrow, a word may break
+    tight(320, found);
+    if (found.length) {
+      await snap(page, shot(`${label}-320`), { fullPage: true });
       shots.push(`${label}-320.png`);
     }
     await page.close();
@@ -361,25 +376,45 @@ async function auditPage(browser, lens, target, options) {
   for (const signal of signals) {
     const pattern = signal.selector.replace(/:nth-of-type\(\d+\)/g, '');
     const key = [signal.check, pattern, signal.selector ? signal.measured.endsWith('(dark theme)') : signal.measured].join('|');
-    const group = groups.get(key) ?? { ...signal, places: 0, widths: [] };
+    const group = groups.get(key) ?? { ...signal, places: 0, widths: [], seen: new Map() };
     // Contrast lines start with the ratio: keep the worst one.
     if (Number.parseFloat(signal.measured) < Number.parseFloat(group.measured) && signal.check.startsWith('contrast')) Object.assign(group, { measured: signal.measured, text: signal.text });
-    group.places += 1;
-    if (!group.widths.includes(signal.width)) group.widths.push(signal.width);
+    group.seen.set(signal.width, [...(group.seen.get(signal.width) ?? []), signal.box]);
     groups.set(key, group);
   }
   const order = Object.keys(CHECKS);
-  const list = [...groups.values()].sort((a, b) => order.indexOf(a.check) - order.indexOf(b.check) || b.places - a.places);
-  list.forEach((signal, i) => { signal.n = i + 1; delete signal.width; });
+  const list = [...groups.values()].map(({ width: first, seen, ...signal }) => ({ ...signal, first, seen, places: Math.max(...[...seen.values()].map((boxes) => boxes.length)), widths: [...seen.keys()].sort((a, b) => a - b) }))
+    .sort((a, b) => order.indexOf(a.check) - order.indexOf(b.check) || b.places - a.places);
+  list.forEach((signal, i) => { signal.n = i + 1; });
 
+  const drawMarks = async (page, width, items) => {
+    await marked(page, items, shot(`${label}-${width}-marked`));
+    shots.push(`${label}-${width}-marked.png`);
+  };
   await Promise.all(options.widths.map(async (width, i) => {
-    const items = list.filter((signal) => signal.box && signal.widths[0] === width).slice(0, 40);
-    if (items.length) {
-      await marked(drawn[i], items, shot(`${label}-${width}-marked`));
-      shots.push(`${label}-${width}-marked.png`);
-    }
+    const items = list.filter((signal) => signal.box && signal.first === width).slice(0, 40);
+    if (items.length) await drawMarks(drawn[i], width, items);
     await drawn[i].close();
   }));
+  // What shows only in between gets a picture there: first the width that shows most of it, four at the most.
+  let rest = list.filter((signal) => Object.values(NO_ROOM).includes(signal.check) && signal.widths.every((width) => tried.includes(width)));
+  for (let n = 0; n < 4 && rest.length; n += 1) {
+    const shows = (width) => rest.filter((signal) => signal.seen.has(width));
+    const best = [...new Set(rest.flatMap((signal) => signal.widths))].sort((a, b) => shows(b).length - shows(a).length || a - b)[0];
+    await between.setView({ width: best });
+    await snap(between, shot(`${label}-${best}`), { fullPage: true });
+    shots.push(`${label}-${best}.png`);
+    await drawMarks(between, best, shows(best).map(({ n: number, seen }) => ({ n: number, box: seen.get(best)[0] })).filter(({ box }) => box));
+    rest = rest.filter((signal) => !signal.seen.has(best));
+  }
+  await between.close();
+  const all = [...new Set([...options.widths, ...tried, 320])].sort((a, b) => a - b);
+  for (const signal of list) {
+    // Everything that lies between two widths at which it was seen, and was looked at, is one range.
+    if (Object.values(NO_ROOM).includes(signal.check)) signal.at = spans(signal.widths, all);
+    delete signal.seen;
+    delete signal.first;
+  }
   return { target, label, facts, shots, signals: list };
 }
 
@@ -407,7 +442,7 @@ function report(pages, browserVersion) {
       if (!items.length) continue;
       const [wcag, meaning, verify] = CHECKS[check];
       lines.push(`### ${meaning}${wcag ? ` (WCAG ${wcag})` : ''}`, '', ...(verify ? [`_${verify}_`, ''] : []));
-      for (const s of items.slice(0, 15)) lines.push(`- **${s.n}** ${s.selector ? `\`${s.selector}\` ` : ''}${s.text ? `"${s.text.slice(0, 50)}" ` : ''}— ${s.measured}${s.places > 1 ? ` · ${s.places} places` : ''} · ${s.widths.join(', ')} px`);
+      for (const s of items.slice(0, 15)) lines.push(`- **${s.n}** ${s.selector ? `\`${s.selector}\` ` : ''}${s.text ? `"${s.text.slice(0, 50)}" ` : ''}— ${s.measured}${s.places > 1 ? ` · ${s.places} places` : ''} · ${s.at ?? s.widths.join(', ')} px`);
       if (items.length > 15) lines.push(`- … ${items.length - 15} more in signals.json`);
       lines.push('');
     }

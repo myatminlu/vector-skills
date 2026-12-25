@@ -43,7 +43,7 @@ import { parseArgs } from 'node:util';
 
 import { cookiesFor, launch, resultPath, runMain, sleep, UserError } from './lib/browser.mjs';
 import { compareWrites, difference, EXAMPLE, isId, isOwn, looksLikeTest, newVisitor, pathOf, readFlows, sameWrite, Stop } from './lib/flow.mjs';
-import { measure } from './lib/measure.mjs';
+import { keepPlaces } from './lib/measure.mjs';
 import { drawSheets } from './lib/sheet.mjs';
 
 const VIEWS = { phone: { width: 390, height: 844, scale: 2, touch: true }, desktop: { width: 1280, height: 800, scale: 1, touch: false } };
@@ -235,23 +235,11 @@ const sentenceFor = (step, typed, moves) => {
   return [parts.filter(Boolean).join(', '), step.note ? `(outside: ${step.note})` : ''].filter(Boolean).join(' ');
 };
 
-/** Where every text and control stands in the picture of the window, in parts of its width and height. */
-async function keepPlaces(visitor, file) {
-  const { width, height } = await visitor.ask(() => ({ width: innerWidth, height: innerHeight }));
-  const [left, top] = await visitor.ask(() => [scrollX, scrollY]);
-  const part = (value) => Math.round(value * 10_000) / 10_000;
-  const boxes = (await measure(visitor.page, 'places')).map((box) => {
-    const [x0, y0, x1, y1] = [Math.max(0, box.x - left), Math.max(0, box.y - top), Math.min(width, box.x - left + box.width), Math.min(height, box.y - top + box.height)];
-    return { text: box.text, selector: box.selector, x: part(x0 / width), y: part(y0 / height), width: part((x1 - x0) / width), height: part((y1 - y0) / height) };
-  }).filter((box) => box.width > 0 && box.height > 0);
-  fs.writeFileSync(`${file}.boxes.json`, `[\n${boxes.map((box, i) => JSON.stringify(i ? box : { picture: Math.round(width), ...box })).join(',\n')}\n]\n`);
-}
-
 /** The picture of the window with the places in it. Returns its path from the output folder. */
 async function keep(visitor, setup, folder, name) {
   const file = path.join(setup.out, folder, `${name}.png`);
   await visitor.picture(file);
-  await keepPlaces(visitor, file).catch(() => {}); // a page of the browser itself has none
+  await keepPlaces(visitor.page, file).catch(() => {}); // a page of the browser itself has none
   return `${folder}/${name}.png`;
 }
 
@@ -669,7 +657,7 @@ async function answeredLate(context) {
         await pictureNow();
         out.late = true;
       }
-      if (!out.form) await keepPlaces(visitor, file).catch(() => {}); // a page that is on its way to the next one answers no questions
+      if (!out.form) await keepPlaces(visitor.page, file).catch(() => {}); // a page that is on its way to the next one answers no questions
       const { pressed } = out.during;
       if (pressed?.gone || movesOf(flow)[i].tick) return;
       const box = target.key ? null : pressed?.box;

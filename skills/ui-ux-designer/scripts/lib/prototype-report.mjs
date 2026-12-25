@@ -7,7 +7,7 @@ import { hash } from './prototype-notes.mjs';
 import { drawSheets, inSheets } from './sheet.mjs';
 
 /** What is wrong whatever the design wants. Everything else is for the designer to decide. */
-const MUST = ['link', 'flow-broken', 'stays', 'covered', 'no-dialog', 'back', 'dead-end', 'form-silent', 'keyboard', 'contrast', 'sideways-scroll', 'text-over-text', 'cut-text', 'outside', 'torn-word', 'lines-touch', 'no-name', 'no-label', 'target-too-small', 'error'];
+const MUST = ['link', 'flow-broken', 'stays', 'covered', 'no-dialog', 'back', 'dead-end', 'form-silent', 'keyboard', 'contrast', 'sideways-scroll', 'text-over-text', 'cut-text', 'cut-away', 'outside', 'torn-word', 'lines-touch', 'no-name', 'no-label', 'target-too-small', 'error'];
 const MEANING = {
   link: 'Links to a screen or state that does not exist',
   'flow-broken': 'The flow stops here',
@@ -32,6 +32,7 @@ const MEANING = {
   'large-text': 'With text at 200 % the page is wider than the window',
   'text-over-text': 'Texts drawn over each other',
   'cut-text': 'Text that is cut off',
+  'cut-away': 'Parts that a frame cuts away although nothing scrolls there',
   outside: 'Text that sticks out of the box drawn round it',
   'torn-word': 'Words broken in the middle for want of room (| marks the place)',
   'lines-touch': 'Lines whose stacked marks run into each other: raise the line height',

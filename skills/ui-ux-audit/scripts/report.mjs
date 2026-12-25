@@ -151,6 +151,7 @@ function check(data, folder) {
     if (vague) warnings.push(`${name}: "${vague}" says nothing that somebody could check. Say what a person does and then sees.`);
     const code = everyText({ ...f, evidence: null }).join(' ').match(OWN_RULE)?.[0];
     if (code) warnings.push(`${name}: the reader does not know "${code}". Write the rule as a sentence.`);
+    for (const file of list(f.change)) if (!fs.existsSync(path.resolve(folder, file))) warnings.push(`${name}: its change is not there: ${file}. Hand it over with the report, or leave "change" out.`);
     const shape = [];
     for (const e of list(f.evidence)) lookAt(e, name, shape);
     if (shape.filter((ratio) => ratio > 1.1).length > 2) warnings.push(`${name}: more than two upright pictures. Two say it better.`);

@@ -61,6 +61,10 @@ Pages: [typography](https://developer.apple.com/design/human-interface-guideline
 [materials](https://developer.apple.com/design/human-interface-guidelines/materials) ·
 [accounts](https://developer.apple.com/design/human-interface-guidelines/managing-accounts)
 
+Apple's pages are built by a script, so a plain download holds no text. The text lies beside them as JSON:
+`https://developer.apple.com/tutorials/data/design/human-interface-guidelines/tab-bars.json`, and in the same way
+`…/tutorials/data/documentation/<framework>/<page>.json`. Apple does not document this address; it worked in 2026.
+
 ## 3. Android
 
 - **Window classes** by width: compact under 600 dp, medium to 840, expanded to 1200, large to 1600. By height: compact

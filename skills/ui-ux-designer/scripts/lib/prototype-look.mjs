@@ -5,7 +5,7 @@
  * A signal is { kind, place, what, detail, where }: what is wrong with which part, and in which view, if not the first one.
  */
 import { sleep } from './browser.mjs';
-import { fontsUsed, HABITS, LAST_RESORT, LOWEST_LINE, measure, prepare, tallScript, textContrast, unnamed } from './measure.mjs';
+import { fontsUsed, HABITS, LAST_RESORT, LOWEST_LINE, measure, prepare, sweep, tallScript, textContrast, unnamed } from './measure.mjs';
 import { nativeSigns } from './native.mjs';
 
 /** What a page of a prototype needs besides its own styles: without this mark the clock and the home line of the phone are drawn. */
@@ -60,6 +60,7 @@ export async function lookAt(page, lens, { view, screen, state, picture, longPic
   if (extra) add(large ? 'large-text' : 'sideways-scroll', culprits.map((item) => `\`${item.selector}\``).slice(0, 3).join(', ') || 'page', `${extra} px too wide`);
   for (const item of await measure(page, 'clipped')) if (!item.intended) add('cut-text', `"${item.text.slice(0, 40)}"`, `${item.how}, \`${item.selector}\``);
   for (const item of await measure(page, 'outside')) add('outside', `"${item.text.slice(0, 40)}"`, `${item.how}, \`${item.selector}\``);
+  for (const item of await measure(page, 'cutAway')) add('cut-away', `"${item.text.slice(0, 40)}"`, `${item.how}, \`${item.selector}\``);
   if (view.main) for (const words of await page.evaluate(stuck)) add('stays', `data-after="${words}"`, 'your own script has to call window.prototype.dress() on what it adds');
   if (view.platform !== 'web' && asks('native')) for (const { what, detail } of await page.evaluate(nativeSigns)) add('native', what, detail);
   if (picture) await page.screenshot({ path: picture, quality: 84 });
@@ -123,41 +124,17 @@ export async function lookAt(page, lens, { view, screen, state, picture, longPic
   return result;
 }
 
-/** Runs inside the page: the widths at which one of its style sheets changes something. */
-export function breakpoints() {
-  const found = new Set();
-  const visit = (rules) => {
-    for (const rule of rules) {
-      for (const [, way, value, unit] of (rule.media?.mediaText ?? '').matchAll(/(min|max)-width:\s*([\d.]+)(px|em|rem)/g)) found.add(Math.round(Number(value) * (unit === 'px' ? 1 : 16)) - (way === 'min' ? 1 : 0));
-      for (const [, value, unit] of (rule.media?.mediaText ?? '').matchAll(/width\s*[<>]=?\s*([\d.]+)(px|em|rem)/g)) found.add(Math.round(Number(value) * (unit === 'px' ? 1 : 16)));
-      if (rule.cssRules) visit(rule.cssRules);
-    }
-  };
-  for (const sheet of document.styleSheets) try { visit(sheet.cssRules); } catch { /* of another origin */ }
-  return [...found].sort((a, b) => a - b);
-}
+const KINDS = { wide: 'sideways-scroll', torn: 'torn-word', outside: 'outside', clipped: 'cut-text', cutAway: 'cut-away' };
 
-/** Common windows between the narrowest and the widest one, and both sides of every place where the styles change. */
-export function widthsBetween(points, from, to) {
-  const sides = points.flatMap((point) => [point, point + 1]);
-  const common = [600, 768, 820, 1024, 1160].filter((width) => !sides.some((side) => Math.abs(side - width) < 30));
-  return [...new Set([...sides, ...common])].filter((width) => width > from + 20 && width < to - 20).sort((a, b) => a - b).slice(0, 14);
-}
-
-/** Nobody draws the widths in between, and that is where things break: here everything has to fit in each of them. */
-export async function sweep(page, { screen, state, view, widths }) {
-  const found = new Map();
+/** What has no room in the widths in between: here everything has to fit in each of them. */
+export async function lookBetween(page, { screen, state, view, widths }) {
   await prepare(page);
-  for (const width of widths) {
-    await page.setView({ width });
-    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))); }));
-    const note = (kind, what, detail) => { const key = `${kind}|${what}`; const entry = found.get(key) ?? { kind, what, detail, widths: [] }; entry.widths.push(width); found.set(key, entry); };
-    const { extra, culprits } = await measure(page, 'overflow');
-    if (extra) note('sideways-scroll', culprits.map((item) => `\`${item.selector}\``).slice(0, 3).join(', ') || 'page', `${extra} px too wide`);
-    for (const { text, selector } of await measure(page, 'torn')) note('torn-word', `"${text}"`, `\`${selector}\``);
-    for (const item of await measure(page, 'outside')) note('outside', `"${item.text.slice(0, 40)}"`, `${item.how}, \`${item.selector}\``);
-    for (const item of await measure(page, 'clipped')) if (!item.intended) note('cut-text', `"${item.text.slice(0, 40)}"`, `${item.how}, \`${item.selector}\``);
-  }
+  const found = await sweep(page, widths);
   await page.setView({ width: view.size[0] });
-  return { signals: [...found.values()].map(({ kind, what, detail, widths: at }) => ({ kind, place: `${screen.name} ${state}`, what, detail, where: at.length > 1 ? `windows of ${at[0]} to ${at.at(-1)} px` : `a window of ${at[0]} px` })) };
+  return {
+    signals: found.map(({ kind, text, selector, how, widths: at }) => ({
+      kind: KINDS[kind], place: `${screen.name} ${state}`, what: text && kind !== 'wide' ? `"${text.slice(0, 40)}"` : selector ? `\`${selector}\`` : 'page', detail: [how, text && kind !== 'wide' && `\`${selector}\``].filter(Boolean).join(', '),
+      where: at.length > 1 ? `windows of ${at[0]} to ${at.at(-1)} px` : `a window of ${at[0]} px`,
+    })),
+  };
 }

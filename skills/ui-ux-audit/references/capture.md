@@ -48,14 +48,40 @@ node <this skill>/scripts/failure-states.mjs https://shop.example/orders --api /
 node <this skill>/scripts/flow-walk.mjs flows.json
 ```
 
-- **`page-audit.mjs` on every page you judge,** not on the first two. It opens each at 390, 768 and 1280 px, looks for
-  sideways scrolling at every width from 1440 down to 320, and sets the text to 200 %. A page that you did not run is
-  listed under "not checked".
+- **`page-audit.mjs` on every page you judge,** not on the first two. It opens each at 390, 768 and 1280 px and sets the
+  text to 200 %. It looks for sideways scrolling at every width from 1440 down to 320, and on both sides of each width at
+  which the styles change for what has no room there: cut away by a frame, sticking out of its box, a word torn in two.
+  A page that you did not run is listed under "not checked".
 - **Sideways scrolling** is a fault if the whole page moves, or if the main button or a needed column is out of sight. A
   table that scrolls inside its own frame, with a sign that it does, is allowed. Say what exactly is hidden, and at
   which widths.
+- **Cut away** is worse than scrolling: the seats of the last rows are in the page, and no finger reaches them. It often
+  shows only between two usual widths, such as a tablet held upright. A row of slides, a closed drawer or a text behind
+  "Show more" hides on purpose.
 - **Beside each picture** lies `<picture>.boxes.json`: where every text and control stands. So the report can mark and
   cover a place by its words.
+- **A state that only a walk reaches** (a full basket, a payment that is running): `flow-walk.mjs` takes a picture of
+  every step. For anything else write a small script in the project's folder, with the same browser:
+
+```js
+import { launch, sleep } from '<this skill>/scripts/lib/browser.mjs';
+import { snap } from '<this skill>/scripts/lib/measure.mjs';
+
+const browser = await launch();
+const page = await browser.newPage({ width: 390, height: 844, scale: 2, mobile: true });
+const press = (selector) => page.evaluate((at) => document.querySelector(at).click(), selector);
+await page.goto('http://localhost:3000/basket');
+await page.act(() => press('#continue')); // waits until the next page stands
+await press('#pay');
+await sleep(500); // the bank has not answered yet
+await snap(page, 'ux-audit/shots/paying.png'); // the picture and its places; { fullPage: true } for the whole page
+const { cookies } = await page.call('Network.getCookies');
+console.log(cookies.map(({ name, value }) => `--cookie ${name}=${value}`).join(' '));
+await browser.close();
+```
+
+  The last lines print the session: with these options `page-audit.mjs` measures the same basket. Treat them like a
+  password.
 
 - **Signed-in pages:** `--login --profile .audit-profile` opens a window in which the person signs in and closes it.
   After that `--profile .audit-profile` audits as that account. The folder holds a live session: add it to `.gitignore`,

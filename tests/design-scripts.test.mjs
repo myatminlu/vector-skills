@@ -98,7 +98,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
 
   test('report.mjs --check knows who reads which of the two papers', async () => {
     const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.two-papers.json'), 'utf8'));
-    for (const finding of example.findings) { finding.evidence = []; finding.proof = 'Tried twice.'; }
+    for (const finding of example.findings) { finding.evidence = []; finding.proof = 'Tried twice.'; if (finding.change) write(`two/${finding.change}`, 'diff'); }
     const check = async (name, change, expected, says) => {
       const data = structuredClone(example);
       change(data);
@@ -109,6 +109,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       check('example', () => {}, 0, /^3 findings, complete\.\s*$/),
       check('after', (data) => { delete data.findings[0].after; }, 1, /finding 1: the report for those who decide needs "after"/),
       check('later', (data) => { delete data.findings[2].after; }, 0, /^3 findings/), // it can wait, so it has no page there
+      check('change', (data) => { data.findings[0].change = 'changes/09.patch'; }, 0, /finding 1: its change is not there: changes\/09\.patch/),
       check('code', (data) => { data.findings[1].today = 'A guest is sent to `/login`.'; }, 0, /finding 2, "today": those who decide read "\/login" there/),
       check('now', (data) => { delete data.findings[1].today; }, 0, /finding 2, "now": those who decide read "requireUser\(\)" there.*in a "today" of its own/),
       check('file', (data) => { data.summary = 'The fault is in pay.ts.'; }, 0, /summary: those who decide read "pay\.ts" there/),
@@ -243,6 +244,42 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     const kinds = (folder) => JSON.stringify(JSON.parse(read(`${folder}/signals.json`)));
     for (const kind of ['contrast', 'no-name', 'sideways-scroll', 'clipped-text', 'small-field']) assert.ok(kinds('bad').includes(kind), `${kind} was not found\n${read('bad/signals.md')}`);
     assert.ok(!/"kind":"(contrast|no-name|sideways-scroll|clipped-text|small-field)"/.test(kinds('good')), read('good/signals.md'));
+  });
+
+  test('page-audit.mjs finds what has no room only in the widths in between, and leaves alone what hides on purpose', { skip: needs.browser }, async () => {
+    const page = (style) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Seats</title><style>
+      body{margin:16px;font:16px/1.5 sans-serif;color:#222;background:#fff;overflow-x:hidden}button{min-height:48px;flex:none;width:90px}
+      .row{display:flex;flex-wrap:wrap;gap:8px}.slides{overflow:hidden}.slides>div{display:flex;gap:16px;transform:translateX(0)}.slides section{flex:0 0 90%}
+      .folded{height:0;overflow:hidden}.drawer{position:absolute;top:0;left:100%;width:260px}.fee{padding:4px 8px;background:#eee}${style}</style>
+      <h1>Choose a seat</h1><div class="plan"><div class="row">${[...'ABCDEFGHIJKL'].map((seat) => `<button>Seat ${seat}</button>`).join('')}</div></div>
+      <p><span class="fee">Booking fee</span></p><p class="note">Refundable until the evening before</p>
+      <div class="slides"><div>${['Morning', 'Noon', 'Evening'].map((time) => `<section><h2>${time}</h2><button>Take ${time}</button></section>`).join('')}</div></div>
+      <div class="folded"><button>Terms</button></div><nav class="drawer"><a href="#a">Home</a></nav></html>`;
+    write('between.html', page('@media(min-width:700px) and (max-width:899.98px){.plan{overflow:hidden}.row{flex-wrap:nowrap}.fee{display:block;width:60px;white-space:nowrap}.note{width:64px;overflow-wrap:anywhere}}'));
+    write('roomy.html', page(''));
+    const script = path.join(audit, 'scripts/page-audit.mjs');
+    await run(script, ['between.html', 'roomy.html', '--out', 'between', '--widths', '390,1280', '--no-focus']);
+    const [between, roomy] = JSON.parse(read('between/signals.json')).pages;
+    const found = Object.fromEntries(between.signals.filter(({ check }) => /cut-away|outside-box|torn-word/.test(check)).map(({ check, at, text }) => [check, `${at} ${text}`]));
+    assert.deepEqual(Object.keys(found).sort(), ['cut-away', 'outside-box', 'torn-word'], read('between/signals.md'));
+    assert.match(found['cut-away'], /^700 to 899 Seat [H-K]/);
+    assert.match(found['outside-box'], /^700 to 899 Booking fee/);
+    assert.match(found['torn-word'], /^700 to 899 Refundab?l?\|/);
+    assert.deepEqual(roomy.signals.filter(({ check }) => /cut|outside|torn|sideways/.test(check)), [], 'slides, a folded part and a closed drawer hide on purpose');
+    assert.ok(between.shots.some((name) => /^between-(700|768|820|899)\.png$/.test(name)), `a picture of a width in between: ${between.shots}`);
+  });
+
+  test('page-audit.mjs does not take a skip link, marked text, a heading for readers or a ring on the label for faults', { skip: needs.browser }, async () => {
+    write('calm.html', `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pay</title><style>
+      body{margin:16px;font:16px/1.5 sans-serif;color:#222;background:#fff}.skip{position:absolute;top:-4rem;color:#fff;background:#fff;padding:12px}.skip:focus{top:0;color:#000}
+      .away{position:absolute;left:-9999px}input{font:inherit;min-height:48px;outline:0}label{display:block;padding:24px 60px;border:1px solid #555;margin:12px 0}label:has(:focus-visible){box-shadow:0 0 0 3px #1a4fa0}
+      .silent{min-height:48px;outline:0;border:1px solid #555;background:#fff}::selection{background:#224}</style>
+      <a class="skip" href="#main">Go to the content</a><h1 class="away">Pay for your trip</h1><main id="main"><h2>How do you want to pay?</h2>
+      <label>Name on the card <input id="name" autocomplete="cc-name" value="Khin Su Hlaing"></label><label><input type="radio" name="way" checked> Card</label><button class="silent">Nothing shows</button></main>
+      <script>addEventListener('load',()=>{name_=document.querySelector('#name');name_.focus();name_.select()})</script></html>`);
+    await run(path.join(audit, 'scripts/page-audit.mjs'), ['calm.html', '--out', 'calm', '--widths', '390,1280']);
+    const [{ signals }] = JSON.parse(read('calm/signals.json')).pages;
+    assert.deepEqual(signals.map(({ check, text }) => `${check} ${text}`), ['focus-invisible Nothing shows'], read('calm/signals.md'));
   });
 
   test('page-audit.mjs and failure-states.mjs open a page in another language, with other words, behind a press', { skip: needs.browser }, async () => {

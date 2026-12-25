@@ -10,7 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { launch, toUrl, UserError } from './browser.mjs';
-import { breakpoints, goTo, lookAt, sweep, UNFRAMED, widthsBetween } from './prototype-look.mjs';
+import { breakpoints, widthsBetween } from './measure.mjs';
+import { goTo, lookAt, lookBetween, UNFRAMED } from './prototype-look.mjs';
 import { hash, openNotes, stampsFor } from './prototype-notes.mjs';
 import { count, drawAll, drawStyle, many, sortOut, writeReport } from './prototype-report.mjs';
 import { canWalk, together, walkFlow, wrongWays } from './walk.mjs';
@@ -214,7 +215,7 @@ function plan({ info, groups, structure, stamps, points, url, work, css, folder 
       widths.push({
         kind: 'widths', key: `widths ${screen.name}`, name: 'the widths in between', where: '', screens: [screen.name], quick: false, files: () => [],
         stamp: () => hash(between, main, stamps(screen.name, lang)),
-        async run(desk) { await open(desk, main, screen, state); return sweep(desk.page, { screen, state, view: main, widths: between }); },
+        async run(desk) { await open(desk, main, screen, state); return lookBetween(desk.page, { screen, state, view: main, widths: between }); },
       });
     }
   }
@@ -363,7 +364,7 @@ export async function check(folder, values) {
     if (unknown.length) throw new UserError(`No screen ${unknown.join(', ')}. There are: ${info.screens.map((screen) => screen.name).join(', ')}.`);
     const groups = viewsOf(info, values);
     fs.mkdirSync(pictures, { recursive: true });
-    const [structure, css, points, stamps] = [await page.evaluate(readLinks), await page.evaluate(readFonts), await page.evaluate(breakpoints), await stampsFor({ page, browser, folder, index, except: out })];
+    const [structure, css, points, stamps] = [await page.evaluate(readLinks), await page.evaluate(readFonts), await breakpoints(page), await stampsFor({ page, browser, folder, index, except: out })];
     await page.close();
     const jobs = plan({ info, groups, structure, stamps, points, url, work: pictures, css, folder });
 

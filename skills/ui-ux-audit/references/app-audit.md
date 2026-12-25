@@ -73,7 +73,7 @@ what happens on failure: these go under "not checked", with a word on why they m
   part of the system to take the scale from; give the density (`adb shell wm density`).
 - "Not measurable" is an answer: a photo behind glass has no single contrast.
 - Under the table the script says in words what it recognised: an alert or a list of choices from before iOS 26, a
-  button of the other system, a button that lies where the home line or the gesture line needs its room.
+  button or a switch of the other system, a button that lies where the home line or the gesture line needs its room.
 - Signs of a copy or an old look stand in `native-ios.md`, 7 and `native-android.md`, 8.
 
 ## 5. With the source, and nothing starts
