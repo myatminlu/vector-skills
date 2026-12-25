@@ -2929,7 +2929,7 @@ fun A() {
     assert.equal(fs.existsSync(usual), false);
     const { stdout } = await run([dir, '--json', '--out', out], 0, dir);
     assert.deepEqual([JSON.parse(stdout).systems, fs.existsSync(out), fs.existsSync(usual)], [['ios', 'android'], true, false]);
-    assert.match((await run([dir], 0, dir)).stdout, /✔ ux-audit\/native-parts\.md \(all evidence/);
+    assert.match((await run([dir], 0, dir)).stdout, /✔ ux-audit[\\/]native-parts\.md \(all evidence/);
     assert.equal(fs.readFileSync(usual, 'utf8'), fs.readFileSync(out, 'utf8'));
   });
 

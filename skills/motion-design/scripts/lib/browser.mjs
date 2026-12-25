@@ -269,7 +269,7 @@ export function cookiesFor(pairs = [], target) {
 }
 
 /** What the browser answers when a page goes away while something is still asked of it. */
-const GONE = /navigated or closed|context was destroyed|Cannot find (default )?(execution )?context|context with specified id/i;
+export const GONE = /navigated or closed|context was destroyed|Cannot find (default )?(execution )?context|context with specified id/i;
 
 const KEYS = {
   Tab: { code: 'Tab', keyCode: 9 }, Enter: { code: 'Enter', keyCode: 13, text: '\r' }, Escape: { code: 'Escape', keyCode: 27 },
@@ -289,6 +289,8 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
     problems: [],
     /** The words of every alert(), confirm() and prompt(). Each is answered with OK, because the page stands still until then. */
     dialogs: [],
+    /** What the server answered for the page itself, as a number: 200, 403, 404. 0 for a file. */
+    status: 0,
 
     async init({ lang, cookies, ...options }) {
       const requests = new Map();
@@ -307,7 +309,9 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
         if (type === 'error') page.problems.push({ kind: 'console', text: args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300) });
       });
       page.on('Network.requestWillBeSent', ({ requestId, request }) => requests.set(requestId, request.url));
-      page.on('Network.responseReceived', ({ response }) => {
+      let main = null;
+      page.on('Network.responseReceived', ({ type, frameId, response }) => {
+        if (type === 'Document' && frameId === main) page.status = response.status;
         if (response.status >= 400) page.problems.push({ kind: 'request', text: `${response.status} ${response.url}` });
       });
       page.on('Network.loadingFailed', ({ requestId, errorText, canceled }) => {
@@ -315,6 +319,7 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
         if (!canceled && !/ERR_CACHE_MISS/.test(errorText)) page.problems.push({ kind: 'request', text: `${errorText} ${requests.get(requestId) ?? ''}` });
       });
       await Promise.all(['Page.enable', 'Runtime.enable', 'Network.enable', 'DOM.enable'].map((method) => call(method)));
+      main = (await call('Page.getFrameTree')).frameTree.frame.id;
       await call('Emulation.setFocusEmulationEnabled', { enabled: true });
       if (cookies?.length) await call('Network.setCookies', { cookies });
       if (lang) {

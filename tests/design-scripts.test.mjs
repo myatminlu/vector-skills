@@ -277,7 +277,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(await run(path.join(audit, 'scripts/report.mjs'), ['tongue/my.json', '--out', 'tongue/own', '--no-pdf', ...letters('Brand-Regular.ttf')]), /no bold letters/);
     assert.doesNotMatch(await run(path.join(audit, 'scripts/report.mjs'), ['tongue/my.json', '--out', 'tongue/own', '--no-pdf', ...letters('Brand-Regular.ttf', 'Brand-SemiBold.ttf')]), /no bold letters/);
     assert.match(read('tongue/own/report.html'), /font-weight:400;src[\s\S]*font-weight:600;src/);
-    assert.match(await run(path.join(audit, 'scripts/report.mjs'), ['tongue/my.json', '--out', 'tongue/own', '--no-pdf', ...letters('Brand-Regular.ttf', 'gone.ttf')], 2), /there is no file tongue\/gone\.ttf/);
+    assert.match(await run(path.join(audit, 'scripts/report.mjs'), ['tongue/my.json', '--out', 'tongue/own', '--no-pdf', ...letters('Brand-Regular.ttf', 'gone.ttf')], 2), /there is no file tongue[\\/]gone\.ttf/);
 
     write('tongue/ar.json', JSON.stringify({ ...example, language: 'ar', labels: { decisions: 'قرارات مطلوبة' }, plan }));
     const arabic = await run(path.join(audit, 'scripts/report.mjs'), ['tongue/ar.json', '--out', 'tongue/ar', '--font', 'none', '--no-pdf']);
@@ -383,6 +383,61 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     await run(path.join(audit, 'scripts/page-audit.mjs'), ['calm.html', '--out', 'calm', '--widths', '390,1280']);
     const [{ signals }] = JSON.parse(read('calm/signals.json')).pages;
     assert.deepEqual(signals.map(({ check, text }) => `${check} ${text}`), ['focus-invisible Nothing shows'], read('calm/signals.md'));
+  });
+
+  test('page-audit.mjs asks a control again when a script has just drawn it anew, and names one that loses the focus each time', { skip: needs.browser }, async () => {
+    write('anew.html', `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Books</title><style>
+      body{margin:16px;font:16px/1.5 sans-serif;color:#222;background:#fff}a,button{display:inline-block;min-height:48px;padding:12px;font:inherit;color:#114;background:#fff;border:1px solid #555}:focus-visible{outline:3px solid #1a4fa0}</style>
+      <h1>Books</h1><nav></nav><p id="mine"></p><button>Pay now</button><script>
+      const menu = document.querySelector('nav'), mine = document.querySelector('#mine');
+      const draw = () => { menu.innerHTML = '<a href="#a">All books</a> <a href="#b">Log in</a>'; };
+      const own = () => { mine.innerHTML = '<button>My shelf</button>'; };
+      draw(); own();
+      menu.addEventListener('focusin', ({ target }) => { if (target.textContent === 'Log in' && !window.told) { window.told = true; setTimeout(draw, 5); } });
+      mine.addEventListener('focusin', () => setTimeout(own, 5));</script></html>`);
+    await run(path.join(audit, 'scripts/page-audit.mjs'), ['anew.html', '--out', 'anew', '--widths', '390,1280']);
+    const [{ signals, facts }] = JSON.parse(read('anew/signals.json')).pages;
+    assert.deepEqual(signals.map(({ check, text }) => `${check} ${text}`), ['focus-lost My shelf'], read('anew/signals.md'));
+    assert.match(read('anew/signals.md'), /a script draws it anew when it gets the focus, and the focus is gone/);
+    assert.deepEqual(facts.focusOrder, ['All books', 'Log in', 'My shelf', 'Pay now']);
+  });
+
+  test('page-audit.mjs says each fault once, takes no hidden line, text cursor or name in a sentence for one, and tells a refused page from the product', { skip: needs.browser }, async () => {
+    const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Parts</title><style>
+      body{margin:16px;font:16px/1.5 sans-serif;color:#222;background:#fff}ul{list-style:none;padding:0}li{padding:12px 0}[id^=row]{color:#8c8c8c}.small-print{color:#8c8c8c;font-size:14px}
+      .card{width:280px;border:1px solid #555;padding:12px}.about{height:3em;line-height:1.5em;overflow:hidden}.by{margin:0}#find{font:inherit;min-height:48px;outline:0;border:1px solid #555}
+      button{font:inherit;padding:0;border:0;background:none;color:#114;text-decoration:underline}</style>
+      <h1>Parts</h1><label for="find">Find a part</label> <input id="find" type="search">
+      <ul>${['Bolts', 'Nuts', 'Rings', 'Pins'].map((name, i) => `<li>${name} <span id="row-${i + 1}-note">${name} of plain steel</span></li>`).join('')}</ul>
+      <div class="card"><div class="about">A bolt for wooden beams, galvanised, with a square neck, a round head, a washer and a nut, sold in boxes of fifty.</div><p class="by">Forge and Sons</p></div>
+      <p><span>We send heavy parts on Tuesdays, see</span> <button>delivery days</button>.</p><pre><code>stock.<button>find</button>(4)
+stock.<button>take</button>(4)</code></pre><div>Address: <button>Change</button></div><p class="small-print">Prices without tax</p><script>fetch('/api/stock?key=not-for-a-report')</script></html>`;
+    const server = http.createServer((request, response) => {
+      if (request.url.startsWith('/api')) response.writeHead(500).end();
+      else if (request.url === '/closed') response.writeHead(403, { 'content-type': 'text/html' }).end('<!doctype html><html lang="en"><title>One moment</title><h1>Are you a person?</h1></html>');
+      else response.setHeader('content-type', 'text/html').end(page);
+    });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    try {
+      const url = `http://127.0.0.1:${server.address().port}`;
+      const said = await run(path.join(audit, 'scripts/page-audit.mjs'), [`${url}/parts`, 'http://127.0.0.1:1/', `${url}/closed`, '--widths', '390,1280', '--out', 'once'], 2);
+      assert.match(said, /✖ http:\/\/127\.0\.0\.1:1\/: Could not open[^\n]*\n/);
+      assert.match(said, /closed: \d+ signals to check[^\n]*\n✖ The server answered 403: what is measured here is its error page or a check for robots/);
+      const [{ signals, facts }, closed] = JSON.parse(read('once/signals.json')).pages;
+      const of = (check) => signals.filter((signal) => signal.check === check), about = read('once/signals.md');
+      assert.deepEqual([facts.status, closed.facts.status], [200, 403]);
+      const [pale, ...more] = of('contrast');
+      assert.deepEqual([pale.places, pale.also, more], [5, ['Nuts of plain steel', 'Rings of plain steel', 'Pins of plain steel', 'Prices without tax'], []], about);
+      assert.deepEqual(of('text-on-text'), [], about);
+      assert.deepEqual(of('clipped-text').map(({ measured }) => measured.replace(/\d+/g, 'n')), ['n of n lines are hidden'], about);
+      assert.match(of('large-text').map(({ text, measured }) => `${text}: ${measured}`).join(), /A bolt for wooden[^:]*: \d of \d lines are hidden at 200 %/, about);
+      assert.deepEqual([of('focus-invisible'), facts.cursorOnly], [[], ['#find']], about);
+      assert.deepEqual(of('target-small-for-touch').concat(of('target-too-small')).map(({ text }) => text), ['Change'], about);
+      assert.deepEqual(of('page-error').map(({ measured }) => measured), [`request: 500 ${url}/api/stock`], about);
+      assert.doesNotMatch(about + read('once/signals.json'), /not-for-a-report/);
+    } finally {
+      server.close();
+    }
   });
 
   test('page-audit.mjs and failure-states.mjs open a page in another language, with other words, behind a press', { skip: needs.browser }, async () => {
@@ -1328,7 +1383,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(await run(script, ['bundle', 'gift/prototype'], 2), new RegExp(`gift/prototype/index\\.html, line ${line}: there is no file photos/gone\\.png`));
     write(index, clean);
     write('gift/prototype/own.css', '\n\n.hero { background: url(photos/gone.png) }');
-    assert.match(await run(script, ['bundle', 'gift/prototype'], 2), /gift\/prototype\/own\.css, line 3: there is no file photos\/gone\.png/);
+    assert.match(await run(script, ['bundle', 'gift/prototype'], 2), /gift[\\/]prototype[\\/]own\.css, line 3: there is no file photos\/gone\.png/);
   });
 
   test('a guide beside the phones follows the flow, shows where to press, and both phones move together', { skip: needs.browser }, async () => {

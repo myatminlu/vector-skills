@@ -28,7 +28,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { cookiesFor, launch, resultPath, runCode, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
+import { cookiesFor, GONE, launch, resultPath, runCode, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
 import { breakpoints, focusWalk, fontsUsed, HABITS, LAST_RESORT, LOWEST_LINE, measure, prepare, snap, sweep, tallScript, textContrast, unnamed, wake, widthsBetween } from './lib/measure.mjs';
 
 const TOUCH_MAX_WIDTH = 900; // narrower than this is captured as a touch device
@@ -216,7 +216,7 @@ async function auditPage(browser, lens, target, options) {
 
     if (index === 0) {
       const outline = await measure(page, 'outline');
-      Object.assign(facts, { title: outline.title, lang: outline.lang, headings: outline.headings, landmarks: outline.landmarks, iframes: outline.iframes, ...(await loadingShift(page)), fonts: await fontsUsed(page) });
+      Object.assign(facts, { status: page.status, title: outline.title, lang: outline.lang, headings: outline.headings, landmarks: outline.landmarks, iframes: outline.iframes, ...(await loadingShift(page)), fonts: await fontsUsed(page) });
       if (!outline.title.trim()) add('page-title', width, {}, 'no <title>');
       const wrong = outline.lang && wrongLanguage(outline.lang, await measure(page, 'scripts'));
       if (!outline.lang) add('language', width, {}, '<html> has no lang attribute');
@@ -237,7 +237,8 @@ async function auditPage(browser, lens, target, options) {
       }
       for (const item of await measure(page, 'fakeControls')) add('fake-control', width, item, 'pointer cursor, no role, not focusable');
       if (facts.shift >= 0.1) add('layout-shift', width, {}, `${facts.shift.toFixed(2)} while loading (0.1 is the "good" limit for CLS)`);
-      for (const problem of page.problems.slice(0, 10)) add('page-error', width, {}, `${problem.kind}: ${problem.text}`);
+      // What follows the question mark can be a key or somebody's name, and is long.
+      for (const problem of page.problems.slice(0, 10)) add('page-error', width, {}, `${problem.kind}: ${problem.text.replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1').slice(0, 200)}`);
 
       if (options.axe) {
         const clean = await open({ width, height: 844, scale: 1, mobile: touch });
@@ -265,10 +266,10 @@ async function auditPage(browser, lens, target, options) {
   // Only the text twice as large, as people set it who do not want to zoom the whole page.
   const withLargeText = async () => {
     const page = await open({ width: base, height: 800, scale: 1, mobile: false });
-    const lost = async () => [...(await measure(page, 'clipped')).map((item) => ({ ...item, how: item.how })), ...(await measure(page, 'texts')).filter((run) => run.over).map((run) => ({ ...run, ...run.rects[0], how: `drawn over "${run.over.text.slice(0, 40)}"` }))];
-    const before = new Set((await lost()).map((item) => item.selector));
+    const lost = async () => [...(await measure(page, 'clipped', true)), ...(await measure(page, 'texts')).filter((run) => run.over).map((run) => ({ ...run, ...run.rects[0], how: `drawn over "${run.over.text.slice(0, 40)}"` }))];
+    const before = new Map((await lost()).map((item) => [item.selector, item.lost ?? 0]));
     await measure(page, 'enlarge');
-    for (const item of await lost()) if (!before.has(item.selector)) add('large-text', base, { ...item, width: undefined }, `${item.how} at 200 %`);
+    for (const item of await lost()) if (!before.has(item.selector) || item.lost > before.get(item.selector) + 0.2) add('large-text', base, { ...item, width: undefined }, `${item.how} at 200 %`);
     await page.screenshot({ path: shot(`${label}-${base}-text-200`), fullPage: true });
     shots.push(`${label}-${base}-text-200.png`);
     await page.close();
@@ -355,8 +356,10 @@ async function auditPage(browser, lens, target, options) {
       if (stop.stuck) add('focus-trap', base, stop, 'the next Tab stayed here');
       else if (!stop.visible || !stop.inView) add('focus-lost', base, stop, stop.visible ? 'outside the visible area' : 'not visible');
       else if (stop.coveredBy) add('focus-covered', base, stop, `behind ${stop.coveredBy}${stop.backwards ? ', on the way back with Shift+Tab' : ''}`);
-      else if (stop.changed < 12) add('focus-invisible', base, stop, 'no visible change on focus');
+      else if (stop.torn) add('focus-lost', base, stop, 'a script draws it anew when it gets the focus, and the focus is gone');
+      else if (stop.changed < 12 && !stop.types) add('focus-invisible', base, stop, 'no visible change on focus');
     }
+    facts.cursorOnly = stops.filter((stop) => stop.types && stop.changed < 12 && !stop.torn && !stop.coveredBy).map((stop) => stop.selector);
     await page.close();
   };
 
@@ -374,16 +377,30 @@ async function auditPage(browser, lens, target, options) {
   // One component repeated forty times is one signal with forty places.
   const groups = new Map();
   for (const signal of signals) {
-    const pattern = signal.selector.replace(/:nth-of-type\(\d+\)/g, '');
+    // The rows of a list often carry a number: #row-12-title.
+    const pattern = signal.selector.replace(/:nth-of-type\(\d+\)/g, '').replace(/[#.][\w-]+|"[^"]*"/g, (name) => name.replace(/\d+/g, '0'));
     const key = [signal.check, pattern, signal.selector ? signal.measured.endsWith('(dark theme)') : signal.measured].join('|');
-    const group = groups.get(key) ?? { ...signal, places: 0, widths: [], seen: new Map() };
+    const group = groups.get(key) ?? { ...signal, places: 0, widths: [], seen: new Map(), others: new Set(), marks: [{ width: signal.width, box: signal.box }] };
+    if (signal.text) group.others.add(signal.text.slice(0, 30).trim());
     // Contrast lines start with the ratio: keep the worst one.
     if (Number.parseFloat(signal.measured) < Number.parseFloat(group.measured) && signal.check.startsWith('contrast')) Object.assign(group, { measured: signal.measured, text: signal.text });
     group.seen.set(signal.width, [...(group.seen.get(signal.width) ?? []), signal.box]);
     groups.set(key, group);
   }
+  // Too faint is a matter of two colours, wherever they meet: one change repairs all of it.
+  const pairs = new Map();
+  for (const [key, group] of groups) {
+    if (group.check !== 'contrast') continue;
+    const pair = `${/needs .* on #\w+/.exec(group.measured)[0]} ${group.measured.endsWith('(dark theme)')}`;
+    const same = pairs.get(pair);
+    if (!same) { pairs.set(pair, group); continue; }
+    for (const [width, boxes] of group.seen) same.seen.set(width, [...(same.seen.get(width) ?? []), ...boxes]);
+    for (const text of group.others) same.others.add(text);
+    same.marks.push(...group.marks);
+    groups.delete(key);
+  }
   const order = Object.keys(CHECKS);
-  const list = [...groups.values()].map(({ width: first, seen, ...signal }) => ({ ...signal, first, seen, places: Math.max(...[...seen.values()].map((boxes) => boxes.length)), widths: [...seen.keys()].sort((a, b) => a - b) }))
+  const list = [...groups.values()].map(({ width, seen, others, ...signal }) => ({ ...signal, also: [...others].filter((text) => !signal.text.startsWith(text)).slice(0, 4), seen, places: Math.max(...[...seen.values()].map((boxes) => boxes.length)), widths: [...seen.keys()].sort((a, b) => a - b) }))
     .sort((a, b) => order.indexOf(a.check) - order.indexOf(b.check) || b.places - a.places);
   list.forEach((signal, i) => { signal.n = i + 1; });
 
@@ -392,7 +409,7 @@ async function auditPage(browser, lens, target, options) {
     shots.push(`${label}-${width}-marked.png`);
   };
   await Promise.all(options.widths.map(async (width, i) => {
-    const items = list.filter((signal) => signal.box && signal.first === width).slice(0, 40);
+    const items = list.flatMap(({ n, marks }) => marks.filter((mark) => mark.box && mark.width === width).map(({ box }) => ({ n, box }))).slice(0, 40);
     if (items.length) await drawMarks(drawn[i], width, items);
     await drawn[i].close();
   }));
@@ -413,10 +430,13 @@ async function auditPage(browser, lens, target, options) {
     // Everything that lies between two widths at which it was seen, and was looked at, is one range.
     if (Object.values(NO_ROOM).includes(signal.check)) signal.at = spans(signal.widths, all);
     delete signal.seen;
-    delete signal.first;
+    delete signal.marks;
   }
   return { target, label, facts, shots, signals: list };
 }
+
+/** For a page that the server did not give: without this, its error page would be judged as if it were the product. */
+const refused = (status) => `The server answered ${status}: what is measured here is its error page or a check for robots. If that is not the page you want, look at the address, let a person open it once (--login --profile <folder>), or ask the owner for an address without that check.`;
 
 function report(pages, browserVersion) {
   const lines = [
@@ -426,10 +446,12 @@ function report(pages, browserVersion) {
   ];
   for (const { target, label, facts, shots, signals } of pages) {
     lines.push(`## ${label}`, '', `\`${target}\``, '');
+    if (facts.status >= 400) lines.push(`**${refused(facts.status)}**`, '');
     lines.push(`- Title "${facts.title}", language \`${facts.lang || 'none'}\`, landmarks ${Object.entries(facts.landmarks).map(([name, count]) => `${name} ${count}`).join(', ')}, dark theme ${facts.darkTheme ? 'yes' : 'no'}.`);
     lines.push(`- Headings: ${facts.headings.slice(0, 14).map((h) => `${h.level} ${h.text}`).join(' › ') || 'none'}`);
     if (facts.focusOrder) lines.push(`- Tab order (${facts.focusOrder.length}${facts.focusOrder.length === 40 ? '+' : ''} stops): ${facts.focusOrder.slice(0, 25).join(' › ') || 'nothing takes focus'}`);
     if (facts.softFocus?.length) lines.push(`- ${facts.softFocus.length} of these show the focus without an outline (shadow, border or colour), so the mark is lost in Windows contrast themes: ${facts.softFocus.slice(0, 3).map((name) => `\`${name}\``).join(', ')}${facts.softFocus.length > 3 ? ', …' : ''}.`);
+    if (facts.cursorOnly?.length) lines.push(`- ${facts.cursorOnly.slice(0, 3).map((name) => `\`${name}\``).join(', ')}${facts.cursorOnly.length > 3 ? ` and ${facts.cursorOnly.length - 3} more` : ''} ${facts.cursorOnly.length > 1 ? 'show' : 'shows'} the focus only by the text cursor. That is enough for WCAG 2.4.7; a stronger border is easier to find.`);
     if (facts.dialogs?.length) lines.push(`- The browser's own message box opened: ${facts.dialogs.slice(0, 3).map((text) => `"${text.slice(0, 80)}"`).join(', ')}.`);
     lines.push(`- Fonts really drawn: ${facts.fonts.slice(0, 8).map(({ family, own, glyphs }) => `${family}${own ? '' : ' (of this machine)'} ${glyphs}`).join(', ') || 'none'}.${facts.fonts.some(({ family }) => LAST_RESORT.test(family)) ? ' **Unifont or LastResort stands in for a font this machine lacks: do not judge that text by the pictures.**' : ''}`);
     lines.push(`- Lab only, this machine, no throttling: largest content at ${Math.round(facts.lcp)} ms (${facts.lcpElement || 'n/a'}), layout shift ${facts.shift.toFixed(3)}.`);
@@ -442,7 +464,7 @@ function report(pages, browserVersion) {
       if (!items.length) continue;
       const [wcag, meaning, verify] = CHECKS[check];
       lines.push(`### ${meaning}${wcag ? ` (WCAG ${wcag})` : ''}`, '', ...(verify ? [`_${verify}_`, ''] : []));
-      for (const s of items.slice(0, 15)) lines.push(`- **${s.n}** ${s.selector ? `\`${s.selector}\` ` : ''}${s.text ? `"${s.text.slice(0, 50)}" ` : ''}— ${s.measured}${s.places > 1 ? ` · ${s.places} places` : ''} · ${s.at ?? s.widths.join(', ')} px`);
+      for (const s of items.slice(0, 15)) lines.push(`- **${s.n}** ${s.selector ? `\`${s.selector}\` ` : ''}${s.text ? `"${s.text.slice(0, 50)}" ` : ''}— ${s.measured}${s.places > 1 ? ` · ${s.places} places${s.also?.length ? `, also ${s.also.map((text) => `"${text}"`).join(', ')}` : ''}` : ''} · ${s.at ?? s.widths.join(', ')} px`);
       if (items.length > 15) lines.push(`- … ${items.length - 15} more in signals.json`);
       lines.push('');
     }
@@ -508,10 +530,20 @@ await runMain(async () => {
   try {
     const lens = await browser.newPage({ width: 100, height: 100 });
     const pages = [];
+    let failed = 0;
     for (const target of positionals) {
       if (!values.json) console.error(`… ${target}`);
-      pages.push(await auditPage(browser, lens, target, options));
+      try {
+        pages.push(await auditPage(browser, lens, target, options));
+      } catch (error) {
+        const left = GONE.test(error.message) && 'the page opened another address or loaded itself again while it was being measured. A check for robots, an ended session or a page that refreshes itself does that.';
+        if (!left && !(error instanceof UserError)) throw error;
+        if (positionals.length === 1) throw new UserError(left ? `${target}: ${left}` : error.message);
+        console.error(`✖ ${target}: ${left || error.message}`);
+        failed += 1;
+      }
     }
+    if (!pages.length) throw new UserError('None of these pages could be measured.');
     // Two runs into one folder (another page, another state) keep both reports.
     const file = path.join(options.out, 'signals.json');
     const earlier = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).pages.filter((page) => !pages.some((now) => now.label === page.label)) : [];
@@ -523,10 +555,11 @@ await runMain(async () => {
       const checks = [...new Set(page.signals.map((signal) => signal.check))];
       const counts = checks.map((check) => `${check} ${page.signals.filter((signal) => signal.check === check).length}`);
       console.log(`${page.label}: ${page.signals.length} signals to check${counts.length ? ` — ${counts.join(', ')}` : ''}`);
+      if (page.facts.status >= 400) console.log(`✖ ${refused(page.facts.status)}`);
     }
     if (!values.json) console.log(`→ ${path.relative(process.cwd(), path.join(options.out, 'signals.md'))} and shots/`);
+    return failed ? 2 : 0;
   } finally {
     await browser.close();
   }
-  return 0;
 });

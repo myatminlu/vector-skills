@@ -101,6 +101,29 @@ function install() {
     return parts.filter((box) => box.width > 1 && box.height > 1);
   };
 
+  const wordsIn = new Intl.Segmenter(undefined, { granularity: 'word' });
+  /**
+   * WCAG 2.5.8 leaves out what the text around it makes that low: a word in a sentence, a name in a line of code. A word or
+   * two beside a control ("Address: Change") are no sentence.
+   */
+  const inSentence = (el, style) => {
+    if (!/^inline(-block)?$/.test(style.display) || !/[\p{L}\p{N}]/u.test(el.textContent) || paints(el, 0.1) || Number.parseFloat(style.borderTopWidth) > 0) return false;
+    if (el.closest('pre,code')) return true;
+    let block = parentOf(el);
+    while (block && /^(inline|contents)$/.test(getComputedStyle(block).display)) block = parentOf(block);
+    if (!block || !/^(block|list-item|table-cell|inline-block|flow-root)$/.test(getComputedStyle(block).display)) return false;
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    let count = 0;
+    for (let node = walker.nextNode(); node && count < 3; node = walker.nextNode()) {
+      let around = parentOf(node);
+      if (around.closest(INTERACTIVE) || !shown(around)) continue;
+      while (around !== block && /^(inline|contents)$/.test(getComputedStyle(around).display)) around = parentOf(around);
+      if (around !== block) continue; // words in a block of their own stand on other lines
+      for (const { segment, isWordLike } of wordsIn.segment(node.data)) if (isWordLike && /\p{L}/u.test(segment)) count += 1;
+    }
+    return count > 2;
+  };
+
   const targets = () => {
     const seen = all(INTERACTIVE).filter((el) => shown(el) && !el.closest('[inert]'));
     // A checkbox inside or beside a visually hidden input is drawn by its label; the label is what people press.
@@ -116,8 +139,8 @@ function install() {
         if (['checkbox', 'radio', 'file'].includes(type)) for (const label of el.labels ?? []) if (shown(label)) box = box ? join(box, boxOf(label)) : boxOf(label);
         const style = getComputedStyle(el);
         const block = el.closest('p,li,td,dd,dt,figcaption,blockquote,label,h1,h2,h3,h4,h5,h6') ?? el.parentElement;
-        const inline = el.localName === 'a' && style.display === 'inline' && !!block
-          && [...block.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim().length > 1);
+        const inline = (el.localName === 'a' && style.display === 'inline' && !!block
+          && [...block.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim().length > 1)) || inSentence(el, style);
         const native = ['checkbox', 'radio', 'range', 'color'].includes(type) && style.appearance !== 'none' && !(el.labels ?? []).length;
         return { el, box, inline, native, disabled: el.matches(':disabled,[aria-disabled=true]') };
       })
@@ -200,13 +223,18 @@ function install() {
 
   /**
    * Marks texts that are drawn over each other with `over`. A bar that floats above what scrolls, and a menu with a
-   * ground of its own, cover the text below them and are no mistake.
+   * ground of its own, cover the text below them and are no mistake. A line that its frame cuts off is drawn over nothing.
    */
   const markPiles = (found, live) => {
     const runs = live.map(({ el, node, rects, style }, index) => ({
       el, node, rects, style, run: found[index], left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)), top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)),
     })).filter(({ node, run }) => node && run.opacity > 0.1).sort((a, b) => a.top - b.top);
-    const inks = (run) => (run.inks ??= linesOf(run.node).map((line, i) => ({ ...inkLine(line, run.style), left: run.rects[i]?.left ?? 0, right: run.rects[i]?.right ?? 0 })));
+    const inks = (run) => (run.inks ??= linesOf(run.node).flatMap((line, i) => {
+      const { top, bottom } = inkLine(line, run.style);
+      const { left = 0, right = 0 } = run.rects[i] ?? {};
+      const seen = inSight(run.el, { x: left + scrollX, y: top + scrollY, width: right - left, height: bottom - top });
+      return seen.by ? [] : [{ left: seen.x, right: seen.x + seen.width, top: seen.y, bottom: seen.y + seen.height }];
+    }));
     const meet = (a, b) => inks(a).some((p) => inks(b).some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 3
       && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > Math.max(2, 0.25 * Math.min(p.bottom - p.top, q.bottom - q.top))));
     runs.forEach((a, i) => {
@@ -218,7 +246,6 @@ function install() {
     });
   };
 
-  /** Every run of visible text with its style, and the boxes it covers, in page coordinates. */
   /**
    * What of a box can be seen, after everything around it that scrolls or cuts. If nothing is left: `by`, the frame that hides
    * it. Boxes are measured from the top left of the page.
@@ -261,6 +288,7 @@ function install() {
   };
   const rest = () => { for (const [node, [left, top]] of moved) if (node.scrollLeft !== left || node.scrollTop !== top) node.scrollTo({ left, top, behavior: 'instant' }); moved.clear(); };
 
+  /** Every run of visible text with its style, and the boxes it covers, in page coordinates. */
   const texts = () => {
     const found = [];
     const live = [];
@@ -422,11 +450,12 @@ function install() {
   /**
    * Text that is cut off. Up and down the drawn letters are compared with the edge that hides them, because the browser's
    * scrollHeight speaks of the font's box: it reports uncut Burmese as cut and misses Khmer that is. `intended` marks an
-   * ellipsis or a line clamp, which may still hide something that matters.
+   * ellipsis or a line clamp, which may still hide something that matters. `lost` is the share of the lines that is hidden.
+   * With `whole`, frames that hide all of their text count too: most are folded on purpose, so ask before and after a change.
    */
-  const clipped = () => {
+  const clipped = (whole = false) => {
     const found = new Map();
-    const add = (el, words_, how, intended) => { if (!found.has(el)) found.set(el, { selector: nameOf(el), text: words_.replace(/\s+/g, ' ').trim().slice(0, 60), how, intended, ...round(boxOf(el)) }); };
+    const add = (el, words_, how, intended, lost = 0) => { if (!found.has(el)) found.set(el, { selector: nameOf(el), text: words_.replace(/\s+/g, ' ').trim().slice(0, 60), how, intended, lost, ...round(boxOf(el)) }); };
     for (const el of all('*')) {
       const nodes = textNodes(el);
       if (!nodes.length || !shown(el) || el.matches('textarea,select,option')) continue;
@@ -464,8 +493,9 @@ function install() {
         const lost = Math.max(top - ink.top, ink.bottom - bottom);
         if (lost > CUT && lost > (worst?.lost ?? 0)) worst = { lost, edge: top - ink.top > ink.bottom - bottom ? 'top' : 'bottom', text: line.text };
       }
-      if (worst) add(cutter, worst.text, `${Math.round(worst.lost)} px of the letters are cut at the ${worst.edge}`, false);
-      else if (hidden && visible) add(cutter, words(el), `${hidden} of ${hidden + visible} lines are hidden`, clamp);
+      if (worst) add(cutter, worst.text, `${Math.round(worst.lost)} px of the letters are cut at the ${worst.edge}`, false, hidden / (hidden + visible));
+      else if (hidden && visible) add(cutter, words(el), `${hidden} of ${hidden + visible} lines are hidden`, clamp, hidden / (hidden + visible));
+      else if (hidden && whole) add(cutter, words(el), hidden > 1 ? `all ${hidden} lines are hidden` : 'its only line is hidden', clamp, 1);
     }
     // The line of an input is as high as its line height and cuts what is taller. An empty one is asked with words of this
     // page: what people type is as tall as what the page writes.
@@ -866,10 +896,21 @@ function install() {
       return { selector: nameOf(animation.effect.target), name: animation.animationName ?? animation.transitionProperty ?? animation.id, seconds: Number(timing.duration) / 1000, endless: timing.iterations === Infinity, properties };
     });
 
-  const focused = () => {
+  const inFocus = () => {
     let el = document.activeElement;
     while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-    if (!el || el === document.body || el === document.documentElement) return null;
+    return el && el !== document.body && el !== document.documentElement ? el : null;
+  };
+  let held = null; // the control that was asked last
+  /** Takes the focus away without moving the page, and gives it back. False when the control does not have it then. */
+  const release = () => { const at = [scrollX, scrollY]; held.blur(); scrollTo(...at); };
+  const giveBack = () => { const at = [scrollX, scrollY]; held.focus({ preventScroll: true, focusVisible: true }); scrollTo(...at); return inFocus() === held; };
+
+  const focused = () => {
+    const el = inFocus();
+    if (!el) return null;
+    const same = held === el;
+    held = el;
     // A visually hidden checkbox or radio is drawn by its label, and so is its focus ring.
     const drawn = shown(el) ? el : [...(el.labels ?? [])].find(shown) ?? el;
     const box = drawn.getBoundingClientRect();
@@ -887,7 +928,7 @@ function install() {
       if (node === document.body || both.bottom - both.top > box.height + 120 || both.right - both.left > 1600) break;
       around = both;
     }
-    return { around: { x: around.left + scrollX, y: around.top + scrollY, width: around.right - around.left, height: around.bottom - around.top }, selector: nameOf(el), text: words(el), tag: el.localName, visible: shown(drawn), inView, outline: getComputedStyle(drawn).outlineStyle !== 'none' && Number.parseFloat(getComputedStyle(drawn).outlineWidth) > 0, coveredBy: inView && points.length && !hits.some(mine) ? nameOf(hits[0] ?? document.body) : null, ...round(boxOf(drawn)) };
+    return { same, types: el.matches('input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=image]),textarea,[contenteditable]:not([contenteditable=false])'), around: { x: around.left + scrollX, y: around.top + scrollY, width: around.right - around.left, height: around.bottom - around.top }, selector: nameOf(el), text: words(el), tag: el.localName, visible: shown(drawn), inView, outline: getComputedStyle(drawn).outlineStyle !== 'none' && Number.parseFloat(getComputedStyle(drawn).outlineWidth) > 0, coveredBy: inView && points.length && !hits.some(mine) ? nameOf(hits[0] ?? document.body) : null, ...round(boxOf(drawn)) };
   };
 
   const cover = new CSSStyleSheet();
@@ -899,7 +940,7 @@ function install() {
     }
   };
 
-  window.__measure = { hideText, floating, liftFloating, putBack, sight, reveal, rest, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, spill, overflow, clipped, outside, splits, torn, cutAway, noRoom, spaceOut, enlarge, outline, scripts, fields, moving, focused, places, habits };
+  window.__measure = { hideText, floating, liftFloating, putBack, sight, reveal, rest, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, spill, overflow, clipped, outside, splits, torn, cutAway, noRoom, spaceOut, enlarge, outline, scripts, fields, moving, focused, release, giveBack, places, habits };
 }
 
 export async function prepare(page) {
@@ -913,9 +954,9 @@ export const HABITS = {
 };
 
 /** Calls one of the measurements above by name. */
-export async function measure(page, what) {
+export async function measure(page, what, ...values) {
   await prepare(page);
-  return page.evaluate((name) => window.__measure[name](), what);
+  return page.evaluate((name, list) => window.__measure[name](...list), what, values);
 }
 
 /**
@@ -1142,57 +1183,79 @@ export async function textContrast(page, lens) {
   return runs.map((run) => ({ ...run, contrast: measured.get(run), need: run.large || !/[\p{L}\p{N}]/u.test(run.text) ? 3 : 4.5 }));
 }
 
+/** How many pixels of two pictures are different. */
+const differ = (lens, one, other) => lens.evaluate(async (first, second) => {
+  const read = async (data) => {
+    const picture = new Image();
+    picture.src = `data:image/png;base64,${data}`;
+    await picture.decode();
+    const context = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+    context.drawImage(picture, 0, 0);
+    return context.getImageData(0, 0, picture.width, picture.height).data;
+  };
+  const [a, b] = [await read(first), await read(second)];
+  let count = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) count += 1;
+  return count;
+}, one.toString('base64'), other.toString('base64'));
+
 /**
  * Walks the page with the Tab key. For each stop: is anything drawn when it gets focus, is it on screen, is it covered?
  * Ends when focus leaves the page, comes back to the first stop, or after `limit` stops, and then walks back up.
+ * A script may draw a control anew while it is looked at: then the new one is asked. `torn` is one that loses the focus
+ * that way each time it gets it.
  */
 export async function focusWalk(page, lens, limit = 40) {
   await prepare(page);
   // Inside a layer, !important beats every !important of the page that is in none.
   await page.addStyle('@layer calm{*{caret-color:transparent!important;transition:none!important;scroll-behavior:auto!important}}');
   await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); });
+  /** What changes in the picture when the control has the focus, and whether it is still the same control afterwards. */
+  const compare = async ({ x, y, width, height }) => {
+    const margin = 8;
+    const clip = { x: Math.max(0, x - margin), y: Math.max(0, y - margin), width: Math.min(width + margin * 2, 1600), height: Math.min(height + margin * 2, 900) };
+    const withFocus = await page.screenshot({ clip, rough: true });
+    await page.evaluate(() => window.__measure.release());
+    const without = await page.screenshot({ clip, rough: true });
+    const kept = await page.evaluate(() => window.__measure.giveBack());
+    return { changed: await differ(lens, withFocus, without), kept };
+  };
+  const look = async (stop) => { const near = await compare(stop); return near.changed < 12 && near.kept ? compare(stop.around) : near; };
   const stops = [];
+  let [gone, twice] = [false, false];
   for (let step = 0; step < limit; step += 1) {
     await page.press('Tab');
     const stop = await page.evaluate(() => window.__measure.focused());
-    if (!stop) break;
+    // Nothing has the focus: the page is at its end, or what had it was drawn anew. The next Tab tells.
+    if (!stop) { if (gone) break; gone = true; continue; }
+    gone = false;
     if (stops.length && stop.selector === stops[0].selector && stop.x === stops[0].x && stop.y === stops[0].y) break;
     const previous = stops.at(-1);
-    stop.stuck = !!previous && previous.selector === stop.selector && previous.x === stop.x && previous.y === stop.y;
+    const again = !!previous && previous.selector === stop.selector && previous.x === stop.x && previous.y === stop.y;
+    if (again && !stop.same && !twice) { twice = true; continue; }
+    stop.stuck = again;
+    twice = false;
     if (stop.inView && stop.visible) {
-      const change = async ({ x, y, width, height }) => {
-        const margin = 8;
-        const clip = { x: Math.max(0, x - margin), y: Math.max(0, y - margin), width: Math.min(width + margin * 2, 1600), height: Math.min(height + margin * 2, 900) };
-        const withFocus = await page.screenshot({ clip, rough: true });
-        // Take focus away without moving the page, look again, and give it back.
-        await page.evaluate(() => { window.__held = document.activeElement; window.__at = [scrollX, scrollY]; window.__held.blur(); scrollTo(...window.__at); });
-        const without = await page.screenshot({ clip, rough: true });
-        await page.evaluate(() => { window.__held.focus({ preventScroll: true, focusVisible: true }); scrollTo(...window.__at); });
-        return lens.evaluate(async (first, second) => {
-          const read = async (data) => {
-            const picture = new Image();
-            picture.src = `data:image/png;base64,${data}`;
-            await picture.decode();
-            const context = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
-            context.drawImage(picture, 0, 0);
-            return context.getImageData(0, 0, picture.width, picture.height).data;
-          };
-          const [a, b] = [await read(first), await read(second)];
-          let count = 0;
-          for (let i = 0; i < Math.min(a.length, b.length); i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) count += 1;
-          return count;
-        }, withFocus.toString('base64'), without.toString('base64'));
-      };
-      stop.changed = await change(stop);
-      if (stop.changed < 12) stop.changed = await change(stop.around);
+      let seen = await look(stop);
+      for (let turn = 0; seen.changed < 12 && !seen.kept && turn < 2; turn += 1) {
+        const anew = await page.evaluate((selector) => {
+          try { document.querySelector(selector)?.focus({ preventScroll: true, focusVisible: true }); } catch { /* the name of a control inside a component is no selector */ }
+          return window.__measure.focused();
+        }, stop.selector);
+        if (anew?.selector !== stop.selector) break;
+        seen = await look(anew);
+      }
+      stop.changed = seen.changed;
+      stop.torn = seen.changed < 12 && !seen.kept;
     }
     delete stop.around;
+    delete stop.same;
     stops.push(stop);
     if (stop.stuck) break;
   }
   // A bar at the top hides what is focused on the way back up, never on the way down.
   if (!stops.at(-1)?.stuck && await page.evaluate(() => document.scrollingElement.scrollHeight > innerHeight * 1.2)) {
-    for (let step = stops.length; step > 0; step -= 1) {
+    for (let step = stops.length + 2; step > 0; step -= 1) {
       const stop = await page.evaluate(() => window.__measure.focused());
       const same = stop?.coveredBy && stops.find((item) => item.selector === stop.selector && !item.coveredBy);
       if (same) Object.assign(same, { coveredBy: stop.coveredBy, backwards: true });
