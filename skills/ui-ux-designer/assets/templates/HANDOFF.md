@@ -1,7 +1,7 @@
 # Hand-off: <product or feature>
 
-`prototype.html` is the product to try. `prototype.html?board` shows every flow and every screen; a click opens one.
-Screens are numbered as in `SCREENS.md`. If a picture and these words differ, the words win.
+`prototype.html` is the product to try, on a phone at <web address>. `prototype.html?board` shows every flow and every
+screen; a click opens one. Screens are numbered as in `SCREENS.md`. If a picture and these words differ, the words win.
 
 **The rule above all others:** <if there is one, in the owner's words, and what it means for the build>
 
@@ -12,6 +12,8 @@ Screens are numbered as in `SCREENS.md`. If a picture and these words differ, th
 <character, colour, type, shape, the one thing people remember; the long version is in `DIRECTION.md`>
 
 ## Structure, before and after
+
+<only if there is a product already; for a new one leave out this part, "Today" in the tickets and "Must keep working">
 
 | Level | Today | New | Why |
 |---|---|---|---|
@@ -29,13 +31,14 @@ Old addresses and saved data: <what happens to them>
 | T-01 | | 4, 5 | P1 | S | — |
 
 Priority: P0 stops people or loses money or data · P1 hurts many in an important task · P2 costs time · P3 small.
-Tickets that touch money, rights or existing data carry **Risk** as well, whatever their priority.
+Tickets that touch money, rights or existing data carry **Risk** as well, whatever their priority. If a file in `tests/`
+asks at its top for a test build, that build is one of the first tickets.
 
 ## Tickets
 
 ### T-01 · <what will be true afterwards>
 
-- **Today:** <what happens, with the exact words>
+- **Today:** <only if there is a product already: what happens, with the exact words>
 - **Change:** 1. … 2. … · **Stays as it is:** …
 - **Data and rights:** <fields, endpoints, who may; checked on the server>
 - **States and texts:** <all states; texts in every language, or the keys>
@@ -54,12 +57,12 @@ Tickets that touch money, rights or existing data carry **Risk** as well, whatev
 
 <one block each: name, does, parts, size, states, content, behaviour, keyboard, spoken, tokens>
 
-For an app: `parts.md` names every part of the system on every screen. Take those as they are. Drawn by us are only:
-<own part, what people gain by it, who keeps it up to date>
+For an app: `parts.md` names every part of the system on every screen, with the icons. Take those as they are. Drawn by
+us are only: <own part, what people gain by it, who keeps it up to date>
 
 ## Must keep working
 
-- <what is good today, and how to test it>
+- <only if there is a product already: what is good today, and how to test it>
 
 ## Decisions still open
 

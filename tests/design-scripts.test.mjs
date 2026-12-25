@@ -9,7 +9,7 @@ import { after, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { findBrowser, launch } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
-import { contrast, parseColor } from '../skills/ui-ux-audit/scripts/lib/color.mjs';
+import { contrast, parseColor, toHex } from '../skills/ui-ux-audit/scripts/lib/color.mjs';
 import { readTranscript } from '../skills/ui-ux-audit/scripts/lib/media.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,6 +35,14 @@ async function run(script, args, expected = 0) {
 }
 const write = (name, text) => { fs.mkdirSync(path.dirname(path.join(tmp, name)), { recursive: true }); fs.writeFileSync(path.join(tmp, name), text); return name; };
 const read = (name) => fs.readFileSync(path.join(tmp, name), 'utf8');
+/** A new prototype with these screens in the place of the example: its first JSON block, the words of other languages, an own script. */
+async function draw(folder, screens, { settings = {}, strings = {}, own = '', options = [] } = {}) {
+  await run(path.join(designer, 'scripts/prototype.mjs'), ['new', folder, ...options]);
+  const index = `${folder}/index.html`;
+  const block = (html, id, value) => html.replace(new RegExp(`(<script type="application/json" id="${id}">)[\\s\\S]*?(</script>)`), (all, open, close) => `${open}\n${JSON.stringify(value, null, 2)}\n${close}`);
+  const html = block(block(read(index), 'prototype', { device: 'phone', flows: [], ...settings }), 'strings', strings);
+  return write(index, `${html.slice(0, html.indexOf('<section'))}${screens}${html.slice(html.lastIndexOf('</section>') + 10).replace('<script src="shell.js">', () => `<script>${own}</script>\n<script src="shell.js">`)}`);
+}
 
 describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
   test('every script of the UI/UX skills explains itself and refuses an unknown option', async () => {
@@ -62,6 +70,9 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(read('tok/tokens.css'), /--color-accent:/);
     assert.match(read('tok/theme.css'), /@theme/);
     assert.doesNotMatch(read('tok/theme.ts'), /oklch|light-dark/); // React Native cannot read them
+    // The team that gets these files does not have the scripts.
+    for (const file of ['tokens.json', 'tokens.css', 'theme.css', 'theme.ts']) assert.doesNotMatch(read(`tok/${file}`), /\.mjs/, file);
+    assert.match(read('tok/tokens.css'), /^\/\* Generated from tokens\.json\./);
     await run(tokens, ['set', 'tok/tokens.json', 'color.light.text=#bbbbbb'], 1); // sets it, and says at once that it cannot be read
     await run(tokens, ['check', 'tok/tokens.json'], 1);
   });
@@ -480,6 +491,77 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.doesNotMatch(read('walk-good/tests/flows.spec.ts'), /name: "Call us"[^\n]+\.click\(/);
   });
 
+  test('the tests ask for each thing once, press nothing that belongs to somebody else, and say what they need', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    const screens = (mark) => `<section data-screen="who" data-title="Who are you"${mark}><header class="top"><h1 class="text-title">Who are you</h1></header>
+      <main class="stack"><a class="button" href="#/boats">I come along</a><a class="button second" href="#/bridge">I steer the boat</a></main></section>
+    <section data-screen="bridge" data-title="Bridge"><header class="top"><h1 class="text-title">On the bridge</h1></header><main class="stack"><p>Twelve people today</p></main></section>
+    <section data-screen="boats" data-title="Boats" data-states="ready, chosen">
+      <header class="top"><h1 class="text-title">Boats</h1></header>
+      <main class="stack">
+        <p${mark}>Sample week</p>
+        <ul class="list"><li><button data-press="early"><span class="grow">Small boat</span><span>6:30</span></button></li><li><button data-press="late"><span class="grow">Small boat</span><span>9:15</span></button></li></ul>
+        <p data-when="chosen"><span>Deck 2</span>, <strong>places 5 and 6</strong></p>
+        <fieldset class="field" data-slot><legend>Who comes</legend></fieldset>
+        <button class="button" data-when="chosen" data-go="#/pay">Continue</button>
+      </main></section>
+    <section data-screen="pay" data-title="Payment" data-states="open, sheet, paying, refused, paid">
+      <header class="top"><h1 class="text-title">Payment</h1></header>
+      <main class="stack">
+        <div class="notice" role="alert" data-when="refused"><strong>The bank says no</strong><p>Nothing was paid.</p></div>
+        <div class="notice" role="status" data-when="paid"><strong>Paid. See you on board.</strong><p>A message is on its way.</p></div>
+        <button class="button wide" data-only="ios" data-when="open, refused" data-go="#/pay?state=sheet">Pay with your iPhone</button>
+        <button class="button wide" data-only="android" data-when="open, refused" data-go="#/pay?state=sheet">Pay with your phone</button>
+        <p data-when="paying" data-after="300 #/pay?state=paid">One moment</p>
+      </main>
+      <dialog data-when="sheet" aria-label="Sheet of the phone"${mark}><button class="button" data-go="#/pay?state=paying">Confirm it there</button></dialog></section>`;
+    // Drawn by a script of its own after each step, so nobody finds it by opening the screen.
+    const own = `document.addEventListener('click', (event) => { if (event.target.closest('[data-press]')) window.prototype.go('#/boats?state=chosen'); });
+      document.addEventListener('screen', ({ detail }) => { const slot = document.querySelector('[data-slot]'); if (detail.screen === 'boats') slot.innerHTML = '<legend>Who comes</legend>' + (detail.state === 'chosen' ? '<div class="segments"><label><input type="radio" name="who" id="solo">Alone</label><label><input type="radio" name="who" id="both">Not alone</label></div>' : ''); });`;
+    const pays = [['pay?state=sheet', 'confirms'], ['pay?state=paying', 'the bank says yes', { sees: 'See you on board' }], ['pay?state=paid']];
+    const flows = [
+      { name: 'Two places', steps: [['who', 'says who they are'], ['boats', 'takes the late boat', { press: '[data-press=late]', sees: 'Deck 2, places 5 and 6' }], ['boats?state=chosen', 'goes on', { type: { solo: true } }], ['pay', 'pays'], ...pays] },
+      { name: 'The bank says no', steps: [['pay', 'the bank refuses', { outside: true }], ['pay?state=refused', 'pays again'], ...pays] },
+      { name: 'Only looks', steps: [['boats', 'takes the early boat', { press: '6:30' }], ['boats?state=chosen']] },
+      { name: 'The other side', steps: [['who', 'says who they are'], ['bridge']] },
+    ];
+    const writeAll = async (name, mark) => {
+      await draw(`${name}/prototype`, screens(mark), { own, settings: { platforms: ['ios', 'android'], start: 'who', flows }, options: ['--platform', 'ios,android'] });
+      return run(script, ['tests', `${name}/prototype`, '--app', 'com.example.boats', '--url', 'http://localhost:3000']);
+    };
+    const out = await writeAll('sheets', ' data-only-model');
+    const [buys, refused, looks, steers] = ['01-two-places', '02-the-bank-says-no', '03-only-looks', '04-the-other-side'].map((name) => read(`sheets/tests/${name}.yaml`));
+    const web = read('sheets/tests/flows.spec.ts');
+    // A row is found by the words only it has; what stands in two elements is two texts.
+    assert.match(buys, /- tapOn: "\.\*9:15\.\*"\n- assertVisible: "Deck 2\.\*"\n- assertVisible: "\.\*places 5 and 6\.\*"\n/, buys);
+    assert.match(web, /getByRole\("button", \{ name: "9:15" \}\)\.first\(\)\.click\(\);/);
+    // The message is new and the flow asks for it too: once is enough.
+    assert.match(buys, /# the bank says yes\n- assertVisible: "Paid\\\\\. See you on board\\\\\.\.\*"\n$/, buys);
+    // The field that the script drew, by its whole name, because "Not alone" holds it too; its label lies on it.
+    assert.match(web, /getByLabel\("Alone", \{ exact: true \}\)[^\n]+check\(\{ force: true \}\)/, web);
+    // Each phone has a button of its own.
+    assert.match(buys, /platform: iOS\n {4}commands:\n {6}- tapOn: "Pay with your iPhone"\n- runFlow:\n {4}when:\n {6}platform: Android\n {4}commands:\n {6}- tapOn: "Pay with your phone"\n/, buys);
+    // Nothing of the sheet of the phone, and no word that only the prototype shows.
+    for (const text of [buys, refused, web]) assert.doesNotMatch(text, /Confirm it there|Sample week|One moment/);
+    assert.match(buys, /# Not pressed: "Sheet of the phone"\./);
+    // What has to be true first stands at the top, and only where something has to.
+    assert.match(buys, /^# "Sheet of the phone" belongs to somebody else [^\n]+\nappId: /);
+    assert.doesNotMatch(buys, /openLink/);
+    assert.match(refused, /^# This flow needs a test build [^\n]+\n# - It starts on "Payment"\.\n# - Nobody presses anything for this[^\n]+: the bank refuses\.\n/);
+    assert.match(refused, /# - openLink:/);
+    assert.match(refused, /# Nobody presses anything here\.\n- assertVisible: "The bank says no\.\*"\n/, refused);
+    assert.match(looks, /^appId: com\.example\.boats\n/);
+    assert.match(out, /3 of 4 begin with a comment/);
+    // The product does not have the page that asks which side somebody is on. A test begins behind it.
+    for (const text of [buys, steers, web]) assert.doesNotMatch(text, /who they are|I come along|I steer/i);
+    assert.match(buys, /clearState: true\n- assertVisible: "Boats"\n/, buys);
+    assert.match(steers, /^# This flow needs a test build [^\n]+\n# - It starts on "Bridge"\.\nappId: [\s\S]+\n- assertVisible: "On the bridge"\n$/, steers);
+    // A sheet that is not marked is a part of the product.
+    await writeAll('sheets-own', '');
+    for (const pressed of ['I come along', 'Confirm it there']) assert.ok(read('sheets-own/tests/01-two-places.yaml').includes(`- tapOn: "${pressed}"\n`), pressed);
+    assert.doesNotMatch(read('sheets-own/tests/01-two-places.yaml'), /^#/);
+  });
+
   test('prototype.mjs finds what breaks a flow', { skip: needs.browser }, async () => {
     await shop('walk-bad', true);
     const out = await run(path.join(designer, 'scripts/prototype.mjs'), ['check', 'walk-bad/prototype', '--fast'], 1);
@@ -605,11 +687,42 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(parts, /\| Sheet at half height \| book \| `\.sheet` with [^|]+\| `ModalBottomSheet` \|/);
     assert.match(parts, /- \*\*shelf\*\* on book: \d+ × 120, role `slider`, says "Shelf"/);
     assert.match(parts, /- "Loose" on book/);
+    // One framework, and still two columns: many of its parts have another name on each system.
     await run(script, ['parts', 'phones/prototype', '--framework', 'expo', '--out', 'phones/expo.md']);
-    assert.match(read('phones/expo.md'), /iPhone and Android: Expo/);
+    assert.match(read('phones/expo.md'), /\| iPhone: Expo \| Android: Expo \|/);
+    assert.match(read('phones/expo.md'), /\| Button that destroys \| book \| `Button` with `role="destructive"`[^|]+\| `Button` with `error`[^|]+\|/);
+    assert.match(read('phones/expo.md'), /\| Top bar with a title \| [^|]+ \| the header of `Stack`[^|]+ \| the same \|/);
+    await run(script, ['parts', 'phones/prototype', '--framework', 'flutter', '--out', 'phones/flutter.md']);
+    assert.match(read('phones/flutter.md'), /\| Part \| Where \| iPhone and Android: Flutter \|\n/);
+    // The framework may stand in the prototype itself, where the styles of the systems can read it too.
+    write(index, read(index).replace('<html lang="en"', '<html lang="en" data-framework="expo"'));
+    await run(script, ['parts', 'phones/prototype', '--out', 'phones/named.md']);
+    assert.equal(read('phones/named.md'), read('phones/expo.md'));
     await run(script, ['parts', 'phones/prototype', '--framework', 'cobol'], 2);
     await run(script, ['new', 'web/prototype']);
     await run(script, ['parts', 'web/prototype'], 2);
+  });
+
+  test('Back is wrong only on a page that a tab opens, and a sheet has its button in an own part too', { skip: needs.browser }, async () => {
+    const back = '<button class="icon-button" data-go="back" aria-label="Back"><i data-icon="back"></i></button>';
+    const bar = (title, before = '') => `<header class="top">${before}<h1 class="text-title">${title}</h1></header>`;
+    const tabs = (current = '') => `<nav class="tabs" aria-label="Main" data-use="tabs"${current}></nav>`;
+    await draw('back/prototype', `<template data-part="tabs"><a href="#/days"><i data-icon="house"></i>Days</a><a href="#/saved"><i data-icon="bookmark"></i>Saved</a><a href="#/help"><i data-icon="info"></i>Help</a></template>
+    <section data-screen="days" data-title="Days">${bar('Days')}<main class="stack"><a class="button" href="#/day">Friday</a></main>${tabs()}</section>
+    <section data-screen="day" data-title="One day" data-states="ready, wheel, words, wallet">${bar('Friday', back)}<main class="stack"><p>Two boats</p></main>${tabs(' data-current="days"')}
+      <dialog data-when="wheel" aria-label="Time"><div data-own="wheel"><button class="button" data-go="#/day">Done</button></div></dialog>
+      <dialog data-when="words" aria-label="Words"><p>The boat leaves at nine.</p></dialog>
+      <dialog data-when="wallet" aria-label="Sheet of the phone" data-only-model><p>Drawn for trying out</p></dialog></section>
+    <section data-screen="saved" data-title="Saved">${bar('Saved', back)}<main class="stack"><p>Nothing</p></main>${tabs()}</section>
+    <section data-screen="help" data-title="Help">${bar('Help')}<main class="stack"><p>Call us</p></main>${tabs()}</section>`, { settings: { platforms: ['ios', 'android'], start: 'days' }, options: ['--platform', 'ios,android'] });
+    await run(path.join(designer, 'scripts/prototype.mjs'), ['check', 'back/prototype', '--fast']);
+    const found = (sign) => read('back/review/check.md').split('\n').filter((line) => line.includes(sign));
+    assert.equal(found('Back on a main page').length, 1, read('back/review/check.md'));
+    assert.match(found('Back on a main page')[0], /saved/);
+    assert.doesNotMatch(found('Back on a main page')[0], /\bday\b/);
+    assert.equal(found('a sheet without a button').length, 1, read('back/review/check.md'));
+    assert.match(found('a sheet without a button')[0], /words/);
+    assert.doesNotMatch(found('a sheet without a button')[0], /wheel|wallet/);
   });
 
   test('tab bar, strip, message and slider keep their places on every system', { skip: needs.browser }, async () => {
@@ -646,10 +759,16 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
   });
 
   test('every part of native-parts.md has a name in every framework and a selector the browser reads', { skip: needs.browser }, async () => {
-    const { readTable } = await import(pathToFileURL(path.join(designer, 'scripts/lib/native.mjs')));
+    const { nameFor, readTable } = await import(pathToFileURL(path.join(designer, 'scripts/lib/parts.mjs')));
     const rows = readTable();
     assert.ok(rows.length > 30, `${rows.length} rows`);
-    for (const { part, names } of rows) for (const [framework, name] of Object.entries(names)) assert.ok(name, `${part}: ${framework} is empty`);
+    for (const { part, names } of rows) {
+      for (const [framework, name] of Object.entries(names)) {
+        assert.ok(name, `${part}: ${framework} is empty`);
+        // "iPhone: …; Android: …" has both halves, or nobody finds the second one.
+        for (const system of ['ios', 'android']) assert.doesNotMatch(nameFor(system, name), /iPhone: |Android: /, `${part}: ${framework}`);
+      }
+    }
     const browser = await launch();
     try {
       const page = await browser.newPage({ width: 400, height: 400 });
@@ -657,6 +776,68 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     } finally {
       await browser.close();
     }
+  });
+
+  test('every icon has its name in the libraries of iPhone and Android', async () => {
+    const { ICON_NAMES } = await import(pathToFileURL(path.join(designer, 'scripts/lib/icon-names.mjs')));
+    const window = {};
+    for (const file of ['icons', 'icons-ios', 'icons-android']) new Function('window', fs.readFileSync(path.join(designer, `assets/prototype/${file}.js`), 'utf8'))(window);
+    const icons = [...new Set([window.ICONS, window.ICONS_IOS, window.ICONS_ANDROID].flatMap(Object.keys))].filter((name) => name !== 'view'); // the size of the paper
+    assert.ok(icons.length > 90, `${icons.length} icons`);
+    assert.deepEqual(icons.filter((name) => !ICON_NAMES[name]?.sf || !ICON_NAMES[name].material), [], 'give them a line in scripts/lib/icon-names.mjs');
+  });
+
+  test('parts.md names own parts as a screen reader says them, icons as they are drawn, and the way out of a page over the page', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    const top = (title, more = '') => `<header class="top">${more}<h2 class="text-title">${title}</h2></header>`;
+    const cross = '<button class="icon-button" data-go="#/days" aria-label="Close"><i data-icon="close"></i></button>';
+    const screens = (way) => `<template data-part="tabs"><a href="#/days"><i data-icon="house"></i>Home</a><a href="#/saved"><i data-icon="bookmark"></i>Saved</a></template>
+    <section data-screen="days" data-title="Days" data-states="ready, pick, bank, wallet">
+      <header class="top"><h1 class="text-title">Days</h1></header>
+      <main class="stack">
+        <fieldset data-own="row of days"><legend class="visually-hidden">Day</legend><label><input type="radio" name="day" checked> Friday 15</label><label><input type="radio" name="day"> Saturday 16</label></fieldset>
+        <div data-own="ticket" role="group" aria-labelledby="film"><h2 id="film">Rain on Tin</h2><p>Row F</p></div>
+        <div data-own="seat plan"><p>Screen</p><div role="group" aria-label="Seats in room 1"><button>F5</button><button>F6</button></div></div>
+        <div data-own="meter" style="height: 40px"></div>
+        <ul class="list"><li><a href="#/days"><span>The Cat Who Repaired the Moon and Other Short Stories</span><i data-icon="chevron-right"></i></a></li></ul>
+        <p><i data-icon="ferry"></i> Leaves at nine</p>
+      </main>
+      <nav class="tabs" aria-label="Main" data-use="tabs"></nav>
+      <dialog class="full" data-when="pick">${top('Pick a seat', way)}<main><button class="button wide" data-go="#/days">Take it</button></main></dialog>
+      <dialog class="full" data-when="bank" data-only-model>${top('Your bank')}<button class="button" data-go="#/days">Confirm it there</button></dialog>
+      <dialog data-when="wallet" data-only-model aria-label="Payment sheet of the phone"><button class="button" data-go="#/days">Pay</button></dialog>
+    </section>
+    <section data-screen="saved" data-title="Saved"><header class="top"><h1 class="text-title">Saved</h1></header><main class="stack"><p>Nothing</p></main><nav class="tabs" aria-label="Main" data-use="tabs"></nav></section>`;
+    const options = ['--platform', 'ios,android'];
+    const settings = { platforms: ['ios', 'android'], start: 'days' };
+    const own = 'ICONS.ferry = \'<path d="M2 18h20"/>\';';
+    await draw('named/prototype', screens(cross), { options, own, settings: { ...settings, icons: { ferry: ['ferry', 'directions_boat'] } } });
+    const out = await run(script, ['parts', 'named/prototype']);
+    const parts = read('named/parts.md');
+    for (const line of [
+      /- \*\*row of days\*\* on days: \d+ × \d+[^\n]*, role `group`, says "Day"; inside it 2 × `radio`, such as "Friday 15"\n/,
+      /- \*\*ticket\*\* on days: [^\n]+, role `group`, says "Rain on Tin"\n/,
+      /- \*\*seat plan\*\* on days: [^\n]+, role `group`, says "Seats in room 1"; inside it 2 × `button`, such as "F5"\n/,
+      /- \*\*meter\*\* on days: [^\n]+, no role, has no name for the screen reader yet\n/,
+      /\| state `pick` \| Sheet at full height, a task of its own \| Pick a seat\. Way out: "Close", drawn as a cross \|/,
+      /\| state `bank` \| only in the prototype \| Your bank \|/, /\| state `wallet` \| only in the prototype \| Payment sheet of the phone \|/,
+      /\| Home \| days, saved \| `house\.fill` \| `home`, filled in the open tab \|/, /\| Saved \| days, saved \| `bookmark\.fill` \| `bookmark`, filled in the open tab \|/,
+      /\| Leaves at nine \| days \| `ferry` \| `directions_boat` \|/, /The Cat Who Repaired the Moon and Other … \|/,
+    ]) assert.match(parts, line, parts);
+    // Nobody builds the page of the bank, and a border of the system is not a part.
+    assert.doesNotMatch(parts, /Confirm it there|\| Pay \|/);
+    // The places of own parts among the others, from top to bottom.
+    assert.match(parts, /\*\*row of days\*\*, an own part[\s\S]+\*\*seat plan\*\*, an own part[\s\S]+\| {2}\| List \|[\s\S]+\| {2}\| Tab bar \|/);
+    assert.match(out, /No name for the screen reader: "meter"\./);
+    assert.doesNotMatch(out, /No way out|Icons without a name/);
+    // The same without a way out, and with an icon that nobody has named.
+    await draw('dead/prototype', screens(''), { options, own, settings });
+    const says = await run(script, ['parts', 'dead/prototype']);
+    assert.match(says, /No way out of the page over the page: days\?state=pick\./);
+    assert.match(says, /Icons without a name: "ferry"\./);
+    assert.match(read('dead/parts.md'), /own drawing `ferry`/);
+    // What the designer still has to do does not stand in the file for the builders.
+    assert.doesNotMatch(read('dead/parts.md'), /data-own|class of the shell/);
   });
 
   test('a flow says what must stand on the next screen, and a form cannot be passed by', { skip: needs.browser }, async () => {
@@ -705,14 +886,39 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     }
   });
 
+  test('the bundle holds every picture that is named in full, and nothing that is only for the designer', async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'gift/prototype', '--platform', 'ios,android']);
+    const index = 'gift/prototype/index.html';
+    const dot = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    for (const name of ['boat', 'deck', 'crew', 'late', 'sea']) write(`gift/prototype/photos/${name}.png`, dot);
+    write('gift/prototype/own.css', '/*! grid.css 2.0 */\n/* hidden, because the check counts it */\n.hero { background: url("photos/sea.png") }\n.quote::before { content: "/* stays */" }');
+    write('gift/prototype/own.js', "const crew = { picture: 'photos/crew.png' };\nconst card = (one) => `<img src=\"${one.picture}\" alt=\"\"><img src=\"photos/deck.png\" alt=\"\"><img src=\"photos/nowhere.png\" alt=\"\">`;\nconst late = (name) => 'photos/' + name + '.png';\n");
+    const clean = read(index).replace('"flows": [', '"decided": { "3fa1c": "nobody here likes it" },\n  "flows": [').replace('<script src="shell.js">', '<script src="own.js"></script>\n<script src="shell.js">').replace('</head>', '<link rel="stylesheet" href="own.css">\n</head>');
+    write(index, clean.replace('</main>', '<!-- ask again: no licence for this picture -->\n<img src="photos/boat.png" alt=""></main>'));
+    const out = await run(script, ['bundle', 'gift/prototype', '--out', 'gift/to send/boats.html']);
+    const html = read('gift/to send/boats.html');
+    assert.equal(html.match(/data:image\/png;base64,/g).length, 4, 'boat in the page, sea in the styles, crew and deck in the script');
+    // What a script fills in later is no file name, and a comment in a string is none.
+    for (const kept of ['<img src="${one.picture}"', '<img src="photos/nowhere.png"', 'content: "/* stays */"', '/*! grid.css 2.0 */', 'ISC License', 'MIT License', 'Apache License 2.0']) assert.ok(html.includes(kept), kept);
+    assert.match(out, /Not in it, because nothing names them in full: [^,]*late\.png\./);
+    assert.doesNotMatch(html, /\.mjs|references\/|`check`|the check|decided|nobody here likes it|ask again/);
+    // A file that is really missing is named, with the line in which it is used.
+    write(index, clean.replace('</main>', '<img src="photos/gone.png" alt=""></main>'));
+    const line = read(index).split('\n').findIndex((text) => text.includes('gone.png')) + 1;
+    assert.match(await run(script, ['bundle', 'gift/prototype'], 2), new RegExp(`gift/prototype/index\\.html, line ${line}: there is no file photos/gone\\.png`));
+    write(index, clean);
+    write('gift/prototype/own.css', '\n\n.hero { background: url(photos/gone.png) }');
+    assert.match(await run(script, ['bundle', 'gift/prototype'], 2), /gift\/prototype\/own\.css, line 3: there is no file photos\/gone\.png/);
+  });
+
   test('prototype.mjs starts in Burmese, keeps phrases whole and writes all texts', { skip: needs.browser }, async () => {
     const script = path.join(designer, 'scripts/prototype.mjs');
     await run(script, ['new', 'burmese/prototype', '--lang', 'my']);
     assert.match(read('burmese/prototype/index.html'), /<html lang="my">[\s\S]*<h1[^>]*>သိမ်းထားသော စာအုပ်များ</);
     assert.match(read('burmese/tokens.json'), /Noto Sans Myanmar/);
     await run(script, ['texts', 'burmese/prototype']);
-    assert.match(read('burmese/TEXTS.csv'), /^\ufeffkey,screens,my,en\r\n/);
-    assert.match(read('burmese/TEXTS.csv'), /books\.title,books,သိမ်းထားသော စာအုပ်များ,Saved books/);
+    assert.match(read('burmese/TEXTS.csv'), /^\ufeffScreen,Key,Burmese \(my\),English \(en\),"Longest, in letters",Note\r\nSaved books,books\.title,သိမ်းထားသော စာအုပ်များ,Saved books,16,\r\n/);
     const browser = await launch();
     try {
       const page = await browser.newPage({ width: 200, height: 600 });
@@ -724,6 +930,115 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     }
   });
 
+  test('prototype.mjs writes a table of every text in the order of the screens, and takes the corrected one back', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    const index = await draw('words/prototype', `<template data-part="tabs"><a href="#/shop" data-t="tab.shop">Shop</a></template>
+<section data-screen="shop" data-title="Shop" data-states="ready, offline">
+  <main><h1 data-t="shop.title">Bread &amp; more</h1><p data-when="offline" data-t="shop.offline">No connection.
+    These are the prices of {asOf}.</p><p id="left"></p>
+    <input data-t-placeholder="shop.search" placeholder="Bread, cake" data-t-aria-label="shop.find" aria-label="Search"><a href="#/cart">Rye loaf</a></main>
+  <nav data-use="tabs"></nav>
+</section>
+<section data-screen="cart" data-title="Cart" data-states="ready, bank"><main><h1 data-t="cart.title">Cart</h1><button data-only="ios" data-t="cart.pay">Pay</button><button data-t="cart.more">+ Add</button><p class="visually-hidden" data-t="shop.offline">No connection.
+    These are the prices of {asOf}.</p></main>
+  <dialog data-when="bank" data-only-model><p data-t="cart.bank">Your bank answers here</p></dialog></section>`, {
+      strings: { en: { left: '{n} left', nowhere: 'Nobody says this' }, my: { left: 'ကျန် {n}', nowhere: 'ဘယ်သူမှ', 'tab.shop': 'ဆိုင်', 'shop.title': 'ပေါင်မုန့်', 'shop.search': 'မုန့်', 'shop.find': 'ရှာရန်', 'cart.title': 'ခြင်း', 'cart.more': 'ထပ်ထည့်', 'cart.bank': 'ဘဏ်', 'shop.offline': 'အင်တာနက် မရှိပါ။' } },
+      own: `document.addEventListener('screen', () => { for (const el of document.querySelectorAll('[data-t="shop.offline"]')) el.textContent = el.textContent.replace('{asOf}', '14:05'); left.textContent = window.prototype.t('left', { n: 3 }); });`,
+    });
+    const page = read(index);
+    const said = await run(script, ['texts', 'words/prototype']);
+    const table = read('words/TEXTS.csv');
+    assert.equal(table, `\ufeffScreen,Key,English (en),Burmese (my),"Longest, in letters",Note
+Shared parts,tab.shop,Shop,ဆိုင်,4,
+Shop,shop.title,Bread & more,ပေါင်မုန့်,12,
+Shop,shop.offline,No connection. These are the prices of {asOf}.,အင်တာနက် မရှိပါ။,46,"state: offline; also on Cart; filled in: {asOf} = 14:05"
+Shop,shop.search,"Bread, cake",မုန့်,11,hint inside the field
+Shop,shop.find,Search,ရှာရန်,6,"read out by the screen reader, not visible"
+Shop,left,{n} left,ကျန် {n},8,filled in: {n} = 3
+Cart,cart.title,Cart,ခြင်း,4,
+Cart,cart.pay,Pay,,3,iPhone only
+Cart,cart.more,'+ Add,ထပ်ထည့်,5,
+Cart,cart.bank,Your bank answers here,ဘဏ်,22,"only in the prototype, not in the product; state: bank"
+General,nowhere,Nobody says this,ဘယ်သူမှ,16,"not seen on any screen: it comes after a press, or nothing uses it"
+`.replaceAll('\n', '\r\n'));
+    assert.match(said, /1 of them lacks a language: cart\.pay \(Burmese\)/);
+    assert.match(said, /Not the same things in braces as in English, so something is not filled in: shop\.offline \(Burmese\)/);
+    assert.match(said, /Without a key, so not in the table: "Rye loaf"\./);
+
+    // There and back again nothing has changed, also when a spreadsheet of another country has saved it.
+    assert.match(await run(script, ['texts', 'words/prototype', '--in', 'words/TEXTS.csv']), /says the same as the prototype/);
+    write('words/german.csv', table.slice(1).split('\r\n').map((line) => [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map(([, cell]) => cell).join(';')).join('\n'));
+    assert.match(await run(script, ['texts', 'words/prototype', '--in', 'words/german.csv']), /says the same as the prototype/);
+    assert.equal(read(index), page);
+
+    // Corrected words go to every place of the key, and nothing is dropped in silence.
+    write('words/corrected.csv', table.replace('No connection. These are', 'You are offline. These are').replace('{n} left', '{count} "left"').replace('cart.pay,Pay,,', 'cart.pay,Pay,ငွေပေးရန်,').replace('Search,ရှာရန်', 'Find "it" & more,')
+      .replace('Longest, in letters', 'Remark').replace('General,nowhere', 'General,gone.key').replace("'+ Add,", '=Add,'));
+    const taken = await run(script, ['texts', 'words/prototype', '--in', 'words/corrected.csv']);
+    for (const words of ['shop.offline, English: "No connection. These are the prices of {asOf}." → "You are offline. These are the prices of {asOf}."', 'New in Burmese: cart.pay', 'left, English: nobody fills in {count}', 'no such key: gone.key', 'Empty in the table, so the words stay as they are: shop.find (Burmese)', 'In the prototype, but not in the table: nowhere', 'Columns that are not read: "Remark"']) assert.ok(taken.includes(words), `${words}\n${taken}`);
+    const next = read(index);
+    assert.equal(next.match(/>You are offline\. These are the prices of \{asOf\}\.</g).length, 2);
+    assert.match(next, /aria-label="Find &quot;it&quot; &amp; more"/);
+    assert.match(next, /"left": "\{count\} \\"left\\""/);
+    assert.match(next, /"shop\.offline": "အင်တာနက် မရှိပါ။",\n {4}"cart\.pay": "ငွေပေးရန်"\n/);
+    const words = JSON.parse(next.match(/id="strings">([\s\S]*?)<\/script>/)[1]);
+    assert.deepEqual([words.my['shop.find'], words.en.nowhere], ['ရှာရန်', 'Nobody says this']);
+
+    // A column with a language that is new, and a table that somebody has corrected since is not written over.
+    write('words/TEXTS.csv', 'Key,Thai (th)\ncart.title,ตะกร้า\n');
+    fs.utimesSync(path.join(tmp, index), new Date(0), new Date(0));
+    assert.match(await run(script, ['texts', 'words/prototype'], 2), /is newer than the prototype and has other words \(cart\.title\)/);
+    await run(script, ['texts', 'words/prototype', '--in', 'words/TEXTS.csv']);
+    assert.equal(JSON.parse(read(index).match(/id="strings">([\s\S]*?)<\/script>/)[1]).th['cart.title'], 'ตะกร้า');
+
+    // Saved without its letters, or not as a table at all: said before anything is changed.
+    const before = read(index);
+    write('words/ansi.csv', 'Key,Burmese (my)\ncart.title,?????\n');
+    assert.match(await run(script, ['texts', 'words/prototype', '--in', 'words/ansi.csv'], 2), /without the letters of Burmese/);
+    write('words/book.csv', 'PK\u0003\u0004');
+    assert.match(await run(script, ['texts', 'words/prototype', '--in', 'words/book.csv'], 2), /is a workbook/);
+    write('words/keys.csv', 'Text,Burmese (my)\nCart,ခြင်း\n');
+    assert.match(await run(script, ['texts', 'words/prototype', '--in', 'words/keys.csv'], 2), /no column "Key"/);
+    assert.equal(read(index), before);
+  });
+
+  test('fonts.mjs leaves the Latin letters to a family for them that is named after the font of a script', async () => {
+    // Two small packages take the place of the network: a font for Burmese that has Latin letters too, and one with nothing else.
+    write('registry.mjs', `import { createHash } from 'node:crypto';
+      import zlib from 'node:zlib';
+      process.env.TMPDIR = process.env.TEMP = process.env.TMP = ${JSON.stringify(path.join(tmp, 'kept'))};
+      const file = (name, text) => { const head = Buffer.alloc(512); head.write('package/' + name); head.write(Buffer.byteLength(text).toString(8).padStart(11, '0'), 124); const body = Buffer.alloc(Math.ceil(Buffer.byteLength(text) / 512) * 512); body.write(text); return Buffer.concat([head, body]); };
+      const pack = (family, id, ranges) => zlib.gzipSync(Buffer.concat([
+        file('metadata.json', JSON.stringify({ family, weights: [400], styles: ['normal'], license: { type: 'OFL-1.1' } })), file('unicode.json', JSON.stringify(ranges)), file('LICENSE', 'free'),
+        ...Object.keys(ranges).map((part) => file('files/' + id + '-' + part + '-400-normal.woff2', part)), Buffer.alloc(1024)]));
+      const packages = { 'leaf-script': pack('Leaf Script', 'leaf-script', { myanmar: 'U+1000-109F', latin: 'U+0000-00FF', 'latin-ext': 'U+0100-02BA' }), 'plain-sans': pack('Plain Sans', 'plain-sans', { latin: 'U+0000-00FF', cyrillic: 'U+0400-045F' }) };
+      globalThis.fetch = async (url) => {
+        const id = Object.keys(packages).find((name) => url.includes(name));
+        if (!id || url.includes('variable')) return new Response('', { status: 404 });
+        const bytes = packages[id];
+        return url.endsWith('.tgz') ? new Response(bytes) : Response.json({ dist: { tarball: 'https://registry.npmjs.org/' + id + '-1.0.0.tgz', integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64') } });
+      };`);
+    const fonts = async (folder, ...args) => {
+      fs.mkdirSync(path.join(tmp, folder), { recursive: true });
+      const out = await run('--import', [pathToFileURL(path.join(tmp, 'registry.mjs')).href, path.join(designer, 'scripts/fonts.mjs'), folder, ...args]);
+      return { out, faces: [...read(`${folder}/fonts.css`).matchAll(/font-family: "([^"]+)".*?url\("fonts\/[a-z]+-[a-z]+-([a-z-]+?)-400.*?unicode-range: ([^;]+);/g)].map(([, family, part, range]) => `${family} ${part} ${range.split(',')[0]}`) };
+    };
+    const both = await fonts('face/one', 'Leaf Script', 'Plain Sans');
+    assert.deepEqual(both.faces, ['Leaf Script myanmar U+20', 'Plain Sans latin U+0000-00FF'], 'its own letters and the space');
+    assert.match(both.out, /Leaf Script stands before Plain Sans/);
+    assert.equal(fs.existsSync(path.join(tmp, 'face/one/fonts/leaf-script-latin-400-normal.woff2')), false);
+    assert.doesNotMatch(read('face/one/fonts.css'), /\.mjs/);
+    // Alone, or when somebody asks for them, it keeps its Latin letters.
+    const all = ['Leaf Script myanmar U+1000-109F', 'Leaf Script latin U+0000-00FF'];
+    assert.deepEqual((await fonts('face/two', 'Leaf Script')).faces, all);
+    assert.deepEqual((await fonts('face/three', 'Leaf Script', '--scripts', 'myanmar,latin')).faces, all);
+    // With the family for Latin letters before it, or put there by an earlier call, the script says what that means.
+    const hint = /Leaf Script has Latin letters too[^\n]*that one last/;
+    for (const { out } of [both, await fonts('face/five', 'Leaf Script'), await fonts('face/six', 'Plain Sans')]) assert.doesNotMatch(out, hint);
+    assert.match((await fonts('face/four', 'Plain Sans', 'Leaf Script')).out, hint);
+    assert.match((await fonts('face/six', 'Leaf Script')).out, hint);
+  });
+
   test('tokens.mjs adds a colour of its own only if it can be read', async () => {
     const tokens = path.join(designer, 'scripts/tokens.mjs');
     await run(tokens, ['new', '--accent', '#0f766e', '--out', 'own/tokens.json']);
@@ -733,6 +1048,63 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     const before = read('own/tokens.json');
     await run(tokens, ['add', 'own/tokens.json', 'odd', '--light', '#ffffff', '--dark', '#000000', '--carries', 'nothing-like-it'], 2);
     assert.equal(read('own/tokens.json'), before);
+  });
+
+  test('tokens.mjs takes a ground with its words in one call, and asks nothing about a colour that carries nothing', async () => {
+    const tokens = path.join(designer, 'scripts/tokens.mjs');
+    await run(tokens, ['new', '--accent', '#0f766e', '--out', 'pair/tokens.json']);
+    const add = (name, light, dark, ...purpose) => ['add', 'pair/tokens.json', name, '--light', light, '--dark', dark, ...purpose];
+    assert.doesNotMatch(await run(tokens, add('ticket', '#8b1a2b', 'rgb(92, 15, 29)', '--words', '#ffffff,#ffe3e6')), /Not measured/);
+    assert.doesNotMatch(await run(tokens, add('shade', '#eeeeee', '#222222', '--decorative')), /Not measured/);
+    await run(tokens, ['build', 'pair/tokens.json', '--css', 'pair/tokens.css']);
+    assert.match(read('pair/tokens.css'), /--color-on-ticket: #ffffff;[\s\S]*--color-on-ticket: #ffe3e6;/);
+    // Two colours that cannot be read together are named, and a colour without a purpose is not taken.
+    assert.match(await run(tokens, add('pale', '#fde68a', '#4a3a06', '--words', '#ffffff'), 1), /light: onPale on pale is 1\.\d+:1/);
+    const before = read('pair/tokens.json');
+    for (const purpose of [[], ['--decorative', '--on', 'bg'], ['--words', 'white,nothing']]) await run(tokens, add('odd', '#eeeeee', '#222222', ...purpose), 2);
+    assert.equal(read('pair/tokens.json'), before);
+  });
+
+  test('theme.ts for iPhone and Android holds the own colours and what the prototype draws, and no greys of the tokens', { skip: needs.browser }, async () => {
+    const [script, tokens] = ['prototype.mjs', 'tokens.mjs'].map((name) => path.join(designer, 'scripts', name));
+    await run(tokens, ['new', '--accent', '#8b1a2b', '--out', 'app/tokens.json']);
+    await run(script, ['new', 'app/prototype', '--platform', 'ios,android']);
+    // What the designer changes in the look of one system has to arrive as well.
+    write('app/prototype/index.html', read('app/prototype/index.html').replace('</head>', '<style>:root[data-platform="android"] { --secondary-container: light-dark(#e7dddc, #4a4140); }</style>\n</head>'));
+    const build = (file, ...options) => run(tokens, ['build', 'app/tokens.json', '--rn', file, ...options]);
+    assert.match(await build('app/theme.ts'), /left to the system[^\n]* bg, surface, /);
+    const theme = read('app/theme.ts');
+    const palette = theme.match(/const palette = \{[\s\S]*?\n\} as const;/)[0];
+    assert.match(palette, /accent: '#8b1a2b'/);
+    assert.doesNotMatch(palette, /\b(bg|surface|surfaceRaised|text|textMuted|border|controlBorder|scrim):/);
+    assert.match(theme, /secondaryContainer: '#e7dddc'[\s\S]*secondaryContainer: '#4a4140'/);
+    assert.match(theme, /body: Platform\.select\(\{ ios: \{ size: 17, [^}]+\}, default: \{ size: 16, [^}]+\} \}\)/);
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 412, height: 915 });
+      for (const scheme of ['light', 'dark']) {
+        await page.goto(`${pathToFileURL(path.join(tmp, 'app/prototype/index.html'))}?raw&theme=${scheme}#/books?platform=android`, { settle: 100 });
+        const drawn = await page.evaluate((dark) => { document.documentElement.dataset.theme = dark; const { backgroundColor, color } = getComputedStyle(document.querySelector('[data-screen]:not([hidden])')); return { surface: backgroundColor, onSurface: color }; }, scheme);
+        const roles = theme.match(/export const material = \{[\s\S]*?\n\} as const;/)[0].split('  dark: {')[scheme === 'dark' ? 1 : 0];
+        for (const [role, value] of Object.entries(drawn)) {
+          const [one, two] = [value, roles.match(new RegExp(`\\b${role}: '(#[\\da-f]{6})'`))[1]].map(parseColor);
+          assert.ok(['r', 'g', 'b'].every((part) => Math.abs(one[part] - two[part]) < 0.013), `${role} in ${scheme} is ${toHex(two)} and the page draws ${value}`); // 3 of 255: rounding
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+
+    // An app that has names for the greys already keeps them, with the value of each system. For the web nothing changes.
+    await build('app/old.ts', '--platform', 'web');
+    assert.match(read('app/old.ts'), /\n {4}bg: '#[\da-f]{6}',\n/);
+    assert.doesNotMatch(read('app/old.ts'), /Platform|material/);
+    await build('app/old.ts');
+    const old = read('app/old.ts');
+    for (const kept of [/^import \{ Platform \} from 'react-native';$/m, /bg: Platform\.select\(\{ ios: '#ffffff', default: '#[\da-f]{6}' \}\)/, /sheet: Platform\.select\(\{ ios: 38, default: 28 \}\)/, /export const material = \{/]) assert.match(old, kept);
+    await build('app/old.ts');
+    assert.equal(read('app/old.ts'), old, 'a second run changes nothing');
+    await run(tokens, ['build', 'app/tokens.json', '--rn', 'app/x.ts', '--platform', 'iphone'], 2);
   });
 
   test('measuring finds texts that lie on each other, and leaves tall scripts alone', { skip: needs.browser }, async () => {

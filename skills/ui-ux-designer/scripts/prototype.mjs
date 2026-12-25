@@ -5,7 +5,7 @@
  *   node prototype.mjs new design/prototype [--lang my] [--platform ios,android] [--tokens design/tokens.json]
  *   node prototype.mjs check design/prototype [--fast] [--screens cart,pay] [--no-dark] [--wide 1280] [--all] [--out design/review]
  *   node prototype.mjs bundle design/prototype [--start home] [--board] [--out design/prototype.html]
- *   node prototype.mjs texts design/prototype [--out design/TEXTS.csv]
+ *   node prototype.mjs texts design/prototype [--out design/TEXTS.csv | --in design/TEXTS.csv]
  *   node prototype.mjs tests design/prototype [--app com.example.shop] [--url http://localhost:3000] [--out design/tests]
  *   node prototype.mjs parts design/prototype [--framework swiftui,compose | expo | flutter | uikit] [--out design/parts.md]
  *
@@ -17,13 +17,22 @@
  * counts what it takes. It writes pictures to look at (the story of each flow, one sheet for the states, one for each other
  * view, one with the colours and type) and check.md. What has not changed since the last time is not looked at again;
  * --all does everything anew. --fast does the first view and the flows only, while you work.
- * `bundle` puts everything into one HTML file. It opens as the product, on the first screen of the first flow or on the
- * one that --start names; ?board behind its address shows the board with every screen. --board makes that the first view.
- * `texts` writes every text in every language as a table.
+ * `bundle` puts everything into one HTML file for others. It opens as the product, on the first screen of the first flow or
+ * on the one that --start names; ?board behind its address shows the board with every screen, --board makes that the first
+ * view. What is only for you stays out: the comments of the page and the styles, and the reasons in "decided". Those in your
+ * own scripts go with it. A picture gets in when a page, a style or a script names its file in full; the others are listed.
+ * To try it on a phone put the file at a web address: an iPhone opens an HTML file out of a mail as a preview in which, as
+ * its users report, scripts do not run.
+ * `texts` writes every text in every language as a table for a spreadsheet, in the order of the screens, with what a
+ * translator has to know. --in takes a corrected table back: its words go into index.html, and what has changed is listed.
+ * A new column such as "Thai (th)" adds a language.
  * `tests` writes each flow as a test for the finished product, with the words of this prototype: Maestro for an app
- * (--app), Playwright for a website (--url).
+ * (--app), Playwright for a website (--url). A test says at its top what the product needs so that it can run, such as a
+ * test build in which the seat is taken. What the product will not have, such as the payment page of another company
+ * (data-only-model), is neither pressed nor expected.
  * `parts` lists what every screen of an iPhone or Android design consists of, with the name of each part in the framework
- * it will be built with, and the own parts (data-own) with what they owe.
+ * it will be built with, the way out of each page and sheet, the icons, and the own parts (data-own) with what they owe.
+ * Without --framework it takes the one that <html data-framework="expo"> names.
  *
  * Exit code of check: 0 nothing that must be fixed, 1 something must be fixed, 2 it could not run.
  */
@@ -34,9 +43,11 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { resultPath, runMain, UserError } from './lib/browser.mjs';
-import { check, openPrototype, windowFor } from './lib/prototype-check.mjs';
-import { writeParts } from './lib/native.mjs';
-import { walkAll } from './lib/walk.mjs';
+import { writeTests } from './lib/flow-tests.mjs';
+import { writeParts } from './lib/parts.mjs';
+import { commentsIn, encodeValue, lineOf, patch, readElements, says } from './lib/markup.mjs';
+import { check, openPrototype } from './lib/prototype-check.mjs';
+import { takeTexts, writeTexts } from './lib/texts.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SHELL = path.join(HERE, '..', 'assets', 'prototype');
@@ -52,7 +63,8 @@ function inLanguage(html, lang) {
   const theirs = words[lang];
   if (!theirs) return { html: html.replace('<html lang="en">', `<html lang="${lang}">`).replace(block[0], '<script type="application/json" id="strings">\n{}\n</script>'), known: false };
   const english = {};
-  const swap = (key, text) => { english[key] ??= text; return theirs[key] ?? text; };
+  // A word that this language does not have stands in a comment of the page, as an example of how things are written.
+  const swap = (key, text) => { if (theirs[key] === undefined) return text; english[key] ??= text; return theirs[key]; };
   const turned = html.replace('<html lang="en">', `<html lang="${lang}">`)
     .replace(/(<[^>]*\sdata-t="([^"]+)"[^>]*>)([^<]+)/g, (all, tag, key, text) => tag + swap(key, text))
     .replace(/(\s([\w-]+)=")([^"]*)("(?=[^>]*\sdata-t-\2="([^"]+)"))/g, (all, start, name, text, end, key) => start + swap(key, text) + end);
@@ -107,117 +119,80 @@ function create(folder, { tokens: tokensFile, lang, platform }) {
 // ------------------------------------------------------------------------------------------------ bundle
 
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', svg: 'image/svg+xml', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', mp4: 'video/mp4', webm: 'video/webm' };
+const PICTURE = /\.(png|jpe?g|webp|avif|gif|svg|mp4|webm)$/i;
+
+/** Comments are for whoever works on a file; the reader of the bundle gets none. The head with a licence travels with its code. */
+const licence = (comment) => (/^\S{2,4}!|@licen[cs]e|@preserve|\b[A-Z]\w+ Licen[cs]e\b|Licen[cs]ed under|Copyright/.test(comment) ? comment : '');
+/** A script of the shell without the comments that have lines of their own. */
+const withoutComments = (code) => code.replace(/^[ \t]*(?:\/\/.*|\/\*(?:(?!\*\/)[\s\S])*\*\/)[ \t]*\n/gm, licence);
 
 function bundle(folder, { out: target, start, board }) {
-  const file = path.join(folder, 'index.html');
-  if (!fs.existsSync(file)) throw new UserError(`No index.html in ${show(folder)}.`);
-  const outside = [];
-  const read = (name, from) => {
-    if (/^(https?:|\/\/)/.test(name)) { outside.push(name); return null; }
-    if (/^(data:|#|blob:)/.test(name)) return null;
-    const found = path.resolve(from, decodeURIComponent(name.replace(/[?#].*$/, '')));
-    if (!fs.existsSync(found)) throw new UserError(`${name} is used and does not exist.`);
+  const index = path.join(folder, 'index.html');
+  if (!fs.existsSync(index)) throw new UserError(`No index.html in ${show(folder)}.`);
+  const page = fs.readFileSync(index, 'utf8');
+  const outside = new Set(); // what comes from the network
+  const inside = new Set(); // the files that are in the bundle
+  /** The file that is named at this place of `from`, or null when the name leads somewhere else. */
+  const locate = (name, from, line) => {
+    if (/^(https?:|\/\/)/.test(name)) { outside.add(name); return null; }
+    if (/^(data:|#|blob:)|[{}]/.test(name)) return null; // with braces it is a place for a script to fill in
+    const found = path.resolve(path.dirname(from), decodeURIComponent(name.replace(/[?#].*$/, '')));
+    if (!fs.existsSync(found)) throw new UserError(`${show(from)}, line ${line}: there is no file ${name}.`);
     return found;
   };
-  const asData = (name, from) => {
-    const found = read(name, from);
-    return found ? `data:${TYPES[path.extname(found).slice(1).toLowerCase()] ?? 'application/octet-stream'};base64,${fs.readFileSync(found).toString('base64')}` : name;
+  const data = (file) => { inside.add(file); return `data:${TYPES[path.extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream'};base64,${fs.readFileSync(file).toString('base64')}`; };
+  /** Styles with their pictures and fonts in them. `lineAt` tells in which line of the file a place stands. */
+  const styles = (css, from, lineAt = (at) => lineOf(css, at)) => css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (all, quote, name, at) => {
+    if (all.startsWith('/*')) return licence(all);
+    const found = name && locate(name, from, lineAt(at));
+    return found ? `url("${data(found)}")` : all;
+  });
+  /** The designer's own code with its pictures in it: a string counts as a file only when there is one of that name. */
+  const embed = (code) => code.replace(/(["'`])([^"'`\s<>{}]+)\1/g, (all, quote, name) => { const found = path.resolve(folder, name); return PICTURE.test(name) && fs.existsSync(found) ? `${quote}${data(found)}${quote}` : all; });
+  const script = (file, attributes = '') => {
+    const code = fs.readFileSync(file, 'utf8');
+    const text = fs.existsSync(path.join(SHELL, path.basename(file))) ? withoutComments(code) : embed(code);
+    return `<script${attributes}>\n${text.replaceAll('</script', '<\\/script')}</script>`;
   };
-  const inCss = (css, from) => css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (all, quote, name) => `url("${asData(name, from)}")`);
-  let page = fs.readFileSync(file, 'utf8');
+  /** The guide beside the phones, for a shell that calls it: the shell loads it by itself, but in one file it has to stand before it. */
+  const guideOf = (shell) => {
+    const guide = [folder, SHELL].map((place) => path.join(place, 'guide.js')).find((file) => fs.existsSync(file));
+    return guide && fs.readFileSync(shell, 'utf8').includes('prototypeGuide') ? `${script(guide)}\n` : '';
+  };
+
   const settings = JSON.parse(page.match(/<script type="application\/json" id="prototype">([\s\S]*?)<\/script>/)?.[1] ?? '{}');
   const begin = board ? undefined : start ?? settings.start ?? [settings.flows?.[0]?.steps?.[0]].flat()[0] ?? page.match(/data-screen="([^"]+)"/)?.[1];
   if (begin && !page.includes(`data-screen="${begin.replace(/^#?\/?/, '').replace(/\?.*$/, '')}"`)) throw new UserError(`No screen "${begin}" to start with.`);
-  if (settings.start !== begin) page = page.replace(/(<script type="application\/json" id="prototype">)[\s\S]*?(<\/script>)/, (all, open, close) => `${open}\n${JSON.stringify({ ...settings, start: begin }, null, 2)}\n${close}`);
-  const html = page
-    .replace(/<link\b[^>]*rel="?stylesheet"?[^>]*>/g, (tag) => { const name = tag.match(/href="([^"]+)"/)?.[1]; const found = name && read(name, folder); return found ? `<style>\n${inCss(fs.readFileSync(found, 'utf8'), path.dirname(found))}</style>` : tag; })
-    .replace(/<script\b([^>]*)\bsrc="([^"]+)"([^>]*)><\/script>/g, (tag, before, name, after) => { const found = read(name, folder); return found ? `<script${before}${after}>\n${fs.readFileSync(found, 'utf8').replaceAll('</script', '<\\/script')}</script>` : tag; })
-    .replace(/(<(?:img|source|video)\b[^>]*?\s(?:src|poster)=")([^"]+)"/g, (all, start, name) => `${start}${asData(name, folder)}"`);
+
+  const pieces = commentsIn(page).map(({ from, to }) => ({ from, to, text: licence(page.slice(from, to)) }));
+  for (const element of readElements(page)) {
+    const { name, attributes, at, start: from, end: to } = element;
+    const line = lineOf(page, at);
+    const file = (attribute) => (says(element, attribute) ? locate(says(element, attribute), index, line) : null);
+    const style = attributes.get('style');
+    if (style?.value.includes('url(')) pieces.push({ ...style, text: `"${encodeValue(styles(style.value, index, () => line))}"` });
+    if (name === 'link' && /\bstylesheet\b/i.test(says(element, 'rel') ?? '')) {
+      const found = file('href');
+      if (found) pieces.push({ from: at, to: from, text: `<style${says(element, 'media') ? ` media="${says(element, 'media')}"` : ''}>\n${styles(fs.readFileSync(found, 'utf8'), found)}</style>` });
+    } else if (name === 'style') pieces.push({ from, to, text: styles(page.slice(from, to), index, (place) => lineOf(page, from + place)) });
+    else if (name === 'script' && says(element, 'id') === 'prototype') {
+      const { decided, ...rest } = settings; // the reasons are the designer's own
+      pieces.push({ from, to, text: `\n${JSON.stringify({ ...rest, start: begin }, null, 2).replaceAll('</', '<\\/')}\n` });
+    } else if (name === 'script') {
+      const found = file('src');
+      const others = [...attributes].filter(([key]) => key !== 'src').map(([key, { value }]) => ` ${key}${value ? `="${encodeValue(value)}"` : ''}`).join('');
+      const before = found && path.basename(found) === 'shell.js' ? guideOf(found) : '';
+      pieces.push(found ? { from: at, to: page.indexOf('>', to) + 1, text: before + script(found, others) } : { from, to, text: embed(page.slice(from, to)) });
+    } else if (/^(img|source|video|audio)$/.test(name)) {
+      for (const attribute of ['src', 'poster']) { const found = file(attribute); if (found) pieces.push({ ...attributes.get(attribute), text: `"${data(found)}"` }); }
+    }
+  }
   const out = path.resolve(target ?? `${path.resolve(folder)}.html`);
-  fs.writeFileSync(out, html);
-  console.log(`→ ${show(out)} (${Math.round(fs.statSync(out).size / 1024)} KB): opens ${begin ? `"${begin}", like the product; ?board behind the address shows every screen` : 'the board with every screen'}${outside.length ? `. Still loaded from the network: ${[...new Set(outside)].join(', ')}` : ''}`);
-}
-
-// ------------------------------------------------------------------------------------------------ texts and tests
-
-/** Every text with its key, where it stands, and its words in every language, longest first. */
-async function texts(folder, values) {
-  const { browser, page, info } = await openPrototype(folder, values);
-  try {
-    const rows = await page.evaluate(() => {
-      const { strings, languages } = window.prototype;
-      const found = new Map();
-      const note = (key, words, el) => {
-        const entry = found.get(key) ?? { words, screens: new Set() };
-        const screen = el.closest('[data-screen]')?.dataset.screen ?? (el.closest('[data-use]') ? 'shared part' : '');
-        if (screen) entry.screens.add(screen);
-        found.set(key, entry);
-      };
-      for (const el of document.querySelectorAll('*')) for (const { name, value } of [...el.attributes]) if (/^data-t(-|$)/.test(name)) note(value, name === 'data-t' ? el.textContent.trim() : el.getAttribute(name.slice(7)), el);
-      for (const lang of languages.slice(1)) for (const key of Object.keys(strings[lang])) if (!found.has(key)) found.set(key, { words: '', screens: new Set(['(own script)']) });
-      return [...found].map(([key, { words, screens }]) => [key, [...screens].join(' '), words, ...languages.slice(1).map((lang) => strings[lang][key] ?? '')]);
-    });
-    rows.sort((a, b) => Math.max(...b.slice(2).map((text) => text.length)) - Math.max(...a.slice(2).map((text) => text.length)));
-    const cell = (text) => { const plain = text.replaceAll('\u2060', ''); return /[",\n]/.test(plain) ? `"${plain.replaceAll('"', '""')}"` : plain; }; // U+2060 only guides the line breaks on the screen
-    // The mark at the start tells a spreadsheet that this is Unicode.
-    write(path.resolve(values.out ?? path.join(folder, '..', 'TEXTS.csv')), `\ufeff${[['key', 'screens', ...info.languages], ...rows].map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`);
-    const own = rows.filter((row) => row[1] === '(own script)').length;
-    const open = rows.filter((row) => row[1] !== '(own script)' && row.slice(2).some((text) => !text)).length;
-    console.log(`${rows.length} texts in ${info.languages.join(', ')}${open ? `, ${open} of them not in every language` : ''}.${own ? ` ${own} belong to your own script: add their words in ${info.languages[0]} yourself.` : ''}`);
-    return 0;
-  } finally {
-    await browser.close();
-  }
-}
-
-/** The flows as tests for the finished product, in the words that were found while walking them. */
-async function tests(folder, values) {
-  const { browser, url, info } = await openPrototype(folder, values);
-  try {
-    if (!info.flows.length) throw new UserError('This prototype names no flows.');
-    const [platform] = info.platforms;
-    const flows = await walkAll(browser, { url, viewOf: windowFor(info), lang: info.languages[0], platform: platform === 'web' ? undefined : platform, screens: info.screens, flows: info.flows });
-    const broken = flows.flatMap(({ problems }) => problems).filter(({ kind }) => kind === 'flow-broken');
-    if (broken.length) throw new UserError(`These flows do not work in the prototype yet, so there is nothing to test: ${[...new Set(broken.map(({ what }) => what))].join('; ')}. Run check.`);
-    const out = path.resolve(values.out ?? path.join(folder, '..', 'tests'));
-    const quote = (text) => JSON.stringify(text);
-    const outside = 'Nobody presses anything here: bring it into this state with test data.';
-    const elsewhere = 'This opens another program, so it is not pressed here.';
-    const start = (flow) => (flow.record[0].from === flows[0].record[0].from ? [] : [`Starts at "${flow.record[0].from}": get there with a link, a signed-in account or test data.`]);
-    const site = values.url ?? (values.app ? null : 'http://localhost:3000');
-    if (values.app) {
-      // Maestro reads the words as a regular expression that must match the whole text.
-      const words = (text) => quote(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-      const type = ({ field, value, set }) => [`- tapOn: ${words(field)}`, ...(value === null ? [] : set === 'picker' ? [`# choose ${value} here`] : [set ? `- tapOn: ${words(value)}` : `- inputText: ${quote(value)}`])];
-      flows.forEach((flow, i) => {
-        const lines = [`appId: ${values.app}`, `name: ${quote(flow.name)}`, '---', '- launchApp:', '    clearState: true', ...start(flow).map((text) => `# ${text}`), ...flow.record.flatMap((step) => [
-          ...(step.action ? [`# ${step.action}`] : []), ...(step.outside ? [`# ${outside}`] : []),
-          ...(step.typed ?? []).flatMap(type), ...(step.typed?.some(({ value, set }) => value !== null && !set) ? ['- hideKeyboard'] : []),
-          ...(step.pressed ?? []).flatMap(({ name, first, opens }) => { const seen = first === name ? words(name) : `${words(first).slice(0, -1)}.*"`; return opens ? [`# ${elsewhere}`, `- assertVisible: ${seen}`] : [`- tapOn: ${seen}`]; }), ...(step.sign ? [`- assertVisible: ${words(step.sign.text)}`] : []),
-          ...(step.sees ?? []).map((text) => `- assertVisible: ".*${words(text).slice(1, -1)}.*"`),
-        ])];
-        write(path.join(out, `${String(i + 1).padStart(2, '0')}-${flow.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'flow'}.yaml`), `${lines.join('\n')}\n`);
-      });
-    }
-    if (site) {
-      const type = ({ field, value, set }) => `  await page.getByLabel(${quote(field)}).${value === null ? 'check()' : set === 'list' ? `selectOption(${quote(value)})` : `fill(${quote(value)})`};`;
-      const step = ({ action, typed = [], pressed = [], sign, sees = [], outside: alone }) => [
-        ...(action ? [`  // ${action}`] : []), ...(alone ? [`  // ${outside}`] : []), ...typed.map(type),
-        ...pressed.flatMap(({ first, role, opens }) => {
-          const control = `page.getByRole(${quote(role)}, { name: ${quote(first)} }).first()`;
-          return opens ? [`  // ${elsewhere}`, `  await expect(${control}).${opens === true ? 'toBeVisible()' : `toHaveAttribute('href', ${quote(opens)})`};`] : [`  await ${control}.click();`];
-        }),
-        ...(sign ? [`  await expect(page.${sign.heading ? `getByRole('heading', { name: ${quote(sign.text)} })` : `getByText(${quote(sign.text)})`}.first()).toBeVisible();`] : []),
-        ...sees.map((text) => `  await expect(page.getByText(${quote(text)}).first()).toBeVisible();`),
-      ];
-      const body = flows.map((flow) => [`test(${quote(flow.name)}, async ({ page }) => {`, `  await page.goto(${quote(site)});`, ...start(flow).map((text) => `  // ${text}`), ...flow.record.flatMap(step), '});'].join('\n'));
-      write(path.join(out, 'flows.spec.ts'), `import { expect, test } from '@playwright/test';\n\n${body.join('\n\n')}\n`);
-    }
-    console.log('They look for the words of the prototype: give the product the same words or change them here, and give it the sample data the flows need.');
-    return 0;
-  } finally {
-    await browser.close();
-  }
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, patch(page, pieces));
+  console.log(`→ ${show(out)} (${Math.round(fs.statSync(out).size / 1024)} KB): opens ${begin ? `"${begin}", like the product; ?board behind the address shows every screen` : 'the board with every screen'}${outside.size ? `. Still loaded from the network: ${[...outside].join(', ')}` : ''}`);
+  const left = fs.readdirSync(folder, { recursive: true }).map((name) => path.resolve(folder, name)).filter((file) => PICTURE.test(file) && !inside.has(file));
+  if (left.length) console.log(`Not in it, because nothing names them in full: ${left.map(show).join(', ')}.`);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -226,7 +201,7 @@ const OPTIONS = {
   new: { lang: { type: 'string' }, platform: { type: 'string' }, tokens: { type: 'string' } },
   check: { fast: { type: 'boolean' }, all: { type: 'boolean' }, screens: { type: 'string' }, dark: { type: 'boolean', default: true }, wide: { type: 'string' }, out: { type: 'string' }, browser: { type: 'string' } },
   bundle: { start: { type: 'string' }, board: { type: 'boolean' }, out: { type: 'string' } },
-  texts: { out: { type: 'string' }, browser: { type: 'string' } },
+  texts: { in: { type: 'string' }, out: { type: 'string' }, browser: { type: 'string' } },
   tests: { app: { type: 'string' }, url: { type: 'string' }, out: { type: 'string' }, browser: { type: 'string' } },
   parts: { framework: { type: 'string' }, out: { type: 'string' }, browser: { type: 'string' } },
 };
@@ -250,5 +225,7 @@ await runMain(async () => {
   if (command === 'new') { create(folder, values); return 0; }
   if (command === 'bundle') { bundle(folder, values); return 0; }
   if (command === 'parts') return writeParts(await openPrototype(folder, values), values, folder);
-  return { check, texts, tests }[command](folder, values);
+  if (command === 'tests') return writeTests(await openPrototype(folder, values), values, folder);
+  if (command === 'texts') return values.in ? takeTexts(folder, path.resolve(values.in)) : writeTexts(folder, values);
+  return check(folder, values);
 });

@@ -5,52 +5,61 @@ developer who gets the name builds it in a minute and gets dark mode, large text
 for nothing. A developer who gets the picture draws it.
 
 - **Designing:** `prototype.mjs parts` reads this table and writes for every screen which parts of which system it
-  consists of, and which parts are your own (`data-own`), with what your team has to build for each of those.
+  consists of, which icons it uses, and which parts are your own (`data-own`), with what your team has to build for each
+  of those.
 - **Auditing:** look for the drawn version of a row in the source, and name the part in this table as the fix.
 
-Names as of December 2026: iOS 27 SDK, Compose Material 3 1.5.0, Expo SDK 58, Flutter 3.50. Names of frameworks move
-faster than looks: check one you have not used against the version in the project.
+Compared in December 2026 with:
+
+- SwiftUI and UIKit: the SDK of iOS 27.
+- Compose: Material 3 1.5.0.
+- Expo: `expo-router` 58.1.2, `@expo/ui` 58.2.1, `react-native-screens` 4.31.0. Where no package is named, a part for
+  iPhone comes from `@expo/ui/swift-ui` and one for Android from `@expo/ui/jetpack-compose`; both stand in a `Host`.
+- Flutter: 3.50.
+
+Names of frameworks move faster than looks: check one you have not used against the version in the project.
 
 ## The table
 
 | Part | Prototype | SwiftUI | UIKit | Compose | Expo | Flutter |
 |---|---|---|---|---|---|---|
 | Tab bar | `.tabs` | `TabView` with `Tab` | `UITabBarController` | `NavigationSuiteScaffold(navigationItems = …)`: `ShortNavigationBar`, a rail when wide | `NativeTabs` from `expo-router/native-tabs` | `NavigationBar`; for iOS 26 and later only a package with native views |
-| Search or main tab that stands apart | `.tabs .alone` | `Tab(role: .search)`; iOS 27 `.prominent` | `UISearchTab`; iOS 27 `prominentTabIdentifier` | an ordinary destination | `NativeTabs.Trigger` with `role="search"` | an ordinary destination |
+| Search or main tab that stands apart | `.tabs .alone` | `Tab(role: .search)`; iOS 27 `.prominent` | `UISearchTab`; iOS 27 `prominentTabIdentifier` | an ordinary destination | iPhone: `NativeTabs.Trigger` with `role="search"`, or `prominent` (iOS 27); Android: an ordinary `NativeTabs.Trigger` | an ordinary destination |
 | Number on a tab | `.tabs .badge` | `.badge(2)` | `UITab.badgeValue` | `BadgedBox` with `Badge` | `NativeTabs.Trigger.Badge` | `Badge` |
-| Top bar with a title | `.top:not(.large)` | `NavigationStack`, `.navigationTitle`, `.toolbar` | `UINavigationController` | `TopAppBar` | `Stack` with its own header | `AppBar` |
-| Large title that shrinks | `.top.large` | `.navigationBarTitleDisplayMode(.large)` | `prefersLargeTitles` | `MediumFlexibleTopAppBar` | `headerLargeTitleEnabled` (iOS only) | `SliverAppBar.medium` |
-| Buttons in the bar | `.top .icon-button:not(.main)` | `ToolbarItem`; groups with `ToolbarSpacer(.fixed)` | `UIBarButtonItem`, `.fixedSpace()` | `IconButton` in `actions` | `Stack.Toolbar` | `IconButton` in `actions` |
-| Main action in the bar | `.top .main` | `ToolbarItem(placement: .confirmationAction)` | `UIBarButtonItem(systemItem: .done)` | `Button` or `FilledIconButton` in `actions` | `Stack.Toolbar.Button` | `FilledButton` in `actions` |
-| Button that stays at the bottom | `.bar .button` | `.safeAreaBar(edge: .bottom)`, `.buttonStyle(.glassProminent)`, `.controlSize(.large)`, `.buttonSizing(.flexible)` | `UIButton.Configuration.prominentGlass()` | `Button` 56 high in `Scaffold(bottomBar = …)` | `@expo/ui` `Button`, side insets by hand | `FilledButton` in `bottomNavigationBar` |
-| Main button | `main .button:not(.second, .quiet, .danger)` | `.buttonStyle(.borderedProminent)` | `UIButton.Configuration.filled()` | `Button` | `@expo/ui` `Button` | `FilledButton` |
-| Second button | `.button.second` | `.buttonStyle(.bordered)` | `.gray()` or `.tinted()` | `FilledTonalButton` | `@expo/ui` `Button` | `FilledButton.tonal` |
-| Quiet button | `.button.quiet` | `.buttonStyle(.borderless)` | `.plain()` | `TextButton` | `@expo/ui` `Button` | `TextButton` |
-| Button that destroys | `.button.danger` | `Button(role: .destructive)` | `UIAction` with `.destructive` | `Button` in `error` colours | `@expo/ui` `Button` with a destructive role | `FilledButton` in `error` colours |
-| Strip above the tab bar: what is playing, a call, a timer | `.strip` | `.tabViewBottomAccessory` (iOS 26) | `UITabBarController.bottomAccessory` | own `Surface` above the navigation bar, no part for it | `NativeTabs.BottomAccessory` (iOS 26 and later), own on Android | own widget above the bar |
-| Floating button | `.fab` | none: the main action goes into the bar or a prominent tab | none | `FloatingActionButton`; several actions `FloatingActionButtonMenu` | `@expo/ui` `FloatingActionButton` (Android) | `FloatingActionButton` |
-| Switch | `.switch` | `Toggle` | `UISwitch` | `Switch` | iOS `Switch` of React Native, Android `@expo/ui` `Switch` | `Switch.adaptive` (its iOS look is the one before iOS 26) |
-| Choice between two to five views | `.segments` | `Picker` with `.pickerStyle(.segmented)` | `UISegmentedControl` | `ToggleButton`s with `ButtonGroupDefaults.connected…ButtonShapes` | `@expo/ui` segmented control | `SegmentedButton` |
-| Filter that is on or off | `.chip` | `Toggle` with `.toggleStyle(.button)` | `UIButton` with `changesSelectionAsPrimaryAction` | `FilterChip` | `@expo/ui` `Chip` (Android), own on iOS | `FilterChip` |
-| Search field | `.search` | `.searchable(text:)` | `UISearchController` | `SearchBar`, `AppBarWithSearch` (experimental) | `Stack.SearchBar` | `SearchAnchor` |
-| List | `.list:not(.grouped)` | `List` with `.listStyle(.plain)` | `UICollectionView` list, `.plain` | `LazyColumn` with `ListItem` | `FlatList` with own rows | `ListTile` in `ListView.builder` |
-| Grouped list, settings | `.list.grouped` | `Form`, or `List` with `.insetGrouped` | `UICollectionView` list, `.insetGrouped` | `SegmentedListItem` | `@expo/ui` `Form` or `List` (iOS), own on Android | `ListTile` on a `Card` |
-| Slider | `input[type=range]` | `Slider` | `UISlider` | `Slider` | `@expo/ui` `Slider` | `Slider.adaptive` |
-| Text field | `.field input:not([type=checkbox], [type=radio], [type=date], [type=time], [type=range])` | `TextField`, `SecureField` | `UITextField` | `TextField` or `OutlinedTextField` | `TextInput` | `TextField` |
-| Long text | `.field textarea` | `TextEditor`, or `TextField(axis: .vertical)` | `UITextView` | `TextField` with several lines | `TextInput multiline` | `TextField(maxLines: …)` |
-| One of many | `.field select` | `Picker` with `.pickerStyle(.menu)` | `UIButton` with a menu | `ExposedDropdownMenuBox` | `@expo/ui` picker | `DropdownMenu` |
-| Date or time | `input[type=date], input[type=time]` | `DatePicker` | `UIDatePicker` | `DatePickerDialog`, `TimePicker` | `@expo/ui` date picker | `showDatePicker`, `showTimePicker` |
-| Checkbox or radio | `:is(input[type=checkbox], input[type=radio]):not(.switch *, .segments *, .chip *)` | `Toggle`, or a list row with a check mark | list row with a check mark | `Checkbox`, `RadioButton` | `@expo/ui` `Checkbox` (Android), a row with a check mark on iOS | `Checkbox.adaptive`, `Radio.adaptive` |
-| Sheet at half height | `dialog:not(.full, .alert, .menu, .actions)` | `.sheet` with `.presentationDetents([.medium, .large])` | `UISheetPresentationController` | `ModalBottomSheet` | `presentation: "formSheet"`, `sheetAllowedDetents` (Android: three at most, no header inside) | `showModalBottomSheet` |
-| Sheet at full height, a task of its own | `dialog.full` | `.sheet`, or `.fullScreenCover` | `.pageSheet`, `.fullScreen` | a destination of its own, or `Dialog` with `usePlatformDefaultWidth = false` | `presentation: "modal"` | `showDialog` with `Dialog.fullscreen` |
-| Alert: something must be decided | `dialog.alert` | `.alert(_:isPresented:actions:message:)` | `UIAlertController(.alert)` | `AlertDialog` | `Alert.alert` (Android: three buttons at most) | `showAdaptiveDialog`, `AlertDialog.adaptive` |
-| Menu at a button | `dialog.menu` | `Menu` | `UIMenu` | `DropdownMenu` | `@expo/ui` `Menu` and `DropdownMenu` | `MenuAnchor` |
-| Choices for one action | `dialog.actions` | `.confirmationDialog` on the button itself | `UIAlertController(.actionSheet)` with its source | `ModalBottomSheet` with rows | `ActionSheetIOS`, and a sheet or menu of its own on Android | `showModalBottomSheet` with rows |
-| Short message that goes by itself | `.toast` | none: show the change on the page | none | `Snackbar` in a `SnackbarHost` | `@expo/ui` `Snackbar` (Android) | `SnackBar` |
-| Card | `.card` | own view with `.clipShape(.rect(cornerRadius:))` | own view with `UICornerConfiguration` | `Card`, `OutlinedCard` | own `View` | `Card` |
-| Waiting without an end in sight | `.spinner` | `ProgressView()` | `UIActivityIndicatorView` | `CircularProgressIndicator`; `LoadingIndicator` (experimental) | `ActivityIndicator` | `CircularProgressIndicator.adaptive` |
-| Progress | `progress` | `ProgressView(value:)` | `UIProgressView` | `LinearProgressIndicator`, `LinearWavyProgressIndicator` | `@expo/ui` progress | `LinearProgressIndicator` |
-| Nothing here yet | `.empty` | `ContentUnavailableView` | `UIContentUnavailableConfiguration` | own, no part for it | own `View` | own widget |
+| Top bar with a title | `.top:not(.large)` | `NavigationStack`, `.navigationTitle`, `.toolbar` | `UINavigationController` | `TopAppBar` | the header of `Stack` from `expo-router` | `AppBar` |
+| Large title that shrinks | `.top.large` | `.navigationBarTitleDisplayMode(.large)` | `prefersLargeTitles` | `MediumFlexibleTopAppBar` | iPhone: the header of `Stack` with `headerLargeTitleEnabled`; Android: the ordinary header, `Stack` draws no large title there | `SliverAppBar.medium` |
+| Buttons in the bar | `.top .icon-button:not(.main)` | `ToolbarItem`; groups with `ToolbarSpacer(.fixed)` | `UIBarButtonItem`, `.fixedSpace()` | `IconButton` in `actions` | iPhone: `Stack.Toolbar.Button` in `Stack.Toolbar placement="right"`, `icon` is an SF Symbol; Android: the same, `icon` has to be a picture (`require` of a PNG or XML), without one nothing is drawn | `IconButton` in `actions` |
+| Main action in the bar | `.top .main` | `ToolbarItem(placement: .confirmationAction)` | `UIBarButtonItem(systemItem: .done)` | `Button` or `FilledIconButton` in `actions` | iPhone: `Stack.Toolbar.Button` with `variant="prominent"`; Android: a `Button` in `Stack.Toolbar.View`, because the button of the toolbar shows no words there | `FilledButton` in `actions` |
+| Button that stays at the bottom | `.bar .button` | `.safeAreaBar(edge: .bottom)`, `.buttonStyle(.glassProminent)`, `.controlSize(.large)`, `.buttonSizing(.flexible)` | `UIButton.Configuration.prominentGlass()` | `Button` 56 high in `Scaffold(bottomBar = …)` | iPhone: the main button with `controlSize("large")` in a `View` of your own above the safe area; Android: the main button in such a `View` | `FilledButton` in `bottomNavigationBar` |
+| Main button | `main .button:not(.second, .quiet, .danger)` | `.buttonStyle(.borderedProminent)` | `UIButton.Configuration.filled()` | `Button` | `Button` from `@expo/ui` | `FilledButton` |
+| Second button | `.button.second` | `.buttonStyle(.bordered)` | `.gray()` or `.tinted()` | `FilledTonalButton` | iPhone: `Button` with `buttonStyle("bordered")`; Android: `FilledTonalButton` | `FilledButton.tonal` |
+| Quiet button | `.button.quiet` | `.buttonStyle(.borderless)` | `.plain()` | `TextButton` | iPhone: `Button` with `buttonStyle("borderless")`; Android: `TextButton` | `TextButton` |
+| Button that destroys | `.button.danger` | `Button(role: .destructive)` | `UIAction` with `.destructive` | `Button` in `error` colours | iPhone: `Button` with `role="destructive"` and `buttonStyle("bordered")`; Android: `Button` with `error` and `onError` of `useMaterialColors()` as its `colors` | `FilledButton` in `error` colours |
+| Strip above the tab bar: what is playing, a call, a timer | `.strip` | `.tabViewBottomAccessory` (iOS 26) | `UITabBarController.bottomAccessory` | own `Surface` above the navigation bar, no part for it | iPhone: `NativeTabs.BottomAccessory` (iOS 26 and later); Android: own `View` above the bar | own widget above the bar |
+| Floating button | `.fab` | none: the main action goes into the bar or a prominent tab | none | `FloatingActionButton`; several actions `FloatingActionButtonMenu` | iPhone: none; Android: `FloatingActionButton`, `ExtendedFloatingActionButton` | `FloatingActionButton` |
+| Switch | `.switch` | `Toggle` | `UISwitch` | `Switch` | `Switch` from `@expo/ui` (that of React Native is the older one on Android) | `Switch.adaptive` (its iOS look is the one before iOS 26) |
+| Choice between two to five views | `.segments` | `Picker` with `.pickerStyle(.segmented)` | `UISegmentedControl` | `ToggleButton`s with `ButtonGroupDefaults.connected…ButtonShapes` | `SegmentedControl` from `@expo/ui/community/segmented-control` | `SegmentedButton` |
+| Filter that is on or off | `.chip` | `Toggle` with `.toggleStyle(.button)` | `UIButton` with `changesSelectionAsPrimaryAction` | `FilterChip` | iPhone: `Toggle` with `toggleStyle("button")`; Android: `FilterChip` | `FilterChip` |
+| Search field | `.search` | `.searchable(text:)` | `UISearchController` | `SearchBar`, `AppBarWithSearch` (experimental) | `Stack.SearchBar` from `expo-router` | `SearchAnchor` |
+| List | `.list:not(.grouped)` | `List` with `.listStyle(.plain)` | `UICollectionView` list, `.plain` | `LazyColumn` with `ListItem` | `FlatList` with own rows; a short one `List` with `ListItem` from `@expo/ui` | `ListTile` in `ListView.builder` |
+| Grouped list, settings | `.list.grouped` | `Form`, or `List` with `.insetGrouped` | `UICollectionView` list, `.insetGrouped` | `SegmentedListItem` | `FieldGroup` with `FieldGroup.Section` and `ListItem` from `@expo/ui` | `ListTile` on a `Card` |
+| Slider | `input[type=range]` | `Slider` | `UISlider` | `Slider` | `Slider` from `@expo/ui` | `Slider.adaptive` |
+| Text field | `.field input:not([type=checkbox], [type=radio], [type=date], [type=time], [type=range])` | `TextField`, `SecureField` | `UITextField` | `TextField` or `OutlinedTextField` | iPhone: `TextInput` from `@expo/ui` or React Native; Android: `TextField` or `OutlinedTextField` | `TextField` |
+| Long text | `.field textarea` | `TextEditor`, or `TextField(axis: .vertical)` | `UITextView` | `TextField` with several lines | iPhone: `TextInput` with `multiline`; Android: `TextField` with `minLines` | `TextField(maxLines: …)` |
+| One of many | `.field select` | `Picker` with `.pickerStyle(.menu)` | `UIButton` with a menu | `ExposedDropdownMenuBox` | `Picker` with `Picker.Item` from `@expo/ui` | `DropdownMenu` |
+| Date or time | `input[type=date], input[type=time]` | `DatePicker` | `UIDatePicker` | `DatePickerDialog`, `TimePicker` | iPhone: `DatePicker`; Android: `DatePickerDialog`, `TimePickerDialog` | `showDatePicker`, `showTimePicker` |
+| Checkbox or radio | `:is(input[type=checkbox], input[type=radio]):not(.switch *, .segments *, .chip *)` | `Toggle`, or a list row with a check mark | list row with a check mark | `Checkbox`, `RadioButton` | iPhone: a row with a check mark (`Checkbox` from `@expo/ui` draws a switch there); Android: `Checkbox`, `RadioButton` | `Checkbox.adaptive`, `Radio.adaptive` |
+| Sheet at half height | `dialog:not(.full, .alert, .menu, .actions)` | `.sheet` with `.presentationDetents([.medium, .large])` | `UISheetPresentationController` | `ModalBottomSheet` | iPhone: `presentation: "formSheet"` with `sheetAllowedDetents` on the `Stack`, or `BottomSheet` from `@expo/ui`; Android: the same, three heights at most, no header and no `Stack` inside | `showModalBottomSheet` |
+| Sheet at full height, a task of its own | `dialog.full` | `.sheet`, or `.fullScreenCover`; way out: `ToolbarItem(placement: .cancellationAction)` with Cancel, or `Button(role: .close)` (iOS 26) | `.pageSheet`, `.fullScreen`; way out: `UIBarButtonItem(systemItem: .cancel)` or `.close` | a destination of its own, or `Dialog` with `usePlatformDefaultWidth = false`; way out: the icon `close` as `navigationIcon` of the `TopAppBar` | iPhone: `presentation: "modal"` on the `Stack`, way out: Cancel or `xmark` in `Stack.Toolbar placement="left"`; Android: the same, way out: the arrow of the header, with `headerBackIcon` a cross | `showDialog` with `Dialog.fullscreen`; way out: `CloseButton` as `leading` of the `AppBar` |
+| Alert: something must be decided | `dialog.alert` | `.alert(_:isPresented:actions:message:)` | `UIAlertController(.alert)` | `AlertDialog` | iPhone: `Alert.alert` from React Native; Android: `AlertDialog` (`Alert.alert` is the older one there, three buttons at most) | `showAdaptiveDialog`, `AlertDialog.adaptive` |
+| Menu at a button | `dialog.menu` | `Menu` | `UIMenu` | `DropdownMenu` | iPhone: `Menu`, in the bar `Stack.Toolbar.Menu`; Android: `DropdownMenu`, in the bar `Stack.Toolbar.Menu` | `MenuAnchor` |
+| Choices for one action | `dialog.actions` | `.confirmationDialog` on the button itself | `UIAlertController(.actionSheet)` with its source | `ModalBottomSheet` with rows | iPhone: `ConfirmationDialog` around the button itself; Android: `ModalBottomSheet` with rows | `showModalBottomSheet` with rows |
+| Short message that goes by itself | `.toast` | none: show the change on the page | none | `Snackbar` in a `SnackbarHost` | iPhone: none: show the change on the page; Android: `Snackbar` in a `SnackbarHost` | `SnackBar` |
+| Card | `.card` | own view with `.clipShape(.rect(cornerRadius:))` | own view with `UICornerConfiguration` | `Card`, `OutlinedCard` | iPhone: own `View`; Android: `Card`, `OutlinedCard` | `Card` |
+| Waiting without an end in sight | `.spinner` | `ProgressView()` | `UIActivityIndicatorView` | `CircularProgressIndicator`; `LoadingIndicator` (experimental) | iPhone: `ProgressView`; Android: `CircularProgressIndicator`, `LoadingIndicator` | `CircularProgressIndicator.adaptive` |
+| Progress | `progress` | `ProgressView(value:)` | `UIProgressView` | `LinearProgressIndicator`, `LinearWavyProgressIndicator` | iPhone: `ProgressView` with `value`; Android: `LinearProgressIndicator`, `LinearWavyProgressIndicator` | `LinearProgressIndicator` |
+| Nothing here yet | `.empty` | `ContentUnavailableView` | `UIContentUnavailableConfiguration` | own, no part for it | iPhone: `ContentUnavailableView`; Android: own `View` | own widget |
+| Icon | `[data-icon]` | `Image(systemName:)` | `UIImage(systemName:)` | the XML from Google Fonts Icons, style Rounded, with `painterResource` | iPhone: `Icon` from `@expo/ui` or `SymbolView` from `expo-symbols`, in the tab bar `sf`; Android: `Icon` from `@expo/ui` with the XML that `npx add-material-symbols --style rounded` fetches (`--fill` for the filled one), in the tab bar `src` with a PNG (`md` and `@expo/material-symbols` have the style Outlined only) | `CupertinoIcons`; `Icons.…_outlined`, filled `Icons.…_rounded` |
 
 ## Things people do that no box shows
 
@@ -77,7 +86,7 @@ are in React Native itself.
 ## What an own part owes
 
 Mark it in the prototype with `data-own="bed plan"`. Everything a system part does by itself is work for your team now.
-`parts` prints this list under each own part; an audit goes through it.
+`parts` prints this list above the own parts; an audit goes through it.
 
 1. **Name, role, state** for the screen reader ("Bed 4, free, button"), and a way to change a value without dragging.
 2. **Reachable** by keyboard and switch control, with focus that can be seen; its name can be said to Voice Control.

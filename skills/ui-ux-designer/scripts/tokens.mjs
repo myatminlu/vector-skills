@@ -6,21 +6,27 @@
  *                       [--radius 12] [--script my] [--out design/tokens.json] [--force: start over]
  *   node tokens.mjs set design/tokens.json color.light.accent="#115e59" color.dark.accent="#2dd4bf"
  *   node tokens.mjs add design/tokens.json busy --light "#fde7c8" --dark "#4a3410" --carries text,textMuted
+ *   node tokens.mjs add design/tokens.json ticket --light "#8b1a2b" --dark "#5c0f1d" --words "#ffffff,#ffe3e6"
  *   node tokens.mjs add design/tokens.json chart1 --light "#7c3aed" --dark "#c4b5fd" --on bg,surface --ratio 3
  *   node tokens.mjs check design/tokens.json
  *   node tokens.mjs build design/tokens.json --css prototype/tokens.css [--tailwind app/theme.css]
- *                       [--rn src/constants/theme.ts] [--figma design/figma]
+ *                       [--rn src/constants/theme.ts [--platform ios,android]] [--figma design/figma]
  *
  * `new` starts a light and a dark palette from one brand colour. The brand colour itself is never changed for the light
  * theme; what has to be readable next to it (its text colour, links, soft backgrounds) is moved until it is.
  * Without --font it uses the system's font. A font you name has to be loaded as well (fonts.mjs).
- * `add` puts in a colour of your own: --carries names the words that stand on it, --on names what it lies on itself.
+ * `add` puts in a colour of your own and wants to know what for: --carries names the words of the design that stand on it,
+ * --words gives it words of its own (light and dark; the example makes `ticket` and `onTicket`), --on names what it lies on
+ * itself, with --ratio 3 for shapes and lines. --decorative: it carries nothing, and nobody misses it who cannot see it.
  * `check` and `build` measure every text and control colour on every background it is meant for, in both themes, and
  * fail when a pair is under WCAG 2.2 AA (4.5:1 for text, 3:1 for the edge of a control and the focus ring).
  *
  * The file follows the Design Tokens format (designtokens.org, version 2025.10): other tools read it too, and
  * `set` keeps the two spellings of a colour in it (components and hex) the same.
- * --rn updates the palette, spacing, radius and type sizes inside an existing theme.ts and leaves the rest alone.
+ * --rn updates the palette, spacing, radius and type sizes inside an existing theme.ts and leaves the rest alone. A design
+ * for iPhone or Android takes greys, text sizes and sheets from the system, so theme.ts gets what the prototype beside the
+ * tokens really draws: the product's own colours, the roles of Material for Android, and no greys that stand in no picture.
+ * --platform names the systems when there is no prototype; --platform web writes the tokens as they are.
  *
  * Exit code: 0 all pairs pass, 1 a pair fails, 2 it could not run.
  */
@@ -29,6 +35,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { resultPath, runMain, UserError } from './lib/browser.mjs';
 import { contrast, fitContrast, fromOklch, parseColor, ratioText, toHex, toOklch } from './lib/color.mjs';
+import { prototypeIn, themeTs } from './lib/theme-ts.mjs';
 
 // ------------------------------------------------------------------------------------------------ what goes with what
 
@@ -152,7 +159,7 @@ function create({ accent: accentText, neutral: neutralText, font = 'system-ui', 
   });
   const tokens = {
     $schema: 'https://www.designtokens.org/schemas/2025.10/format.json',
-    $description: 'Edit this file (colours with `tokens.mjs set`), then run `tokens.mjs build`. The CSS, Tailwind, theme.ts and Figma files are made from it.',
+    $description: 'Colours, type, spacing, corners, shadows and motion of the design. This is the one file to change: the CSS, Tailwind, theme.ts and Figma files are generated from it. A colour stands in it twice, as components and as hex, and both have to say the same.',
     color: { $type: 'color', light: colors(false), dark: colors(true) },
     font: { $type: 'fontFamily', body: { $value: fonts(font) }, display: { $value: display ? fonts(display) : '{font.body}' }, mono: { $value: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'] } },
     // Sizes are for a phone; design.wide is the size on a 1280 px window, and the CSS moves between the two.
@@ -192,7 +199,7 @@ function read(file) {
     const own = node.$type ?? type;
     if ('$value' in node) {
       const extra = node.$extensions ?? {};
-      flat.set(trail.join('.'), { type: own, value: node.$value, raw: node.$value, wide: extra['design.wide'], on: extra['design.on'], carries: extra['design.carries'], ratio: extra['design.ratio'] });
+      flat.set(trail.join('.'), { type: own, value: node.$value, raw: node.$value, wide: extra['design.wide'], on: extra['design.on'], carries: extra['design.carries'], ratio: extra['design.ratio'], decorative: extra['design.decorative'] });
       return;
     }
     for (const [key, child] of Object.entries(node)) if (!key.startsWith('$') && child && typeof child === 'object') walk(child, [...trail, key], own);
@@ -256,9 +263,10 @@ function check(tokens, themes) {
     const closest = results.reduce((a, b) => (a.ratio / a.target <= b.ratio / b.target ? a : b));
     console.log(`${bad.length ? '✖' : '✔'} ${theme}: ${results.length - bad.length} of ${results.length} pairs pass, closest ${closest.name} on ${closest.under} ${ratioText(closest.ratio)}`);
   }
-  const measured = new Set([...pairs.flatMap(([name, under]) => [name, ...under]), 'border', 'scrim']);
+  const decorative = [...tokens.group('color.light')].filter(([, token]) => token.decorative).map(([name]) => name);
+  const measured = new Set([...pairs.flatMap(([name, under]) => [name, ...under]), 'border', 'scrim', ...decorative]);
   const others = [...themes.light.keys()].filter((name) => !measured.has(name));
-  if (others.length) console.log(`! Not measured: ${others.join(', ')}. Say what each one is for: tokens.mjs add FILE ${others[0]} --light … --dark … with --carries text (it lies under words) or --on bg (it is drawn on something).`);
+  if (others.length) console.log(`! Not measured: ${others.join(', ')}. Say what each one is for: tokens.mjs add FILE ${others[0]} --light … --dark … with --carries text (it lies under words), --on bg (it is drawn on something) or --decorative (it carries nothing).`);
   return failed;
 }
 
@@ -275,7 +283,8 @@ function size({ value }, wide) {
   return `clamp(${rem(Math.min(value, wide.value))}, ${rem(value - slope * 390)} + ${Number((slope * 100).toFixed(3))}vw, ${rem(Math.max(value, wide.value))})`;
 }
 const shadowCss = (value, color) => [value].flat().map((s) => `${s.offsetX.value}px ${s.offsetY.value}px ${s.blur.value}px ${s.spread.value}px ${color}`).join(', ');
-const header = (from) => `/* Made by tokens.mjs from ${path.basename(from)}. Change the tokens and build again; edits here get lost. */\n`;
+const generated = (from) => `Generated from ${path.basename(from)}. Change the values there: what is changed here gets lost.`;
+const header = (from) => `/* ${generated(from)} */\n`;
 
 function variables(tokens, themes) {
   const base = [];
@@ -335,32 +344,47 @@ function tailwind(tokens, themes, from) {
 @theme {\n${lines(themed.light)}\n${lines(base)}\n}\n@theme inline {\n${lines(type)}\n}\n@layer base {\n${darkBlocks(themed.dark).replace(/^(?=.)/gm, '  ')}\n${scripts(tokens).replace(/^(?=.)/gm, '  ')}\n}\n`;
 }
 
-function reactNative(tokens, themes, file, from) {
-  const object = (map, indent) => `{\n${[...map].map(([name, color]) => `${indent}  ${name}: '${color.a < 1 ? `rgba(${[color.r, color.g, color.b].map((x) => Math.round(x * 255)).join(', ')}, ${Number(color.a.toFixed(3))})` : toHex(color)}',`).join('\n')}\n${indent}}`;
-  const row = (name) => `{ ${[...tokens.group(name)].map(([key, { value }]) => `${key}: ${value.value}`).join(', ')} }`;
-  const weights = (weight) => (weight >= 700 ? 'bold' : weight >= 600 ? 'semibold' : weight >= 500 ? 'medium' : 'regular');
-  const type = [...tokens.group('text')].filter(([name]) => name !== 'display');
-  const parts = {
-    palette: `const palette = {\n${Object.entries({ light: themes.light, dark: themes.dark ?? themes.light }).map(([theme, map]) => `  ${theme}: ${object(map, '  ')},`).join('\n')}\n} as const;`,
-    Spacing: `export const Spacing = ${row('space')} as const;`,
-    Radius: `export const Radius = ${row('radius')} as const;`,
-    TypeScale: `export const TypeScale: Record<TypeVariant, TypeSpec> = {\n${type.map(([name, { value }]) => `  ${name}: { size: ${value.fontSize.value}, lineHeight: ${value.lineHeight}, weight: '${weights(value.fontWeight)}' },`).join('\n')}\n};`,
-  };
-  if (fs.existsSync(file)) {
-    let text = fs.readFileSync(file, 'utf8');
-    const shape = { palette: /const palette = \{[\s\S]*?\n\} as const;/, Spacing: /export const Spacing = \{[^}]*\} as const;/, Radius: /export const Radius = \{[^}]*\} as const;/, TypeScale: /export const TypeScale[^=]*= \{[\s\S]*?\n\};/ };
-    const missing = Object.keys(shape).filter((name) => !shape[name].test(text));
-    if (missing.length) throw new UserError(`${file} exists and has no ${missing.join(', ')} in the form this script writes. Give another path and move the values by hand.`);
-    for (const [name, pattern] of Object.entries(shape)) text = text.replace(pattern, () => parts[name]);
-    return text;
-  }
-  return `// Made by tokens.mjs from ${path.basename(from)}.\n${parts.palette}\n\nexport type ColorScheme = keyof typeof palette;\nexport type ThemeColors = { [K in keyof (typeof palette)['light']]: string };\nexport const Colors: Record<ColorScheme, ThemeColors> = palette;\n\n${parts.Spacing}\n\n${parts.Radius}\n\nexport type FontWeight = 'regular' | 'medium' | 'semibold' | 'bold';\nexport type TypeVariant = ${type.map(([name]) => `'${name}'`).join(' | ')};\nexport type TypeSpec = { size: number; lineHeight: number; weight: FontWeight };\n${parts.TypeScale}\n`;
-}
-
 function write(file, text) {
   fs.mkdirSync(path.dirname(resultPath(file)), { recursive: true });
   fs.writeFileSync(file, text);
   console.log(`→ ${path.relative(process.cwd(), path.resolve(file)) || file}`);
+}
+
+/** Puts a colour of the designer's own into the tokens, and on request the colour of the words on it, with what they are for. */
+function addColour(json, name, values) {
+  if (!/^[a-z][a-zA-Z0-9]*$/.test(name ?? '')) throw new UserError('Which colour? A name such as busy or chart1: add design/tokens.json busy --light "#fde7c8" --dark "#4a3410" --carries text');
+  const names = (text) => text?.split(',').map((word) => word.trim()).filter(Boolean);
+  const [on, carries, ratio] = [names(values.on), names(values.carries), values.ratio && Number(values.ratio)];
+  const words = values.words?.split(/,(?![^(]*\))/).map((word) => word.trim()); // a comma inside rgb(1, 2, 3) divides nothing
+  if (!on && !carries && !words && !values.decorative) throw new UserError('Say what the colour is for: --carries text (it lies under words of the design), --words "#ffffff" (it gets words of its own), --on bg,surface (it is drawn on something, with --ratio 3 for shapes) or --decorative (it carries nothing).');
+  if (values.decorative && (on || carries || words)) throw new UserError('--decorative is for a colour that carries nothing: leave it out, or leave out --on, --carries and --words.');
+  const strange = [...(on ?? []), ...(carries ?? [])].filter((word) => !json.color?.light?.[word]);
+  if (strange.length) throw new UserError(`There is no colour called ${strange.join(', ')}. There are ${Object.keys(json.color?.light ?? {}).join(', ')}.`);
+  if (ratio !== undefined && !(ratio >= 1 && ratio <= 21)) throw new UserError('--ratio needs a number such as 4.5 (words) or 3 (shapes and lines).');
+  const purpose = { ...(on && { 'design.on': on }), ...(carries && { 'design.carries': carries }), ...(ratio && { 'design.ratio': ratio }), ...(values.decorative && { 'design.decorative': true }) };
+  const put = (theme, key, text, option, extra) => {
+    const color = parseColor(text ?? '');
+    if (!color) throw new UserError(`${option} needs a colour${text ? ` (got "${text}")` : ''}.`);
+    json.color[theme][key] = { $value: colorValue(color), ...(theme === 'light' && Object.keys(extra).length ? { $extensions: extra } : {}) };
+  };
+  for (const [i, theme] of ['light', 'dark'].entries()) {
+    if (!json.color[theme]) continue;
+    put(theme, name, values[theme], `--${theme}`, purpose);
+    if (words) put(theme, `on${name[0].toUpperCase()}${name.slice(1)}`, words[i] ?? words[0], '--words', { 'design.on': [name] });
+  }
+}
+
+/** theme.ts for the systems of the prototype that stands beside the tokens, or for those of --platform. */
+async function writeTheme(tokens, themes, from, { rn, platform }) {
+  const folder = path.join(path.dirname(from), 'prototype');
+  const prototype = prototypeIn(folder);
+  const platforms = platform?.split(',').map((name) => name.trim()).filter(Boolean) ?? (prototype.own ? prototype.platforms : []);
+  const odd = platforms.filter((name) => !['ios', 'android', 'web'].includes(name));
+  if (odd.length) throw new UserError(`--platform knows ios, android and web (got "${odd.join(', ')}").`);
+  const { text, notes } = await themeTs({ tokens, themes, css: css(tokens, themes, from), file: rn, head: generated(from), platforms, prototype });
+  write(rn, text);
+  if (platforms.some((name) => name !== 'web')) console.log(`  its values are those that ${prototype.own ? path.relative(process.cwd(), folder) || folder : 'the styles of this skill (no prototype stands beside the tokens)'} ${prototype.own ? 'draws' : 'draw'} on ${platforms.join(', ')}${platform ? '' : ' (--platform web: those of the tokens)'}`);
+  for (const note of notes) console.log(`  ${note}`);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -370,7 +394,7 @@ runMain(async () => {
   let parsed;
   try {
     const text = { type: 'string' };
-    parsed = parseArgs({ allowPositionals: true, options: { accent: text, neutral: text, font: text, display: text, radius: text, script: { ...text, multiple: true }, out: { ...text, default: 'design/tokens.json' }, css: text, tailwind: text, rn: text, figma: text, light: text, dark: text, on: text, carries: text, ratio: text, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+    parsed = parseArgs({ allowPositionals: true, options: { accent: text, neutral: text, font: text, display: text, radius: text, script: { ...text, multiple: true }, out: { ...text, default: 'design/tokens.json' }, css: text, tailwind: text, rn: text, platform: text, figma: text, light: text, dark: text, on: text, carries: text, words: text, ratio: text, decorative: { type: 'boolean' }, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
   } catch (error) { throw new UserError(`${error.message}\n\n${help()}`); }
   const { values, positionals: [command, file, ...changes] } = parsed;
   if (values.help || !command) { console.log(help()); return values.help ? 0 : 2; }
@@ -387,20 +411,7 @@ runMain(async () => {
 
   if (command === 'add') {
     const { json } = read(file);
-    const [name] = changes;
-    if (!/^[a-z][a-zA-Z0-9]*$/.test(name ?? '')) throw new UserError('Which colour? A name such as busy or chart1: add design/tokens.json busy --light "#fde7c8" --dark "#4a3410" --carries text');
-    const list = (words) => words?.split(',').map((word) => word.trim()).filter(Boolean);
-    const [on, carries, ratio] = [list(values.on), list(values.carries), values.ratio && Number(values.ratio)];
-    if (!on && !carries) throw new UserError('Say what the colour is for: --carries text (it lies under words) or --on bg,surface (it is drawn on something, with --ratio 3 for shapes).');
-    const strange = [...(on ?? []), ...(carries ?? [])].filter((word) => !json.color?.light?.[word]);
-    if (strange.length) throw new UserError(`There is no colour called ${strange.join(', ')}. There are ${Object.keys(json.color?.light ?? {}).join(', ')}.`);
-    if (ratio !== undefined && !(ratio >= 1 && ratio <= 21)) throw new UserError('--ratio needs a number such as 4.5 (words) or 3 (shapes and lines).');
-    for (const theme of ['light', 'dark']) {
-      if (!json.color[theme]) continue;
-      const color = parseColor(values[theme] ?? '');
-      if (!color) throw new UserError(`--${theme} needs a colour${values[theme] ? ` (got "${values[theme]}")` : ''}.`);
-      json.color[theme][name] = { $value: colorValue(color), ...(theme === 'light' ? { $extensions: { ...(on && { 'design.on': on }), ...(carries && { 'design.carries': carries }), ...(ratio && { 'design.ratio': ratio }) } } : {}) };
-    }
+    addColour(json, changes[0], values);
     fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);
   }
   if (command === 'set') {
@@ -429,7 +440,7 @@ runMain(async () => {
     if (!values.css && !values.tailwind && !values.rn && !values.figma) throw new UserError('Say what to build: --css, --tailwind, --rn or --figma, each with a path.');
     if (values.css) write(values.css, css(tokens, themes, file));
     if (values.tailwind) write(values.tailwind, tailwind(tokens, themes, file));
-    if (values.rn) write(values.rn, reactNative(tokens, themes, values.rn, file));
+    if (values.rn) await writeTheme(tokens, themes, file, values);
     if (values.figma) {
       // Figma keeps one file per mode, so each theme is a file of its own with the same token names in it.
       for (const [theme, map] of Object.entries(themes)) write(path.join(values.figma, `${theme}.tokens.json`), `${JSON.stringify({ color: { $type: 'color', ...Object.fromEntries([...map].map(([name, color]) => [name, { $value: colorValue(color) }])) } }, null, 2)}\n`);

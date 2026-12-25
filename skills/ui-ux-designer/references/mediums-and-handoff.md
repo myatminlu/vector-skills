@@ -51,9 +51,12 @@ screens, then every state. A click opens one. `--lang` makes the example start i
   that belong to some states only carry `data-when="empty error"`.
 - **Links:** `href="#/pay"`, `data-go="#/cart?state=empty"` on a button or form, `data-go="back"`,
   `data-after="1500 #/done"` for things that happen by themselves.
-- **Dialogs and sheets:** `<dialog data-when="remove">`; it opens as a real one, with Esc and backdrop.
+- **Dialogs and sheets:** `<dialog data-when="remove">`; it opens as a real one, with Esc and backdrop. What only stands
+  in for a page of the phone or of another company (Apple Pay, the bank, the share sheet) carries `data-only-model`, a
+  dialog or a whole screen. Nobody builds it: `parts` says so, and no test presses anything in it.
 - **Shared parts:** `<template data-part="tabs">` once, `<nav data-use="tabs">` on each screen.
-- **Icons:** `<i data-icon="search"></i>`, names in `icons.js`.
+- **Icons:** `<i data-icon="search"></i>`, names in `icons.js`. One that you add gets the names the builders need in the
+  first JSON block, SF Symbol and Material Symbol: `"icons": {"ferry": ["ferry", "directions_boat"]}`.
 - **Languages:** `data-t="cart.title"` on the text, translations in the JSON block `id="strings"`. The first language
   stays in the page. Words that only your own script writes stand in that block in every language, the first one too,
   and come with `window.prototype.t("cart.left", { n: 3 })`: then they are in the table of texts as well.
@@ -76,8 +79,9 @@ screens, then every state. A click opens one. `--lang` makes the example start i
   rules (which times are free, what a price is made of, when stock is low), write them as one small file without any
   page code, with a handful of tests. The prototype then shows true cases, and the builders get the rules for nothing.
 - **Fonts:** `fonts.mjs` fetches open fonts from Fontsource, with only the letters that are needed, and links them; then
-  name the family in `tokens.json`. Any other font: put the file beside the page and load it with `@font-face`. Without
-  a file the check reports `no-font`, and what you see is not what others see.
+  name the family in `tokens.json`. The font of a script is named before the one for Latin letters, or it draws those
+  too. Any other font: put the file beside the page and load it with `@font-face`. Without a file the check reports
+  `no-font`, and what you see is not what others see.
 - **Lines in Burmese** do not end inside a phrase: the shell keeps every phrase whole in texts of up to about three
   lines.
 - **Pictures:** real ones where you have them, otherwise a plain box with the size and what belongs there.
@@ -102,23 +106,33 @@ a computer an app stands there as one phone for each system. It starts with the 
 address.
 
 - **More than one side** (customer and owner): draw a start page of your own in the reader's language, with one large
-  button for each side, and start there. The first thing somebody sees must not be a tool with switches.
+  button for each side, and start there. The first thing somebody sees must not be a tool with switches. Nobody builds
+  this page, so it carries `data-only-model` too.
 - **One set of data for all sides.** The opened product is one page, so a list in your own script is enough: what the
   customer books is pushed to it, and the owner's day reads from it. In a picture (`still` in the `screen` event) show
   the sample day as it is.
 - **Look at it once as the receiver:** open the file at 390 px and ask whether this person would know what to press.
+- **For a real phone put it at a web address.** An iPhone opens an HTML file out of a mail as a preview in which, as its
+  users report, scripts do not run.
+- **Give the bundle to others, not the folder.** The comments of the page and the styles and the reasons in `"decided"`
+  stay in the folder; what your own scripts say in comments goes with them.
 
-`texts` writes every text in every language into `design/TEXTS.csv`, longest first: for the owner to correct, for the
-translator, and for the builders.
+`texts` writes every text in every language into `design/TEXTS.csv`, in the order of the screens, with its length and a
+note for somebody who sees only the words. It is for the owner to correct, for the translator and for the builders. What
+the product fills in stays as it is, `{name}`. `texts --in design/TEXTS.csv` takes the corrected words back into the
+page and lists what has changed.
 
 `tests` turns each flow into a test for the finished product, with the words of the prototype: Maestro files for an app
 (`--app com.example.shop`), a Playwright file for a website (`--url http://localhost:3000`). The flow that was agreed is
-then the flow that is built, and stays it.
+then the flow that is built, and stays it. A flow that needs a certain situation (nothing left, no network, a payment
+that is refused) says so at the top of its file: the product then needs a test build that can be put into it. Order that
+with the first tickets, or the tests come too late.
 
 `parts` writes for an app what every screen consists of, with the name of each part in the framework it will be built
-with (`--framework swiftui,compose`, `expo`, `flutter`), and for each own part the twelve things a system part would
-have done by itself. The builders then take a switch from the system instead of drawing one from a picture. What is
-listed as "no name for these" got neither: use a class of the shell or mark it as your own.
+with (`--framework swiftui,compose`, `expo`, `flutter`, or `data-framework="expo"` on `<html>`), how each page that lies
+over the others is closed, the icons by the names of both systems, and for your own parts the twelve things a system
+part would have done by itself. The builders then take a switch from the system instead of drawing one from a picture.
+What stands under "Still without a name" got neither: use a class of the shell or mark it as your own.
 
 ## 3. Figma
 
@@ -150,19 +164,19 @@ design/
   BRIEF.md          who, what for, assumptions
   FLOWS.md          steps and bad days of each task
   SCREENS.md        every screen with states and gate
-  DIRECTION.md      the look in five lines, and why
+  DIRECTION.md      the look, and why
   tokens.json       colours, type, space, corners; the other formats are made from it
-  prototype/        the source
-  prototype.html    one file to open
-  review/           pictures of the last check
+  prototype/        the source, for whoever goes on drawing
+  prototype.html    one file to open, for everybody else
+  review/           pictures of the last check; its check.md is for you
   TEXTS.csv         every text in every language, with its key
   tests/            the flows as tests for the finished product
   parts.md          an app: each part of each screen, as the system calls it
   HANDOFF.md        order of work, tickets, open decisions
 ```
 
-`assets/templates/` has BRIEF, FLOWS, SCREENS and HANDOFF. A small job needs only the prototype and half a page. For one
-screen, handed over as text in a ticket or a chat, that half page is:
+`assets/templates/` has BRIEF, FLOWS, SCREENS, DIRECTION and HANDOFF. A small job needs only the prototype and half a
+page. For one screen, handed over as text in a ticket or a chat, that half page is:
 
 1. **What it is for,** and what it replaces, in one sentence.
 2. **Parts from top to bottom,** each with its name in the framework, its size and the space to the next one.
@@ -173,15 +187,15 @@ screen, handed over as text in a ticket or a chat, that half page is:
 
 - **Language:** what the owner reads (brief, decisions, texts) is written in the owner's language; tickets in the
   language the builders work in. If you do not know it, ask, or write them in the language of the request.
-
 - **What builds on what:** steps with a goal each, and tickets that depend only on the same or an earlier step.
 - **A ticket** names the screens by number, says what changes, what data and rights it needs, what can go wrong, and has
   tests that fail today.
-- **Before and after** for the structure, if menus or names change; and what happens to old links and saved data.
+- **Before and after,** only if a product exists already: its structure, when menus or names change, and what happens to
+  old links and saved data. For a new product this part and "Today" in the tickets are left out.
 - **What must keep working.** And what is not in it.
 - **Decisions** still open: the question, two options, your recommendation, who decides, what happens until then.
 - **Risk is not priority:** money, rights and moving data get a warning even when the ticket is small.
-- Texts of every language as a table with keys, longest first: `prototype.mjs texts`.
+- Texts of every language as a table with keys: `prototype.mjs texts`.
 - **What is not drawn is said:** the main device in all states; the other one in its ready states and in what people
   really do there (nobody sets up a new branch on a phone). The owner gets the same short list as the builders: "not in
   the model: sign-in, prices and opening hours, printing".
@@ -200,8 +214,10 @@ screen, handed over as text in a ticket or a chat, that half page is:
 
 - the inventory in the same columns, saved as `docs/SCREENS.md`;
 - `tokens.mjs build design/tokens.json --rn src/constants/theme.ts`: palette, spacing, radius and type sizes in the
-  shape the starter expects. React Native cannot read `oklch()`; the script writes hex;
-- for each tab: a one-word label, an SF Symbol (normal and filled) and a Material Symbol;
+  shape the starter expects. React Native cannot read `oklch()`; the script writes hex. If the prototype is drawn with
+  the parts of iPhone or Android, the file holds what they really draw: your own colours, the roles of Material, the
+  text sizes of each system. Greys that come from the system are left out, unless the file has names for them already;
+- for each tab: a one-word label, an SF Symbol (normal and filled) and a Material Symbol; `parts` lists them;
 - the system's own parts by name: `prototype.mjs parts design/prototype --framework expo`. A drawn copy of one is a
   decision, not a default; where the framework itself breaks the flow stands in `native-or-custom.md` 7;
 - line height of Burmese text: say that the prototype uses the web value (1.6 and up) and the app needs its own (2.2 in

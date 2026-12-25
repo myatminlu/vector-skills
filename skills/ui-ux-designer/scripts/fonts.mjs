@@ -10,7 +10,11 @@
  * is only loaded when a page has letters from it. Variable fonts are taken where they exist (every weight in one file).
  * The fonts come from Fontsource on the npm registry: Google Fonts and other open fonts, by the name they have there.
  *
- * --scripts <list>   the parts to take (default: Latin and the script the font is made for)
+ * The font of a script stands first in its language, because the first font sets the height of the line. Most of them have
+ * Latin letters too and would take them from the font you chose. So name both, the font of the script first: with a family
+ * for Latin letters behind it, it answers only for its own letters and the space.
+ *
+ * --scripts <list>   the parts to take (default: as above; for a font alone, Latin and the script it is made for)
  * --weights <list>   for fonts that are not variable (default 400, 600 and 700, as far as they exist)
  * --italic           the italics as well
  *
@@ -25,14 +29,25 @@ import { fontFaces } from './lib/fontsource.mjs';
 
 const show = (file) => path.relative(process.cwd(), file) || '.';
 
-async function add(name, folder, options) {
-  const { id, family, license, licenseType, parts, styles, weights, faces } = await fontFaces(name, options);
+/** The fonts by their names. One for a script leaves the Latin letters to a family for them that is named after it. */
+async function load(names, options) {
+  const fonts = await Promise.all(names.map((name) => fontFaces(name, options)));
+  return Promise.all(fonts.map((font, i) => {
+    const own = font.parts.filter((part) => part !== 'latin');
+    const latin = fonts.slice(i + 1).find(({ parts }) => parts.join() === 'latin');
+    if (options.scripts || !latin || !own.length || own.length === font.parts.length) return font;
+    console.log(`${font.family} stands before ${latin.family}, so it answers only for its own letters and the space. Named alone, it brings its Latin letters too.`);
+    return fontFaces(names[i], { ...options, scripts: own });
+  }));
+}
+
+function add({ id, family, license, licenseType, parts, styles, weights, faces }, folder, options) {
   if (options.italic && !styles.includes('italic')) console.log(`${family} has no italic.`);
   for (const { file, bytes } of faces) fs.writeFileSync(path.join(folder, 'fonts', file), bytes);
   fs.writeFileSync(path.join(folder, 'fonts', `${id}-LICENSE.txt`), license);
   const size = faces.reduce((sum, { bytes }) => sum + bytes.length, 0);
   console.log(`${family}: ${faces.length} file${faces.length > 1 ? 's' : ''} for ${parts.join(' and ')}, ${weights}, ${Math.round(size / 1024)} KB, licence ${licenseType}`);
-  return { family, css: faces.map(({ file, css }) => css(`fonts/${file}`)) };
+  return { family, parts, css: faces.map(({ file, css }) => css(`fonts/${file}`)) };
 }
 
 await runMain(async () => {
@@ -53,10 +68,15 @@ await runMain(async () => {
   const weights = list(values.weights)?.map(Number);
   if (weights?.some((weight) => !(weight >= 1 && weight <= 1000))) throw new UserError('--weights needs numbers such as 400,700.');
   fs.mkdirSync(path.join(folder, 'fonts'), { recursive: true });
-  const added = await Promise.all(names.map((name) => add(name, folder, { scripts: list(values.scripts), weights, italic: values.italic })));
+  const options = { scripts: list(values.scripts), weights, italic: values.italic };
+  const added = (await load(names, options)).map((font) => add(font, folder, options));
   const sheet = path.join(folder, 'fonts.css');
+  // What other calls have put there stays.
   const before = fs.existsSync(sheet) ? fs.readFileSync(sheet, 'utf8').split('\n').filter((line) => line.startsWith('@font-face') && !added.some(({ family }) => line.includes(`font-family: "${family}"`))) : [];
-  fs.writeFileSync(sheet, `/* Made by fonts.mjs. The licences lie next to the files and have to travel with them. */\n${[...before, ...added.flatMap(({ css }) => css)].join('\n')}\n`);
+  const both = added.filter(({ parts }) => parts.includes('latin') && parts.length > 1);
+  const others = [...before, ...added.filter((font) => !both.includes(font)).flatMap(({ css }) => css)].some((line) => /-latin-(wght|\d+)-/.test(line));
+  if (others && !options.scripts) for (const { family } of both) console.log(`${family} has Latin letters too, and in its own language it stands first and draws them. To leave them to another font, name both in one call, that one last.`);
+  fs.writeFileSync(sheet, `/* The fonts of this page. Their licences lie next to the files and have to travel with them. */\n${[...before, ...added.flatMap(({ css }) => css)].join('\n')}\n`);
   const index = path.join(folder, 'index.html');
   let linked = false;
   if (fs.existsSync(index)) {
