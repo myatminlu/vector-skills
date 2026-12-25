@@ -105,6 +105,17 @@ a computer an app stands there as one phone for each system. It starts with the 
 `--start home`. The board with all screens, themes and languages is for the team: the same file with `?board` behind its
 address.
 
+In a window of 1000 px or more a guide stands beside it, made from the same page. "Try these" lists your flows, follows
+the person step by step, rings the control that leads on and fills in what the step has as `"type"`. "What if" shows the
+open screen in its other states. Below are dark, large text and the languages. Two phones move together. The client
+reads words there that are otherwise only for you: write the names and steps of the flows, `data-title` and `<title>` in
+the client's language, and give every state its words in the `strings` block under the first language,
+`"state.sold-out": "The last seat has just gone"`. Without them the client reads "sold out". The guide speaks English
+and Burmese; its words in any other language stand in the same place, with the keys from the top of `guide.js`. Both
+phones run your own script, so keep what it remembers in variables: in `localStorage` every order would stand twice.
+Close the guide when you test with people, because it names every press. `"guide": false` in the first JSON block leaves
+it out, `?guide` behind the address shows it on a phone.
+
 - **More than one side** (customer and owner): draw a start page of your own in the reader's language, with one large
   button for each side, and start there. The first thing somebody sees must not be a tool with switches. Nobody builds
   this page, so it carries `data-only-model` too.

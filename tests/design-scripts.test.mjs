@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 import { findBrowser, launch } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
 import { contrast, parseColor, toHex } from '../skills/ui-ux-audit/scripts/lib/color.mjs';
@@ -42,6 +43,40 @@ async function draw(folder, screens, { settings = {}, strings = {}, own = '', op
   const block = (html, id, value) => html.replace(new RegExp(`(<script type="application/json" id="${id}">)[\\s\\S]*?(</script>)`), (all, open, close) => `${open}\n${JSON.stringify(value, null, 2)}\n${close}`);
   const html = block(block(read(index), 'prototype', { device: 'phone', flows: [], ...settings }), 'strings', strings);
   return write(index, `${html.slice(0, html.indexOf('<section'))}${screens}${html.slice(html.lastIndexOf('</section>') + 10).replace('<script src="shell.js">', () => `<script>${own}</script>\n<script src="shell.js">`)}`);
+}
+
+/** Waits until what is seen is what should be there. If that does not come, the test shows what was there instead. */
+async function comes(look, wanted, message) {
+  const end = Date.now() + 8000;
+  let seen = await look();
+  while (!isDeepStrictEqual(seen, wanted) && Date.now() < end) { await new Promise((resolve) => setTimeout(resolve, 50)); seen = await look(); }
+  assert.deepEqual(seen, wanted, message);
+}
+
+/** A bundled prototype with the guide beside it: what stands there, and presses with the mouse in the guide and in the phones. */
+async function openGuide(browser, file, query = '', view = {}) {
+  const page = await browser.newPage({ width: 1280, height: 900, ...view });
+  await page.goto(`${pathToFileURL(path.join(tmp, file))}${query}`, { settle: 400 });
+  /** Runs in the page, with the root of the guide and the documents of its phones. */
+  const look = (fn, ...args) => page.evaluate(`(${fn})(document.body.firstElementChild.shadowRoot, [...document.body.firstElementChild.shadowRoot.querySelectorAll('iframe')].map((frame) => frame.contentDocument)${args.map((arg) => `, ${JSON.stringify(arg)}`).join('')})`);
+  return {
+    page, look,
+    places: () => look((guide, phones) => phones.map((doc) => { const view = doc?.defaultView.prototype?.view; return view?.screen ? [view.screen, view.state, view.theme, view.lang].join(' ') : 'not there yet'; })),
+    /** The steps of the open flow: ✓ is done, > is next. */
+    steps: () => look((guide) => [...guide.querySelectorAll('ol:not([hidden]) li')].map((li) => `${li.classList.contains('done') ? '✓ ' : li.querySelector('[aria-current=step]') ? '> ' : ''}${li.firstChild.innerText}`)),
+    async press(words) {
+      const at = await look((guide, phones, text) => { const box = [...guide.querySelectorAll('button,label')].find((el) => el.checkVisibility() && el.innerText.replaceAll('\u2060', '').trim() === text)?.getBoundingClientRect(); return box && [box.left + box.width / 2, box.top + box.height / 2]; }, words);
+      assert.ok(at, `the guide has no "${words}"`);
+      await page.click(...at);
+    },
+    /** Where an element of a phone stands in the window: left, top, right, bottom. */
+    box: (phone, selector) => look((guide, phones, i, css) => {
+      const frame = guide.querySelectorAll('iframe')[i];
+      const [box, el] = [frame.getBoundingClientRect(), phones[i].querySelector(css).getBoundingClientRect()];
+      return [el.left, el.top, el.right, el.bottom].map((at, side) => (side % 2 ? box.top : box.left) + (at * box.width) / frame.offsetWidth);
+    }, phone, selector),
+    async tap(phone, selector) { const [left, top, right, bottom] = await this.box(phone, selector); await page.click((left + right) / 2, (top + bottom) / 2); },
+  };
 }
 
 describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
@@ -910,6 +945,262 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     write(index, clean);
     write('gift/prototype/own.css', '\n\n.hero { background: url(photos/gone.png) }');
     assert.match(await run(script, ['bundle', 'gift/prototype'], 2), /gift\/prototype\/own\.css, line 3: there is no file photos\/gone\.png/);
+  });
+
+  test('a guide beside the phones follows the flow, shows where to press, and both phones move together', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'guide/prototype', '--platform', 'ios,android']);
+    await run(script, ['bundle', 'guide/prototype']);
+    const browser = await launch();
+    try {
+      const guide = await openGuide(browser, 'guide/prototype.html');
+      const both = (place) => comes(guide.places, [place, place]);
+      const words = await guide.look((root) => root.querySelector('aside').innerText);
+      for (const said of ['Saved books', 'Nothing is sent and nothing is paid', 'Try these', 'What if', 'Look']) assert.ok(words.includes(said), said);
+      await comes(guide.steps, ['> taps a book', 'taps Remove', 'confirms', 'taps Undo']);
+      // The phones stand complete in the window, and nothing moves sideways or down.
+      assert.ok(await guide.look((root) => [...root.querySelectorAll('.device')].every((el) => { const box = el.getBoundingClientRect(); return box.top > 0 && box.bottom < innerHeight && box.right < innerWidth && box.left > root.querySelector('aside').offsetWidth; }) && document.documentElement.scrollHeight <= innerHeight));
+
+      // The ring lies close round the control that leads on, in both phones.
+      const ringed = async (selector) => {
+        const rings = () => guide.look((root) => [...root.querySelectorAll('.glass i')].map((el) => { const box = el.getBoundingClientRect(); return el.hidden || el.getAnimations().some(({ playState }) => playState === 'running') ? null : [box.left, box.top, box.right, box.bottom]; }));
+        await comes(async () => (await rings()).filter(Boolean).length, 2);
+        for (const [i, ring] of (await rings()).entries()) {
+          const [left, top, right, bottom] = await guide.box(i, selector);
+          const space = [left - ring[0], top - ring[1], ring[2] - right, ring[3] - bottom];
+          assert.ok(space.every((gap) => gap > 0 && gap < 10), `${selector} in phone ${i}: ${space}`);
+        }
+      };
+      await guide.press('Show me where');
+      await ringed('[data-screen=books] li:not([hidden]) a');
+      await guide.tap(0, '[data-screen=books] li:not([hidden]) a');
+      await both('book ready light en');
+      await comes(guide.steps, ['✓ taps a book', '> taps Remove', 'confirms', 'taps Undo']);
+      // A dialog opens and closes in both, and the keyboard stays with the phone somebody uses.
+      const focus = () => guide.look((root, phones) => phones.map((doc) => doc.hasFocus()));
+      await guide.tap(1, '[data-screen=book] main .button');
+      await both('book remove light en');
+      assert.deepEqual(await focus(), [false, true]);
+      await guide.press('Show me where');
+      await ringed('dialog .danger');
+      await guide.tap(0, 'dialog .danger');
+      await both('books removed light en');
+      assert.deepEqual(await focus(), [true, false]);
+      await comes(guide.steps, ['✓ taps a book', '✓ taps Remove', '✓ confirms', '> taps Undo']);
+      await guide.page.evaluate(() => history.back());
+      await both('book ready light en');
+      await comes(guide.steps, ['✓ taps a book', '> taps Remove', 'confirms', 'taps Undo']);
+      await guide.press('confirms'); // a step in the guide leads there
+      await both('book remove light en');
+      await guide.press('Start again');
+      await both('books ready light en');
+
+      const states = () => guide.look((root) => [...root.querySelectorAll('input[name=state]')].map((el) => `${el.checked ? '> ' : ''}${el.parentElement.innerText.trim()}`));
+      await comes(states, ['> Normal', 'Removed', 'Still loading', 'Nothing there yet', 'Something goes wrong']);
+      await guide.press('Nothing there yet');
+      await both('books empty light en');
+      await guide.press('Dark');
+      await guide.press('မြန်မာ');
+      await both('books empty dark my');
+      await guide.press('Large');
+      await comes(() => guide.look((root, phones) => phones.map((doc) => doc.defaultView.getComputedStyle(doc.documentElement).fontSize)), ['32px', '32px']);
+      assert.equal(await guide.look((root) => root.querySelector('aside').scrollWidth - root.querySelector('aside').clientWidth), 0);
+
+      const room = () => guide.look((root) => [root.querySelector('main').offsetWidth === innerWidth, !!root.querySelector('aside')?.checkVisibility()]);
+      await guide.press('Close');
+      await comes(room, [true, false]);
+      await guide.press('Guide');
+      await comes(room, [false, true]);
+
+      const small = await openGuide(browser, 'guide/prototype.html', '?guide', { width: 390, height: 844, mobile: true });
+      assert.deepEqual(await small.look((root, phones) => [root.querySelector('aside').checkVisibility(), phones.length]), [true, 1]);
+      const plain = await browser.newPage({ width: 390, height: 844, mobile: true });
+      await plain.goto(pathToFileURL(path.join(tmp, 'guide/prototype.html')).href, { settle: 200 });
+      assert.deepEqual(await plain.evaluate(() => [window.prototype.view.screen, document.querySelectorAll('iframe').length]), ['books', 0]); // on a phone: the product
+      const folder = await openGuide(browser, 'guide/prototype/index.html', '?guide');
+      await comes(folder.places, ['books ready light en', 'books ready light en']);
+      assert.ok(await folder.look((root) => root.querySelector('aside').checkVisibility()));
+      // A website stands in the rest of the window, in its own size.
+      await run(script, ['new', 'guide/web']);
+      await run(script, ['bundle', 'guide/web']);
+      const site = await openGuide(browser, 'guide/web.html');
+      await comes(() => site.look((root, phones) => [phones.length, phones[0]?.defaultView.innerWidth === innerWidth - root.querySelector('aside').offsetWidth, phones[0]?.defaultView.innerHeight === innerHeight]), [1, true, true]);
+      // Burmese is built in, and its steps are numbered 1, 2, 3 as well.
+      await run(script, ['new', 'guide/burmese', '--lang', 'my']);
+      await run(script, ['bundle', 'guide/burmese']);
+      const burmese = await openGuide(browser, 'guide/burmese.html');
+      const spoken = await burmese.look((root) => root.querySelector('aside').innerText.replaceAll('\u2060', ''));
+      for (const said of ['စမ်းကြည့်ရန်', 'ဘယ်နေရာလဲ ပြပါ', 'ဒီလိုဖြစ်ခဲ့ရင်', 'တစ်ခုခု မှားနေပါတယ်', 'အပြင်အဆင်', 'ဘာသာစကား']) assert.ok(spoken.includes(said), said);
+      assert.equal(await burmese.look((root) => getComputedStyle(root.querySelector('li button'), '::before').content), 'counter(step)');
+      for (const { page } of [guide, small, folder, site, burmese]) assert.deepEqual(page.problems, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('the guide names a step nobody presses, one with several presses, and is left out when asked', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'steps/prototype', '--platform', 'ios,android']);
+    const index = 'steps/prototype/index.html';
+    const example = read(index);
+    const flows = [
+      { name: 'Two of them', steps: [['books?state=empty', 'taps + twice', { press: ['More', 'More'] }], ['books?state=empty', 'the courier arrives', { outside: true }], ['book', 'nothing leads on here'], 'books?state=loading'] },
+      { name: 'Another one', steps: [['book', 'goes back'], 'books'] },
+      { name: 'A form', steps: [['books', 'writes a name', { type: { Name: 'Ma Ma', gift: true } }], 'book'] },
+      { name: 'Over two places', steps: [['books', 'looks into the empty list first', { press: ['Choose', '.empty a'] }], 'book'] },
+    ];
+    const settings = (more) => example.replace(/"flows": \[[\s\S]*?\n {2}\]/, `"flows": ${JSON.stringify(flows)}${more}`)
+      .replace('"my": {', '"en": { "state.empty": "No book was ever saved" }, "my": {')
+      .replace('<main class="stack">', '<main class="stack"><button class="button" id="more">More</button><button data-go="#/books?state=empty">Choose</button><output>0</output><p id="swipe">Swipe here</p><svg id="map" width="200" height="40"><rect width="200" height="40" fill="#ccc"/></svg><label>Name <input></label><label><input type="checkbox" id="gift"> Gift</label>')
+      .replace('<script src="icons.js">', '<script>document.getElementById("more").onclick = () => { document.querySelector("output").value += "+"; }; document.getElementById("swipe").onpointerup = () => window.prototype.go("#/book"); document.getElementById("map").onclick = ({ clientX, currentTarget }) => { currentTarget.dataset.at = Math.round(clientX - currentTarget.getBoundingClientRect().left); };</script><script src="icons.js">');
+    write(index, settings(''));
+    await run(script, ['bundle', 'steps/prototype']);
+    write(index, settings(', "guide": false'));
+    await run(script, ['bundle', 'steps/prototype', '--out', 'steps/alone.html']);
+    const browser = await launch();
+    try {
+      const guide = await openGuide(browser, 'steps/prototype.html');
+      await comes(guide.steps, ['> taps + twice', 'the courier arrives', 'nothing leads on here']);
+      assert.ok(await guide.look((root) => root.querySelector('input[name=state][value=empty]').parentElement.innerText.includes('No book was ever saved')));
+      await guide.tap(0, '#more');
+      await comes(() => guide.look((root, phones) => phones.map((doc) => doc.querySelector('output').value)), ['0+', '0+']);
+      assert.equal((await guide.steps())[0], '> taps + twice');
+      await guide.tap(1, '#more');
+      await comes(guide.steps, ['✓ taps + twice', '> the courier arrives', 'nothing leads on here']);
+      // A drawing is pressed at the same spot, and not in its middle.
+      const [left, top, right] = await guide.box(0, '#map');
+      await guide.page.click(left + (right - left) / 4, top + 5);
+      await comes(() => guide.look((root, phones) => phones.map((doc) => Math.abs(doc.getElementById('map').dataset.at - 50) <= 1)), [true, true]);
+      await guide.press('Let it happen');
+      await comes(guide.places, ['book ready light en', 'book ready light en']);
+      await guide.press('Show me where');
+      await comes(() => guide.look((root) => root.querySelector('.help').innerText.replace(/\s+/g, ' ').trim()), 'Show me where Let it happen There is nothing to press for this step.');
+      await guide.press('Another one');
+      await comes(guide.steps, ['> goes back']);
+      // What cannot be done again in the other phone, it is led to: here a gesture of the prototype's own script.
+      await guide.press('Two of them');
+      await comes(guide.places, ['books empty light en', 'books empty light en']);
+      await guide.tap(1, '#swipe');
+      await comes(guide.places, ['book ready light en', 'book ready light en']);
+      // What the step says is typed for whoever does not want to, and only there.
+      const fill = () => guide.look((root) => [...root.querySelectorAll('.help button')].find((el) => el.textContent === 'Fill it in for me').checkVisibility());
+      assert.equal(await fill(), false);
+      await guide.press('A form');
+      await comes(fill, true);
+      await comes(guide.places, ['books ready light en', 'books ready light en']);
+      await guide.press('Fill it in for me');
+      await comes(() => guide.look((root, phones) => phones.map((doc) => [doc.querySelector('label input').value, doc.getElementById('gift').checked])), [['Ma Ma', true], ['Ma Ma', true]]);
+      const rings = () => guide.look((root) => [...root.querySelectorAll('.glass i')].map((ring) => ring.hidden));
+      await comes(rings, [false, false]);
+      // Whoever has walked away is led back to the step. The ring goes along to its second press, which stands in another state.
+      await guide.press('Over two places');
+      await comes(guide.places, ['books ready light en', 'books ready light en']);
+      await guide.press('No book was ever saved');
+      await comes(guide.places, ['books empty light en', 'books empty light en']);
+      await guide.press('Show me where');
+      await comes(guide.places, ['books ready light en', 'books ready light en']);
+      await comes(rings, [false, false]);
+      await guide.tap(0, '[data-go="#/books?state=empty"]');
+      const onLink = () => guide.look((root, phones) => phones.map((doc, i) => { const [ring, link] = [root.querySelectorAll('.glass i')[i], doc.querySelector('.empty a')]; return !ring.hidden && Math.abs(ring.offsetTop + ring.offsetHeight / 2 - link.getBoundingClientRect().top - link.offsetHeight / 2) < 2; }));
+      await comes(onLink, [true, true]);
+      await guide.press('Show me where'); // on the way it does not lead back
+      await comes(guide.places, ['books empty light en', 'books empty light en']);
+      await comes(onLink, [true, true]);
+      await guide.tap(1, '.empty a');
+      await comes(guide.steps, ['✓ looks into the empty list first']);
+      // Somebody is quicker than the phones open.
+      await guide.look((root) => { for (const words of ['Another one', 'Dark']) [...root.querySelectorAll('button,label')].find((el) => el.innerText.trim() === words).click(); });
+      await comes(guide.places, ['book ready dark en', 'book ready dark en']);
+      assert.deepEqual(guide.page.problems, []);
+
+      const alone = await openGuide(browser, 'steps/alone.html');
+      assert.equal(await alone.look((root) => root.querySelector('aside')), null);
+      await alone.tap(0, '[data-screen=books] .empty a');
+      await comes(alone.places, ['book ready light en', 'books empty light en']);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('what somebody types stands in both phones, and stays after another language, state and Back', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'typed/prototype', '--platform', 'ios,android']);
+    const index = 'typed/prototype/index.html';
+    // The script of the prototype draws its fields again each time, and the last one with a value of its own.
+    write(index, read(index).replace('<main class="stack">', '<main class="stack"><div id="fields"></div><a href="#/books?lang=my">Burmese</a>').replace('</ul>', '</ul><div style="height:1500px"></div>').replace('<script src="icons.js">', `<script>
+      let drawn = 0;
+      document.addEventListener('screen', ({ detail: { screen } }) => {
+        if (screen !== 'books') return;
+        drawn += 1;
+        document.getElementById('fields').innerHTML = '<input name="who" aria-label="Name"><input name="gift" type="checkbox" aria-label="Gift"><input name="count" aria-label="How many" value="' + drawn + '">';
+      });
+    </script><script src="icons.js">`));
+    fs.rmSync(path.join(tmp, 'typed/prototype/guide.js')); // an older folder has none: the bundle takes the one of the skill
+    await run(script, ['bundle', 'typed/prototype']);
+    const browser = await launch();
+    try {
+      const guide = await openGuide(browser, 'typed/prototype.html');
+      const fields = () => guide.look((root, phones) => phones.map((doc) => [doc.querySelector('[name=who]')?.value, doc.querySelector('[name=gift]')?.checked]));
+      const both = (...typed) => comes(fields, [typed, typed]);
+      await guide.tap(0, '[name=who]');
+      for (const part of ['Su', ' Su']) { await guide.page.type(part); await guide.page.settle(50); }
+      await both('Su Su', false);
+      await guide.tap(1, '[name=gift]');
+      await both('Su Su', true);
+      await guide.tap(0, 'a[href*="lang=my"]'); // the product's own switch counts like the one in the guide
+      await comes(guide.places, ['books ready light my', 'books ready light my']);
+      await comes(() => guide.look((root) => root.querySelector('input[name=lang]:checked').value), 'my');
+      await both('Su Su', true);
+      const [left, top] = await guide.box(1, '#fields');
+      await guide.page.call('Input.dispatchMouseEvent', { type: 'mouseWheel', x: left + 40, y: top + 200, deltaX: 0, deltaY: 400 });
+      await comes(() => guide.look((root, phones) => { const [a, b] = phones.map(({ scrollingElement: { scrollTop, scrollHeight, clientHeight } }) => scrollTop / (scrollHeight - clientHeight)); return b > 0.1 && Math.abs(a - b) < 0.02; }), true);
+      await guide.press('Something goes wrong');
+      await comes(guide.places, ['books error light my', 'books error light my']);
+      await both('Su Su', true);
+      await guide.press('taps Remove');
+      await comes(guide.places, ['book ready light my', 'book ready light my']);
+      await guide.tap(1, '[data-screen=book] [data-go=back]');
+      await comes(guide.places, ['books error light my', 'books error light my']);
+      await both('Su Su', true);
+      const counted = await guide.look((root, phones) => phones.map((doc) => Number(doc.querySelector('[name=count]').value)));
+      assert.ok(counted.every((count) => count > 1), `a value the script has changed itself is not taken back: ${counted}`);
+      await guide.press('Start again'); // the next person finds it empty
+      await both('', false);
+
+      // The product alone, as on a phone, with the back button of the browser.
+      const page = await browser.newPage({ width: 402, height: 874, mobile: true });
+      await page.goto(pathToFileURL(path.join(tmp, 'typed/prototype.html')).href, { settle: 200 });
+      await page.evaluate(() => { document.querySelector('[name=who]').value = 'Su Su'; window.prototype.go('#/book'); });
+      await comes(() => page.evaluate(() => window.prototype.view.screen), 'book');
+      await page.evaluate(() => history.back());
+      await comes(() => page.evaluate(() => [window.prototype.view.screen, document.querySelector('[name=who]').value]), ['books', 'Su Su']);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('the shell reads amounts and telephone numbers in the digits of any script, and never guesses', { skip: needs.browser }, async () => {
+    await run(path.join(designer, 'scripts/prototype.mjs'), ['new', 'numbers/prototype', '--lang', 'my']);
+    const amounts = {
+      1500: ['1500', '၁,၅၀၀', '၁၅ဝဝ', '၁,၅၀၀ ကျပ်', 'Ks. 1,500/-', '1 500 Ks', 'MMK1500', '1.500', "1'500", '1500.'],
+      12.5: ['12.5', '12,50 €', 'US$ 12.50', '१२.५'], 1500.5: ['1,500.50', '1.500,50'], 150000: ['1,50,000', '150.000'], 0.5: ['0.5', '.5', '0.500'], 0: ['0', '၀'], '-500': ['-500'],
+      null: ['', ' ', 'soon', 'ကျပ်', '5 lakh', '၅ သိန်း', '5k', '12 34', '10-20', '50%', '1,500,00', '09 123 456', '1500 for two', '1e5'],
+    };
+    const phones = { '09123456789': ['၀၉ ၁၂၃ ၄၅၆ ၇၈၉', '09-123-456-789'], '+959123456': ['+95 (0)9 123 456', '+၉၅ ၉ ၁၂၃ ၄၅၆'], '021234567': ['(02) 123-4567'], null: ['', 'call me', '12', '09 123 456 or 09 789', '1234567890123456'] };
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 402, height: 874 });
+      await page.goto(`${pathToFileURL(path.join(tmp, 'numbers/prototype/index.html'))}?raw`, { settle: 100 });
+      for (const [name, list] of [['number', amounts], ['tel', phones]]) {
+        for (const [wanted, typed] of Object.entries(list)) {
+          const got = await page.evaluate((fn, words) => words.map((text) => window.prototype[fn](text)), name, typed);
+          assert.deepEqual(got, typed.map(() => (wanted === 'null' ? null : name === 'number' ? Number(wanted) : wanted)), `${name}: ${typed.join(' | ')}`);
+        }
+      }
+      assert.deepEqual(await page.evaluate(() => [window.prototype.number(), window.prototype.number(null), window.prototype.number(1500), window.prototype.tel()]), [null, null, 1500, null]);
+    } finally {
+      await browser.close();
+    }
   });
 
   test('prototype.mjs starts in Burmese, keeps phrases whole and writes all texts', { skip: needs.browser }, async () => {

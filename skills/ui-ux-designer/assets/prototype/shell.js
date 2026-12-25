@@ -20,9 +20,10 @@
  *                     the other languages are in <script type="application/json" id="strings">. Words that only your own
  *                     script writes stand there in every language, the first one too: { "en": { "left": "{n} left" }, … }
  *
- * The first JSON block of index.html: "device", "flows", "start", "platforms", "widths" and "decided" (points of the check
- * that are right as they are, with the reason). A step of a flow is ["cart?state=empty", "taps Continue", how]. `check`
- * walks every flow and finds the control that leads on. Only where your own script does that, `how` names it:
+ * The first JSON block of index.html: "device", "flows", "start", "platforms", "widths", "guide" and "decided" (points of the
+ * check that are right as they are, with the reason). A step of a flow is ["cart?state=empty", "taps Continue", how]. `check`
+ * walks every flow and finds the control that leads on, and so does the guide. Only where your own script leads on, `how`
+ * names it:
  *   { "press": "Pay" }                       the words on it, or a CSS selector: "#seat-4a"; a list for several in a row
  *   { "type": { "Phone": "09 123 456" } }    what goes into which field, by its label, id or name; true for a checkbox or a
  *                                            radio button, by its id: { "type": { "by-card": true } }
@@ -42,11 +43,19 @@
  *   });
  *   window.prototype.t('left', { n: 3 })     // "3 left", in the language that is showing
  *   window.prototype.go('#/cart?state=done') // leads on; with { replace: true } the back button does not come back here
+ *   window.prototype.number('၁,၅၀၀ ကျပ်')    // 1500: an amount in the digits of any script, with spaces, separators and the
+ *                                            // name of the money; null for what is not clearly one amount, never 0
+ *   window.prototype.tel('+၉၅ ၉ ၁၂၃ ၄၅၆')    // '+959123456': the same for a telephone number, as text
+ *
+ * What somebody has typed stays: a field that your script draws again on the same screen, with the same id or name, gets its
+ * value back after a change of state, language or theme and after Back. Drawn with another value, it keeps that one.
  *
  * Opened in a browser it shows the board: every flow as a row of live screens, then every state. A click opens one. On a
  * phone it starts with the first screen. index.html?raw#/cart?state=empty&theme=dark&lang=my shows that screen alone.
- * "start": "home" in the first JSON block opens the product itself, an app in a wide window as one phone for each system;
- * ?board shows the board all the same.
+ * "start": "home" in the first JSON block opens the product itself; ?board shows the board all the same. In a wide window an
+ * app stands there as one phone for each system, and from 1000 px on a guide stands beside it: the flows to try, the states of
+ * the open screen as "What if", dark, large text and the languages (guide.js, which has nothing to fill in). "guide": false in
+ * the first JSON block leaves it out, ?guide asks for it in every window.
  */
 (() => {
   const source = `<!doctype html>${document.documentElement.outerHTML}`;
@@ -80,12 +89,60 @@
   const inBoard = holder?.dataset.route !== undefined;
   const asked = new URLSearchParams(location.search);
   const begin = config.start ?? [config.flows[0]?.steps[0]].flat()[0] ?? screens[0]?.name;
-  // For the people who will use it: no board and no switches. In a wide window an app stands there as one phone for each system.
-  const asProduct = !!config.start && !asked.has('board');
-  const phones = asProduct && config.device === 'phone' && config.platforms.some((name) => name !== 'web') && innerWidth >= 700;
+  // For the people who will use it: no board. In a wide window an app stands there as one phone for each system, with a guide.
+  const asProduct = (!!config.start || asked.has('guide')) && !asked.has('board');
+  const handheld = innerWidth < 700 || (innerHeight < 500 && matchMedia('(pointer: coarse)').matches); // upright or sideways
+  const guided = config.guide !== false && (asked.has('guide') || (innerWidth >= 1000 && !handheld));
+  const phones = !handheld && config.platforms.some((name) => name !== 'web');
   // Somebody who opens it on a phone gets the look of that phone.
-  if (asProduct && !phones) { const theirs = /Android/.test(navigator.userAgent) ? 'android' : /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'web'; if (config.platforms.includes(theirs)) config.platforms = [theirs, ...config.platforms.filter((name) => name !== theirs)]; }
-  if (inBoard || asked.has('raw') || (asProduct && !phones)) screenMode(); else if (phones) phonesMode(); else boardMode();
+  if (asProduct && handheld) { const theirs = /Android/.test(navigator.userAgent) ? 'android' : /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'web'; if (config.platforms.includes(theirs)) config.platforms = [theirs, ...config.platforms.filter((name) => name !== theirs)]; }
+  if (inBoard || asked.has('raw')) screenMode(); else if (!asProduct) boardMode(); else if (guided || phones) withGuide(); else screenMode();
+
+  /** guide.js draws the phones and what stands beside them. In a bundled file it is there already; in the folder it is loaded now. */
+  function withGuide() {
+    const draw = () => { document.body.hidden = false; window.prototypeGuide({ source, config, strings, languages, screens, parse, format, sizeOf, begin, handheld, opened: guided }); };
+    if (window.prototypeGuide) { draw(); return; }
+    document.body.hidden = true;
+    const failed = () => { console.error('guide.js is missing beside index.html: copy it from the skill, like shell.js'); document.body.hidden = false; screenMode(); };
+    document.head.append(Object.assign(document.createElement('script'), { src: 'guide.js', onload: draw, onerror: failed }));
+  }
+
+  // ---------------------------------------------------------------------------------------------- what people type
+
+  /** The digits of every script as 0 to 9, wide letters as normal ones, every space as one, and nothing that cannot be seen. */
+  function plain(text) {
+    // The ten digits of a script stand in a row: the way back to the first one is the number.
+    const digit = (sign) => { let zero = sign.codePointAt(0); while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero -= 1; return (sign.codePointAt(0) - zero) % 10; };
+    return String(text ?? '').normalize('NFKC').replace(/\p{Cf}/gu, '')
+      .replace(/(?<=[\u1040-\u1049][\u101d ,.-]*)\u101d|\u101d(?=[\u1040-\u1049])/g, '0') // the letter ဝ looks like the zero ၀ and gets typed for it
+      .replace(/\p{Nd}/gu, digit).replace(/\s+/g, ' ').trim();
+  }
+
+  /** The words for money in English and in the languages of the prototype: "mmk", "kyat", "dollar". */
+  function moneyWords() {
+    const names = ['en', ...languages].map((lang) => new Intl.DisplayNames([lang], { type: 'currency' }));
+    moneyWords.all ??= new Set(['ks', 'rs', 'ကျပ်', ...Intl.supportedValuesOf('currency').flatMap((code) => [code, ...names.flatMap((name) => name.of(code).split(' '))])].map((word) => word.toLowerCase()));
+    return moneyWords.all;
+  }
+
+  /** An amount somebody has typed. "5 lakh" and "12 34" are null: to ask again is better than a wrong amount. */
+  function number(text) {
+    const [, before, amount, after] = plain(text).replace(/[٬،၊]/g, ',').replace(/٫/g, '.').replace(/^(?=[.,]\d)/, '0').match(/^(\D*)(\d(?:.*\d)?)(\D*)$/) ?? [];
+    if (amount === undefined) return null;
+    // What stands around it must be money: "Ks", "$", "US$", "MMK", "1500/-".
+    const words = `${before.replace(/^[-−+]/, '')} ${after.replace(/^\s*[.,/]?\s*[-–—]/, '')}`.replace(/[a-z]{0,3}\p{Sc}/giu, ' ').toLowerCase().split(/[\s.]+/).filter(Boolean);
+    if (words.length && !words.every((word) => moneyWords().has(word) || moneyWords().has(word.replace(/s$/, '')))) return null;
+    // One or two digits after the last point or comma are the small money, three are thousands. 1,50,000 is written that way too.
+    const [, whole, sign, part = 0] = amount.match(/^(0)([.,])(\d+)$/) ?? amount.match(/^(.+?)(?:([.,])(\d{1,2}))?$/);
+    if (whole.includes(sign) || !/^(\d+|[1-9]\d{0,2}([ ,.'’])(\d{2,3}\2)*\d{3})$/.test(whole)) return null;
+    return Number(`${/^[-−]/.test(before) ? '-' : ''}${whole.replace(/\D/g, '')}.${part}`);
+  }
+
+  /** A telephone number somebody has typed: "(09) 123-456" is "09123456". It has 3 to 15 digits, and a + only in front. */
+  function tel(text) {
+    const digits = plain(text).replace(/^(\+.*)\(0\)/, '$1').replace(/[\s().\/−\p{Pd}]/gu, '');
+    return /^\+?\d{3,15}$/.test(digits) ? digits : null;
+  }
 
   // ---------------------------------------------------------------------------------------------- one screen
 
@@ -98,6 +155,25 @@
     let system = config.platforms[0]; // what was asked for; a screen on a desk is a website all the same
     const missing = new Set();
     const waiting = new Map(); // what goes on by itself here, under the words of its data-after
+
+    // Several frames show the same and move together. Only the one in use may take the focus, or the next letter somebody
+    // types lands in another one. A dialog takes it by itself when it opens, and gives it back when it closes.
+    if (inBoard) {
+      const { focus } = HTMLElement.prototype;
+      HTMLElement.prototype.focus = function (options) { if (document.hasFocus()) focus.call(this, options); };
+      const calm = (name, reached) => {
+        const asEver = HTMLDialogElement.prototype[name];
+        HTMLDialogElement.prototype[name] = function (...args) {
+          const area = reached(this);
+          const still = !document.hasFocus() && !area.inert;
+          if (still) area.inert = true;
+          asEver.apply(this, args);
+          if (still) area.inert = false;
+        };
+      };
+      for (const name of ['show', 'showModal']) calm(name, (dialog) => dialog);
+      calm('close', () => document.documentElement);
+    }
 
     /**
      * Burmese writes no spaces between words. They stand between phrases, and a browser may end a line inside a word, even
@@ -195,6 +271,26 @@
       }
     };
 
+    /** What stands in the fields of a screen, under their id, or under their name and a number, as several may have the same. */
+    const fields = (root) => {
+      const list = [...root.querySelectorAll('input:not([type=file]),select,textarea')].filter(({ id, name }) => id || name);
+      const choice = ({ type }) => type === 'checkbox' || type === 'radio';
+      return new Map(list.map((field, i) => [field.id || `${field.name} ${list.slice(0, i).filter(({ name }) => name === field.name).length}`, {
+        field,
+        value: choice(field) ? field.checked : field.value,
+        drawn: choice(field) ? field.defaultChecked : field.defaultValue ?? [...field.options].find((option) => option.defaultSelected)?.value,
+        set(value) { if (choice(field)) field.checked = value; else field.value = value; if (field.type === 'range') standAt(field); },
+      }]));
+    };
+    const typed = new Map(); // the fields of each screen, as they were when somebody left it
+    /** A field that a script has drawn again, just as it was, gets back what somebody had typed into it. */
+    const giveBack = () => {
+      for (const [key, { field, drawn, set }] of fields(byName(view.screen).el)) {
+        const before = typed.get(view.screen)?.get(key);
+        if (before && before.field !== field && before.drawn === drawn) set(before.value);
+      }
+    };
+
     /** In a picture the system's own bars are drawn; on a real phone they are there. */
     const drawBars = () => {
       const { dataset } = document.documentElement;
@@ -202,7 +298,8 @@
     };
     addEventListener('resize', drawBars);
 
-    const show = (route, { focus = true } = {}) => {
+    const show = (route, { focus = true, back = false, replaced = false } = {}) => {
+      if (view.screen) typed.set(view.screen, fields(byName(view.screen).el));
       const wanted = parse(route);
       const screen = byName(wanted.screen) ?? byName(parse(begin).screen) ?? screens[0];
       if (!screen) return;
@@ -248,6 +345,7 @@
       screen.el.querySelectorAll('input[type="range"]').forEach(standAt);
       for (const bar of screen.el.querySelectorAll('.top.large')) bar.dataset.title = bar.querySelector('h1')?.textContent.trim() ?? ''; // the small title that comes when the large one has scrolled away
       document.dispatchEvent(new CustomEvent('screen', { detail: { ...view } }));
+      if (stays || back) giveBack();
       goOnLater(); // after the event, so that what the prototype's own script has just drawn goes on as well
       askOurselves();
       keepPhrases(screen.el);
@@ -259,12 +357,12 @@
         if (!next.matches('a,button,input,select,textarea')) next.tabIndex = -1;
         next.focus({ preventScroll: !over });
       }
-      if (inBoard) window.parent.dispatchEvent(new CustomEvent('prototype-moved', { detail: { ...view } }));
+      if (inBoard) window.parent.dispatchEvent(new CustomEvent('prototype-moved', { detail: { ...view, frame: holder, replaced } }));
     };
 
     function go(target, { replace = false } = {}) {
       if (target === 'back') {
-        if (inBoard) show(past.pop() ?? begin); else history.back();
+        if (inBoard) show(past.pop() ?? begin, { back: true }); else history.back();
         return;
       }
       // A dialog is not a place: whoever leaves it does not come back into it with the back button.
@@ -272,8 +370,9 @@
       const known = byName(parse(target).screen);
       const returning = view.over && known && past.at(-1) === place({ state: known.states[0], ...parse(target) });
       if (inBoard) {
-        if (returning) past.pop(); else if (!over) past.push(place(view));
-        show(target);
+        const back = returning || (replace && past.at(-1) === place(parse(target))); // the guide passes on the back button of the browser
+        if (back) past.pop(); else if (!over) past.push(place(view));
+        show(target, { back, replaced: over });
       } else if (returning) history.back();
       else if (location.hash === target) show(target);
       else if (over) { swapped = true; location.replace(target); } else location.hash = target;
@@ -292,8 +391,10 @@
     document.addEventListener('input', (event) => { if (event.target.getAttribute('aria-invalid') === 'true') judge(event.target); });
     document.addEventListener('input', (event) => { if (event.target.type === 'range') standAt(event.target); });
     document.addEventListener('submit', (event) => {
-      if (event.target.method === 'dialog') return;
+      const over = event.target.method === 'dialog' && event.target.closest('dialog');
+      if (over && document.hasFocus()) return; // the browser closes it
       event.preventDefault();
+      if (over) { over.close(event.submitter?.value); return; }
       const wrong = [...event.target.elements].filter((field) => { judge(field); return field.willValidate && !field.validity.valid; });
       if (wrong.length) wrong[0].focus();
       else if (event.target.dataset.go) go(event.target.dataset.go);
@@ -308,7 +409,7 @@
     }
 
     window.prototype = {
-      go, format, parse, sizeOf, missing, view, config, strings, languages,
+      go, format, parse, sizeOf, missing, view, config, strings, languages, number, tel,
       /** Words for your own script, in the language that is showing: t('left', { n: 3 }) puts 3 in the place of {n}. */
       t(key, values = {}) {
         const words = strings[view.lang]?.[key];
@@ -324,31 +425,12 @@
     else {
       addEventListener('hashchange', () => {
         const before = place(view);
-        show(location.hash);
+        show(location.hash, { back: past.at(-1) === place(parse(location.hash || begin)) });
         if (past.at(-1) === place(view)) past.pop(); else if (!swapped) past.push(before);
         swapped = false;
       });
       show(location.hash || begin, { focus: false });
     }
-  }
-
-  // ---------------------------------------------------------------------------------------------- one phone for each system
-
-  function phonesMode() {
-    const names = { ios: 'iPhone', android: 'Android', web: 'Web' };
-    document.body.replaceChildren(...config.platforms.map((platform) => {
-      const [width, height] = sizeOf('phone', platform);
-      const scale = Math.min(1, (innerHeight - 72) / height);
-      const live = Object.assign(document.createElement('iframe'), { width, height, title: names[platform] ?? platform, srcdoc: source });
-      live.dataset.route = format({ ...parse(begin), platform });
-      live.style.cssText = `border:0;border-radius:${platform === 'ios' ? 62 : 36}px;background:#fff;box-shadow:0 0 0 10px #15171b,0 24px 60px rgb(0 0 0/.35);transform:scale(${scale});transform-origin:0 0`;
-      const box = document.createElement('div');
-      box.style.cssText = `width:${width * scale}px;height:${height * scale}px;margin:16px`;
-      box.append(live);
-      return box;
-    }));
-    document.documentElement.style.cssText = 'background:#c9ccd3';
-    document.body.style.cssText = 'margin:0;min-height:100vh;display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:center;background:#c9ccd3';
   }
 
   // ---------------------------------------------------------------------------------------------- the board
