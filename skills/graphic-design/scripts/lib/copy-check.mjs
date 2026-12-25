@@ -10,17 +10,30 @@ import fs from 'node:fs';
 
 import { UserError } from './browser.mjs';
 
-/** Lines of a text file, or only those between ```copy and ``` when it has such a block. Lines that start with # are notes. */
-export function approvedWords(file) {
+/**
+ * The approved lines of a text file, or only those between ```copy and ``` when it has such blocks. Lines that start with #
+ * are notes. One brief can hold the words of several pieces: a block that begins with "```copy social" is brief.md#social, and
+ * one without a name belongs to every piece. Without #social all blocks count, and what stands in several of them counts once.
+ * Returns { lines, file, piece, pieces: the names there are }.
+ */
+export function approvedWords(wanted) {
+  const [, file, piece] = (!fs.existsSync(wanted) && wanted.match(/^(.+)#([^#]+)$/)) || [null, wanted];
   if (!fs.existsSync(file)) throw new UserError(`No such file: ${file}`);
   const text = fs.readFileSync(file, 'utf8');
-  const blocks = [...text.matchAll(/```copy\s*\n([\s\S]*?)```/g)].map(([, words]) => words);
-  const lines = (blocks.length ? blocks.join('\n') : text).split(/\r?\n/).map((line) => line.replace(/^\s*[-*]\s+/, '').trim()).filter((line) => line && !line.startsWith('#'));
+  const blocks = [...text.matchAll(/```copy(?![\w-])([^\n]*)\n([\s\S]*?)```/g)].map(([, names, words]) => ({ names: names.trim().split(/[\s,]+/).filter(Boolean), words }));
+  const pieces = [...new Set(blocks.flatMap(({ names }) => names))];
+  if (piece && !pieces.includes(piece)) throw new UserError(`${file} has no words for "${piece}". ${pieces.length ? `Its blocks are for ${pieces.join(', ')}.` : `Begin the block of that piece with \`\`\`copy ${piece}`}`);
+  const mine = blocks.filter(({ names }) => !piece || !names.length || names.includes(piece));
+  const lines = [];
+  for (const words of blocks.length ? mine.map((block) => block.words) : [text]) {
+    const known = [...lines];
+    lines.push(...words.split(/\r?\n/).map((line) => line.replace(/^\s*[-*]\s+/, '').trim()).filter((line) => line && !line.startsWith('#') && !known.includes(line)));
+  }
   if (!lines.length) throw new UserError(`${file} holds no words.`);
-  return lines;
+  return { lines, file, piece, pieces };
 }
 
-/** Runs in the page. Every piece of text people can see that stands on one line, in the order of the document. */
+/** Runs in the page. Every piece of text people can see that stands on one line, in the order of the document. A drawn name counts with the words in its data-reads. */
 export function readRuns() {
   const boards = [...document.querySelectorAll('[data-artboard]')];
   const [runs, blocks] = [[], []];
@@ -30,7 +43,17 @@ export function readRuns() {
   let [space, broken] = [false, false]; // between two pieces there may be white space or a <br>
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const el = node.parentElement;
-    if (node.nodeType === 1) { broken ||= node.localName === 'br'; continue; }
+    if (node.nodeType === 1) {
+      broken ||= node.localName === 'br';
+      if (node.dataset?.reads && node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+        const { left, right, top, bottom } = node.getBoundingClientRect();
+        blocks.push(node);
+        runs.push({ text: node.dataset.reads, space: true, block: blocks.length - 1, board: boards.indexOf(node.closest('[data-artboard]')), left, right, top, bottom, cents: false });
+        space = true;
+      }
+      continue;
+    }
+    if (el.closest('[data-reads]')) continue;
     if (/^(script|style|title|desc|noscript|template)$/i.test(el.localName) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     if (!node.data.trim()) { space = true; continue; }
     let block = el;

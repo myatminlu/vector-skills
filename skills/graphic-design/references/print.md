@@ -14,9 +14,10 @@ One message, before the layout. The answers decide size, colours and file type; 
 Hello, we are preparing <what, size, number of pages, amount>. Before we start:
 1. Do you have a template (cut line, folds) for this product?
 2. How much bleed, and how far must text stay from the cut?
-3. Do you want CMYK or do you convert RGB yourselves? Which colour profile and which PDF version (PDF/X-1a, X-4)?
+3. Which paper will it be? Do you want CMYK for it, or do you convert RGB yourselves? Which colour profile and which PDF
+   version (PDF/X-1a, X-4)?
 4. What is the highest total ink for this paper?
-5. Do you print spot colours, white, varnish or foil, and how should they be named in the file?
+5. Do you print spot colours, white, varnish or foil, and how should they and the cut line be named in the file?
 6. Can we see a printed proof on the real paper, what does it cost, and until when do you need the file?
 ```
 
@@ -28,6 +29,7 @@ paper, K100 text, fonts embedded, one PDF with one page for each side. And say t
 | Job | Route | Why |
 | --- | --- | --- |
 | Poster, flyer, cover, few flat colours | `render.mjs --type pdf` with `--ink` | Everything from HTML and SVG, flat colours and type in real CMYK or spot, trim and bleed box |
+| Round sticker, badge, coaster | The same with `--round` | Words are measured against the circle, and the cut line comes as a file of its own: "Round pieces" below |
 | The shop converts RGB, digital print, many photos | `render.mjs --type pdf` without `--ink` | The honest RGB file. Only after the shop has said that it converts |
 | Cards, forms, menus, long text, CMYK photos | Typst, `assets/print/card.typ` | Exact millimetres, CMYK throughout. No spot colours, no PDF/X |
 | The shop insists on PDF/X | Affinity (free since autumn 2025 with a free Canva account*), InDesign or Scribus | They embed the profile. Of Affinity's presets, "PDF (press ready)" has bleed, the three PDF/X ones have it switched off* |
@@ -38,8 +40,8 @@ Figma exports RGB without bleed, and Canva's bleed has to be switched on. Neithe
 
 ### What a PDF from the browser is, and what it is not
 
-Chrome writes RGB, one page box and no bleed information. `render.mjs` adds trim and bleed boxes, embeds the fonts, and turns the
-flat colours you name into ink:
+Chrome writes RGB, one page box and no bleed information. `render.mjs` adds trim and bleed boxes, embeds the fonts, turns the flat
+colours you name into ink, and writes the file anew, so that no RGB version of the page stays behind in it:
 
 ```bash
 node <this skill>/scripts/render.mjs poster.html --for a3 --copy brief.md --review \
@@ -52,8 +54,13 @@ gradient between two named colours changes with them. Photos, shadows and gradie
 a point stay RGB, and it says so. The same red then stands on the sheet twice, once from your ink values and once from the printer's
 conversion, and the two do not match: redraw such a piece flat. The file is not PDF/X and carries no output profile.
 
-**Never write "print-ready"** because a PDF exists. Say what the preflight found and what is open: *A3 with 3 mm bleed, all type and
-colours in CMYK, one photo in RGB at 280 ppi. Not a PDF/X file, no printed proof yet.*
+A PDF that another program changed and saved on top of the old one still holds both versions, and a shop that looks inside finds
+RGB in your CMYK file. `preflight.mjs` reports it. Let that program write a new file.
+
+**Never write "print-ready"** because a PDF exists. Say what the preflight found and what is open: *A3 with 3 mm bleed, all type
+and colours in CMYK, most ink 285%, one photo in RGB at 280 ppi. No colour profile, not PDF/X, not checked with a certified tool,
+no printed proof yet.* Name a standard or a profile only together with the question to the shop: which paper, which profile, which
+ink limit. The message that goes with the files stands ready to copy in `assets/handoff.template.txt`.
 
 Two traps while drawing: a CSS border is never thinner than 0.75 pt on paper, and boxes snap to whole pixels (3 mm became
 2.91 in our test). Fine lines and exact measures belong into an SVG with a `viewBox` in millimetres, or into Typst.
@@ -62,6 +69,8 @@ Two traps while drawing: a CSS border is never thinner than 0.75 pt on paper, an
 
 - Every colour and picture that touches the edge continues to the end of the bleed. The paper moves in the machine, and what
   stops at the line shows as a white hair.
+- No hard bright shape ends within 3 mm of the cut. It goes through the bleed or stays well inside: a corner that stops just
+  before the line is a splinter on one sheet and gone on the next.
 - Words, logos and codes stay inside the safe area. So do frames: an even border close to the cut is never even afterwards.
 - In the page the body is as large as the sheet with bleed; `--w`, `--h` and `--safe-…` count from the cut. The marked picture
   shows the cut in pink and the safe line in blue.
@@ -71,7 +80,9 @@ Two traps while drawing: a CSS border is never thinner than 0.75 pt on paper, an
 | Thing | Do | Why |
 | --- | --- | --- |
 | Small text, lines, codes | K100 alone | RGB black turns into about C77 M68 Y59 K93: four plates, coloured edges as soon as one shifts |
-| Large black areas | C60 M40 Y40 K100*, if the ink limit allows | K alone looks dark grey beside it |
+| Black letters and lines on a colour | `--ink "#17191b=K100 overprint"`: the colour runs on beneath them | If the colour is left out under the letters, the paper shows as a white hair as soon as a plate shifts |
+| Black that lies half on a colour, half on white | The same, and the colour lies under **all** of it, 0.1 to 0.15 mm smaller at every edge | Without it the half on white looks greyer. Smaller, so that no coloured rim looks out |
+| Large black areas | C60 M40 Y40 K100*, if the ink limit allows, without overprint. Give them a HEX value of their own (#17191c beside #17191b) | K alone looks dark grey beside it. Overprinted, the edge of a colour below shows through the black |
 | Registration colour | Never in artwork | It prints on all plates in full |
 | White on colour | Leave the paper free, never "overprint" | White set to overprint is invisible in most previews and missing on the sheet |
 | White on brown or clear stock | Ask for white ink, as a spot colour with the shop's name | Paper white is not white there |
@@ -80,7 +91,8 @@ Two traps while drawing: a CSS border is never thinner than 0.75 pt on paper, an
 | Brand colour that must hit | Spot colour or a printed proof | A HEX value is no promise on paper, and a Pantone name is not the CMYK value next to it |
 
 **Total ink**, all four added: newspaper about 240%*, uncoated paper 260 to 300%*, coated paper 300 to 330%*. `preflight.mjs`
-warns above `--max-ink` (300 without another number). It does not measure photos.
+names the most ink it finds, which belongs into the message for the shop, and warns above `--max-ink` (300 without another
+number). It does not measure photos.
 
 **Values for your colours.** With the printer's ICC profile and ImageMagick (version 6: `convert` instead of `magick`), divide the
 numbers by 2.55 for percent:
@@ -90,24 +102,38 @@ magick -size 1x1 "xc:#5b1a3a" -profile sRGB.icc -intent Relative -black-point-co
 ```
 
 Then round and clean: drop inks under 5%, and look for a mix with fewer inks for small type. `-colorspace CMYK` is no conversion,
-it ignores the profile. If the printer sends none: FOGRA39 (coated) and FOGRA47 (uncoated) lie in Ubuntu's package `colord-data`,
-newer ones at eci.org.
+it ignores the profile.
+
+**If the printer sends none,** take FOGRA39, a common one for coated paper. A free copy with the `sRGB.icc` of the command above
+(licences in the `README` beside them, read in December 2026):
+
+```bash
+curl -fLO https://raw.githubusercontent.com/norbusan/colorprofiles/master/FOGRA39L_coated.icc
+curl -fLO https://raw.githubusercontent.com/norbusan/colorprofiles/master/sRGB.icc
+# the finished file as coated paper shows it (pdftoppm belongs to Poppler)
+pdftoppm -r 100 -png -defaultcmykprofile FOGRA39L_coated.icc artwork/poster-a3.pdf on-paper
+```
+
+Ubuntu's package `colord-data` has it too, with FOGRA47 for uncoated paper; newer ones are at eci.org. Show the client that last
+picture: it is a calculation and no proof, but nobody is surprised later by a duller orange. If no profile can be had at all, take
+the table below and write: *The ink values are mixed without your print shop's profile. Colours will be duller than on the screen.
+Please ask for one printed proof before the full run.*
 
 **Converters on the web know no paper.** They take the black from the brightest of the three screen values, so that a clear green
-gets 38% black and prints as a dull #2b8169. If a client says "the print is so dirty", look at K first. Starting values, calculated
-with the two profiles above and rounded; call them a start, and ask for a proof:
+gets 38% black and prints as a dull #2b8169. If a client says "the print is so dirty", look at K first. Starting values,
+calculated with FOGRA39 and FOGRA47 and rounded; call them a start, and ask for a proof:
 
-| On the screen | A converter says | Coated paper | Uncoated paper |
-| --- | --- | --- | --- |
-| Red #d7261e | C0 M82 Y86 K16 | C0 M95 Y95 K5 | C0 M95 Y100 K0 |
-| Orange #f28c00 | C0 M42 Y100 K5 | C0 M50 Y95 K0 | C0 M45 Y100 K0 |
-| Yellow #ffd400 | C0 M17 Y100 K0 | C0 M15 Y95 K0 | C0 M10 Y95 K0 |
-| Green #2e9e4b | C71 M0 Y53 K38 | C80 M0 Y90 K5 | C75 M0 Y95 K5 |
-| Teal #008c95 | C100 M6 Y0 K42 | C80 M15 Y35 K15 | C85 M0 Y30 K20 |
-| Blue #1d5fb8 | C84 M48 Y0 K28 | C90 M60 Y0 K0 | C95 M65 Y0 K0 |
-| Navy #14284b | C73 M47 Y0 K71 | C100 M80 Y30 K50 | C100 M70 Y20 K60 |
-| Violet #6b3fa0 | C33 M61 Y0 K37 | C70 M85 Y0 K0 | C75 M95 Y0 K0 |
-| Pink #e0457b | C0 M69 Y45 K12 | C0 M85 Y20 K5 | C0 M95 Y15 K5 |
+| On the screen | A converter says | Coated paper | Looks like | Uncoated paper |
+| --- | --- | --- | --- | --- |
+| Red #d7261e | C0 M82 Y86 K16 | C0 M95 Y95 K5 | #dc241c | C0 M95 Y100 K0 |
+| Orange #f28c00 | C0 M42 Y100 K5 | C0 M50 Y95 K0 | #f39215 | C0 M45 Y100 K0 |
+| Yellow #ffd400 | C0 M17 Y100 K0 | C0 M15 Y95 K0 | #ffd500 | C0 M10 Y95 K0 |
+| Green #2e9e4b | C71 M0 Y53 K38 | C80 M0 Y90 K5 | #10a149 | C75 M0 Y95 K5 |
+| Teal #008c95 | C100 M6 Y0 K42 | C80 M15 Y35 K15 | #008e97 | C85 M0 Y30 K20 |
+| Blue #1d5fb8 | C84 M48 Y0 K28 | C90 M60 Y0 K0 | #1260ab | C95 M65 Y0 K0 |
+| Navy #14284b | C73 M47 Y0 K71 | C100 M80 Y30 K50 | #0f2b4d | C100 M70 Y20 K60 |
+| Violet #6b3fa0 | C33 M61 Y0 K37 | C70 M85 Y0 K0 | #6c3f91 | C75 M95 Y0 K0 |
+| Pink #e0457b | C0 M69 Y45 K12 | C0 M85 Y20 K5 | #e0447a | C0 M95 Y15 K5 |
 
 On uncoated paper red, blue and violet stay duller whatever one writes: this red becomes about #e53d41, this violet #6a478a, and
 K100 a dark grey. The same values on both papers are two different colours, so ask for the paper before you write any.
@@ -120,6 +146,7 @@ K100 a dark grey. The same values on both papers are two different colours, so a
 | Text, light on dark or on a photo | 8 pt*, medium or bold, no thin serifs | 9 pt |
 | Lines, dark | 0.25 pt* | 0.5 pt |
 | Lines, light on dark | 0.5 pt* | 0.75 pt |
+| Lines, light on three inks or more | 1 pt (0.35 mm) | Mix the ground from two inks |
 
 Ink spreads into light letters, so they need **more** weight on paper; on a screen it is the other way round.
 
@@ -161,13 +188,34 @@ people walking past. `render.mjs` prints how far every size carries. For officia
 | Piece | What decides |
 | --- | --- |
 | Business card | Name, one role, two ways to reach. Two sides for two languages beat one crowded one. Usual sizes: 85x55 (most of Europe), 90x54 or 90x55, 3.5x2 in (US), 91x55 (Japan): conventions, so ask |
-| Flyer | Front: one reason. Back: what, when, where, how. It is read in the hand, at 40 cm |
+| Flyer | Front: one reason. Back: what, when, where, how. It is read in the hand, at 40 cm. See below |
+| Round sticker | See below: a circle has no corners to put words in |
 | Poster | Three distances: from across the street one thing, from 3 m what and when, from 1 m the rest. `render.mjs` judges A3 from 1 m: for a window run it again with `--distance 3`, and what it then calls too small must be only the rest |
 | Menu | The dish names lead, prices stand in one quiet column (figures of equal width), in short groups under clear headings. Prices change: put them on an insert or a separate layer. Ask who names allergens |
 | Label | See below: the law comes before the layout |
 | Roll-up | The lowest strip disappears in the foot: ask how much. People stand in front of it, so name and line go to the top and nothing that matters below the knee |
 | Shop sign | The name and one word what it is. Test at the real distance with a printed strip |
 | Door sign, plate, cut film | See below: another machine, other files |
+
+**Flyers.** Room that is left belongs to the facts, not to the margins. Where there is room, the address and the hours of a shop
+stand in at least 12 pt Burmese or 13 pt Latin, and the address is never the smallest text. The street and the number are at least
+as strong as "beside the school". Two printed sides are a chance: tell two moments, before and after, or give each side its own
+colour. The same page once more in another language is a chance given away. If each side speaks one language, each carries all the
+facts, because often only one of them is seen.
+
+**Round pieces.** The page is a square, and the ground fills it with the bleed; the shop cuts the circle out of it.
+
+```bash
+node <this skill>/scripts/render.mjs badge.html --for sticker-50 --ink brief.md --cut CutContour --review   # another size: --mm 70x70 --round
+node <this skill>/scripts/preflight.mjs artwork --print
+```
+
+- Words stay 3 mm inside the **circle**. A line comes nearest to it at its two ends, so the script measures every letter there.
+- The cut line is a PDF of its own in a spot colour, on a sheet that fits exactly over the artwork. Ask the shop for the name it
+  wants and whether it takes both files or one. It is cut, not printed.
+- Digits are at least 4 mm high. A second row of digits in another script stays only if the round body of its digits is 2 mm or
+  more. Look at the piece at 2 cm on the screen: what closes there is closed in the street.
+- Say where it will live (sun, rain, a hot machine) and ask which film and which clear cover the shop takes for that.
 
 **Labels.** Get the list of what must stand on it from the client, and do not take it for complete: ask who checked it. Forgotten most
 often are origin, allergens, the way to keep it, the batch, the recycling mark.
@@ -235,8 +283,8 @@ neither bleed nor true colours. Tested with version 0.15.2 of the Python package
 
 - [ ] `preflight.mjs … --print` was run on **this** file, and its open points are in the message.
 - [ ] The printer's answers are written into the brief, or it says that they are missing.
-- [ ] Bleed on all sides, words inside the safe area, folds free.
-- [ ] Small text K100 or at most two inks, large black agreed, total ink under the limit.
+- [ ] Bleed on all sides, nothing bright ends just before the cut, words inside the safe area, folds free.
+- [ ] Small text K100 or at most two inks, black on a colour overprints, large black agreed, total ink under the limit.
 - [ ] Every picture has enough pixels for its size and distance.
 - [ ] The code was read back. Names, dates, prices were compared with the brief (`--copy`).
 - [ ] The message does not say "print-ready", it says what was checked and what was not.

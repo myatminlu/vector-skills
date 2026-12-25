@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <title>Icons: Example Bakery</title>
 <style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 512px; --h: 512px; }
   :root { --ground: #5b1a3a; --mark: #ff9a56; --wide: 62%; }
   body { margin: 0; width: var(--w); height: var(--h); display: grid; place-items: center; background: var(--ground); color: var(--mark); }
   svg { grid-area: 1 / 1; width: var(--wide); fill: currentColor; }

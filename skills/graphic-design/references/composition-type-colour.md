@@ -31,10 +31,13 @@ People see one thing first. If you do not choose it, the page chooses the button
 Equal margins, everything centred, equal gaps: that is how a page looks when nobody decided.
 
 - Collect the empty space on one side of the large thing instead of spreading it evenly around everything.
-- What belongs together stands at most half as far apart as what does not. Then lines and boxes become unnecessary.
+- What belongs together stands at most half as far apart as what does not. Then lines and boxes become unnecessary. A rule or a
+  table row that runs on through two groups makes a pair of strangers: a price and a street.
 - One left edge for all text. Centre only when there are three short lines or fewer, or when the subject is symmetrical (an
   invitation, a certificate, a label on a jar).
-- Margins of 5 to 7% of the short side for words. Pictures and colour go to the edge, and into the bleed on paper.
+- Margins of 5 to 7% of the short side for words. Pictures and colour go to the edge, and into the bleed on paper. Words on a
+  label, a card or a thing in the picture stay at least a third of their size inside its edge, counted from the signs above and
+  below the letters. `render.mjs` names the ones that almost touch it.
 - Anchor something at the bottom. A page whose lower third is empty by accident looks unfinished, one whose lower third is
   empty because a huge word stands above it looks calm. The squint picture shows which of the two it is.
 
@@ -65,7 +68,7 @@ Do not add. Find the sentence that fits and do what stands beside it.
 | Neat but silent | Picture and headline are equally loud. Make one three times as large as the other |
 | Picture above, words below, strangers to each other | Let them meet once, on purpose: a wheel stands in the gap of the headline, a tape across the word carries the date |
 | Colour everywhere | One ground, one ink. The accent in a single place |
-| There is room left over | Enlarge the main thing until the rest is a margin. Never fill room with a pattern |
+| There is room left over | Enlarge the main thing, then the facts people act on, until the rest is a margin. Never fill room with a pattern |
 | The photo is weak | Use a third of it: a hand, an eye, the edge of the bread |
 | The drawing looks like clip art | No outline, no gradient, no shadow. Only flat shapes with one common corner and one common thickness |
 
@@ -158,6 +161,9 @@ Drawing in SVG so that it holds:
 - Few, large shapes; circles, arcs and straight lines before free curves. One thickness, one corner radius, at most three
   colours. No outline around filled shapes, no shadow, no shine.
 - Cut-outs are real holes (`fill-rule="evenodd"` or a mask), not shapes in the colour of the ground.
+- **Shapes that touch do it clearly.** The hand closes round the handle, the pot stands on the board; or there is a gap one can
+  see. Almost touching shows that a figure was built from parts. Between leaves or arms that overlap, the ground shines through as
+  bright specks: lay one dark shape behind them. Go to each of these places at 400%: `render.mjs … --close 62,40`.
 - Draw it once as a `<symbol>` and use it everywhere, so that a correction reaches every piece.
 - Do not trace a photo or another drawing.
 

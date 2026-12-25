@@ -19,6 +19,8 @@
 <title>Poster: broken? Bring it.</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 297mm; --h: 420mm; --bleed: 0mm; }
   :root { --ground: #a3c2ae; --deep: #111214; --ink: #17191b; --tape: #ffd23f; --u: min(var(--w) / 100, var(--h) / 141.4); }
   body { margin: 0; }
   main { position: relative; width: calc(var(--w) + 2 * var(--bleed)); height: calc(var(--h) + 2 * var(--bleed)); overflow: hidden; background: var(--ground); }

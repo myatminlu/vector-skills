@@ -7,7 +7,8 @@ other scripts, and nothing on the screen warns you.
 ## Before the first line
 
 - **The words come from somebody who writes the language.** You may set them, shorten them together with that person, or draft
-  them. A draft is marked as one until a native speaker has read it on the finished picture, not in a table.
+  them. A draft is marked as one until a native speaker has read it on the finished picture, not in a table. As long as nobody
+  has, the letter to the client says so in its first lines.
 - **One language leads.** It is larger and comes first; the other follows complete, in a block or column of its own, so that each can
   be read without the other. The review sheet shows both readings ("Only Burmese", "Only Latin letters"): look there for the date,
   the hour or the price that stands in one language only.
@@ -22,14 +23,19 @@ other scripts, and nothing on the screen warns you.
 and breaks the line that holds a Hindi word together. Emphasis comes from weight, size or colour. Add `font-synthesis: none`, so
 that the browser does not smear a bold or lean an italic that the font does not have.
 
-The line heights for headlines were measured with `type-sheet.mjs` on two lines in weight 700; your words can need more, so measure
-them. Those for reading are our working values.
+**Lines with signs above and below touch long before their boxes do.** Between the lowest sign of one line and the highest of the
+next a tenth of the type size stays free; below that they look like one word on a phone and on paper. `render.mjs` measures the
+ink of the finished lines and reports less, and `type-sheet.mjs` calculates the line height that your own words need. If two lines
+are still too close, break them at another phrase, so that the deep sign no longer stands above the tall one.
+
+The line heights for headlines were measured on two lines of example words in weight 700, those for Burmese and Khmer with that
+tenth. Yours can need more. Those for reading are our working values.
 
 | | Headline | Reading | Where lines break | Fonts to put on the sheet |
 | --- | --- | --- | --- | --- |
-| **Burmese** | 1.4 Padauk, 1.6 Noto Sans, 1.7 Noto Serif | 1.7 to 1.9 | Between phrases, by hand | Noto Sans Myanmar, Noto Serif Myanmar, Padauk |
+| **Burmese** | 1.6 Padauk, Noto Sans; 1.8 Noto Serif | 1.7 to 1.9 | Between phrases, by hand | Noto Sans Myanmar, Noto Serif Myanmar, Padauk |
 | **Thai** | 1.3 Kanit, Noto Sans Thai; 1.65 Sarabun | 1.6 | No spaces between words: look at every break | Kanit, Mitr loud; Sarabun, Noto Sans Thai Looped to read |
-| **Khmer** | 1.2 Noto Sans, 1.4 Noto Serif, 1.5 Moul | 1.6 to 1.8 | No spaces between words: U+200B where a line may end | Noto Sans Khmer, Battambang to read; Moul loud, at about 75% of the size |
+| **Khmer** | 1.65 Noto Sans, 1.85 Noto Serif, 1.9 Moul | 1.7 to 1.9 | No spaces between words: U+200B where a line may end | Noto Sans Khmer, Battambang to read; Moul loud, at about 75% of the size |
 | **Lao** | 1.5 Noto Sans | 1.6 | As Thai | Noto Sans Lao |
 | **Arabic** | 1.0 to 1.2, Amiri 1.4 | 1.6 to 1.8 | At spaces, never inside a word | Cairo, Tajawal, Noto Kufi Arabic, Lalezar loud; Noto Naskh Arabic, Amiri to read |
 | **Hindi** | 1.2 to 1.45 | 1.6 | At spaces | Baloo 2, Mukta, Hind, Rozha One, Noto Sans Devanagari |
@@ -116,7 +122,7 @@ Write down for each font: name, version, where from, licence, what the client mu
 
 - [ ] The words were read by a person who speaks the language, on the picture.
 - [ ] No "(stand-in)" in the report, no faked bold or italic.
-- [ ] Line height measured with these words; no mark touches the line above or below.
+- [ ] Line height measured with these words; a tenth of the type size stays free between the marks of two lines.
 - [ ] Every line break in every format was made or approved by hand; names and numbers stay whole.
 - [ ] Letter spacing is 0 on every script except Latin, Greek and Cyrillic.
 - [ ] The licence of each font is in the list.

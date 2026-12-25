@@ -13,9 +13,10 @@
  *   --into <dir>     where they go, default fonts; writes fonts.css there, ready to link
  *   --out <dir>      default artwork                 --browser <path>
  *
- * Writes type-sheet.jpg. Says which letters a font does not have, the lowest line height at which your lines do not touch,
- * how large a second script must be set to look equal, the licence and what the file allows, and whether it is a variable font
- * (which a PDF stores as drawings). Exit code: 0 fine, 1 a font has only part of a script, 2 it could not run.
+ * Writes type-sheet.jpg. Says which letters a font does not have, the lowest line height at which your lines do not touch (in
+ * scripts with signs above and below: at which a tenth of the type size stays free), how large a second script must be set to
+ * look equal, the licence and what the file allows, and whether it is a variable font (which a PDF stores as drawings).
+ * Exit code: 0 fine, 1 a font has only part of a script, 2 it could not run.
  *
  * It cannot read a licence for you: a font that was bought or found has its own terms.
  */
@@ -36,7 +37,7 @@ const show = (file) => path.relative(process.cwd(), file) || '.';
 const BODY = [[/\p{Script=Myanmar}/u, 'က'], [/\p{Script=Thai}/u, 'น'], [/\p{Script=Khmer}/u, 'ក'], [/\p{Script=Lao}/u, 'ນ'], [/\p{Script=Devanagari}/u, 'क']];
 
 // Line height for reading: our working values, the same as in references/scripts-and-fonts.md.
-const READING = { Burmese: [1.7, 1.9], Khmer: [1.6, 1.8], 'Arabic script': [1.6, 1.8], Thai: [1.6, 1.6], Lao: [1.6, 1.6], 'Indic script': [1.6, 1.6] };
+const READING = { Burmese: [1.7, 1.9], Khmer: [1.7, 1.9], 'Arabic script': [1.6, 1.8], Thai: [1.6, 1.6], Lao: [1.6, 1.6], 'Indic script': [1.6, 1.6] };
 
 const SCRIPTS = ['Latin', 'Myanmar', 'Thai', 'Khmer', 'Lao', 'Devanagari', 'Bengali', 'Tamil', 'Sinhala', 'Arabic', 'Hebrew', 'Greek', 'Cyrillic', 'Han', 'Hiragana', 'Katakana', 'Hangul'];
 
@@ -136,8 +137,8 @@ await runMain(async () => {
       const pair = body && has(font, body) && i !== latin && latin >= 0 ? `next to ${fonts[latin].title} set it at ${Math.round((sizes[latin].x / height) * 100)}% (size-adjust)` : '';
       // Only the lines it can write itself: a stand-in is as high as it likes.
       const own = lines.map((line, k) => ({ line, ink: ink[k] })).filter(({ line }) => !scripts.some(({ lost }) => lost.some((c) => line.includes(c))));
-      const least = own.length ? Math.ceil(spread(own.map((one) => one.ink)) * 100) / 100 : 0;
       const tall = own.map(({ line }) => tallScript(line)).find(Boolean);
+      const least = own.length ? Math.ceil((spread(own.map((one) => one.ink)) + (tall ? 0.1 : 0)) * 100) / 100 : 0;
       const heights = [['x-height', 'x', x], ['capitals', 'H', capitals]].filter(([, letter]) => has(font, letter)).map(([what, , value]) => `${what} ${value.toFixed(2)}`);
       const [low, high] = READING[tall]?.map((value) => Math.max(value, least)) ?? [];
       const facts = [heights.length && `${heights.join(', ')} of the size`, least && `these words need line-height ${least.toFixed(2)} or more${low ? ` (${tall}: ${low}${high > low ? ` to ${high}` : ''} for running text)` : ''}`, pair].filter(Boolean);

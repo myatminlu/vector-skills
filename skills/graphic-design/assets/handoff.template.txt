@@ -1,0 +1,80 @@
+<PIECES> FOR <CLIENT>, <date>
+
+(Delete these lines. The first four parts are the letter: one sentence before them answers what the client asked, and nothing
+else is added. The whole page goes along as a file. It stays plain text, because the client opens it in any program.)
+
+
+PLEASE CHECK BEFORE YOU PRINT OR POST
+
+1. <a fact that is missing or looks like an example: "please dial the number once">
+2. <a line that can be read in two ways: the line, both meanings, your suggestion. It is set as you sent it>
+3. <"Nobody who reads <language> has seen the finished pieces yet. Please have somebody read them.">
+
+
+WHAT I DECIDED
+
+- <the idea, in two sentences>
+- <each piece, and every line it leaves out: "Post: prices and telephone. They are in the caption">
+
+
+NOT DONE
+
+- <no printed proof, no check with a certified PDF/X tool, no search for similar names or marks by a person, colours seen on
+  one screen only>
+
+
+FOR THE PRINT SHOP (copy and send)
+
+  <Flyer>: <A5 upright>, trimmed <148 x 210 mm>, <3 mm> bleed on every side. One PDF, <2 pages = 2 sides>, <both with the head
+  up>. Only CMYK, black text is <100 K>, most ink <270 %>, fonts embedded.
+  <Sticker>: round, <50 mm>, <3 mm> bleed. The cut line is a file of its own in the spot colour "<CutContour>": it is cut, not
+  printed.
+  Amount <...>, paper <...>, needed by <...>.
+  The files have no colour profile and are not PDF/X. Which paper and profile do you print with, what is your ink limit, and do
+  you need PDF/X? Is the bleed enough, and is this your name for the cut line?
+  Please send one printed proof before the full run.
+
+
+CAPTION FOR THE POST (copy and paste)
+
+  <only approved lines, every language, with everything that the picture leaves out>
+
+
+FILES
+
+print/<name>-flyer-a5.pdf         for the print shop
+social/<name>-post.png            for posting, <1080 x 1350 px>
+source/<name>.html, fonts/        for changing words later
+
+
+CHANGING IT
+
+- Open source/<name>.html in a browser to see it and in a text editor to change a word.
+- The finished files are made from it with: <the command>
+- <what may change and what must not: "if the street gets longer, make that line smaller, not the picture">
+
+
+COLOURS AND TYPE
+
+<Leaf green>   <#1d4d3a>   RGB <29 77 58>   <C85 M40 Y75 K40>      (ink values are a start, the printed proof decides)
+<Type family, weights, where each is used>
+
+
+RIGHTS
+
+What                  From (link, date)            Licence, proof                    Limits, credit, renewal
+<font>                <...>                        <OFL 1.1, fonts/LICENSE-...>      <none>
+<photo>               <client, taken by ...>       <mail of ...>                     <people in it agreed on ...>
+<generated picture>   <tool, plan, date>           <terms of that plan>              <needs a label on ...>
+
+
+CHECKED
+
+- <file, what was run, what it said: "flyer-a5.pdf, preflight.mjs --print: nothing to fix">
+- <a complaint that is wrong here, and why>
+- <words compared with the approved ones; read by ... (language)>
+
+
+THE PICTURES IN WORDS (alt text, for people who cannot see them)
+
+<file>: <what it says and what it shows, in one or two sentences>

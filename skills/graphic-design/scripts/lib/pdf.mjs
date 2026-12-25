@@ -1,6 +1,6 @@
 /**
  * Reads a PDF with nothing but Node: page boxes, every text, line, area and picture with its size and colour, and the
- * shapes of the letters. It can also add to a PDF: exact page boxes, and CMYK or spot colours in place of RGB ones.
+ * shapes of the letters. It can also write one anew with exact page boxes and with CMYK or spot colours in place of RGB ones.
  *
  *   const pdf = openPdf(fs.readFileSync('flyer.pdf'));
  *   for (const page of pdf.pages()) walkPage(pdf, page, { text: (run) => …, paint: (shape) => …, picture: (image) => … });
@@ -107,7 +107,12 @@ class Reader {
 export function openPdf(bytes) {
   const text = bytes.toString('latin1');
   const objects = new Map(); // number → { value, from, to, at }: where its stream lies, and where it was defined
-  const add = (n, entry) => { if (!(objects.get(n)?.at > entry.at)) objects.set(n, entry); };
+  const replaced = []; // earlier versions of an object that a later save defined again
+  const add = (n, entry) => {
+    const known = objects.get(n);
+    if (known) replaced.push(known.at > entry.at ? entry : known);
+    if (!(known?.at > entry.at)) objects.set(n, entry);
+  };
   const find = /(?<![0-9])(\d{1,10})[\0\t\n\f\r ]+\d{1,5}[\0\t\n\f\r ]+obj(?![a-z])/g;
   for (let hit = find.exec(text); hit; hit = find.exec(text)) {
     const reader = new Reader(text, find.lastIndex);
@@ -131,12 +136,11 @@ export function openPdf(bytes) {
   if (trailer.Encrypt) throw new UserError('This PDF is locked with a password or with rights. Ask for one that is not.');
 
   const pdf = {
-    bytes, text, objects, trailer,
+    bytes, text, objects, replaced, trailer,
     get(value) { for (let i = 0; value instanceof Ref && i < 20; i += 1) value = objects.get(value.n)?.value; return value ?? null; },
     /** The data of a stream, unpacked; null when it is packed in a way this reader does not know. */
-    data(reference) {
-      const entry = objects.get(reference?.n);
-      if (entry?.packed) return entry.packed;
+    data: (reference) => pdf.unpack(objects.get(reference?.n)),
+    unpack(entry) {
       if (entry?.from === undefined) return null;
       let data = bytes.subarray(entry.from, entry.to);
       for (const filter of [pdf.get(entry.value.Filter) ?? []].flat().map(pdf.get)) {
@@ -235,7 +239,7 @@ function paintsRgb(pdf, reference, depth = 0) {
   if (!tile || depth > 6) return false;
   const resources = pdf.get(tile.Resources) ?? {};
   const all = (kind) => Object.values(pdf.get(resources[kind]) ?? {});
-  if (/(?:^|\s)(?:rg|RG)(?=\s|$)/.test(pdf.data(reference)?.toString('latin1') ?? '')) return true;
+  if (PAINTS_RGB.test(pdf.data(reference)?.toString('latin1') ?? '')) return true;
   if (all('Pattern').some((one) => { const { PatternType: kind, Shading: shading } = pdf.get(one) ?? {}; return kind === 2 ? /RGB/.test(spaceName(pdf, pdf.get(shading)?.ColorSpace, resources)) : paintsRgb(pdf, one, depth + 1); })) return true;
   return all('XObject').some((one) => { const item = pdf.get(one); return item?.Subtype === '/Image' ? !pdf.get(item.ImageMask) && /RGB/.test(spaceName(pdf, item.ColorSpace, resources)) : paintsRgb(pdf, one, depth + 1); });
 }
@@ -274,7 +278,7 @@ function readFont(pdf, reference) {
 /**
  * Goes through everything a page draws, in order. Every position is in points, y upwards, on the page as people see it.
  *   text({ font, glyphs: [{ code, matrix }], size, colour, hidden, words, box })     size in points as printed
- *   paint({ kind: 'fill' | 'line' | 'gradient', colour, width, box })                width of a line in points
+ *   paint({ kind: 'fill' | 'line' | 'gradient', colour, width, overprint, box })     width of a line in points
  *   picture({ width, height, space, filter, ppi, box, mask })
  *   effect(name)                                                                     opacity, blending, overprint …
  * A colour is { space, values }; that of a gradient has no values but, when they can be read, the stops: a list of values.
@@ -302,7 +306,7 @@ export function walkPage(pdf, page, on) {
       const width = state.line * scaleOf(state.ctm);
       const box = points.length ? boxOf(points) : state.clip;
       const grown = kind === 'line' ? { x: box.x - width / 2, y: box.y - width / 2, width: box.width + width, height: box.height + width } : box;
-      on.paint?.({ kind: colour.space.startsWith('gradient') ? 'gradient' : kind, colour, width: kind === 'line' ? width : undefined, box: overlap(grown, state.clip) });
+      on.paint?.({ kind: colour.space.startsWith('gradient') ? 'gradient' : kind, colour, width: kind === 'line' ? width : undefined, overprint: !!state.overprint, box: overlap(grown, state.clip) });
     };
     const show = (bytes) => {
       if (!state.font) return;
@@ -391,8 +395,7 @@ export function walkPage(pdf, page, on) {
       args = [];
     }
   };
-  const contents = [pdf.get(page.Contents)].flat();
-  const content = (Array.isArray(pdf.get(page.Contents)) ? contents : [page.Contents]).map((part) => pdf.data(part)?.toString('latin1') ?? '').join('\n');
+  const content = contentsOf(pdf, page).map((part) => pdf.data(part)?.toString('latin1') ?? '').join('\n');
   run(content, pdf.get(page.Resources), { ctm: pdf.view(page), clip: pdf.box(page, 'MediaBox') }, 0);
 }
 
@@ -508,23 +511,98 @@ function trueTypeShape({ file, glyf, loca, long, em }, glyph, depth) {
   return shape;
 }
 
-// ------------------------------------------------------------------------------------------------ adding to a PDF
+// ------------------------------------------------------------------------------------------------ writing a PDF
 
-const plain = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(5).replace(/0+$/, '').replace(/\.$/, ''));
-function write(value) {
-  if (value instanceof Ref) return `${value.n} 0 R`;
+const plain = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(10).replace(/\.?0+$/, ''));
+/** A value as PDF writes it. `numbers` tells which number an object has in the new file. */
+function write(value, numbers) {
+  const inside = (item) => write(item, numbers);
+  if (value instanceof Ref) return numbers.has(value.n) ? `${numbers.get(value.n)} 0 R` : 'null';
   if (typeof value === 'string') return `/${value.slice(1).replace(/[^A-Za-z0-9_.+-]/g, (c) => `#${c.charCodeAt(0).toString(16).padStart(2, '0')}`)}`;
   if (typeof value === 'number') return plain(value);
   if (Buffer.isBuffer(value)) return `<${value.toString('hex')}>`;
-  if (Array.isArray(value)) return `[${value.map(write).join(' ')}]`;
-  return isDict(value) ? `<<${Object.entries(value).map(([key, item]) => `${write(`/${key}`)} ${write(item)}`).join(' ')}>>` : String(value);
+  if (Array.isArray(value)) return `[${value.map(inside).join(' ')}]`;
+  return isDict(value) ? `<<${Object.entries(value).map(([key, item]) => `${inside(`/${key}`)} ${inside(item)}`).join(' ')}>>` : String(value);
+}
+
+/** Puts finished objects, numbered from 1, into a file with one table of where each of them begins. The first is the catalogue. */
+function pack(bodies, { version = '1.4', about = '' } = {}) {
+  const parts = [Buffer.from(`%PDF-${version}\n%\xd3\xeb\xe9\xe1\n`, 'latin1')];
+  const starts = [];
+  let at = parts[0].length;
+  bodies.forEach((body, i) => {
+    starts.push(at);
+    const object = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), Buffer.from(body, 'latin1'), Buffer.from('\nendobj\n')]);
+    parts.push(object);
+    at += object.length;
+  });
+  parts.push(Buffer.from(`xref\n0 ${bodies.length + 1}\n0000000000 65535 f \n${starts.map((start) => `${String(start).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size ${bodies.length + 1} /Root 1 0 R${about}>>\nstartxref\n${at}\n%%EOF\n`, 'latin1'));
+  return Buffer.concat(parts);
+}
+
+const stream = (value, data) => Buffer.concat([Buffer.from(`${value}\nstream\n`, 'latin1'), data, Buffer.from('\nendstream')]);
+
+/** The numbers of all objects that something leads to, beginning with `roots`, in the order in which they are met. */
+function reached(pdf, roots, latest = (n) => pdf.objects.get(n)) {
+  const found = new Set();
+  const meet = (value) => {
+    if (value instanceof Ref) { if (latest(value.n)) found.add(value.n); } else if (Array.isArray(value)) value.forEach(meet); else if (isDict(value)) Object.values(value).forEach(meet);
+  };
+  roots.forEach(meet);
+  for (const n of found) meet(latest(n).value); // the set grows while it is walked through
+  return found;
 }
 
 /**
- * Gives a PDF made by Chromium what Chromium cannot write. The original bytes stay; the changes are added behind them.
+ * Writes a PDF from its catalogue down: every object that something leads to, once and in its last version. To add the
+ * changes behind the old bytes would be less work, but then the RGB pages stay in the file, and a print shop that looks
+ * inside finds them. `changed`: number → { value, data } for objects that are different or new.
+ */
+function writeAnew(pdf, changed) {
+  const latest = (n) => changed.get(n) ?? pdf.objects.get(n);
+  const { Creator, ...info } = pdf.get(pdf.trailer.Info) ?? {}; // there Chrome writes the names of the browser and the system
+  const order = [...reached(pdf, [pdf.trailer.Root, info], latest)];
+  const numbers = new Map(order.map((n, i) => [n, i + 1]));
+  const bodies = order.map((n) => {
+    const { value, from, to, data = from === undefined ? null : pdf.bytes.subarray(from, to) } = latest(n);
+    return data ? stream(write({ ...value, Length: data.length }, numbers), data) : write(value, numbers);
+  });
+  bodies.push(write(info, numbers));
+  return pack(bodies, { version: aboutPdf(pdf).version, about: ` /Info ${bodies.length} 0 R${pdf.trailer.ID ? ` /ID ${write(pdf.trailer.ID, numbers)}` : ''}` });
+}
+
+const contentsOf = (pdf, page) => { const contents = pdf.get(page.Contents); return Array.isArray(contents) ? contents : page.Contents ? [page.Contents] : []; };
+const PAINTS_RGB = /(?:^|\s)(?:rg|RG)(?=\s|$)/;
+
+/** What an older save left inside the file and no page shows any more: objects that were written again later, and drawings in RGB. */
+export function leftovers(pdf) {
+  const used = reached(pdf, [pdf.trailer.Root, pdf.trailer.Info]);
+  const lost = [...pdf.replaced, ...[...pdf.objects].filter(([n]) => !used.has(n)).map(([, entry]) => entry)];
+  const drawing = ({ from, value }) => from !== undefined && !value.Length1 && [undefined, '/Form'].includes(value.Subtype) && !['/XRef', '/ObjStm', '/Metadata'].includes(value.Type);
+  return { replaced: pdf.replaced.length, rgb: lost.filter((entry) => drawing(entry) && PAINTS_RGB.test(pdf.unpack(entry)?.toString('latin1') ?? '')).length };
+}
+
+/** The same pages with a grey ground painted first: where the grey shows, nothing was painted. White ink and bare paper look alike without it. */
+export function onGrey(pdf) {
+  const changed = new Map();
+  let next = Math.max(...pdf.objects.keys()) + 1;
+  for (const page of pdf.pages()) {
+    const [a, b, c, d] = pdf.get(page.MediaBox).map(pdf.get);
+    changed.set(next, { value: {}, data: Buffer.from(`q .6 g ${plain(a)} ${plain(b)} ${plain(c - a)} ${plain(d - b)} re f Q\n`) });
+    changed.set(page.n, { value: { ...pdf.objects.get(page.n).value, Contents: [new Ref(next), ...contentsOf(pdf, page)] } });
+    next += 1;
+  }
+  return writeAnew(pdf, changed);
+}
+
+const spotSpace = (spot, cmyk) => ['/Separation', `/${spot}`, '/DeviceCMYK', { FunctionType: 2, Domain: [0, 1], C0: [0, 0, 0, 0], C1: cmyk, N: 1 }];
+
+/**
+ * Gives a PDF made by Chromium what Chromium cannot write, and leaves out what it wrote before.
  * boxes(page) → { MediaBox, TrimBox, BleedBox, … } as arrays in points.
- * inks: Map of '#rrggbb' → { cmyk: [c, m, y, k] from 0 to 1, spot: 'NAME' or undefined }. A plain gradient between colours
- * that all have a process ink is changed too; one that is see-through, repeats, turns round a point or runs into a spot ink is not.
+ * inks: Map of '#rrggbb' → { cmyk: [c, m, y, k] from 0 to 1, spot: 'NAME' or undefined, overprint: true or undefined }. A plain
+ * gradient between colours that all have a process ink is changed too; one that is see-through, repeats, turns round a point or
+ * runs into a spot ink is not.
  * Returns { bytes, used: Map colour → times, left: Map of the RGB colours nobody mapped → times, gradients: RGB ones left }.
  */
 export function patchPdf(bytes, { boxes, inks = new Map() }) {
@@ -532,6 +610,7 @@ export function patchPdf(bytes, { boxes, inks = new Map() }) {
   const changed = new Map();
   const [used, left] = [new Map(), new Map()];
   const spots = [...inks.values()].filter(({ spot }) => spot).map(({ spot, cmyk }, i) => ({ key: `Spot${i + 1}`, spot, cmyk }));
+  const overprints = [...inks.values()].some(({ overprint }) => overprint);
   const count = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   const hexOf = (rgb) => `#${rgb.map((value) => Math.round(Number(value) * 255).toString(16).padStart(2, '0')).join('')}`;
   // A soft mask is read for its lightness, so what it paints must stay as it is.
@@ -543,15 +622,17 @@ export function patchPdf(bytes, { boxes, inks = new Map() }) {
     for (const kind of ['XObject', 'Pattern']) Object.values(pdf.get(resources[kind]) ?? {}).forEach(hide);
   };
   for (const { value } of pdf.objects.values()) hide(pdf.get(value?.SMask)?.G);
+  // Chromium names a colour for areas and for lines in one go, so one state beside it says for both whether they overprint.
+  const over = (on) => (overprints ? `/${on ? 'InkOver' : 'InkKnock'} gs ` : '');
   const recolour = (content) => content.replace(/(?<![\d.\w/])([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+(rg|RG)(?![\w])/g, (all, r, g, b, operator) => {
     const hex = hexOf([r, g, b]);
     const ink = inks.get(hex);
     count(ink ? used : left, hex);
-    if (!ink) return all;
+    if (!ink) return over(false) + all;
     const line = operator === 'RG';
-    if (ink.spot) return `/${spots.find(({ spot }) => spot === ink.spot).key} ${line ? 'CS' : 'cs'} 1 ${line ? 'SCN' : 'scn'}`;
-    return `${ink.cmyk.map(plain).join(' ')} ${line ? 'K' : 'k'}`;
-  });
+    if (ink.spot) return `${over(ink.overprint)}/${spots.find(({ spot }) => spot === ink.spot).key} ${line ? 'CS' : 'cs'} 1 ${line ? 'SCN' : 'scn'}`;
+    return `${over(ink.overprint)}${ink.cmyk.map(plain).join(' ')} ${line ? 'K' : 'k'}`;
+  }).replace(/\/Pattern CS|\/\w+ Do(?!\w)/g, (all) => (!overprints ? all : all.endsWith('Do') ? `q ${over(false)}${all} Q` : over(false) + all));
   const blend = (value) => {
     const fn = pdf.get(value);
     if (fn?.FunctionType === 3) { const parts = pdf.get(fn.Functions).map(blend); return parts.every(Boolean) ? { ...fn, Functions: parts } : null; }
@@ -559,53 +640,57 @@ export function patchPdf(bytes, { boxes, inks = new Map() }) {
     return ends.length && ends.every((ink) => ink && !ink.spot) ? { ...fn, C0: ends[0].cmyk, C1: ends[1].cmyk } : null;
   };
   let gradients = 0;
-  const withSpots = (dict) => {
-    if (!spots.length) return dict;
+  /** The names that recolour uses, explained in the resources of a page or a form. */
+  const withInks = (dict) => {
+    if (!spots.length && !overprints) return dict;
     const resources = pdf.get(dict.Resources) ?? {};
-    const spaces = Object.fromEntries(spots.map(({ key, spot, cmyk }) => [key, ['/Separation', `/${spot}`, '/DeviceCMYK', { FunctionType: 2, Domain: [0, 1], C0: [0, 0, 0, 0], C1: cmyk, N: 1 }]]));
-    return { ...dict, Resources: { ...resources, ColorSpace: { ...(pdf.get(resources.ColorSpace) ?? {}), ...spaces } } };
+    const more = (kind, entries) => (entries.length ? { [kind]: { ...pdf.get(resources[kind]), ...Object.fromEntries(entries) } } : {});
+    return { ...dict, Resources: { ...resources, ...more('ColorSpace', spots.map(({ key, spot, cmyk }) => [key, spotSpace(spot, cmyk)])), ...more('ExtGState', overprints ? [['InkOver', { OP: true, op: true, OPM: 1 }], ['InkKnock', { OP: false, op: false, OPM: 0 }]] : []) } };
   };
   if (inks.size) {
-    const drawn = new Set(pdf.pages().flatMap((page) => (Array.isArray(pdf.get(page.Contents)) ? pdf.get(page.Contents) : [page.Contents]).map((part) => part.n)));
+    const drawn = new Set(pdf.pages().flatMap((page) => contentsOf(pdf, page).map((part) => part.n)));
     for (const [n, { value }] of pdf.objects) {
       if (masks.has(n)) continue;
       const shading = value?.PatternType === 2 && pdf.get(value.Shading);
       if (shading?.ColorSpace === '/DeviceRGB') {
         const mixed = blend(shading.Function);
-        if (mixed) { stopsOf(pdf, shading.Function).forEach((stop) => count(used, hexOf(stop))); changed.set(n, Buffer.from(write({ ...value, Shading: { ...shading, ColorSpace: '/DeviceCMYK', Function: mixed } }), 'latin1')); } else gradients += 1;
+        if (mixed) { stopsOf(pdf, shading.Function).forEach((stop) => count(used, hexOf(stop))); changed.set(n, { value: { ...value, Shading: { ...shading, ColorSpace: '/DeviceCMYK', Function: mixed } } }); } else gradients += 1;
         continue;
       }
       const form = value?.Subtype === '/Form' || value?.PatternType === 1;
       if (!form && !drawn.has(n)) continue;
       const content = pdf.data(new Ref(n))?.toString('latin1');
       if (content === undefined) continue;
-      const packed = zlib.deflateSync(Buffer.from(recolour(content), 'latin1'), { level: 9 });
-      const { Filter, DecodeParms, Length, ...rest } = form ? withSpots(value) : value;
-      changed.set(n, Buffer.concat([Buffer.from(`${write({ ...rest, Filter: '/FlateDecode', Length: packed.length })}\nstream\n`, 'latin1'), packed, Buffer.from('\nendstream')]));
+      const { DecodeParms, ...rest } = form ? withInks(value) : value;
+      changed.set(n, { value: { ...rest, Filter: '/FlateDecode' }, data: zlib.deflateSync(Buffer.from(recolour(content), 'latin1'), { level: 9 }) });
     }
   }
-  for (const page of pdf.pages()) changed.set(page.n, Buffer.from(write(withSpots({ ...pdf.objects.get(page.n).value, ...boxes(page) })), 'latin1'));
+  for (const page of pdf.pages()) changed.set(page.n, { value: withInks({ ...pdf.objects.get(page.n).value, ...boxes(page) }) });
+  return { bytes: writeAnew(pdf, changed), used, left, gradients };
+}
 
-  const parts = [bytes, Buffer.from('\n')];
-  let at = bytes.length + 1;
-  const table = [];
-  for (const [n, body] of [...changed].sort(([a], [b]) => a - b)) {
-    table.push(`${n} 1\n${String(at).padStart(10, '0')} 00000 n \n`);
-    const object = Buffer.concat([Buffer.from(`${n} 0 obj\n`), body, Buffer.from('\nendobj\n')]);
-    parts.push(object);
-    at += object.length;
-  }
-  const previous = Number([...pdf.text.matchAll(/startxref\s+(\d+)/g)].at(-1)[1]);
-  const { Root, Info, ID } = pdf.trailer;
-  parts.push(Buffer.from(`xref\n${table.join('')}trailer\n${write({ Size: Math.max(...pdf.objects.keys()) + 1, Root, ...(Info ? { Info } : {}), ...(ID ? { ID } : {}), Prev: previous })}\nstartxref\n${at}\n%%EOF\n`, 'latin1'));
-  return { bytes: Buffer.concat(parts), used, left, gradients };
+/**
+ * A page as large as the sheet with nothing on it but the round cut line, in a spot colour of its own: cutters look for the
+ * name. All in points: `across` the finished piece, `edge` the bleed around it, `corner` where the sheet of the artwork begins,
+ * so that the line also lies right when a program puts one page on top of the other as it is.
+ */
+export function roundCut({ across, edge, corner: [left, foot], spot, title }) {
+  const box = (inset) => [left + inset, foot + inset, left + across + 2 * edge - inset, foot + across + 2 * edge - inset];
+  const r = across / 2;
+  const k = r * 0.5522847498; // four curves that differ from a circle by less than 0.03% of its radius
+  const point = (x, y) => `${plain(left + edge + r + x)} ${plain(foot + edge + r + y)}`;
+  const circle = `${point(r, 0)} m ${point(r, k)} ${point(k, r)} ${point(0, r)} c ${point(-k, r)} ${point(-r, k)} ${point(-r, 0)} c ${point(-r, -k)} ${point(-k, -r)} ${point(0, -r)} c ${point(k, -r)} ${point(r, -k)} ${point(r, 0)} c`;
+  const page = { Type: '/Page', Parent: new Ref(2), MediaBox: box(0), BleedBox: box(0), TrimBox: box(edge), Contents: new Ref(4), Resources: { ColorSpace: { Cut: spotSpace(spot, [0, 1, 0, 0]) }, ExtGState: { Over: { OP: true, op: true, OPM: 1 } } } };
+  const same = new Map([2, 3, 4].map((n) => [n, n]));
+  const content = Buffer.from(`/Over gs /Cut CS 1 SCN 0.25 w ${circle} s\n`);
+  return pack([
+    '<</Type /Catalog /Pages 2 0 R>>', '<</Type /Pages /Kids [3 0 R] /Count 1>>', write(page, same), stream(`<</Length ${content.length}>>`, content),
+    `<</Title <feff${Buffer.from(title, 'utf16le').swap16().toString('hex')}>>>`,
+  ], { about: ' /Info 5 0 R' });
 }
 
 /** An empty white page, in points. Used to find out where a PDF viewer puts the page. */
 export function blankPdf(sizes) {
-  const pages = sizes.map(({ width, height }, i) => `${i + 3} 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${plain(width)} ${plain(height)}]>>\nendobj\n`);
-  const body = ['%PDF-1.4\n', '1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n', `2 0 obj\n<</Type/Pages/Kids[${pages.map((_, i) => `${i + 3} 0 R`).join(' ')}]/Count ${pages.length}>>\nendobj\n`, ...pages];
-  const starts = body.map((_, i) => body.slice(0, i).join('').length);
-  const xref = `xref\n0 ${body.length}\n0000000000 65535 f \n${starts.slice(1).map((start) => `${String(start).padStart(10, '0')} 00000 n \n`).join('')}`;
-  return Buffer.from(`${body.join('')}${xref}trailer\n<</Size ${body.length}/Root 1 0 R>>\nstartxref\n${body.join('').length}\n%%EOF\n`, 'latin1');
+  const pages = sizes.map(({ width, height }) => `<</Type /Page /Parent 2 0 R /MediaBox [0 0 ${plain(width)} ${plain(height)}]>>`);
+  return pack(['<</Type /Catalog /Pages 2 0 R>>', `<</Type /Pages /Kids [${pages.map((_, i) => `${i + 3} 0 R`).join(' ')}] /Count ${pages.length}>>`, ...pages]);
 }

@@ -17,6 +17,8 @@
 <title>Social set: since 6 in the morning</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 1080px; --h: 1350px; --safe-top: 0px; --safe-right: 0px; --safe-bottom: 0px; --safe-left: 0px; }
   :root { --ground: #1c3c91; --steam: #fff; --bowl: #ffb81c; --u: calc(var(--w) / 100); --edge: calc(var(--u) * 6.4); }
   html, body { margin: 0; background: var(--ground); }
   main { box-sizing: border-box; display: grid; width: var(--w); height: var(--h); overflow: hidden; color: var(--steam); font: 600 calc(var(--u) * 3.3)/1.65 "Noto Sans Myanmar"; font-synthesis: none;

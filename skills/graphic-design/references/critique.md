@@ -15,13 +15,14 @@ Write one sentence for each view, about what is there, not about what you meant.
 | **Squint** | What is seen first, second, third? | The first thing is a button, a corner, a pattern; or there is no first |
 | **As people see it** | Can I read all of it without trying? | You read it only because you know it |
 | **Tiny** | What is it about? | You could not say it to somebody who does not know the job |
-| **Without words** | Which noun comes to mind first? | It is not the one from your idea: then the drawing is wrong, not the viewer |
+| **Without words** | Which noun comes to mind first? What is sold or done here? | It is not the one from your idea, or it could be two things: then the drawing is wrong, not the viewer. Add the part that only this thing has |
 | **Only one language** | Does this reader learn what, when, where and for how much? | A fact stands only in the other language. Whoever reads both never sees it |
 | **Grey** | Does the order hold? | Two things become equal, a word disappears |
 | **Colour-blind** | Is something said by hue alone? | A series, a warning or a link is gone |
 | **Marked** | Is everything inside? | A frame runs along the cut, a word lies under a button |
 | **By size** | Is this the order of importance in the brief? | Something nobody asked for is larger than what people act on |
 | **Weakest text** | Are the letters clean? | Coloured fringes, filled eyes of e and a, marks that touch |
+| **Close up** (`--close 62,40`) | Do the shapes that should meet really meet? | A hand stops short of what it holds, feet float above the ground, a bright corner ends just before the edge |
 | **Overview** | One family, each on its own? | One piece looks like another one squeezed |
 | **Beside others** (`--beside`) | Would I stop here? | It disappears, or it could be theirs |
 

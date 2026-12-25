@@ -101,6 +101,6 @@ function load({ plate, grow = 1 }) {
   s.push('<rect class="dark" x="-13" y="-70" width="26" height="70" rx="12"/>', line('M-13 -36L0 -30L13 -36M-13 -26L0 -20L13 -26M-13 -16L0 -10L13 -16', 'tread', 1.6), line('M-86 -53H86', 'dark', 3.6));
   for (const side of [-1, 1]) s.push(`<g transform="scale(${side} 1)"><path class="skin" d="M66 -114H84L80 -72Q80 -67 86 -66L103 -62.5Q108 -61 107.5 -57H66Q63.5 -62 66.5 -70Z"/><path class="dark" d="M62 -57.5H110V-54Q110 -52 108 -52H64Q62 -52 62 -54ZM84 -58L93 -65.5L97 -64.5L101 -58Z"/></g>`);
   s.push('<rect class="light" x="-58" y="-87" width="116" height="52" rx="4.5"/><rect class="line" stroke="var(--dark)" stroke-width="1.4" x="-54.8" y="-83.8" width="109.6" height="45.6" rx="2.6"/><circle class="dark" cx="-46" cy="-76.5" r="1.9"/><circle class="dark" cx="46" cy="-76.5" r="1.9"/>');
-  s.push(`<text class="plate en" style="font-size:10px" y="-72">${plate[0]}</text><text class="plate" style="font-size:19px" y="-50.5">${plate[1]}</text>`);
+  s.push(`<text class="plate en" style="font-size:10px" y="-72">${plate[0]}</text><text class="plate" style="font-size:19px" y="-52.5">${plate[1]}</text>`);
   return s.join('\n');
 }

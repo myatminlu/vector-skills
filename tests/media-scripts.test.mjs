@@ -7,7 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import zlib from 'node:zlib';
 
+import { farthest, inkDistance } from '../skills/graphic-design/scripts/lib/ink.mjs';
 import { findBrowser, launch } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
 import { readTranscript } from '../skills/ui-ux-audit/scripts/lib/media.mjs';
 import { unitsOf } from '../skills/video-editing/scripts/lib/words.mjs';
@@ -45,6 +47,14 @@ const card = (street, style = '') => `<!doctype html><html lang="en"><meta chars
 <style>body { margin: 0; width: var(--w); height: var(--h); background: #fff; color: #1a1a1a; font-family: Arial, "Liberation Sans", "DejaVu Sans"; }
 h1 { margin: 0; padding: 140px 90px 0; font-size: 110px; line-height: 1.1; } p { margin: 0; padding: 60px 90px; font-size: 52px; ${style} }</style>
 <h1>Open on Sunday</h1><p>${street}</p></html>`;
+/** A page for paper that holds one drawing, bleed included: 1 unit is 1 mm. `words` are placed in millimetres from the corner of the sheet. */
+const sheet = (drawing, [w, h], words = '') => `<!doctype html><html lang="en"><meta charset="utf-8"><title>Sheet</title>
+<style>body { margin: 0; } main { position: relative; overflow: hidden; width: calc(var(--w) + 2 * var(--bleed)); height: calc(var(--h) + 2 * var(--bleed)); }
+svg { position: absolute; width: 100%; height: 100%; } p { position: absolute; margin: 0; font: 700 4mm/1.2 Arial, "Liberation Sans", "DejaVu Sans"; color: #fff; white-space: nowrap; }</style>
+<main><svg viewBox="0 0 ${w} ${h}">${drawing}</svg>${words}</main></html>`;
+const bytesOf = (name) => fs.readFileSync(path.join(tmp, name));
+/** Every stream that lies anywhere in a PDF, unpacked, whether a page still uses it or not. */
+const streamsOf = (name) => [...bytesOf(name).toString('latin1').matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map(([, data]) => { try { return zlib.inflateSync(Buffer.from(data, 'latin1')).toString('latin1'); } catch { return data; } });
 
 describe('scripts of the graphic, motion and video skills', { concurrency: 3 }, () => {
   test('every script explains itself and refuses an unknown option', async () => {
@@ -69,6 +79,9 @@ describe('scripts of the graphic, motion and video skills', { concurrency: 3 }, 
     const bad = await run(graphic('render.mjs'), ['card/bad.html', '--for', 'ig-portrait', '--copy', 'card/copy.txt', '--out', 'card/out'], 1);
     assert.match(bad, /approved "12 Example Street", but the artwork says "21 Example Street"/);
     assert.match(bad, /1\.55:1/);
+    // Three sketches in a row shrink to fit the window, and the message says why.
+    write('card/row.html', `<!doctype html><html lang="en"><meta charset="utf-8"><title>Row</title><body style="display: flex">${['a', 'b', 'c'].map((name) => `<section data-artboard="${name}" style="width: var(--w); height: var(--h)">${name}</section>`).join('')}</body></html>`);
+    assert.match(await run(graphic('render.mjs'), ['card/row.html', '--size', '420x594', '--out', 'card/out'], 2), /Artboard "a" is \d+x594 px, but 420x594 needs 420x594\..+flex: none/);
   });
 
   test('render.mjs sees a covered digit, a veil over the words, and texts that run into each other', { skip: browser }, async () => {
@@ -105,6 +118,170 @@ p { position: absolute; left: 120px; margin: 0; } i { position: absolute; inset:
     fs.mkdirSync(path.join(tmp, 'print/both'));
     fs.copyFileSync(path.join(tmp, 'print/flyer-1080x1350.png'), path.join(tmp, 'print/both/flyer-story.png'));
     assert.match(await run(graphic('preflight.mjs'), ['print/both', '--print', '--out', 'print/both/sheet'], 1), /story needs 1080 x 1920/);
+  });
+
+  test('render.mjs writes a print file anew, and preflight.mjs finds RGB that an older save left inside', { skip: browser }, async () => {
+    write('anew/flyer.html', card('12 Example Street'));
+    await run(graphic('render.mjs'), ['anew/flyer.html', '--for', 'a5', '--out', 'anew']);
+    await run(graphic('render.mjs'), ['anew/flyer.html', '--for', 'a5', '--ink', '#1a1a1a=K100', '--out', 'anew/ink']);
+    const [rgb, ink] = ['anew/flyer-a5.pdf', 'anew/ink/flyer-a5.pdf'].map((name) => bytesOf(name).toString('latin1'));
+    assert.equal(ink.match(/%%EOF/g).length, 1);
+    assert.doesNotMatch(ink, /\/Prev|\/Creator|Mozilla/);
+    assert.ok(streamsOf('anew/flyer-a5.pdf').some((data) => /\srg\s/.test(data)));
+    assert.ok(streamsOf('anew/ink/flyer-a5.pdf').some((data) => /0 0 0 1 k\s/.test(data)));
+    assert.ok(!streamsOf('anew/ink/flyer-a5.pdf').some((data) => /\s(rg|RG)\s/.test(data)));
+
+    // The way many programs save: the page is written once more behind the old bytes, and the old drawing stays.
+    const drawing = [...rgb.matchAll(/(\d+) 0 obj\s*<<[^>]*>>\s*stream\r?\n/g)].find((hit) => { try { return /\srg\s/.test(zlib.inflateSync(Buffer.from(rgb.slice(hit.index + hit[0].length), 'latin1'), { finishFlush: zlib.constants.Z_SYNC_FLUSH }).toString('latin1')); } catch { return false; } });
+    const content = streamsOf('anew/ink/flyer-a5.pdf').find((data) => /0 0 0 1 k\s/.test(data));
+    const start = rgb.length + 1;
+    const added = `\n${drawing[1]} 0 obj\n<</Length ${content.length}>>\nstream\n${content}\nendstream\nendobj\n`;
+    fs.writeFileSync(path.join(tmp, 'anew/saved-a5.pdf'), Buffer.from(`${rgb}${added}xref\n${drawing[1]} 1\n${String(start).padStart(10, '0')} 00000 n \ntrailer\n<</Size ${rgb.match(/\/Size (\d+)/)[1]} /Root ${rgb.match(/\/Root (\d+)/)[1]} 0 R /Prev ${rgb.match(/startxref\s+(\d+)/)[1]}>>\nstartxref\n${rgb.length + added.length}\n%%EOF\n`, 'latin1'));
+    assert.match(await run(graphic('preflight.mjs'), ['anew/saved-a5.pdf', '--print', '--out', 'anew/sheet']), /An earlier version of the drawing is still inside the file, in RGB/);
+    assert.doesNotMatch(await run(graphic('preflight.mjs'), ['anew/ink/flyer-a5.pdf', '--print', '--out', 'anew/sheet']), /earlier version/);
+  });
+
+  test('a round piece is measured against its circle and comes with a cut line of its own', { skip: browser }, async () => {
+    const ground = '<path d="M0 0H56V56H0Z" fill="#1d6147"/>';
+    // Both lines keep 3 mm to a square; the first one of the bad piece stands in a corner that the round cut takes away.
+    write('round/good.html', sheet(ground, [56, 56], '<p style="left:16mm;top:26mm">Plants</p>'));
+    write('round/bad.html', sheet(ground, [56, 56], '<p style="left:8mm;top:9mm">Plants</p><p style="left:16mm;top:26mm">Pots</p>'));
+    const ink = ['--ink', '#1d6147=C86 M35 Y75 K30'];
+    await run(graphic('render.mjs'), ['round/bad.html', '--mm', '50x50', ...ink, '--out', 'round/square']);
+    assert.match(await run(graphic('render.mjs'), ['round/bad.html', '--mm', '50x50', '--round', ...ink, '--out', 'round/out'], 1), /"Plants" (crosses the round cut line|is \d\.\d mm from the round cut)/);
+    assert.match(await run(graphic('render.mjs'), ['round/good.html', '--mm', '50x50', '--round', '--cut', 'KissCut', ...ink, '--review', '--out', 'round/out']), /good-50x50mm-round-cut\.pdf .*spot colour KissCut/);
+    assert.match(bytesOf('round/out/good-50x50mm-round-cut.pdf').toString('latin1'), /\/Separation \/KissCut/);
+    // Laid over the artwork as it is, the line meets the cut: both sheets begin at the same corner.
+    const boxes = (name) => ['MediaBox', 'TrimBox'].flatMap((box) => bytesOf(name).toString('latin1').match(new RegExp(`/${box} \\[([^\\]]+)\\]`))[1].split(' ').map(Number));
+    boxes('round/out/good-50x50mm-round.pdf').forEach((value, i) => assert.ok(Math.abs(value - boxes('round/out/good-50x50mm-round-cut.pdf')[i]) < 0.001, `number ${i} of the boxes`));
+    const found = await run(graphic('preflight.mjs'), ['round/out', '--out', 'round/sheet'], 1);
+    assert.match(found, /"Plants" is (cut|\d\.\d mm from the round cut)/);
+    assert.match(found, /nothing on it but lines in a spot colour \(KissCut\): a cut line/);
+    assert.match(found, /✖ 1 to fix in 4 files/); // the bad one, and neither the good one nor the two cut lines
+    // To show it, the finished piece without its corners.
+    await run(graphic('render.mjs'), ['round/good.html', '--mm', '50x50', '--round', '--bleed', '0', '--type', 'png', '--ppi', '100', '--out', 'round/show']);
+    assert.match(await run(graphic('preflight.mjs'), ['round/show/good-50x50mm-round.png', '--out', 'round/sheet']), /RGBA, see-through/);
+    await run(graphic('render.mjs'), ['round/good.html', '--mm', '50x60', '--round'], 2);
+    await run(graphic('render.mjs'), ['round/good.html', '--mm', '50x50', '--cut', 'KissCut'], 2);
+  });
+
+  test('preflight.mjs takes painted white for ink and still finds a missing bleed and an empty page', { skip: browser }, async () => {
+    const [size, ground] = [[96, 60], '<path d="M0 0H96V60H0Z" fill="#1d6147"/>'];
+    write('white/links.html', sheet(`${ground}<path d="M0 9L6 15L0 21Z M96 29L90 35L96 41Z" fill="#fff"/>`, size));
+    write('white/logo.html', sheet('<path d="M20 20H76V40H20Z" fill="#fff"/>', size));
+    write('white/short.html', sheet('<path d="M0 0H96V60H0Z" fill="#fff"/><path d="M3 3H93V57H3Z" fill="#1d6147"/>', size));
+    write('white/empty.html', sheet('<path d="M0 0H96V60H0Z" fill="#fff"/>', size));
+    write('white/spokes.html', sheet(`${ground}<path d="M10 10L40 30" stroke="#fff" stroke-width=".25"/><path d="M10 20L40 40" stroke="#fff" stroke-width=".5"/>`, size));
+    for (const name of ['links', 'logo', 'short', 'empty', 'spokes']) await run(graphic('render.mjs'), [`white/${name}.html`, '--mm', '90x54', '--ink', '#1d6147=C86 M35 Y75 K30', '--out', 'white/out'], name === 'logo' || name === 'empty' ? 1 : 0);
+    const judge = (name, expected) => run(graphic('preflight.mjs'), [`white/out/${name}-90x54mm.pdf`, '--print', '--out', 'white/sheet'], expected);
+    assert.doesNotMatch(await judge('links', 0), /stops at the cut/);
+    assert.match(await judge('logo', 0), /Everything on the page is white/);
+    assert.match(await judge('short', 1), /colour stops at the cut on the left \(100% of the side\)/);
+    assert.match(await judge('empty', 1), /The page is empty/);
+    assert.match(await judge('spokes', 0), /most ink 226%[\s\S]+1 white line thinner than 1 pt on a ground of three or more inks, down to 0\.71 pt/);
+  });
+
+  test('preflight.mjs names a large black area that overprints the edge of another colour', { skip: browser }, async () => {
+    const side = (name, drawing) => `<svg data-artboard="${name}" viewBox="0 0 96 60" style="display: block; width: 96mm; height: 60mm"><path d="M0 0H96V60H0Z" fill="#f2c14e"/>${drawing}</svg>`;
+    // In front the green ends below the black. At the back the black area lies on one colour, and only a thin bar crosses the green.
+    write('black/sides.html', `<!doctype html><html lang="en"><meta charset="utf-8"><title>Sides</title><body style="margin: 0">
+${side('front', '<path d="M20 10H50V50H20Z" fill="#1d6147"/><path d="M40 20H80V40H40Z" fill="#1a1a1a"/>')}
+${side('back', '<path d="M20 5H50V20H20Z" fill="#1d6147"/><path d="M10 12H80V14H10Z" fill="#1a1a1a"/><path d="M40 25H80V45H40Z" fill="#1a1a1a"/>')}</body></html>`);
+    const print = async (black) => {
+      await run(graphic('render.mjs'), ['black/sides.html', '--mm', '90x54', '--ink', '#f2c14e=C5 M25 Y80', '--ink', '#1d6147=C86 M35 Y75 K30', '--ink', `#1a1a1a=${black}`, '--out', 'black']);
+      return run(graphic('preflight.mjs'), ['black/sides-90x54mm.pdf', '--print', '--out', 'black/sheet']);
+    };
+    const over = await print('K100 overprint');
+    assert.match(over, /1 large area overprints, up to 40 x 20 mm \(page 1\), and the edge of another colour lies below/);
+    assert.doesNotMatch(over, /K100 alone/); // the yellow below makes it deeper
+    const alone = await print('K100');
+    assert.match(alone, /A large black area is K100 alone/);
+    assert.doesNotMatch(alone, /large area overprints/);
+  });
+
+  test('one brief holds the words and the inks of several pieces', { skip: browser }, async () => {
+    const fence = '```';
+    write('job/brief.md', `# The job\n\n${fence}copy post\nOpen on Sunday\n${fence}\n\n${fence}copy flyer sticker\n09 000 111\n${fence}\n\n${fence}copy\n# on every piece\n12 Example Street\n${fence}\n\n${fence}ink\n#1a1a1a=K100 overprint\n#ffd23f=C0 M16 Y82\n${fence}\n`);
+    write('job/post.html', card('12 Example Street'));
+    const all = await run(graphic('render.mjs'), ['job/post.html', '--for', 'ig-portrait', '--copy', 'job/brief.md', '--out', 'job'], 1);
+    assert.match(all, /"09 000 111" is missing/);
+    assert.match(all, /brief\.md.*#post takes those of one/);
+    assert.match(await run(graphic('render.mjs'), ['job/post.html', '--for', 'ig-portrait', '--copy', 'job/brief.md#post', '--out', 'job']), /word for word, and nothing was added/);
+    assert.match(await run(graphic('render.mjs'), ['job/post.html', '--for', 'ig-portrait', '--copy', 'job/brief.md#poster', '--out', 'job'], 2), /Its blocks are for post, flyer, sticker/);
+    // The list holds an ink that this piece does not use. That is worth no word as long as every colour has its ink.
+    const paper = await run(graphic('render.mjs'), ['job/post.html', '--for', 'a5', '--ink', 'job/brief.md', '--out', 'job']);
+    assert.doesNotMatch(paper, /#ffd23f/);
+    assert.match(paper, /#1a1a1a → K100 overprint/);
+    assert.match(bytesOf('job/post-a5.pdf').toString('latin1'), /\/OP true/);
+    assert.match(await run(graphic('preflight.mjs'), ['job/post-a5.pdf', '--out', 'job/sheet']), /most ink 100% and what overprints on top of it/);
+    write('job/two.html', card('12 Example Street', 'color: #334455;'));
+    assert.match(await run(graphic('render.mjs'), ['job/two.html', '--for', 'a5', '--ink', 'job/brief.md', '--out', 'job']), /#ffd23f does not occur in the artwork\. Its colours without an ink are #334455/);
+  });
+
+  test('a drawn name counts as words, and its PDF carries the title of the drawing', { skip: browser }, async () => {
+    const name = '<path d="M10 10H190V50H10Z" fill="#1d6147"/>';
+    write('name/words.txt', 'Fern & Pot\nOpen on Sunday\n12 Example Street\n');
+    write('name/post.html', card('12 Example Street').replace('<h1>', `<svg viewBox="0 0 200 60" width="600" data-reads="Fern &amp; Pot">${name}</svg><h1>`));
+    assert.match(await run(graphic('render.mjs'), ['name/post.html', '--for', 'ig-portrait', '--copy', 'name/words.txt', '--out', 'name/out']), /word for word, and nothing was added/);
+    write('name/fern.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><title>Fern &amp; Pot</title>${name}<text x="20" y="45" font-size="30" fill="#fff" font-family="Arial, Liberation Sans, DejaVu Sans">Pot</text></svg>`);
+    await run(graphic('render.mjs'), ['name/fern.svg', '--type', 'pdf', '--out', 'name/out']);
+    const info = bytesOf('name/out/fern.pdf').toString('latin1').match(/\/Title <([0-9a-f]+)>/)[1];
+    assert.equal(Buffer.from(info, 'hex').toString('latin1').replace(/^\xfe\xff|\0/g, ''), 'Fern & Pot');
+  });
+
+  test('preflight.mjs goes into the folders of a hand-over and leaves its own sheets out', { skip: browser }, async () => {
+    write('parts/print/flyer.html', card('12 Example Street'));
+    await run(graphic('render.mjs'), ['parts/print/flyer.html', '--size', '1080x1350', '--review', '--out', 'parts/social/post']);
+    fs.mkdirSync(path.join(tmp, 'parts/.old'));
+    fs.copyFileSync(path.join(tmp, 'parts/social/post/flyer-1080x1350.png'), path.join(tmp, 'parts/.old/flyer-story.png'));
+    for (let i = 0; i < 2; i += 1) { // the second time its own pictures lie there as well
+      const found = await run(graphic('preflight.mjs'), ['parts', '--out', 'parts/preflight']);
+      assert.match(found, /✓ 1 file: nothing that must be fixed/);
+      assert.match(found, /do not send along: social.post.flyer-1080x1350-review\.jpg/);
+    }
+  });
+
+  test('render.mjs names words that almost touch the edge of the colour field they stand on', { skip: browser }, async () => {
+    write('tight/page.html', `<!doctype html><html lang="en"><meta charset="utf-8"><title>Tight</title>
+<style>body { margin: 0; width: var(--w); height: var(--h); background: #fff; } p { position: absolute; left: 200px; margin: 0; background: #1d6147; color: #fff; font: 700 80px/1.5 Arial, "Liberation Sans", "DejaVu Sans"; }</style>
+<p style="top: 100px; padding: 0 40px 0 5px">Almost out</p>
+<p style="top: 400px; padding: 0 40px">Room enough</p>
+<p style="top: 700px; line-height: 1; background: none; color: #1a1a1a; border-bottom: 4px solid">Only a rule</p></html>`);
+    const found = await run(graphic('render.mjs'), ['tight/page.html', '--for', 'ig-portrait', '--out', 'tight']);
+    assert.match(found, /! \d+ {2}"Almost out" stands \d+ px from the left edge of the colour field, 0\.\d\d of the type size/);
+    assert.equal(found.match(/edge of the colour field/g).length, 1);
+  });
+
+  test('render.mjs shows a place close up, and refuses one it cannot read', { skip: browser }, async () => {
+    write('close/card.html', card('12 Example Street'));
+    await run(graphic('render.mjs'), ['close/card.html', '--for', 'ig-portrait', '--close', '10,40', '--close', '100,100', '--out', 'close']);
+    assert.ok(exists('close/card-ig-portrait-close.jpg'));
+    await run(graphic('render.mjs'), ['close/card.html', '--for', 'ig-portrait', '--close', '10', '--out', 'close'], 2);
+    assert.match(await run(graphic('render.mjs'), ['close/card.html', '--for', 'ig-portrait', '--close', 'back:10,40', '--out', 'close']), /back:10,40: there is no piece of that name/);
+  });
+
+  test('the ink of two lines is measured where it comes closest', () => {
+    /** A bitmap as the browser hands it over, from rows of # and dots. */
+    const mask = (x, y, ...rows) => { const bits = new Uint8Array(Math.ceil((rows.length * rows[0].length) / 8)); [...rows.join('')].forEach((c, i) => { if (c === '#') bits[i >> 3] |= 1 << (i & 7); }); return { x, y, w: rows[0].length, h: rows.length, bits }; };
+    const upper = mask(0, 0, '#####', '....#');
+    assert.equal(inkDistance(upper, mask(0, 5, '#....', '#####'), 9), 4); // its foot is at the right and the head of the lower line at the left
+    assert.equal(inkDistance(upper, mask(0, 5, '....#', '#####'), 9), 3);
+    assert.equal(inkDistance(upper, mask(0, 2, '....#', '#####'), 9), 0); // they touch
+    assert.equal(inkDistance(upper, mask(40, 2, '#####', '#####'), 9), 9); // nothing of it is near
+    assert.equal(farthest(mask(0, 0, '#...', '....', '...#'), 0, 0), Math.hypot(3.5, 2.5));
+  });
+
+  test('render.mjs asks for air between the lines of a script with signs above and below', { skip: browser }, async () => {
+    // The page puts the second line of each pair so that a known share of the type size stays free between the letters.
+    const pair = (top, gap) => `<p style="top:${top}px" data-gap="${gap}">ااا</p><p style="top:${top}px">ااا</p>`;
+    write('air/page.html', `<!doctype html><html lang="ar"><meta charset="utf-8"><title>Air</title>
+<style>body { margin: 0; width: var(--w); height: var(--h); background: #fff; color: #1a1a1a; font: 100px/1.5 "DejaVu Sans", Arial, sans-serif; } p { position: absolute; left: 300px; margin: 0; }</style>
+${pair(100, 0.03)}${pair(500, 0.08)}${pair(900, 0.15)}
+<script>const pen = document.createElement('canvas').getContext('2d'); for (const el of document.querySelectorAll('[data-gap]')) { pen.font = getComputedStyle(el).font; const m = pen.measureText(el.textContent); el.nextElementSibling.style.top = parseFloat(el.style.top) + m.actualBoundingBoxAscent + m.actualBoundingBoxDescent + el.dataset.gap * 100 + 'px'; }</script></html>`);
+    const found = await run(graphic('render.mjs'), ['air/page.html', '--for', 'ig-portrait', '--out', 'air'], 1);
+    assert.match(found, /✖ \d+ {2}"ااا" and "ااا" below it stand \d px apart at the closest place, 0\.0[234] of the type size; Arabic script needs 0\.1/);
+    assert.match(found, /! \d+ {2}"ااا" and "ااا" below it stand \d+ px apart at the closest place, 0\.0[789] of the type size/);
+    assert.equal(found.match(/at the closest place/g).length, 2);
   });
 
   // ---- motion-design

@@ -25,6 +25,8 @@ figcaption{padding-top:6px}b{font-weight:650}img{display:block;width:100%}.clear
 .ranks{width:480px}.ranks ol{margin:8px 0 0;padding:0;list-style:none}.ranks li{margin:0 0 5px;padding-left:52px;text-indent:-52px}.ranks li b{display:inline-block;width:52px;text-indent:0}
 .feed{display:flex;flex-wrap:wrap;gap:4px;background:#fff;padding:4px}.feed img{object-fit:cover}`;
 
+export const CLOSE = [470, 350]; // pixels of one close view
+
 /** Draws one HTML sheet and writes it as a JPEG. */
 export async function drawHtml(browser, file, body, { width = 1500, quality = 88 } = {}) {
   const page = await browser.newPage({ width, height: 900 });
@@ -42,17 +44,28 @@ export async function drawHtml(browser, file, body, { width = 1500, quality = 88
   }
 }
 
-/** Zones of the platform or the printer, and a numbered frame around every fault, drawn over the artwork. */
-function overlay({ board, trim, inside, faults, lines }, form) {
-  const { width, height } = board;
-  const thin = width / 400;
-  const frame = (box, colour, extra = '') => `<rect x="${box.x}" y="${box.y}" width="${Math.max(0, box.width)}" height="${Math.max(0, box.height)}" fill="none" stroke="${colour}" stroke-width="${thin * 1.4}" ${extra}/>`;
+const frameOf = (thin) => (box, colour, extra = '') => `<rect x="${box.x}" y="${box.y}" width="${Math.max(0, box.width)}" height="${Math.max(0, box.height)}" fill="none" stroke="${colour}" stroke-width="${thin * 1.4}" ${extra}/>`;
+
+/** What the printer cuts away or the platform covers, as shapes over the artwork. `thin` is the width of a hair in its pixels. */
+function zones({ board: { width, height }, trim, inside }, form, thin) {
+  const frame = frameOf(thin);
   const around = (box) => `M0 0H${width}V${height}H0ZM${box.x} ${box.y}V${box.y + box.height}H${box.x + box.width}V${box.y}Z`;
+  const ring = ({ x, y, width: across }, colour, extra = '') => `<circle cx="${x + across / 2}" cy="${y + across / 2}" r="${across / 2}" fill="none" stroke="${colour}" stroke-width="${thin * 1.4}" ${extra}/>`;
   const parts = [];
-  if (form.mm) parts.push(`<path d="${around(trim)}" fill="#e5007a" fill-opacity=".16"/>`, frame(trim, '#e5007a'), frame(inside, '#0077ff', `stroke-dasharray="${thin * 5}"`));
+  if (form.round) parts.push(`<path fill-rule="evenodd" d="M0 0H${width}V${height}H0ZM${trim.x} ${trim.y + trim.height / 2}a${trim.width / 2} ${trim.width / 2} 0 1 0 ${trim.width} 0a${trim.width / 2} ${trim.width / 2} 0 1 0 ${-trim.width} 0Z" fill="#e5007a" fill-opacity=".16"/>`, ring(trim, '#e5007a'), ring(inside, '#0077ff', `stroke-dasharray="${thin * 5}"`));
+  else if (form.mm) parts.push(`<path d="${around(trim)}" fill="#e5007a" fill-opacity=".16"/>`, frame(trim, '#e5007a'), frame(inside, '#0077ff', `stroke-dasharray="${thin * 5}"`));
   else if (form.safe.some(Boolean)) parts.push(`<path d="${around(inside)}" fill="#0077ff" fill-opacity=".18"/>`, frame(inside, '#0077ff', `stroke-dasharray="${thin * 5}"`));
-  if (form.circle) parts.push(`<circle cx="${width / 2}" cy="${height / 2}" r="${(form.circle * width) / 2}" fill="none" stroke="#0077ff" stroke-width="${thin * 1.4}" stroke-dasharray="${thin * 5}"/>`);
+  if (form.circle && !form.round) parts.push(ring({ x: (width - form.circle * width) / 2, y: (height - form.circle * width) / 2, width: form.circle * width }, '#0077ff', `stroke-dasharray="${thin * 5}"`));
   for (const [zone, colour] of [[form.crop, '#8a5a00'], [form.covered, '#0077ff']]) if (zone) { const [x, y, w, h] = zone.box; parts.push(frame({ x: x * width, y: y * height, width: w * width, height: h * height }, colour, `stroke-dasharray="${thin * 2}"`)); }
+  return parts;
+}
+
+/** The zones, and a numbered frame around every fault, drawn over the artwork. */
+function overlay(result, form) {
+  const { board: { width, height }, faults, lines } = result;
+  const thin = width / 400;
+  const frame = frameOf(thin);
+  const parts = zones(result, form, thin);
   const size = Math.max(width, height) / 42;
   const meet = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
   const [labels, words] = [[], lines.map((line) => line.ink ?? line.drawn ?? line.box)];
@@ -79,10 +92,10 @@ export async function reviewSheet(browser, file, { picture, wordless, readers = 
   const link = (name) => pathToFileURL(path.resolve(name)).href;
   const src = link(picture);
   const ratio = trim.width / trim.height;
-  /** The piece as people get it: on paper without the strip that is cut away. */
+  /** The piece as people get it: on paper without the strip that is cut away, and round if it is cut to a circle. */
   const image = (width, style = '', from = src) => {
     const zoom = width / trim.width;
-    return `<div style="position:relative;overflow:hidden;width:${width}px;height:${Math.round(width / ratio)}px"><img src="${from}" style="position:absolute;max-width:none;width:${board.width * zoom}px;left:${-trim.x * zoom}px;top:${-trim.y * zoom}px;${style}"></div>`;
+    return `<div style="position:relative;overflow:hidden;${form.circle === 1 ? 'border-radius:50%;' : ''}width:${width}px;height:${Math.round(width / ratio)}px"><img src="${from}" style="position:absolute;max-width:none;width:${board.width * zoom}px;left:${-trim.x * zoom}px;top:${-trim.y * zoom}px;${style}"></div>`;
   };
   const figure = (width, inner, words) => `<figure style="width:${Math.max(150, Math.round(width))}px" class="${clear ? 'clear' : ''}">${inner}<figcaption>${words}</figcaption></figure>`;
   const wide = Math.round(Math.min(ratio > 2.6 ? 1456 : ratio > 1.15 ? 900 : 620, 800 * ratio));
@@ -90,7 +103,7 @@ export async function reviewSheet(browser, file, { picture, wordless, readers = 
   const seen = Math.round(Math.min(life, ratio > 2.6 ? 1456 : ratio > 1.15 ? 534 : 620, 800 * ratio));
   const small = Math.round(Math.min(280, 420 * ratio));
   const tiny = Math.round(Math.min(200, 420 * ratio));
-  const zones = [form.mm && 'pink = cut away, blue = keep words inside', !form.mm && form.safe.some(Boolean) && 'blue = covered by the app', form.crop && `brown = ${form.crop.label}`, form.covered && `blue frame = ${form.covered.label}`, form.circle && 'blue circle = never cut off'].filter(Boolean).join(', ').replace(/^./, (first) => first.toUpperCase());
+  const zones = [form.mm && 'pink = cut away, blue = keep words inside', !form.mm && form.safe.some(Boolean) && 'blue = covered by the app', form.crop && `brown = ${form.crop.label}`, form.covered && `blue frame = ${form.covered.label}`, form.circle && !form.round && 'blue circle = never cut off'].filter(Boolean).join(', ').replace(/^./, (first) => first.toUpperCase());
   const cells = [
     figure(wide, `<img src="${src}" style="width:${wide}px">${overlay(result, form)}`, `<b>Marked.</b> ${[result.faults.some(({ box }) => box) && 'Numbers are explained in the terminal', zones].filter(Boolean).join('. ') || 'Nothing to mark'}.`),
     figure(seen, image(seen), life > seen ? `<b>Smaller than life</b> (${Math.round((seen / life) * 100)}%).` : `<b>${form.mm ? `As from ${form.distance} m.` : `${life} px, as people see it.`}</b> ${lines.length ? 'Can you read all of it without trying?' : 'Can you tell what it is?'}`),
@@ -134,6 +147,11 @@ export async function reviewSheet(browser, file, { picture, wordless, readers = 
     cells.push(figure(620, `<div class="feed">${[...others.slice(0, 1), own, ...others.slice(1)].join('')}</div>`, '<b>In company.</b> Which one is looked at first, and is this one still itself?'));
   }
   return drawHtml(browser, file, `<h1>${escapeHtml(title)}</h1><main>${cells.join('')}</main>`);
+}
+
+/** Small places of a piece, four times as large as people see them, with the lines of the printer or the platform. */
+export function closeSheet(browser, file, { title, shots, result, form }) {
+  return drawHtml(browser, file, `<h1>${escapeHtml(title)}</h1><main>${shots.map(({ picture, box, words }) => `<figure style="width:${CLOSE[0]}px"><img src="${pathToFileURL(path.resolve(picture)).href}"><svg class="over" viewBox="${box.x} ${box.y} ${box.width} ${box.height}" style="overflow:hidden">${zones(result, form, box.width / CLOSE[0]).join('')}</svg><figcaption><b>${escapeHtml(words)}</b></figcaption></figure>`).join('')}</main><p>Do things that belong together really meet? Does a shape end just before the cut or just inside a zone?</p>`);
 }
 
 /** Every format of a job in one picture, to see whether they are one family and none is only a crop. Nothing is enlarged. */

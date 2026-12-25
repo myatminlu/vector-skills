@@ -6,13 +6,17 @@
  *   node render.mjs poster.html --size 1080x1350                               any size in pixels
  *   node render.mjs flyer.html --for a5 --review                               a PDF for print with trim and bleed box
  *   node render.mjs card.html --mm 90x54 --bleed 3 --ink "#c8102e=C0 M100 Y80 K5"
+ *   node render.mjs sticker.html --mm 60x60 --round --review                   a round piece, with its cut line in a second PDF
  *   node render.mjs logo.svg logo-white.svg --type svg,pdf,png --scale 3       files of a logo, its text as outlines
  *   node render.mjs --list                                                     every format and set in assets/sizes.json
  *
  * Options
  *   --review            one sheet per piece: marked, as people see it, tiny, without words, squinted at, grey, colour-blind,
  *                       by size, weakest text, and of two languages each one alone
- *   --copy <file>       the approved words, one line for what belongs together; compares them word for word, digit for digit
+ *   --copy <file>       the approved words, one line for what belongs together; compares them word for word, digit for digit.
+ *                       brief.md#social takes the words for one piece: the block that begins with ```copy social
+ *   --close <x,y>       repeatable: a place, x% from the left and y% from the top, at four times the size people see it, for
+ *                       where shapes meet or end near the edge. Of several pieces in one page: --close back:40,62
  *   --beside <a,b,…>    pictures it will be seen next to, on the review sheet
  *   --type <t,…>        png, jpg, webp, pdf, svg or ico. Without it: PDF for paper, else PNG, or JPEG when PNG is too heavy
  *   --scale <n>         n times the pixels for the same layout
@@ -21,13 +25,18 @@
  *   --ppi <n>           with --type png or jpg for a paper format (default 300)
  *   --distance <m>      how far away a printed piece is read (default from sizes.json)
  *   --bleed <mm>, --safe <mm>   default 3 and 3
+ *   --round             with --mm: the paper is cut to a circle, and words are measured against it. Its PDF comes with a second
+ *                       one that holds the cut line alone, in the spot colour CutContour or --cut <the shop's name for it>.
+ *                       --type png --bleed 0 makes the finished piece without its corners, to show it
  *   --ink <colour=ink>  PDF only, repeatable: "#1a2b3c=C90 M70 Y30 K40", "#17191b=K100", "#c8a24a=spot:PANTONE 871 C/C20 M36 Y79 K8"
- *                       or a file with one of them in each line; in a brief it is the block that begins with ```ink
+ *                       or a file with one of them in each line; in a brief it is the block that begins with ```ink.
+ *                       "#17191b=K100 overprint" is printed over the colours below it instead of leaving them out
  *   --out <dir>         default artwork        --browser <path>
  *
- * The page learns its format from <html data-format data-shape data-print> and from --w --h --bleed --safe-top/right/bottom/
- * left, so one file can lay itself out differently for each. Several pieces in one page: data-artboard="front". Ornament made
- * of letters: data-decor. A logo, button or code that must stay in the safe area: data-keep.
+ * The page learns its format from <html data-format data-shape data-print data-round> and from --w --h --bleed --safe-top/
+ * right/bottom/left, so one file can lay itself out differently for each. Several pieces in one page: data-artboard="front";
+ * on paper they become the pages of one PDF. Ornament made of letters: data-decor. A logo, button or code that must stay in
+ * the safe area: data-keep. Drawn letters: data-reads="Our name" tells --copy what they say.
  *
  * Writes <name>-<format>.png (or .jpg, .pdf …), <name>-<format>-review.jpg and, for several pieces, an overview. An SVG
  * without --for, --size or --mm is a mark at its own size and keeps its name: logo.svg, logo.pdf, logo-1800x600.png.
@@ -46,8 +55,8 @@ import { launch, runMain, UserError } from './lib/browser.mjs';
 import { parseColor, toHex } from './lib/color.mjs';
 import { approvedWords, readRuns, reportWords } from './lib/copy-check.mjs';
 import { decodePng, encodeIco, encodeJpeg, encodePng, jpegBlocks, jpegUnder, readImage, withChannels } from './lib/image.mjs';
-import { MM, openPdf, patchPdf, walkPage } from './lib/pdf.mjs';
-import { overviewSheet, reviewSheet } from './lib/review.mjs';
+import { MM, openPdf, patchPdf, roundCut, walkPage } from './lib/pdf.mjs';
+import { CLOSE, closeSheet, overviewSheet, reviewSheet } from './lib/review.mjs';
 import { svgCopy } from './lib/svg-copy.mjs';
 
 const show = (file) => path.relative(process.cwd(), file) || '.';
@@ -63,7 +72,7 @@ function list() {
 
 // ------------------------------------------------------------------------------------------------ files
 
-/** "C0 M100 Y80 K5", "K100" or "spot:NAME/C.. M.. Y.. K.." → what patchPdf takes. */
+/** "C0 M100 Y80 K5", "K100 overprint" or "spot:NAME/C.. M.. Y.. K.." → what patchPdf takes. `listed`: it stands in a file, which may serve several pieces. */
 function readInks(entries, paper) {
   const inks = new Map();
   if (paper) {
@@ -71,21 +80,24 @@ function readInks(entries, paper) {
     inks.set('#ffffff', { cmyk: [0, 0, 0, 0], own: true });
   }
   const all = entries.flatMap((entry) => {
-    if (entry.includes('=')) return [entry];
+    if (entry.includes('=')) return [{ entry }];
     if (!fs.existsSync(entry)) throw new UserError(`--ink "${entry}" is neither an ink such as "#17191b=K100" nor a file.`);
     const text = fs.readFileSync(entry, 'utf8');
     const rows = (text.match(/^```ink[^\n]*\n([\s\S]*?)^```/m)?.[1] ?? text).split(/\r?\n/).filter((row) => /^\s*\S+\s*=/.test(row));
     if (!rows.length) throw new UserError(`${entry} holds no line such as #17191b=K100.`);
-    return rows;
+    return rows.map((row) => ({ entry: row, listed: true }));
   });
-  for (const entry of all) {
-    const [, colour, ink] = entry.match(/^\s*([^=]+?)\s*=\s*(.+)$/) ?? [];
+  for (const { entry, listed } of all) {
+    const [, colour, words] = entry.match(/^\s*([^=]+?)\s*=\s*(.+)$/) ?? [];
+    const [ink, overprint] = [words?.replace(/\s+overprint\s*$/i, ''), /\soverprint\s*$/i.test(words)];
     const [, spot, mix] = ink?.match(/^spot:([^/]+)\/(.+)$/i) ?? [null, undefined, ink];
     const parts = Object.fromEntries([...(mix ?? '').matchAll(/([CMYK])\s*(\d+(?:\.\d+)?)/gi)].map(([, letter, value]) => [letter.toUpperCase(), Number(value) / 100]));
     if (!Object.keys(parts).length || Object.values(parts).some((value) => value > 1)) throw new UserError(`--ink "${entry}" is not clear. Write "#c8102e=C0 M100 Y80 K5" or "#c8a24a=spot:PANTONE 871 C/C20 M36 Y79 K8".`);
     let hex;
     try { hex = toHex(parseColor(colour)); } catch { throw new UserError(`--ink: "${colour}" is not a colour.`); }
-    inks.set(hex, { cmyk: ['C', 'M', 'Y', 'K'].map((letter) => parts[letter] ?? 0), spot: spot?.trim() });
+    const cmyk = ['C', 'M', 'Y', 'K'].map((letter) => parts[letter] ?? 0);
+    if (overprint && !spot && !cmyk.some(Boolean)) throw new UserError(`--ink "${entry}": white that overprints vanishes on the press.`);
+    inks.set(hex, { cmyk, spot: spot?.trim(), overprint, listed });
   }
   return inks;
 }
@@ -128,7 +140,14 @@ async function writePdf(page, file, inks) {
     if (Math.abs(trim.width * MM - form.mm[0]) > 0.02 || Math.abs(trim.height * MM - form.mm[1]) > 0.02) throw new Error('The trim box is not what was asked for.');
     walkPage(check, one, { text: ({ font }) => { (font.kind === 'Type3' ? seen.drawn : seen.fonts).add(font.name); }, picture: ({ space }) => { if (/RGB/.test(space)) seen.rgb += 1; } });
   }
-  return { ...result, ...seen, coarse: viewport, pages: pages.length };
+  return { ...result, ...seen, coarse: viewport, pages: pages.length, corner: check.get(check.pages()[0].MediaBox).slice(0, 2) };
+}
+
+/** The corners of a round piece taken away, with a soft edge one pixel wide. */
+function roundOff(picture) {
+  const { width, height, data } = picture;
+  for (let i = 0; i < width * height; i += 1) data[i * 4 + 3] *= Math.min(1, Math.max(0, width / 2 - Math.hypot((i % width) + 0.5 - width / 2, Math.floor(i / width) + 0.5 - height / 2) + 0.5));
+  return picture;
 }
 
 /** Takes the picture of one board and writes it in the lightest way that keeps it right. Returns notes and faults. */
@@ -140,7 +159,7 @@ async function writePicture(page, board, form, base, { type, scale, clear, quali
   const limit = form.max ?? Infinity;
   const png = await shot();
   const small = width * height <= 24e6;
-  const pixels = small ? decodePng(png) : null;
+  const pixels = small ? form.round && !form.bleed && type === 'png' ? roundOff(withChannels(decodePng(png), 4)) : decodePng(png) : null;
   const faults = [];
   if (form.alpha === 'use' && pixels && pixels.channels < 4) faults.push('Nothing in it is see-through, but this format needs an empty ground. Is there a background on html, body or the artwork?');
   if (['none', 'full'].includes(form.alpha) && pixels?.channels === 4) faults.push('It is see-through in places, which this format does not allow. Give it a ground.');
@@ -181,6 +200,28 @@ async function writePicture(page, board, form, base, { type, scale, clear, quali
   return { ...result, faults, width, height, bytes: fs.statSync(result.file).size };
 }
 
+/** Places of a board at four times the size people see them: { picture, box, words } for each. */
+async function closeUps(page, board, places, name) {
+  const { form } = page;
+  const zoom = 4 * (form.mm ? 1 : form.seen);
+  const [width, height] = [Math.min(board.width, CLOSE[0] / zoom), Math.min(board.height, CLOSE[1] / zoom)];
+  await page.setView({ scale: zoom });
+  const shots = [];
+  for (const [i, { x, y }] of places.entries()) {
+    const start = (from, long, share, room, all) => Math.max(0, Math.min(all - room, from + long * share - room / 2));
+    const box = { x: start(form.edge, form.width, x, width, board.width), y: start(form.edge, form.height, y, height, board.height), width, height };
+    await page.screenshot({ path: name(i), clip: { ...box, x: board.x + box.x, y: board.y + box.y } });
+    shots.push({ picture: name(i), box, words: `${+(x * 100).toFixed(1)}% from the left, ${+(y * 100).toFixed(1)}% from the top` });
+  }
+  return shots;
+}
+
+/** The highest and the lowest ink of all words, in whole pixels of the format; null without words. */
+function reachOf(lines) {
+  const inks = lines.map((line) => line.ink ?? line.drawn ?? line.box);
+  return inks.length ? [Math.floor(Math.min(...inks.map(({ y }) => y))), Math.ceil(Math.max(...inks.map(({ y, height }) => y + height)))] : null;
+}
+
 /** Share of the pixels that are clearly different in two pictures of the same size. Edges may be off by a shade. */
 function differentShare(a, b) {
   if (a.width !== b.width || a.height !== b.height) return 1;
@@ -208,7 +249,7 @@ process.stdout.on('error', () => {}); // "| head" stops reading early; the files
 await runMain(async () => {
   let parsed;
   try {
-    parsed = parseArgs({ allowPositionals: true, options: { for: { type: 'string' }, size: { type: 'string' }, mm: { type: 'string' }, bleed: { type: 'string' }, safe: { type: 'string' }, distance: { type: 'string' }, type: { type: 'string' }, scale: { type: 'string' }, transparent: { type: 'boolean' }, quality: { type: 'string' }, ppi: { type: 'string' }, review: { type: 'boolean' }, beside: { type: 'string' }, copy: { type: 'string' }, ink: { type: 'string', multiple: true, default: [] }, out: { type: 'string', default: 'artwork' }, browser: { type: 'string' }, list: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+    parsed = parseArgs({ allowPositionals: true, options: { for: { type: 'string' }, size: { type: 'string' }, mm: { type: 'string' }, bleed: { type: 'string' }, safe: { type: 'string' }, round: { type: 'boolean' }, cut: { type: 'string' }, distance: { type: 'string' }, type: { type: 'string' }, scale: { type: 'string' }, transparent: { type: 'boolean' }, quality: { type: 'string' }, ppi: { type: 'string' }, review: { type: 'boolean' }, close: { type: 'string', multiple: true, default: [] }, beside: { type: 'string' }, copy: { type: 'string' }, ink: { type: 'string', multiple: true, default: [] }, out: { type: 'string', default: 'artwork' }, browser: { type: 'string' }, list: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
   } catch (error) {
     throw new UserError(error.message);
   }
@@ -235,6 +276,11 @@ await runMain(async () => {
   const approved = values.copy && approvedWords(values.copy);
   const names = split(values.for).flatMap((name) => TABLE.sets[name] ?? [name]);
   if ((names.length > 0) + (values.size !== undefined) + (values.mm !== undefined) > 1) throw new UserError('Use one of --for, --size and --mm.');
+  const places = values.close.map((text) => {
+    const [, only, x, y] = text.match(/^(?:(.+):)?\s*(\d+(?:\.\d+)?)%?\s*,\s*(\d+(?:\.\d+)?)%?$/) ?? [];
+    if (!(x <= 100 && y <= 100)) throw new UserError(`--close "${text}" is not clear. Write the place in percent from the left and the top: --close 40,62 or --close back:40,62.`);
+    return { only, x: x / 100, y: y / 100, words: text, met: false };
+  });
 
   const jobs = files.map((file) => {
     if (!fs.existsSync(file)) throw new UserError(`No such file: ${file}`);
@@ -244,7 +290,8 @@ await runMain(async () => {
     const mark = isSvg && !names.length && !values.size && !values.mm;
     if (mark && !own) throw new UserError(`${file} has neither a viewBox nor a width and height.`);
     if (!mark && !names.length && !values.size && !values.mm) throw new UserError('Which size? Give --for ig-portrait,story (see --list), --size 1080x1350 or --mm 148x210.');
-    const forms = names.length ? names.map((name) => format({ name, bleed, distance, safe })) : [format({ size: values.size ?? (mark ? own.join('x') : undefined), mm: values.mm, bleed, distance, safe, mark })];
+    const forms = names.length ? names.map((name) => format({ name, bleed, distance, safe, round: values.round })) : [format({ size: values.size ?? (mark ? own.join('x') : undefined), mm: values.mm, bleed, distance, safe, round: values.round, mark })];
+    if (values.cut !== undefined && !forms.some(({ round }) => round)) throw new UserError('--cut names the cut line of a round piece (--round). A line of another shape is drawn in a file of its own, see references/print.md.');
     for (const { mm, width, height } of forms) {
       if (width * height > LARGEST) throw new UserError(mm ? `${mm.join(' x ')} mm is too large to be checked in one piece. Build it at 1:10 and write the scale into the file name; printers know that.` : `${width} x ${height} is ${Math.round((width * height) / 1e6)} million pixels. Above ${LARGEST / 1e6} Chrome leaves parts blank.`);
       if (types.includes('ico') && Math.abs(width / height - 1) > 0.01) throw new UserError(`An .ico is square, and this is ${Math.round(width)} x ${Math.round(height)}. Give the icon a layout of its own: --size 512x512.`);
@@ -310,7 +357,16 @@ await runMain(async () => {
         const few = page.boards.length > 1 && page.boards.length < 5;
         cells.push({ picture, wordless: few && !clear ? wordless : null, words: `${[jobs.length > 1 && stem, form.key, board.name].filter(Boolean).join(' · ')}${form.mark ? '' : ` ${measure}`}`, ratio: board.width / board.height, high: board.height * (form.scale ?? 1) });
 
+        const here = places.filter(({ only }) => !only || only === board.name || only === form.key);
+        if (here.length) {
+          const sheet = path.join(out, `${name}-close.jpg`);
+          here.forEach((place) => { place.met = true; });
+          await closeSheet(browser, sheet, { title: `${path.basename(file)} · ${[form.name ?? form.key, board.name].filter(Boolean).join(' · ')}, close`, shots: await closeUps(page, board, here, (i) => path.join(temp, `${name}-close-${i}.png`)), result, form });
+          sheets.push(sheet);
+        }
         const sizes = result.lines.map(({ size }) => size).sort((p, q) => q - p);
+        const free = !form.mm && !form.mark && form.safe.some(Boolean) && reachOf(result.lines);
+        if (free) console.log(`  words stand from ${free.join(' to ')} px of ${form.height}; ${form.key} leaves ${Math.ceil(form.safe[0])} to ${Math.floor(form.height - form.safe[2])} free`);
         if (sizes.length) {
           const as = (size) => (paper ? `${(size * 0.75).toFixed(1).replace('.0', '')} pt (to about ${((size * 0.5) / 11).toFixed(1)} m)` : `${Math.round(size)} px (${Math.round(size * form.seen)} as seen)`);
           console.log(`  ${form.mark ? '' : `text from ${as(sizes[0])} to ${as(sizes.at(-1))} · `}fonts ${fontList(result.fonts).map(({ family, own: mine, wrong }) => `${family}${wrong ? ' (stand-in)' : mine ? '' : ' (installed here)'}`).join(', ')}`);
@@ -348,13 +404,19 @@ await runMain(async () => {
         for (const hex of left) printed.left.add(hex);
         if (press) {
           pdf.used.delete('#ffffff');
-          if (pdf.used.size) notes.push(`${[...pdf.used.keys()].map((hex) => { const { cmyk, spot } = inks.get(hex); return `${hex} → ${spot ?? ['C', 'M', 'Y', 'K'].map((letter, i) => (cmyk[i] ? `${letter}${Math.round(cmyk[i] * 100)}` : '')).filter(Boolean).join(' ')}`; }).join(', ')}`);
+          if (pdf.used.size) notes.push(`${[...pdf.used.keys()].map((hex) => { const { cmyk, spot, overprint } = inks.get(hex); return `${hex} → ${spot ?? ['C', 'M', 'Y', 'K'].map((letter, i) => (cmyk[i] ? `${letter}${Math.round(cmyk[i] * 100)}` : '')).filter(Boolean).join(' ')}${overprint ? ' overprint' : ''}`; }).join(', ')}`);
           const many = (n, word) => (n ? [`${n} ${word}${n > 1 ? 's' : ''}`] : []);
           if (left.length || pdf.rgb || pdf.gradients) notes.push(`still RGB: ${[...left.slice(0, 8), ...(left.length > 8 ? [`${left.length - 8} more`] : []), ...many(pdf.gradients, 'gradient'), ...many(pdf.rgb, 'picture')].join(', ')}`);
           if (pdf.drawn.size) notes.push(`letters stored as drawings (Type 3), which some printers refuse: ${[...pdf.drawn].join(', ')}. Use a static .ttf`);
           if (pdf.coarse) notes.push('lines snap to 0.26 mm because the page uses vw or vh; use var(--w), var(--h) or %');
         }
         made.push({ file: `${base}.pdf`, about: `${pdf.pages} page${pdf.pages > 1 ? 's' : ''}${outlined && source !== page ? `, ${outlined.about}` : ''}`, notes, faults: outlined && !vector.includes('svg') ? outlined.faults : [], bytes: fs.statSync(`${base}.pdf`).size, print: paper });
+        if (form.round) {
+          const spot = values.cut?.trim() || 'CutContour';
+          const line = roundCut({ across: form.mm[0] / MM, edge: form.bleed / MM, corner: pdf.corner, spot, title: `${await page.evaluate(() => document.title)}, cut line` });
+          fs.writeFileSync(`${base}-cut.pdf`, line);
+          made.push({ file: `${base}-cut.pdf`, about: `the cut line alone, ${form.mm[0]} mm across, spot colour ${spot}, on the same sheet`, faults: [], bytes: line.length });
+        }
       }
       await outlined?.copy.close();
       for (const { file: name, about, bytes, faults: wrong, notes = [], width, height, print } of made) {
@@ -366,13 +428,17 @@ await runMain(async () => {
       await page.close();
     }
 
-    const idle = [...inks].filter(([hex, ink]) => !ink.own && !printed.used.has(hex)).map(([hex]) => hex);
+    // One list of inks often serves several pieces. Then a colour that this one does not use is worth a word only when another has no ink.
+    const idle = [...inks].filter(([hex, ink]) => !ink.own && !printed.used.has(hex) && (!ink.listed || !printed.pdfs || printed.left.size)).map(([hex]) => hex);
     if (idle.length) say('warn', 0, printed.pdfs ? `--ink: ${idle.join(', ')} ${idle.length > 1 ? 'do' : 'does'} not occur in the artwork${printed.left.size ? `. Its colours without an ink are ${[...printed.left].slice(0, 8).join(', ')}` : ''}.` : '--ink counts for PDF only, and no PDF was made.');
     if (approved) {
-      console.log(`→ words against ${show(path.resolve(values.copy))}`);
-      const { clean: right, without } = reportWords(approved, words, (level, text) => say(level, 0, text));
+      console.log(`→ words against ${show(path.resolve(approved.file))}${approved.piece ? `, the ones for ${approved.piece}` : ''}`);
+      const { clean: right, without } = reportWords(approved.lines, words, (level, text) => say(level, 0, text));
       if (right) console.log(`  ${without ? 'otherwise ' : ''}every approved line is there, word for word, and nothing was added`);
+      if ((!right || without) && !approved.piece && approved.pieces.length) console.log(`  it holds the words of several pieces: --copy ${typed(path.resolve(approved.file))}#${approved.pieces[0]} takes those of one`);
     }
+    const nowhere = places.filter(({ met }) => !met).map(({ words: text }) => text);
+    if (nowhere.length) say('warn', 0, `--close ${nowhere.join(', ')}: there is no piece of that name.`);
     if (cells.length > 1) { const sheet = path.join(out, jobs.length > 1 ? 'overview.jpg' : `${clean(stems[0])}-overview.jpg`); await overviewSheet(browser, sheet, { title: `${jobs.length > 1 ? `${jobs.length} files` : path.basename(files[0])} · ${cells.length} pieces`, cells }); sheets.push(sheet); }
   } finally {
     await browser.close();

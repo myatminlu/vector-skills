@@ -12,6 +12,8 @@
 <html lang="my"><head><meta charset="utf-8"><title>Carousel: follow the noodle</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 1080px; --h: 1350px; }
   :root { --blue: #1c3c91; --bowl: #ffb81c; --u: calc(var(--w) / 100); }
   body { margin: 0; }
   section { position: relative; box-sizing: border-box; width: var(--w); height: var(--h); overflow: hidden; background: var(--blue); color: #fff; font: 600 calc(var(--u) * 4.4)/1.7 "Noto Sans Myanmar"; font-synthesis: none; padding: calc(var(--u) * 6) calc(var(--u) * 8); }

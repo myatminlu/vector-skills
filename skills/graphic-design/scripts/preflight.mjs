@@ -2,7 +2,7 @@
 /**
  * Reads finished files the way a store, a network or a printer will, and says what they would refuse.
  *
- *   node preflight.mjs artwork                                  a whole folder; names like poster-story.png tell the format
+ *   node preflight.mjs artwork                                  a folder and all inside; names like poster-story.png tell the format
  *   node preflight.mjs a.png b.jpg --for ig-portrait            pictures against one format of assets/sizes.json
  *   node preflight.mjs flyer.pdf --print --mm 148x210           a PDF against the rules of the press
  *   node preflight.mjs photo.jpg --print --mm 297x420           is this picture large enough for that size on paper?
@@ -12,6 +12,7 @@
  *   --print             rules for paper: boxes, bleed, inks, resolution, smallest type and lines. A picture named after a
  *                       screen format (poster-story.png) keeps the rules of that format
  *   --mm <w>x<h>        trimmed size it must have (or --for a5)        --bleed <mm>  default 3 (or as in sizes.json)
+ *   --round             the piece is cut to a circle as wide as --mm: words and bleed are measured against that
  *   --safe <mm>         smallest distance of words to the cut, default 3
  *   --max-ink <%>       total ink the paper takes, default 300; the printer's number wins
  *   --distance <m>      how far away it is read: large prints need fewer pixels
@@ -37,7 +38,7 @@ import { parseArgs } from 'node:util';
 import { enoughPpi, format, isFlat, placeholder, TABLE } from './lib/artwork.mjs';
 import { launch, runMain, sleep, UserError } from './lib/browser.mjs';
 import { crispest, decodePng, encodePng, readImage, svgText } from './lib/image.mjs';
-import { aboutPdf, apply, blankPdf, glyphShape, isWhite, MM, openPdf, walkPage } from './lib/pdf.mjs';
+import { aboutPdf, apply, blankPdf, glyphShape, isWhite, leftovers, MM, onGrey, openPdf, walkPage } from './lib/pdf.mjs';
 import { drawHtml } from './lib/review.mjs';
 import { svgFaults, svgInk } from './lib/svg-copy.mjs';
 import { drawSheets, escapeHtml } from './lib/sheet.mjs';
@@ -46,6 +47,8 @@ const show = (file) => path.relative(process.cwd(), file) || '.';
 const kb = (bytes) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
 const mm = (points) => `${(points * MM).toFixed(1)} mm`;
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const holds = (a, b) => a.x < b.x + 0.5 && a.y < b.y + 0.5 && a.x + a.width > b.x + b.width - 0.5 && a.y + a.height > b.y + b.height - 0.5;
 const hexOf = (rgb) => `#${rgb.map((value) => Math.round(value * 255).toString(16).padStart(2, '0')).join('')}`;
 
 /** Which format a file belongs to: the one that was asked for, or the one named last in its own name. */
@@ -55,7 +58,9 @@ function formatOf(file, asked) {
   // render.mjs writes the format last, so in "our-story-a4.pdf" it is a4: the match that ends last wins, then the longest.
   const found = Object.keys(TABLE.formats).flatMap((key) => [...name.matchAll(new RegExp(`(?<=^|[-_ ])${key}(?=[-_ .]|$)`, 'g'))].map(({ index }) => ({ key, end: index + key.length })));
   const [best] = found.sort((a, b) => b.end - a.end || b.key.length - a.key.length);
-  return best ? format({ name: best.key }) : null;
+  if (best) return format({ name: best.key });
+  const [, mm, round] = name.match(/(?<=^|[-_ ])(\d+(?:\.\d+)?x\d+(?:\.\d+)?)mm(-round)?(?=[-_ .]|$)/) ?? []; // from render.mjs --mm
+  return mm ? format({ mm, round: !!round }) : null;
 }
 
 // ------------------------------------------------------------------------------------------------ pictures
@@ -133,7 +138,7 @@ function isMark(file) {
 }
 
 /** Goes through every object of every page. Problems of one kind are one message with a count and the worst example. */
-function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
+function checkPdf(file, { print, paper, round, bleed, safe, maxInk, distance }, say) {
   const pdf = openPdf(fs.readFileSync(file));
   const about = aboutPdf(pdf);
   const pages = pdf.pages();
@@ -148,7 +153,8 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
     if (box?.width) (page.marks ??= []).push({ ...box, key });
   };
   const [spaces, fonts, effects, spots] = [new Map(), new Map(), new Set(), new Set()];
-  let [smallest, letters] = [Infinity, 0];
+  let [smallest, letters, most] = [Infinity, 0, 0];
+  const several = ({ space, values }) => /CMYK/.test(space) && values.filter((value) => value > 0.2).length > 2;
   for (const page of pages) {
     const media = pdf.box(page, 'MediaBox');
     page.media = media;
@@ -162,7 +168,10 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
       page.whole = whole;
     }
     const { trim } = page;
-    const near = (box) => Math.min(box.x - trim.x, box.y - trim.y, trim.x + trim.width - box.x - box.width, trim.y + trim.height - box.y - box.height);
+    /** The room between some points and the cut; negative outside of it. */
+    const near = (points) => (round ? trim.width / 2 - Math.max(...points.map(([x, y]) => Math.hypot(x - trim.x - trim.width / 2, y - trim.y - trim.height / 2)))
+      : Math.min(...points.map(([x, y]) => Math.min(x - trim.x, y - trim.y, trim.x + trim.width - x, trim.y + trim.height - y))));
+    const corners = ({ x, y, width, height }) => [[x, y], [x + width, y], [x, y + height], [x + width, y + height]];
     const colour = (kind, { space, values, stops = [] }, box) => {
       const key = space.replace(/^gradient /, '');
       const entry = spaces.get(key) ?? { text: 0, shape: 0, picture: 0 };
@@ -172,6 +181,7 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
       const mixes = [values, ...stops].filter((mix) => mix.length === 4);
       if (/^(Device|ICC )?CMYK$/.test(key) && mixes.length) {
         const ink = Math.max(...mixes.map((mix) => mix.reduce((sum, value) => sum + value, 0))) * 100;
+        most = Math.max(most, ink);
         if (ink >= 399) hit('registration', page, -ink, '', box);
         else if (ink > maxInk + 0.5) hit('ink', page, -ink, `${Math.round(ink)}%`, box);
       }
@@ -179,6 +189,7 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
     };
     // Kerning cuts words into pieces, so pieces that stand next to each other are one line again, whichever way it runs.
     const lines = [];
+    const grounds = []; // filled areas in the order they are painted, to know what a white line is cut out of and what lies under black
     const judge = ({ parts, text, size, colour: ink, box }) => {
       colour('text', ink, box);
       smallest = Math.min(smallest, size);
@@ -191,22 +202,22 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
       else if (size < 7.95 && isWhite(ink)) hit('small-white', page, size, example, box);
       if (/RGB/.test(space) && values.length === 3 && Math.max(...values) < 0.13) hit('rgb-black', page, size, example, { values });
       if (/CMYK/.test(space) && values[3] > 0.8 && values[0] + values[1] + values[2] > 0.08 && size < 14) hit('rich-text', page, size, example, box);
-      const heavy = /CMYK/.test(space) ? values.filter((value) => value > 0.2).length : 0;
-      if (heavy > 2 && values[3] <= 0.8 && size < 10) hit('many-inks', page, size, `${example} in ${values.map((value, i) => (value ? `${'CMYK'[i]}${Math.round(value * 100)}` : '')).filter(Boolean).join(' ')}`, box);
-      if (!print || near(box) * MM >= safe + size * 0.2) return;
-      let real = box;
+      if (several(ink) && values[3] <= 0.8 && size < 10) hit('many-inks', page, size, `${example} in ${values.map((value, i) => (value ? `${'CMYK'[i]}${Math.round(value * 100)}` : '')).filter(Boolean).join(' ')}`, box);
+      if (!print || near(corners(box)) * MM >= safe + size * 0.2) return;
+      let [real, points] = [box, corners(box)];
       try {
-        const points = parts.flatMap(({ font, glyphs }) => glyphs.flatMap(({ code, matrix }) => glyphShape(pdf, font, code).flatMap(([, ...n]) => Array.from({ length: n.length / 2 }, (_, i) => apply(matrix, n[i * 2], n[i * 2 + 1])))));
-        if (points.length) { const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)]; real = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }; }
+        const shapes = parts.flatMap(({ font, glyphs }) => glyphs.flatMap(({ code, matrix }) => glyphShape(pdf, font, code).flatMap(([, ...n]) => Array.from({ length: n.length / 2 }, (_, i) => apply(matrix, n[i * 2], n[i * 2 + 1])))));
+        if (shapes.length) { const [xs, ys] = [shapes.map(([x]) => x), shapes.map(([, y]) => y)]; points = shapes; real = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }; }
       } catch { /* without the letter shapes the box of the line has to do */ }
-      const gap = near(real) * MM;
+      const gap = near(points) * MM;
       // Letters far outside belong to printer's marks and notes, not to the artwork.
       const away = real.x > trim.x + trim.width || real.x + real.width < trim.x || real.y > trim.y + trim.height || real.y + real.height < trim.y;
-      if (gap < safe - 0.05 && !away) hit('edge', page, gap, `${quote} is ${gap < 0 ? 'cut' : `${gap.toFixed(1)} mm from the cut`}`, real);
+      if (gap < safe - 0.05 && !away) hit('edge', page, gap, `${quote} is ${gap < 0 ? 'cut' : `${gap.toFixed(1)} mm from the ${round ? 'round ' : ''}cut`}`, real);
     };
     walkPage(pdf, page, {
       text: ({ font, glyphs, words: text, size, colour: ink, hidden, box }) => {
         if (hidden || !glyphs.length || size < 0.2) return;
+        page.art = true;
         fonts.set(font.name, { kind: font.kind, embedded: font.embedded });
         if (!text.trim() && font.kind !== 'Type3') return;
         const last = lines.at(-1);
@@ -222,18 +233,25 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
           last.box = { x: left, y: bottom, width: Math.max(last.box.x + last.box.width, box.x + box.width) - left, height: Math.max(last.box.y + last.box.height, box.y + box.height) - bottom };
         } else lines.push({ parts: [{ font, glyphs }], text, size, colour: ink, box, base, cos, sin });
       },
-      paint: ({ kind, colour: fill, width, box }) => {
+      paint: ({ kind, colour: fill, width, overprint, box }) => {
         if (!box || box.width * box.height === 0 && kind !== 'line') return;
+        if (kind === 'line' && fill.space.startsWith('spot ')) page.cut = true; else page.art = true;
         colour('shape', fill, box);
         const thin = kind === 'line' ? width : kind === 'fill' ? Math.min(box.width, box.height) : Infinity;
         const long = Math.max(box.width, box.height) > 6;
         if (long && thin < 0.245) hit('hairline', page, thin, `${thin.toFixed(2)} pt`, box);
         else if (long && thin < 0.49 && isWhite(fill)) hit('white-line', page, thin, `${thin.toFixed(2)} pt`, box);
+        else if (long && thin < 0.99 && isWhite(fill) && grounds.findLast(({ box: ground }) => overlaps(ground, box))?.inked) hit('white-inks', page, thin, `${thin.toFixed(2)} pt`, box);
+        const inks = JSON.stringify(fill);
+        const below = overprint && kind === 'fill' ? grounds.filter((ground) => ground.inks !== inks && overlaps(ground.box, box)) : [];
+        if (Math.min(box.width, box.height) * MM > 5 && below.some((ground) => !holds(ground.box, box))) hit('see-through', page, -Math.min(box.width, box.height), `${Math.round(box.width * MM)} x ${Math.round(box.height * MM)} mm`, box);
+        if (kind === 'fill') grounds.push({ box, inks, inked: several(fill), bare: isWhite(fill) });
         const area = (box.width * box.height) / (trim.width * trim.height);
         const { space, values } = fill;
-        if (kind === 'fill' && area > 0.12 && ((/CMYK/.test(space) && values[3] > 0.95 && values[0] + values[1] + values[2] < 0.05) || (/^DeviceGray$/.test(space) && values[0] < 0.05))) hit('flat-black', page, 0, '', null);
+        if (kind === 'fill' && area > 0.12 && below.every(({ bare }) => bare) && ((/CMYK/.test(space) && values[3] > 0.95 && values[0] + values[1] + values[2] < 0.05) || (/^DeviceGray$/.test(space) && values[0] < 0.05))) hit('flat-black', page, 0, '', null);
       },
       picture: ({ width, height, space, ppi, box }) => {
+        page.art = true;
         colour('picture', { space, values: [] }, box);
         if (box.width < 3 || box.height < 3) return;
         const need = space === 'mask' ? 550 : enoughPpi(distance);
@@ -252,7 +270,7 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
   const size = (box) => `${(box.width * MM).toFixed(2)} x ${(box.height * MM).toFixed(2)} mm`;
   console.log(`  ${many(pages.length, 'page')}, ${same(({ declared, trim, media }) => (declared ? `trimmed ${size(trim)} in a sheet of ${size(media)}` : `sheet ${size(media)}, no trim box`)).map(([text, list]) => `${list && `${list.replace(/^all pages/, 'all')} `}${text}`).join('; ')}, PDF ${about.version}${about.producer ? `, made by ${about.producer}` : ''}`);
   if (fonts.size) console.log(`  fonts ${[...fonts].map(([name, { kind }]) => `${name}${kind === 'Type3' ? ' (as drawings)' : ''}`).join(', ')}${Number.isFinite(smallest) ? `, smallest ${smallest.toFixed(1)} pt` : ''}`);
-  if (spaces.size) console.log(`  colour ${[...spaces].map(([name, { text, shape, picture }]) => `${name} (${[text && many(text, 'text'), shape && many(shape, 'shape'), picture && many(picture, 'picture')].filter(Boolean).join(', ')})`).join(', ')}`);
+  if (spaces.size) console.log(`  colour ${[...spaces].map(([name, { text, shape, picture }]) => `${name} (${[text && many(text, 'text'), shape && many(shape, 'shape'), picture && many(picture, 'picture')].filter(Boolean).join(', ')})`).join(', ')}${print && most ? `, most ink ${Math.round(most)}%${effects.has('overprint') ? ' and what overprints on top of it' : ''}` : ''}`);
   const where = ({ pages: list }) => (pages.length > 1 ? ` (page ${[...list].slice(0, 6).join(', ')})` : '');
   const tell = (key, level, words) => { const entry = found.get(key); if (entry) say(level, words(entry)); };
   const lost = [...fonts].filter(([, { embedded }]) => !embedded).map(([name]) => name);
@@ -284,8 +302,10 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
   tell('registration', 'fault', (e) => `${many(e.n, 'object')} in 400% ink or in the registration colour${where(e)}. It never dries. Use C60 M40 Y40 K100 at most.`);
   tell('ink', 'fault', (e) => `${many(e.n, 'object')} with more than ${maxInk}% ink, up to ${e.example}${where(e)}.`);
   if (effects.has('white overprint')) say('fault', 'White is set to overprint: it vanishes on the press although every screen shows it. Turn overprint off for white.');
+  tell('see-through', 'warn', (e) => `${many(e.n, 'large area')} overprint${e.n === 1 ? 's' : ''}, up to ${e.example}${where(e)}, and the edge of another colour lies below: on paper it shows through. Give the area a colour of its own without overprint, for black C60 M40 Y40 K100.`);
   tell('hairline', 'fault', (e) => `${many(e.n, 'line')} thinner than 0.25 pt, down to ${e.example}${where(e)}. It breaks up or disappears.`);
   tell('white-line', 'warn', (e) => `${many(e.n, 'white line')} thinner than 0.5 pt, down to ${e.example}${where(e)}. The ink around it runs in.`);
+  tell('white-inks', 'warn', (e) => `${many(e.n, 'white line')} thinner than 1 pt on a ground of three or more inks, down to ${e.example}${where(e)}. When the plates shift by a tenth of a millimetre, colour runs into them. Draw them 1 pt or wider.`);
   tell('small', 'fault', (e) => `${many(e.n, 'line')} of text below 6 pt: ${e.example}${where(e)}.`);
   tell('small-white', 'warn', (e) => `White text below 8 pt: ${e.example}${where(e)}. Ink fills it in; use 8 pt or more, not a thin weight.`);
   tell('ppi', 'fault', (e) => `${many(e.n, 'picture')} too coarse: ${e.example}${where(e)}.`);
@@ -293,10 +313,14 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
   tell('flat-black', 'warn', () => 'A large black area is K100 alone and prints as a dark grey. C60 M40 Y40 K100 is a usual deep black; ask the printer.');
   const rgb = [...spaces].filter(([name]) => /RGB|Lab|sRGB/i.test(name));
   if (rgb.length) { const [text, shape, picture] = ['text', 'shape', 'picture'].map((key) => rgb.reduce((sum, [, entry]) => sum + entry[key], 0)); say('warn', `Still RGB: ${[text && many(text, 'text'), shape && many(shape, 'shape'), picture && many(picture, 'picture')].filter(Boolean).join(', ')}. The printer converts it, and bright blue, green and pink turn duller. Send it only to a shop that said it takes RGB.`); }
+  const old = leftovers(pdf);
+  if (old.rgb) say('warn', `An earlier version of the drawing is still inside the file, in RGB (${many(old.rgb, 'stream')}). No page shows it, but a shop that looks into the file finds it. Write the file anew: render.mjs does, other programs with "save as" in place of "save".`);
+  else if (old.replaced) say('note', `The file was saved again on top of an earlier version (${many(old.replaced, 'object')} are there twice). Harmless, but a new export is smaller and cleaner.`);
   if (spaces.has('ICC grey')) say('warn', 'Grey with a profile (Typst\'s luma, black or white). Some presses make it from four inks: write cmyk(0%, 0%, 0%, …%).');
   const drawn = [...fonts].filter(([, { kind }]) => kind === 'Type3').map(([name]) => name);
   if (drawn.length) say('warn', `Letters stored as drawings (Type 3): ${drawn.join(', ')}. Some printers refuse that. A static .ttf in place of an .otf or variable font avoids it.`);
-  if (spots.size) say('note', `Extra inks: ${[...spots].join(', ')}. Each one costs a plate; the printer must know what each is for.`);
+  each('note', (page) => (page.cut && !page.art ? `there is nothing on it but lines in a spot colour (${[...spots].join(', ')}): a cut line, which needs no bleed.` : ''));
+  if (spots.size && pages.some(({ art }) => art)) say('note', `Extra inks: ${[...spots].join(', ')}. Each one costs a plate; the printer must know what each is for.`);
   const soft = [...effects].filter((name) => /opacity|blending|soft|group/.test(name));
   if (soft.length) say('note', `It holds live transparency (${soft.join(', ')}). Fine for PDF/X-4, not for PDF/X-1a.`);
   if (effects.has('overprint')) say('note', 'Some objects overprint what is below them. Intended for black type and cutting lines only.');
@@ -306,18 +330,18 @@ function checkPdf(file, { print, paper, bleed, safe, maxInk, distance }, say) {
   return { pdf, pages };
 }
 
-/** A picture of each page, by pdftoppm when it is there, else photographed in the browser's own PDF viewer. */
-async function photograph(browser, file, pages, folder) {
-  const list = pages.slice(0, 12);
+/** Pictures of the pages with these numbers, by pdftoppm when it is there, else photographed in the browser's own PDF viewer: { shots: Map number → file, by }. */
+async function photograph(browser, file, pages, folder, numbers) {
   const poppler = spawnSync('pdftoppm', ['-v'], { encoding: 'utf8' }).status === 0;
-  const pictures = [];
-  for (const page of list) {
+  const shots = new Map();
+  fs.mkdirSync(folder, { recursive: true });
+  for (const page of pages.filter(({ number }) => numbers.includes(number))) {
     const { width, height } = page.media;
     const target = path.join(folder, `page-${page.number}`);
     if (poppler) {
       // Large sheets get at least 60 dpi, or their bleed is two pixels wide and nobody can see whether it is filled.
       const dpi = Math.min(300, Math.max((1400 / Math.max(width, height)) * 72, Math.min(60, 72 * Math.sqrt(40e6 / (width * height)))));
-      if (spawnSync('pdftoppm', ['-r', dpi.toFixed(2), '-png', '-singlefile', '-f', String(page.number), '-l', String(page.number), file, target]).status === 0) { pictures.push(`${target}.png`); continue; }
+      if (spawnSync('pdftoppm', ['-r', dpi.toFixed(2), '-png', '-singlefile', '-f', String(page.number), '-l', String(page.number), file, target]).status === 0) { shots.set(page.number, `${target}.png`); continue; }
     }
     const zoom = 1300 / Math.max(width, height);
     const [w, h] = [Math.round(width * zoom) + 80, Math.round(height * zoom) + 80];
@@ -350,36 +374,64 @@ async function photograph(browser, file, pages, folder) {
       const [wide, high] = [right - left + 1, bottom - top + 1];
       const paperOnly = Buffer.concat(Array.from({ length: high }, (_, y) => data.subarray(((top + y) * across + left) * channels, ((top + y) * across + left + wide) * channels)));
       fs.writeFileSync(`${target}.png`, encodePng({ width: wide, height: high, channels, data: paperOnly }));
-      pictures.push(`${target}.png`);
+      shots.set(page.number, `${target}.png`);
     } finally {
       await view.close();
     }
   }
-  return { pictures, by: poppler ? 'pdftoppm' : 'the browser' };
+  return { shots, by: poppler ? 'pdftoppm' : 'the browser' };
 }
 
-/** Colour that stops at the cut: inside the line there is something, one millimetre outside there is only paper. Null when it is too small to see. */
-function shortBleed(picture, { media, trim }) {
-  const { width, height, channels, data } = decodePng(fs.readFileSync(picture));
+const readPicture = (name) => decodePng(fs.readFileSync(name));
+
+/** A page of one colour. Its outermost pixels do not count: there a ground is blended with the paper around it. */
+function isBlank({ width, height, channels, data }) {
+  const rows = Array.from({ length: Math.max(1, height - 6) }, (_, y) => data.subarray(((y + 3) * width + 3) * channels, ((y + 4) * width - 3) * channels));
+  return isFlat({ channels, data: Buffer.concat(rows) });
+}
+
+/**
+ * Colour that stops at the cut: inside the line there is something, one millimetre outside there is only white. Null when it is
+ * too small to see. `grey` is the same page on a grey ground: what is white there too was painted white. That is a gap only
+ * where its edge runs along the cut; elsewhere it is a white shape that crosses the line.
+ */
+function shortBleed(picture, { media, trim }, { round, grey }) {
+  const { width, height } = picture;
   const zoom = width / media.width;
   if ((media.width - trim.width) * zoom < 7) return null;
-  const light = (x, y) => { const at = (Math.min(height - 1, Math.max(0, Math.round(y))) * width + Math.min(width - 1, Math.max(0, Math.round(x)))) * channels; return Math.min(data[at], data[at + 1], data[at + 2]) > 247; };
-  const box = { left: (trim.x - media.x) * zoom, right: (trim.x + trim.width - media.x) * zoom, top: (media.y + media.height - trim.y - trim.height) * zoom, bottom: (media.y + media.height - trim.y) * zoom };
-  const step = Math.max(1.5, (0.6 / MM) * zoom);
-  const out = Math.max(1.5, (1.5 / MM) * zoom);
-  const sides = { left: [box.left, -1, 0], right: [box.right, 1, 0], top: [box.top, 0, -1], bottom: [box.bottom, 0, 1] };
-  const result = [];
-  for (const [name, [edge, dx, dy]] of Object.entries(sides)) {
-    const [from, to] = dx ? [box.top, box.bottom] : [box.left, box.right];
-    let [all, short] = [0, 0];
-    for (let at = from + step * 2; at < to - step * 2; at += 1) {
-      all += 1;
-      const [ix, iy, ox, oy] = dx ? [edge - dx * step, at, edge + dx * out, at] : [at, edge - dy * step, at, edge + dy * out];
-      if (!light(ix, iy) && light(ox, oy)) short += 1;
+  const white = ({ data, channels }, x, y) => { const at = (Math.min(height - 1, Math.max(0, Math.round(y))) * width + Math.min(width - 1, Math.max(0, Math.round(x)))) * channels; return Math.min(data[at], data[at + 1], data[at + 2]) > 247; };
+  const [left, right, top, bottom] = [trim.x - media.x, trim.x + trim.width - media.x, media.y + media.height - trim.y - trim.height, media.y + media.height - trim.y].map((value) => value * zoom);
+  const [inside, out] = [Math.max(1.5, (0.6 / MM) * zoom), Math.max(1.5, (1.5 / MM) * zoom)];
+  const straight = Math.max(8, (2.5 / MM) * zoom);
+  /** The share of a side that is short. A ray for each of its pixels: point(t) lies t pixels outside of the cut. */
+  const share = (rays) => {
+    const edges = rays.map((point) => {
+      if (white(picture, ...point(-inside)) || !white(picture, ...point(out))) return null;
+      let t = out;
+      while (t > -inside && white(picture, ...point(t - 1))) t -= 1;
+      return { t, bare: !grey || !white(grey, ...point(out)) };
+    });
+    let short = 0;
+    for (let i = 0, end; i < edges.length; i = end) {
+      end = i + 1;
+      if (!edges[i]) continue;
+      while (edges[end] && Math.abs(edges[end].t - edges[i].t) <= 1) end += 1;
+      short += end - i >= straight ? end - i : edges.slice(i, end).filter(({ bare }) => bare).length;
     }
-    if (short / all > 0.02) result.push(`${name} (${Math.round((short / all) * 100)}% of the side)`);
+    return short / rays.length;
+  };
+  const percent = (part) => `${Math.round(part * 100)}%`;
+  if (round) {
+    const [x, y, r] = [(left + right) / 2, (top + bottom) / 2, (right - left) / 2];
+    const part = share(Array.from({ length: Math.ceil(2 * Math.PI * r) }, (_, i) => (t) => [x + (r + t) * Math.cos(i / r), y + (r + t) * Math.sin(i / r)]));
+    return part > 0.02 ? [`along ${percent(part)} of the circle`] : [];
   }
-  return result;
+  const along = (from, to, ray) => Array.from({ length: Math.max(1, Math.floor(to - from - 4 * inside)) }, (_, i) => ray(from + 2 * inside + i));
+  const sides = {
+    left: along(top, bottom, (at) => (t) => [left - t, at]), right: along(top, bottom, (at) => (t) => [right + t, at]),
+    top: along(left, right, (at) => (t) => [at, top - t]), bottom: along(left, right, (at) => (t) => [at, bottom + t]),
+  };
+  return Object.entries(sides).map(([name, rays]) => [name, share(rays)]).filter(([, part]) => part > 0.02).map(([name, part]) => `on the ${name} (${percent(part)} of the side)`);
 }
 
 // ------------------------------------------------------------------------------------------------ main
@@ -388,7 +440,7 @@ process.stdout.on('error', () => {}); // "| head" stops reading early; the files
 await runMain(async () => {
   let parsed;
   try {
-    parsed = parseArgs({ allowPositionals: true, options: { for: { type: 'string' }, print: { type: 'boolean' }, mm: { type: 'string' }, bleed: { type: 'string' }, safe: { type: 'string', default: '3' }, 'max-ink': { type: 'string', default: '300' }, distance: { type: 'string' }, out: { type: 'string', default: 'artwork/preflight' }, browser: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+    parsed = parseArgs({ allowPositionals: true, options: { for: { type: 'string' }, print: { type: 'boolean' }, mm: { type: 'string' }, round: { type: 'boolean' }, bleed: { type: 'string' }, safe: { type: 'string', default: '3' }, 'max-ink': { type: 'string', default: '300' }, distance: { type: 'string' }, out: { type: 'string', default: 'artwork/preflight' }, browser: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   } catch (error) {
     throw new UserError(error.message);
   }
@@ -400,23 +452,28 @@ await runMain(async () => {
   const number = (key) => { const value = Number(values[key]); if (values[key] !== undefined && !(value >= 0)) throw new UserError(`--${key} needs a number.`); return values[key] === undefined ? undefined : value; };
   const [bleed, safe, maxInk, distance] = [number('bleed'), number('safe'), number('max-ink'), number('distance')];
   if (values.for && values.mm) throw new UserError('Use --for or --mm, not both.');
-  const asked = values.for || values.mm ? format({ name: values.for, mm: values.mm, bleed, distance }) : null;
+  if (values.round && !values.mm && !values.for) throw new UserError('How large is the round piece? Give --mm 60x60 --round.');
+  const asked = values.for || values.mm ? format({ name: values.for, mm: values.mm, round: values.round, bleed, distance }) : null;
   const print = !!values.print || !!asked?.mm;
   const [other, working] = [[], []];
+  const out = path.resolve(values.out);
+  /** All files of a folder and of the folders inside it, but no hidden ones, no packages and nothing this script wrote. */
+  const below = (folder) => fs.readdirSync(folder, { withFileTypes: true }).filter((one) => !/^\.|^(node_modules|preflight)$/.test(one.name)).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((one) => {
+    const full = path.join(folder, one.name);
+    return one.isDirectory() ? (path.resolve(full) === out ? [] : below(full)) : one.isFile() ? [full] : [];
+  });
   const files = positionals.flatMap((name) => {
     if (!fs.existsSync(name)) throw new UserError(`No such file: ${name}`);
     if (!fs.statSync(name).isDirectory()) { if (!['font', 'html'].includes(readImage(name).kind)) return [name]; other.push(name); return []; }
-    const all = fs.readdirSync(name, { withFileTypes: true }).filter((one) => one.isFile() && !one.name.startsWith('.')).map((one) => one.name).sort();
-    const ours = /(^|-)(review|overview)\.jpg$|-mark-sheet\.png$|^type-sheet\.jpg$/;
-    working.push(...all.filter((one) => ours.test(one)));
-    const inside = all.filter((one) => !ours.test(one));
+    const all = below(name);
+    const ours = /(^|-)(review|overview|close)\.jpg$|-mark-sheet\.png$|^type-sheet\.jpg$/;
+    working.push(...all.filter((one) => ours.test(path.basename(one))).map((one) => path.relative(name, one)));
+    const inside = all.filter((one) => !ours.test(path.basename(one)));
     const known = inside.filter((one) => /\.(png|jpe?g|webp|gif|svg|pdf|ico)$/i.test(one));
-    other.push(...inside.filter((one) => !known.includes(one)));
-    return known.map((one) => path.join(name, one));
+    other.push(...inside.filter((one) => !known.includes(one)).map((one) => path.relative(name, one)));
+    return known;
   });
   if (!files.length) throw new UserError(`No finished pictures, SVG or PDF files in ${positionals.join(', ')}.`);
-
-  const out = path.resolve(values.out);
   const browser = await launch({ browser: values.browser });
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-'));
   let [faults, warnings] = [0, 0];
@@ -432,33 +489,55 @@ await runMain(async () => {
       console.log(`→ ${show(file)}  ${facts.filter(Boolean).join(', ')}${form && !values.for && !values.mm ? `  [${form.key}]` : ''}`);
       const paper = asked?.mm ?? (form?.mm && info.kind === 'pdf' ? form.mm : null);
       // One folder often holds the poster and its posts: with --print a post is still held against its network.
-      const rules = { print: info.kind === 'pdf' ? print || !!form?.mm : print && (!form || !!form.mm), paper, bleed: bleed ?? asked?.bleed ?? form?.bleed ?? 3, safe, maxInk, distance: distance ?? form?.distance ?? 0.4 };
+      const rules = { print: info.kind === 'pdf' ? print || !!form?.mm : print && (!form || !!form.mm), paper, round: !!form?.round, bleed: bleed ?? asked?.bleed ?? form?.bleed ?? 3, safe, maxInk, distance: distance ?? form?.distance ?? 0.4 };
       try {
         const ending = path.extname(file).slice(1).toLowerCase().replace('jpeg', 'jpg');
         if (info.whole === false) say('fault', 'The file breaks off before its end, as after a stopped download. Get it again.');
         else if (info.kind !== 'unknown' && ending !== info.kind) say('fault', `The name says ${ending || 'nothing'}, but it is a ${info.kind} file. Uploads refuse that: give it the right ending.`);
         if (info.kind === 'pdf') {
-          const { pages } = checkPdf(file, rules, say);
-          const { pictures, by } = await photograph(browser, file, pages, temp);
-          if (!pictures.length) say('note', 'No picture of the pages could be made here. Open the PDF and look at every page.');
-          const empty = pictures.flatMap((picture, i) => (isFlat(decodePng(fs.readFileSync(picture))) ? [pages[i].number] : []));
-          if (empty.length) say(empty.length === pages.length ? 'fault' : 'warn', `${pages.length === 1 ? 'The page is' : empty.length === 1 ? `Page ${empty[0]} is` : `Pages ${empty.join(', ')} are`} empty: one flat colour and nothing on it.`);
-          if (rules.print) pictures.forEach((picture, i) => { const short = pages[i].media.width - pages[i].trim.width > 2 ? shortBleed(picture, pages[i]) : []; if (!short) say('note', 'It is too large to see here whether colour fills the bleed. Look at the edges in a PDF program.'); if (short?.length) say('fault', `Page ${pages[i].number}: colour stops at the cut on the ${short.join(', ')}. Run it out to the bleed, or a white edge shows after cutting.`); });
-          if (pictures.length) {
+          const { pdf, pages } = checkPdf(file, rules, say);
+          const { shots, by } = await photograph(browser, file, pages, path.join(temp, 'pages'), pages.slice(0, 12).map(({ number }) => number));
+          if (!shots.size) say('note', 'No picture of the pages could be made here. Open the PDF and look at every page.');
+          const seen = pages.filter(({ number }) => shots.has(number)).map((page) => {
+            const picture = readPicture(shots.get(page.number));
+            const edge = (grey) => (rules.print && !(page.cut && !page.art) && page.media.width - page.trim.width > 2 ? shortBleed(picture, page, { round: rules.round, grey }) : []);
+            return { page, flat: isBlank(picture), edge, short: edge() };
+          });
+          // White ink and bare paper look alike. Where that decides, the page is looked at again with a grey ground below it.
+          const doubtful = seen.filter(({ flat, short }) => flat || short?.length);
+          if (doubtful.length) {
+            const copy = path.join(temp, 'on-grey.pdf');
+            fs.writeFileSync(copy, onGrey(pdf));
+            const again = await photograph(browser, copy, pages, path.join(temp, 'grey'), doubtful.map(({ page }) => page.number));
+            for (const one of doubtful.filter(({ page }) => again.shots.has(page.number))) {
+              const grey = readPicture(again.shots.get(one.page.number));
+              one.short = one.edge(grey);
+              one.white = one.flat && !isBlank(grey);
+              if (one.white) shots.set(one.page.number, again.shots.get(one.page.number));
+            }
+          }
+          const named = (list) => (pages.length === 1 ? 'the page' : `page${list.length > 1 ? 's' : ''} ${list.map(({ page }) => page.number).join(', ')}`);
+          const [empty, white] = [seen.filter(({ flat, white: ink }) => flat && !ink), seen.filter((one) => one.white)];
+          if (empty.length) say(empty.length === pages.length ? 'fault' : 'warn', `${named(empty).replace(/^p/, 'P').replace(/^t/, 'T')} ${empty.length > 1 ? 'are' : 'is'} empty: one flat colour and nothing on it.`);
+          if (white.length) say('note', `Everything on ${named(white)} is white, as in the version of a logo for dark grounds. The sheet shows it on grey.`);
+          for (const { page, short, flat } of seen) {
+            if (!short) say('note', 'It is too large to see here whether colour fills the bleed. Look at the edges in a PDF program.');
+            else if (short.length && !flat) say('fault', `Page ${page.number}: colour stops at the cut ${short.join(', ')}. Run it out to the bleed, or a white edge shows after cutting.`);
+          }
+          if (seen.length) {
             const stem = files.filter((name) => /\.pdf$/i.test(name)).length > 1 ? `pages-${path.basename(file).replace(/\.pdf$/i, '')}` : 'pages';
             taken.set(stem, (taken.get(stem) ?? 0) + 1);
             const sheet = path.join(out, `${stem}${taken.get(stem) > 1 ? `-${taken.get(stem)}` : ''}.jpg`);
             fs.mkdirSync(out, { recursive: true });
             const wide = pages.length === 1 ? 900 : 460;
-            await drawHtml(browser, sheet, `<h1>${escapeHtml(path.basename(file))}</h1><main>${pictures.map((picture, i) => {
-              const { media, trim, marks = [] } = pages[i];
+            await drawHtml(browser, sheet, `<h1>${escapeHtml(path.basename(file))}</h1><main>${seen.map(({ page: { number: n, media, trim, marks = [] } }) => {
               const width = Math.min(wide, (900 * media.width) / media.height);
               const flip = (box) => `x="${box.x - media.x}" y="${media.y + media.height - box.y - box.height}" width="${box.width}" height="${box.height}"`;
               const line = media.width / 500;
-              return `<figure style="width:${width}px"><img src="${pathToFileURL(picture).href}"><svg class="over" viewBox="0 0 ${media.width} ${media.height}">${rules.print ? `<rect ${flip(trim)} fill="none" stroke="#e5007a" stroke-width="${line}"/>` : ''}${marks.filter(({ key }) => key !== 'flat-black').slice(0, 60).map((box) => `<rect ${flip(box)} fill="none" stroke="#d0021b" stroke-width="${line * 1.5}"/>`).join('')}</svg><figcaption>Page ${pages[i].number}${rules.print ? '. Pink = cut line' : ''}${marks.length ? ', red = named in the terminal' : ''}</figcaption></figure>`;
+              return `<figure style="width:${width}px"><img src="${pathToFileURL(shots.get(n)).href}"><svg class="over" viewBox="0 0 ${media.width} ${media.height}">${rules.print ? `<rect ${flip(trim)} ${rules.round ? `rx="${trim.width / 2}" ` : ''}fill="none" stroke="#e5007a" stroke-width="${line}"/>` : ''}${marks.filter(({ key }) => key !== 'flat-black').slice(0, 60).map((box) => `<rect ${flip(box)} fill="none" stroke="#d0021b" stroke-width="${line * 1.5}"/>`).join('')}</svg><figcaption>Page ${n}${rules.print ? '. Pink = cut line' : ''}${marks.length ? ', red = named in the terminal' : ''}</figcaption></figure>`;
             }).join('')}</main>`);
             sheets.push(sheet);
-            console.log(`  · page pictures by ${by}${pages.length > pictures.length ? `, the first ${pictures.length} of ${pages.length}` : ''}`);
+            console.log(`  · page pictures by ${by}${pages.length > seen.length ? `, ${seen.length} of ${pages.length}` : ''}`);
           }
         } else if (info.kind === 'svg') {
           for (const { level, text } of await svgFaults(browser, file)) say(level, text);

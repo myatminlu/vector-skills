@@ -11,6 +11,7 @@ Fill in what is known. Write MISSING where only the client knows, and ask for al
 - **Must be on it** <logo, licence line, sponsor, legal text>
 - **Already exists** <logo files, fonts, colours, photos, with where they come from>
 - **Due** <date> · **Approved by** <who> <when>
+- **Read by** <for each language, who reads the finished pieces; "nobody yet" is the first line of the letter>
 
 ## Sizes
 
@@ -18,18 +19,33 @@ Fill in what is known. Write MISSING where only the client knows, and ask for al
 | --- | --- | --- | --- |
 | Post | ig-portrait | phone, 393 px wide | sizes.json, 2026-12 |
 | Poster | a3 + 3 mm bleed | wall, from 2 m | the printer's template, <date> |
+| Sticker | 50 mm round + 3 mm bleed | in the hand | the printer's answer, <date> |
 
 ## Words
 
-The lines in the block are approved, word for word and digit for digit. `render.mjs --copy brief.md` compares them with the
-artwork and reads this block only. One line per line of thought, every language in it.
+The lines in the blocks are approved, word for word and digit for digit. `render.mjs --copy brief.md` compares them with the
+artwork and reads nothing else here. One line per line of thought, every language in it. One piece needs one block, without a
+name. For several pieces the block without a name holds what stands on all of them, and each piece gets a block of its own:
+`--copy brief.md#flyer` takes the first two.
 
 ```copy
-<headline>
+<name>
 <date, time>
 <place>
-<what to do>
 ```
+
+```copy flyer
+<headline>
+<prices, normal hours, telephone>
+```
+
+```copy post story
+<the one reason to come>
+```
+
+- **Left out** <piece: approved lines it does not carry. They go into the caption, and the letter names each of them>
+- **Doubtful** <a line that can be read in two ways, a number that looks like an example, a street that is called differently
+  in the two languages. Set as sent, and asked about in the letter>
 
 ## Directions
 

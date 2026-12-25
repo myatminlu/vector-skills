@@ -37,8 +37,12 @@ The numbers of words are our working rule for the picture, without the caption.
 | Profile picture, `avatar` | Be told apart at 48 px in a circle | 0 | The mark alone, with room around it. Never the poster made small |
 | Chat sticker | Say one feeling | 0 to 2 | Thick shapes, white outline for dark chats |
 
-A date, a price or an address also goes into the caption as text: pictures cannot be searched, copied or read aloud.
-Deliver the alt text with the file.
+**A post that opens something,** a shop, a stall, an account, carries five things in the picture itself, even if that makes more
+words than the table allows: the name, the day, the place, the one reason to come, and something that shows the trade. The rest
+goes into the caption.
+
+A date, a price or an address also goes into the caption as text: pictures cannot be searched, copied or read aloud. Deliver the
+caption ready to paste, made only of approved lines, and the alt text with the file.
 
 ## Several sizes are several layouts
 
@@ -57,15 +61,22 @@ main { grid: "where picture" 1fr "line line" auto / 36% 1fr; }                  
 
 - Begin with the format that has least room, not with the easiest one.
 - The large element gets its size from the height in wide formats, from the width in tall ones, or it shrinks to a stamp.
-- For every format decide what is **left out**. `render.mjs --copy` lists it, so that it is a decision and not an accident.
+- For every format decide what is **left out**. `render.mjs --copy` lists it for each piece, so that it is a decision and not an
+  accident; the letter to the client names the same lines.
 - A layout that works at 1.91:1 may break at 16:9. Look at every one; the overview shows them side by side.
 - A banner (728 x 90, 320 x 50) is a line of text, not a small poster: the mark, three to six words, one accent, and a button if it
   is an ad.
 
-**What the app covers.** In stories the top 14% and the bottom 20%, about 6% at the sides; in Reels ads and in a story that runs
-as a still ad (`--for story-ad`) the bottom 35%, because the text and the button of the ad lie there. The
-page gets this as `--safe-top` and so on, and the marked picture on the review sheet shows the zones. Put `data-keep` on a
-logo or a code that must stay inside.
+**What the app covers.** In a story the top 14% and the bottom 20%, about 6% at the sides; in Reels, and in a story that runs as
+an ad (`--for story-ad`), the bottom 35%, because the text and the button of the ad lie there. Meta's own pages do not agree with
+each other: Instagram's help on boosted stories says 20%, the ads guide says 35% for still ads in Facebook stories and for Reels
+(December 2026, seen in search results only). So look at Meta's current page before you place text in the lower third, and use
+`story-ad` for a story that may be boosted later.
+
+The page gets the zones as `--safe-top` and so on, and the marked picture on the review sheet shows them. They are measured by the
+**ink** of the first and the last line, not by their boxes: `render.mjs` prints from where to where words stand and what stays
+free. Tell the client "top and bottom are free" only when that line says so. Put `data-keep` on a logo or a code that must stay
+inside.
 
 ## Carousels
 
@@ -154,6 +165,6 @@ phone screens may differ in length: let the lower end run out of the picture. An
 - [ ] Every format was looked at in its own size, not only in the overview.
 - [ ] The first card, the thumbnail and the first two store pictures are understood alone.
 - [ ] Nothing is under buttons, length labels, profile pictures or outside the grid that has to be read.
-- [ ] What each format leaves out was decided, and the facts stand in the caption.
+- [ ] What each format leaves out was decided. The caption holds the rest, ready to paste, and the letter names it.
 - [ ] Every claim has a source from the client.
 - [ ] Alt text is written.

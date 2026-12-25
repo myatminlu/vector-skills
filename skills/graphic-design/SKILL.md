@@ -20,7 +20,7 @@ the larger half of the work.
 - Draw the picture for it, from one object to a person or a whole scene, without photographs.
 - Draw a logo that survives 16 px, one colour and a dark ground, with its versions, icons and presentation.
 - Turn one idea into real layouts for post, story, square, thumbnail, link card, ads and paper.
-- Make a PDF with bleed, trim box, CMYK or spot colours, and say honestly what it is not.
+- Make a PDF with bleed, trim box, CMYK or spot colours, also for a round sticker, and say honestly what it is not.
 - Judge a design, your own or somebody else's, and repair the point that stops it.
 - Check finished files the way a store, a network or a printer will.
 
@@ -55,8 +55,8 @@ call it finished.
    scripts calculate with that size, and so do you.
 5. **Nothing is invented.** Names, dates, prices, numbers, awards, reviews, logos and people come from the client. What is not
    known says MISSING in the draft (`render.mjs` reports it until it is gone) and stands at the top of your message.
-6. **The words are exact.** Keep the approved copy in one file and let `--copy` compare it with the artwork before the last
-   render. A wrong date in good type is a wrong date.
+6. **The words are exact.** Keep the approved copy in one file, with a block for each piece if there are several, and let `--copy`
+   compare it with the artwork before the last render. A wrong date in good type is a wrong date.
 7. **Several sizes are several layouts.** Same idea, type and colours; other places, crops, line breaks and fewer words. Look at
    each one.
 8. **You have no photographs, so plan without them.** Type, one drawn object, a whole drawn scene, a pattern or a diagram carry
@@ -77,6 +77,7 @@ call it finished.
 | Store screenshots, feature graphic | The first two tell the story; real screens, cropped | `references/social-ads-store.md` |
 | Logo, small identity, app icon, favicon | Black form first, mark sheet, versions, presentation | `references/logo-and-icons.md` |
 | Card, menu, label, booklet, anything on paper | Write to the printer **before** the layout | `references/print.md` |
+| Round sticker, badge, coaster | Draw on a square, render with `--round`; the cut line is a file of its own | "Round pieces" in `references/print.md` |
 | Door sign, engraved plate, cut film | Ask for the machine; exit and safety signs are bought, never redrawn | "Signs" in `references/print.md` |
 | "Is this file all right?" | `preflight.mjs` with `--for` or `--print`, then explain what it found | For paper `references/print.md`, for screens "Files" in `references/social-ads-store.md` |
 | Diagram, infographic | The finding is the headline; only the client's numbers | `references/composition-type-colour.md` |
@@ -125,6 +126,7 @@ One HTML file is the artwork. It is opened once for each format and told which o
 <title>Repair café, poster</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
+  :root { --w: 297mm; --h: 420mm; --bleed: 0mm; --safe-top: 0mm; --safe-right: 0mm; --safe-bottom: 0mm; --safe-left: 0mm; }
   :root { --u: min(var(--w) / 100, var(--h) / 100); --edge: calc(var(--u) * 6); }     /* one unit for sizes, gaps, margins */
   body { margin: 0; }
   main { box-sizing: border-box; display: grid; align-content: space-between; overflow: hidden;
@@ -143,12 +145,16 @@ One HTML file is the artwork. It is opened once for each format and told which o
 ```
 
 - **The page gets** `data-format` (the name) and `data-shape` (`tall`, `portrait`, `square`, `landscape`, `banner`) on `<html>`,
-  `data-print` for paper, and `--w`, `--h`, `--bleed` (0 on screens), `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left`.
-  A3 and the 4:5 post are both `portrait`: a rule for one of them begins with `[data-print]` or `[data-format="ig-portrait"]`.
-- **The page can say** `data-artboard="front"` on several pieces in one file (cards, sides, boards), `data-decor` on letters that
-  are only ornament, `data-keep` on a logo, button or code that must stay in the safe area.
-- **Units:** `--u` for everything. Not `vw` or `vh`, they mean the window. Fine lines and exact measures for paper go into an inline
-  SVG with a `viewBox` in millimetres.
+  `data-print` for paper, `data-round` for a piece that is cut to a circle, and `--w`, `--h`, `--bleed` (0 on screens),
+  `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left`. The first `:root` line holds the size that the client sees who
+  opens the source in a browser; the script puts the real one in its place. A3 and the 4:5 post are both `portrait`: a rule for
+  one of them begins with `[data-print]` or `[data-format="ig-portrait"]`.
+- **The page can say** `data-artboard="front"` on several pieces in one file (sides, cards, boards): on paper they become the
+  pages of one PDF, in the order of the file. `data-decor` on letters that are only ornament, `data-keep` on a logo, button or
+  code that must stay in the safe area, `data-reads="Our name"` on a name that is drawn, so that `--copy` can read it.
+- **Units:** `--u` for everything. Not `vw` or `vh`, they mean the window. Fine lines and exact measures for paper go into an
+  inline SVG whose `viewBox` is the cut piece in millimetres, `0 0 105 148`. It stands at `--bleed`, is as large as `--w` and
+  `--h`, and has `overflow: visible`: what is drawn over its edge fills the bleed, however wide the shop wants it.
 - **The artwork is an element, not the body:** the browser hands `overflow: hidden` and a background on `body` to the window.
 - **Words are text**, never part of a picture and never CSS `content`: only text can be checked, corrected and translated.
 - Fonts and pictures lie beside the page. If one is missing, the script stops instead of drawing a stand-in.
@@ -174,7 +180,7 @@ Look at what exists, then ask what is left in one message: who sees it and what 
 not do it yet, the exact words, where and how large, what exists, who prints it. Copy `assets/brief.template.md` and fill it in.
 Cut the words to what stops people, what they need, how to act. Check every weekday against its date.
 
-**Exit when** the message is one sentence, every gap is marked, and the words are in the `copy` block.
+**Exit when** the message is one sentence, every gap is marked, and the words are in the `copy` blocks, one for each piece.
 
 ### 2. Idea
 
@@ -200,9 +206,11 @@ everything else in one size between them. Break headlines by hand.
 
 ### 5. Look and correct
 
-Render with `--review`, open the sheet, and write one honest sentence for each view: as people see it, tiny, without words, squint,
-grey, and in two languages each one alone (`references/critique.md` has the questions). Fix the worst thing first and render again.
-If it is correct but dull, do not decorate: `references/composition-type-colour.md` says what to try instead.
+Render with `--review`, open the sheet, and write one honest sentence for each view: as people see it, tiny, without words,
+squint, grey, and in two languages each one alone (`references/critique.md` has the questions). Then go close to every place where
+two shapes meet or end near the edge: `--close 62,40` shows the place 62% from the left and 40% from the top at four times the
+size. Fix the worst thing first and render again. If it is correct but dull, do not decorate:
+`references/composition-type-colour.md` says what to try instead.
 
 **Exit when** the squint view shows the message, and you can name the largest fault of the last round and how it was repaired.
 
@@ -214,17 +222,23 @@ Go back to the composition for each shape. Decide what each one leaves out. Begi
 
 ### 7. Check the files
 
-`render.mjs … --copy` for the words, `preflight.mjs` for the files, `--print` for paper, `mark-sheet.mjs` for marks. `preflight.mjs` cannot
-read words that are already a picture: whether they are right and stand out you see on its sheet. Read a QR code back from the finished
-file. A person who speaks the language reads the finished picture.
+`render.mjs … --copy brief.md#flyer` for the words, `preflight.mjs` for the folder that goes out, `--print` for paper,
+`mark-sheet.mjs` for marks. `preflight.mjs` cannot read words that are already a picture: whether they are right and stand out you
+see on its sheet. Read a QR code back from the finished file. A person who speaks the language reads the finished picture.
 
-**Exit when** nothing must be fixed, and what is only noted is in your message.
+A script can be wrong. If you have looked at the place it names and can say why it does no harm there, leave the artwork alone and
+write the reason into the notes. Never spoil a drawing to silence a check.
+
+**Exit when** nothing is left to fix or everything left is explained, and what is only noted is in your message.
 
 ### 8. Hand over
 
-Finished files, source, and one page from `assets/handoff.template.md`: what is what, colours, rights list, what was checked, what was
-**not** done. The message begins with what is open: *Before you print: the phone number is missing, and nobody has read the Burmese
-yet.*
+Finished files, source, and one page of notes from `assets/handoff.template.txt`. Its first four parts are also the letter, and
+the letter is short: the answer to what they asked, what to check before anything is printed or posted, what you decided, what was
+**not** done, and the message for the print shop, ready to copy. It names every line that a piece leaves out. If nobody who reads
+the language has seen the finished pieces, it says so and names the lines that can be read in two ways: *Before you print: the
+phone number looks like an example, please dial it. Nobody who reads Burmese has seen this yet, and the second line can also mean
+"until Friday".*
 
 **Exit when** the client could post it or send it to the printer without asking you anything.
 
@@ -260,7 +274,8 @@ written down on the way:
 ## Definition of done
 
 - [ ] The idea is one sentence, belongs to this client, and is seen in the squint view and at 200 px.
-- [ ] `render.mjs` and `preflight.mjs` have nothing to fix on the files that are delivered, and every one of them was opened.
-- [ ] Every language was read by somebody who speaks it, or the message says that nobody has.
+- [ ] `render.mjs` and `preflight.mjs` have nothing to fix on the files that are delivered, or the notes say why a complaint is
+      wrong there. Every file was opened.
+- [ ] Every language was read by somebody who speaks it, or the first lines of the letter say that nobody has.
 - [ ] Every font, photo and generated part stands in the rights list; for paper, so do the printer's answers or your assumptions.
 - [ ] Finished files, editable source and notes are in one folder with clear names.

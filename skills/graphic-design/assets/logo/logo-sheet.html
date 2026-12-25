@@ -22,6 +22,8 @@
 <title>Logo presentation: Example Bakery</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 1920px; --h: 1080px; }
   :root { --brand: #5b1a3a; --second: #ff9a56; --u: calc(var(--w) / 100); }
   body { margin: 0; }
   [data-artboard] { position: relative; box-sizing: border-box; width: var(--w); height: var(--h); overflow: hidden; padding: calc(var(--u) * 5); background: #fff; color: var(--brand); font: 600 calc(var(--u) * 1.6)/1.4 Vollkorn; }

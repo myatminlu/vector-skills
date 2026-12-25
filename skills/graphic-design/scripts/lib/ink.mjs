@@ -95,6 +95,39 @@ function maskFrom({ solo, detail }, line) {
   return { x, y, w, h, bits, solid: most / 255, box: { x: (x + left) / detail, y: (y + top) / detail, width: (right - left) / detail, height: (bottom - top) / detail } };
 }
 
+const inked = ({ w, bits }, column, row) => { const i = row * w + column; return !!(bits[i >> 3] & (1 << (i & 7))); };
+
+/** How far the ink of a bitmap reaches from a point, all in its own pixels. The corners of a box lie farther out than the letters in it. */
+export function farthest(mask, x, y) {
+  let far = 0;
+  for (let row = 0; row < mask.h; row += 1) for (let column = 0; column < mask.w; column += 1) if (inked(mask, column, row)) far = Math.max(far, Math.hypot(mask.x + column + 0.5 - x, mask.y + row + 0.5 - y));
+  return far;
+}
+
+/**
+ * The smallest distance between the ink of two lines of which `above` stands over `below`, in the pixels of their bitmaps;
+ * `most` when it is not smaller than that. What faces the other line is all that counts: in every column the lowest ink of the
+ * upper line and the highest of the lower one.
+ */
+export function inkDistance(above, below, most) {
+  const facing = (mask, fromBelow) => Array.from({ length: mask.w }, (_, column) => {
+    for (let i = 0; i < mask.h; i += 1) { const row = fromBelow ? mask.h - 1 - i : i; if (inked(mask, column, row)) return mask.y + row; }
+    return null;
+  });
+  const [lowest, highest] = [facing(above, true), facing(below, false)];
+  let best = most;
+  lowest.forEach((foot, column) => {
+    if (foot === null) return;
+    const x = above.x + column - below.x; // the same column in the lower line
+    for (let other = Math.max(0, Math.ceil(x - best)); other <= Math.min(below.w - 1, x + best); other += 1) {
+      const head = highest[other];
+      // Two pixels next to each other are 1 apart, and nothing lies between them.
+      if (head !== null) best = Math.min(best, Math.hypot(Math.max(0, Math.abs(other - x) - 1), Math.max(0, head - foot - 1)));
+    }
+  });
+  return best;
+}
+
 const quantile = (sorted, share) => sorted[Math.floor(sorted.length * share)];
 
 /** Without any bitmap: what was painted inside the box of the line, as letters that are only an outline need it. */
@@ -113,21 +146,32 @@ function fromPictures(pictures, { box }) {
   return { drawn: found.length ? { x: reach[0] / detail, y: reach[1] / detail, width: (reach[2] - reach[0]) / detail, height: (reach[3] - reach[1]) / detail } : null, visible: found.length ? 1 : 0, contrast: found.length ? quantile(found.sort((a, b) => a - b), 0.6) : null, lost: '' };
 }
 
+/** How different two colours are, in the channel where they differ most. */
+const near = (a, b) => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
+
+/** Every inked pixel of a line with the colour behind it. */
+function spotsOf(bare, { x, y, w, h, bits }) {
+  const spots = [];
+  for (let i = 0; i < w * h; i += 1) {
+    const [px, py] = [x + (i % w), y + Math.floor(i / w)];
+    if (bits[i >> 3] & (1 << (i & 7)) && px >= 0 && py >= 0 && px < bare.width && py < bare.height) spots.push({ x: px, y: py, ground: at(bare, px, py) });
+  }
+  return spots;
+}
+
+/** The colour most of these spots stand on. */
+function field(spots) {
+  const bins = new Map();
+  for (const { ground } of spots) { const key = [ground.r, ground.g, ground.b].map((value) => Math.round(value * 12)).join(); const bin = bins.get(key) ?? { n: 0, ground }; bin.n += 1; bins.set(key, bin); }
+  return [...bins.values()].sort((a, b) => b.n - a.n)[0]?.ground;
+}
+
 /**
  * The share of a line that slips from one flat colour into another, or 0. A photo and a gradient have no flat colours, a
  * ruled ground has only thin lines of the second one, and a marker stroke or a label ends with the line: none of them counts.
  */
-function slips({ bare }, { x, y, w, h, bits }, size) {
-  const near = (a, b) => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
+function slips({ bare }, { x, y, w, h }, spots, size) {
   const inside = (px, py) => px >= 0 && py >= 0 && px < bare.width && py < bare.height;
-  const spots = [];
-  for (let i = 0; i < w * h; i += 1) if (bits[i >> 3] & (1 << (i & 7)) && inside(x + (i % w), y + Math.floor(i / w))) spots.push({ x: x + (i % w), y: y + Math.floor(i / w), ground: at(bare, x + (i % w), y + Math.floor(i / w)) });
-  /** The colour most of these spots stand on. */
-  const field = (list) => {
-    const bins = new Map();
-    for (const { ground } of list) { const key = [ground.r, ground.g, ground.b].map((value) => Math.round(value * 12)).join(); const bin = bins.get(key) ?? { n: 0, ground }; bin.n += 1; bins.set(key, bin); }
-    return [...bins.values()].sort((a, b) => b.n - a.n)[0]?.ground;
-  };
   const main = field(spots);
   if (!main) return 0;
   const rest = spots.filter(({ ground }) => near(ground, main) > 0.08);
@@ -145,9 +189,34 @@ function slips({ bare }, { x, y, w, h, bits }, size) {
 }
 
 /**
+ * Where a line that is not turned almost touches the edge of the flat colour it stands on: { side, gap } in pixels, or null.
+ * Almost is less than a sixth of the type size; words that touch the edge are taken for a decision. An edge counts when it
+ * runs along most of that side and the other colour goes on behind it, so a thin rule is none.
+ */
+function almostOut({ bare }, spots, size) {
+  const main = field(spots);
+  if (!main || spots.filter(({ ground }) => near(ground, main) <= 0.08).length < spots.length * 0.95) return null;
+  const [left, right, top, bottom] = spots.reduce(([a, b, c, d], { x, y }) => [Math.min(a, x), Math.max(b, x), Math.min(c, y), Math.max(d, y)], [Infinity, -Infinity, Infinity, -Infinity]);
+  const other = (x, y) => x >= 0 && y >= 0 && x < bare.width && y < bare.height && near(at(bare, x, y), main) > 0.2;
+  const [reach, behind, steps] = [Math.ceil(size / 6), Math.round(size * 0.3), 24];
+  const sides = { left: [left, top, -1, 0, bottom - top], right: [right, top, 1, 0, bottom - top], top: [left, top, 0, -1, right - left], bottom: [left, bottom, 0, 1, right - left] };
+  const found = Object.entries(sides).map(([side, [x, y, dx, dy, long]]) => {
+    const gaps = Array.from({ length: steps }, (_, i) => {
+      const along = Math.round((long * (i + 0.5)) / steps);
+      const [px, py] = dx ? [x, y + along] : [x + along, y];
+      for (let far = 1; far <= reach; far += 1) if (other(px + dx * far, py + dy * far) && other(px + dx * (far + behind), py + dy * (far + behind))) return far - 1;
+      return null;
+    }).filter((gap) => gap !== null).sort((a, b) => a - b);
+    return gaps.length < steps * 0.6 ? null : { side, gap: gaps[gaps.length >> 1] };
+  }).filter((one) => one && one.gap > Math.max(1, size * 0.02));
+  return found.sort((a, b) => a.gap - b.gap)[0] ?? null;
+}
+
+/**
  * What can be seen of one line: { visible: share of its ink, contrast: at its weakest place, spot: where that is, lost: the
  * letters nobody can make out, veiled: true when a see-through layer lies above it, slips: the share that stands on another
- * colour than the rest, drawn: where its ink is, when no canvas could tell }.
+ * colour than the rest, tight: where it almost touches the edge of its colour field, drawn: where its ink is, when no canvas
+ * could tell }.
  */
 export function seeInk(pictures, line) {
   const { full, bare, detail } = pictures;
@@ -211,6 +280,7 @@ export function seeInk(pictures, line) {
   const lost = told.filter((letter) => letter.seen < letter.all * 0.6 || quantile(letter.ratios, 0.5) < 1.4);
   const names = lost.length > told.length / 2 ? '' : letters.map((letter) => (lost.includes(letter) ? letter.text : ' ')).join('').trim().replace(/\s+/g, ' … ');
   const weakest = told.reduce((best, letter) => (!best || quantile(letter.ratios, 0.5) < quantile(best.ratios, 0.5) ? letter : best), null);
+  const spots = spotsOf(bare, mask);
   // Otherwise the weakest twentieth counts, not the average: a word that is lost on one side of a photo is lost.
-  return { drawn: own?.box, visible: all ? seen / all : 1, contrast: ratios.length ? quantile(ratios, 0.05) : null, spot: weakest && { x: weakest.x, y: weakest.y }, veiled, lost: names, slips: slips(pictures, mask, line.size * detail) };
+  return { drawn: own?.box, visible: all ? seen / all : 1, contrast: ratios.length ? quantile(ratios, 0.05) : null, spot: weakest && { x: weakest.x, y: weakest.y }, veiled, lost: names, slips: slips(pictures, mask, spots, line.size * detail), tight: line.upright ? almostOut(pictures, spots, line.size * detail) : null };
 }

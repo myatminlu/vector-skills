@@ -8,7 +8,7 @@ about the drawing.
 
 | Kind | Take it when | Watch out |
 | --- | --- | --- |
-| Name set in type | The name is short, new or unusual; most small businesses | It needs one detail of its own, otherwise it is only a font |
+| Name set in type | The name is short, new or unusual; most small businesses | It needs one detail of its own, otherwise it is only a font. A name of two words carries the idea of both, not of one |
 | Name and symbol | The name is long, or it will live on phones and shop signs | Two things to maintain. The symbol must also work alone |
 | Letter | The name begins with a letter whose shape can carry something from the trade | A letter in a circle is the most common logo there is. Without an idea in it, do not |
 | Badge | Coffee, sport, clubs, stamps | Falls apart under 60 px. Always deliver a small version without the ring of text |
@@ -28,6 +28,12 @@ was ordered: people remember the name.
 5. Now the name: the real words in four to six typefaces (`type-sheet.mjs`), chosen so that thickness and corners of the
    symbol come back in the letters. Correct the gaps between letters by hand.
 6. Colour last. A mark that needs its colour to be understood is not finished.
+
+**One drawn letter in a set name.** Write the name as live text in an SVG and put a `<tspan>` around the letter that changes.
+`render.mjs name.svg --type svg` turns the text into paths, and that letter gets a path of its own. Draw this one new, on the line
+of the others and as thick as they are, and look at the gaps beside it with `--close`. Everywhere else you place the finished
+drawing: `<img src="name-line.svg" alt="Our name" data-reads="Our name" data-keep>`. `--copy` then reads the name as if it were
+text. Keep the live SVG for the day the name changes.
 
 ## Construct it in SVG
 
@@ -94,8 +100,8 @@ Show **one** proposal in this depth, not three. Two others may be on one page be
 
 | File | For | How |
 | --- | --- | --- |
-| `name-side`, `name-stack`, `name-mark`, `name-small`, each in colour, `-white`, `-black`, as SVG | Everything that takes SVG; editing | The command below. The text becomes outlines, and each copy is compared with its original |
-| The same as PDF | Printers, sign makers, cutters | The same command. It is made of outlines too, so nobody needs the font |
+| `name-side`, `name-stack`, `name-mark`, `name-small`, each in colour, `-white`, `-black`, as SVG. A name without a symbol: `name-line` and `name-stack`, on one line and on two | Everything that takes SVG; editing | The command below. The text becomes outlines, and each copy is compared with its original |
+| The same as PDF | Printers, sign makers, cutters | The same command; `--ink` makes it CMYK. It is made of outlines too, so nobody needs the font |
 | PNG, clear ground, about 2000 px wide | Word, slides, chat | The same command; the real size stands in the name |
 | Icon set | Website, phone, networks | Further below |
 | Source with live text and the font's licence | Whoever continues the work | The folder you worked in |
@@ -168,5 +174,6 @@ Sizes, limits and where they were read stand in `assets/sizes.json` (checked Dec
 - [ ] Mark sheet looked at: small, one colour, reversed, squint, beside others.
 - [ ] A small drawing exists if the thinnest place closes above 16 px.
 - [ ] Outlined copies compared with the original; nothing cut by the viewBox.
-- [ ] Every version exists in colour, white and black, and has a name a stranger understands.
+- [ ] Every version exists on one line and on two, in colour, white and black, as SVG, PNG and CMYK PDF, and has a name a stranger
+      understands.
 - [ ] The search for similar marks is written down, with date and place, and with what it does not say.

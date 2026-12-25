@@ -9,10 +9,16 @@ part of the picture may be used. Read the part about rights **before** you use a
 | --- | --- | --- |
 | **Finished files** | Posting, sending, printing | One file for each purpose, checked by `preflight.mjs`, named so that a stranger takes the right one |
 | **Source** | Changing words later | The HTML or SVG with live text, `fonts/` if the licence allows it, the approved words, the command that makes the files |
-| **One page of notes** | Everything else | `assets/handoff.template.md`: files, colours, rights, what was checked, what was not done |
+| **One page of notes** | Everything else | `assets/handoff.template.txt`: the letter, the message for the print shop, the caption, files, colours, rights, what was checked |
 
 - Names: `client-piece-format-language.ext`, for example `example-bakery-opening-ig-portrait-my.png`. A date or a number for
   versions, never "final". Latin letters without spaces for files that go to printers and platforms.
+- **What the source is good for without our scripts:** the client opens the HTML in a browser and sees the layout, because the
+  size stands in its first `:root` line, and changes a word in a text editor. New files for posting and printing come from the
+  command. Say who will run it: you, or somebody with Node and Chrome.
+- **Doubts about the client's own text** are reported, never repaired in silence: a number that looks like an example, a street
+  that is called differently in the two languages, a line that can be read in two ways. Set it as it was sent; the letter gives
+  both readings and your suggestion.
 - Alt text for every picture that goes online: what it says and what it shows, one or two sentences.
 - Say what may be changed and what must not: *the date and the address may change; if the headline gets longer than two lines, make it
   smaller, not the picture.*
@@ -103,7 +109,8 @@ Steam texture   generated, <tool>, 4 Dec       terms of the paid plan          l
 ## Before you send
 
 - [ ] Every file was opened once more from the folder that is sent, not from the work folder.
-- [ ] `preflight.mjs <folder>` has nothing to fix, and its open notes are in the message.
+- [ ] `preflight.mjs <folder>` has nothing to fix, or the notes say why a complaint is wrong here; its open notes are in the
+      message.
 - [ ] Live version and outlined version are both there; fonts only where the licence allows it.
 - [ ] The rights list has no empty field.
 - [ ] The first lines of the message say what is open, what the client must decide, and what was not done.

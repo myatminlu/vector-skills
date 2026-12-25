@@ -102,8 +102,8 @@ For the repair café:
 | **The patients** | A hospital list of things and complaints | People laugh and find their own toaster | Typewriter form, one stamp in red | Read at 1 m, not at 5 m |
 | **One toaster** | A huge toaster with a plaster on it | Understood without any language | One flat drawing, one colour | Says "toaster", not "everything" |
 
-Sketch them fast and grey: one HTML file, three `data-artboard` sections, the real headline, plain shapes, one ink. No
-colour, no texture, no second round on any of them.
+Sketch them fast and grey: one HTML file, three `data-artboard` sections, the real headline, plain shapes, one ink. No colour, no
+texture, no second round on any of them.
 
 ```bash
 node <this skill>/scripts/render.mjs sketches.html --size 420x594      # the overview shows all three side by side
@@ -121,13 +121,15 @@ and look for one better thought.
 
 ## Choose
 
-Take these in order. A direction that fails one of the first three is out, however handsome it is.
+Take these in order. A direction that fails one of the first four is out, however handsome it is.
 
 1. **Is the message there without the small print?** Cover everything but the largest element.
 2. **Does it belong to this client?** Put the competitor's name on it. If it still works, it says nothing yet.
-3. **Can it be made with what there is?** Time, pictures, languages, printer.
-4. **Does it survive the smallest place it must live in?** Look at 200 px, or at 48 px for a sign.
-5. **Can it go on?** Next month's post, the back of the card, the second language.
+3. **Does it show the trade at least once?** A name that is new says nothing about what is sold there, and a picture of the name
+   alone does not either: a bakery called Star needs the loaf, not only the star. Cover all words and ask somebody what it is.
+4. **Can it be made with what there is?** Time, pictures, languages, printer.
+5. **Does it survive the smallest place it must live in?** Look at 200 px, or at 48 px for a sign.
+6. **Can it go on?** Next month's post, the back of the card, the second language.
 
 ## A moodboard in words
 

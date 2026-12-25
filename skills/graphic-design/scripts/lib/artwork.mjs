@@ -4,7 +4,7 @@
  * whether it is cut, covered, touching the next line or under the buttons of an app.
  *
  * What the page gets, on <html>, before anything of it runs:
- *   data-format="story"  data-shape="tall | portrait | square | landscape | banner"  data-print (paper only)
+ *   data-format="story"  data-shape="tall | portrait | square | landscape | banner"  data-print (paper only)  data-round
  *   --w --h  the format without bleed · --bleed · --safe-top --safe-right --safe-bottom --safe-left  measured from the
  *   edge of the format (from the trimmed edge on paper)
  * What the page can say: data-artboard="front" on several pieces in one page, data-decor on text that is only ornament,
@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { UserError } from './browser.mjs';
 import { ratioText } from './color.mjs';
 import { svgText } from './image.mjs';
-import { inkPictures, seeInk } from './ink.mjs';
+import { farthest, inkDistance, inkPictures, seeInk } from './ink.mjs';
 import { tallScript } from './measure.mjs';
 import { escapeHtml } from './sheet.mjs';
 
@@ -33,10 +33,10 @@ const SMALL = 11; // smallest text as people see it, in CSS pixels; a working ru
 const shapeOf = (ratio) => (ratio > 2.6 ? 'banner' : ratio > 1.25 ? 'landscape' : ratio > 0.9 ? 'square' : ratio > 0.65 ? 'portrait' : 'tall');
 
 /**
- * Turns a name of sizes.json, '1080x1350' or a paper size into one description that every script uses. `mark` says that the
- * size is the drawing's own: a logo has no margins to keep.
+ * Turns a name of sizes.json, '1080x1350' or a paper size into one description that every script uses. `round` is a piece of
+ * paper that is cut to a circle. `mark` says that the size is the drawing's own: a logo has no margins to keep.
  */
-export function format({ name, size, mm, bleed, distance, shown, safe, mark = false }) {
+export function format({ name, size, mm, bleed, distance, shown, safe, round = false, mark = false }) {
   const row = name ? TABLE.formats[name] : {};
   if (!row) {
     const parts = name.toLowerCase().split(/[-_\s]+/).filter((part) => part.length > 1);
@@ -49,11 +49,13 @@ export function format({ name, size, mm, bleed, distance, shown, safe, mark = fa
     return [Number(a), Number(b)];
   };
   const paper = mm ? pair(mm, '--mm') : row.mm;
+  const circle = round ? 1 : row.circle;
+  if (round && !(paper && paper[0] === paper[1])) throw new UserError('--round is for paper with one diameter, for example --mm 60x60.');
   if (paper) {
     const cut = bleed ?? row.bleed ?? 3;
     const far = distance ?? row.distance ?? (Math.max(...paper) > 1000 ? 2 : Math.max(...paper) > 400 ? 1 : 0.4);
     const margin = safe ?? 3; // millimetres inside the cut, a working rule; printers ask for 3 to 5
-    return { ...row, key: name ?? `${paper.join('x')}mm`, mm: paper, bleed: cut, distance: far, width: paper[0] * PX, height: paper[1] * PX, edge: cut * PX, seen: 0.5 / far, safe: paper.flatMap(() => [margin * PX, margin * PX]), shape: shapeOf(paper[0] / paper[1]) };
+    return { ...row, key: name ?? `${paper.join('x')}mm${round ? '-round' : ''}`, mm: paper, circle, round: circle === 1, bleed: cut, distance: far, width: paper[0] * PX, height: paper[1] * PX, edge: cut * PX, seen: 0.5 / far, safe: paper.flatMap(() => [margin * PX, margin * PX]), shape: shapeOf(paper[0] / paper[1]) };
   }
   const [width, height] = size ? pair(size, '--size') : row.size;
   const wide = shown ?? row.shown ?? Math.min(width, width > height * 1.15 ? 640 : 393);
@@ -72,7 +74,9 @@ function wrapSvg(file, folder) {
   const absolute = (link) => (/^(#|data:|https?:|file:|about:|$)/i.test(link) ? link : new URL(link, base).href);
   const svg = text.slice(from).replace(/((?:xlink:)?href|src)\s*=\s*"([^"]*)"/g, (_, key, link) => `${key}="${absolute(link)}"`).replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (_, mark, link) => `url(${mark}${absolute(link)}${mark})`);
   const page = path.join(folder, 'svg.html');
-  fs.writeFileSync(page, `<!doctype html><html data-svg><meta charset="utf-8"><title>${escapeHtml(path.basename(file))}</title><style>html,body{margin:0}body>svg{display:block;width:calc(var(--w) + 2*var(--bleed))!important;height:calc(var(--h) + 2*var(--bleed))!important}</style><body>${svg}</body></html>`);
+  // The title travels into the PDF, where the window of a viewer shows it.
+  const title = svg.match(/<title[^>]*>([^<]*)<\/title>/)?.[1].trim() || escapeHtml(path.basename(file).replace(/\.svg$/i, ''));
+  fs.writeFileSync(page, `<!doctype html><html data-svg><meta charset="utf-8"><title>${title}</title><style>html,body{margin:0}body>svg{display:block;width:calc(var(--w) + 2*var(--bleed))!important;height:calc(var(--h) + 2*var(--bleed))!important}</style><body>${svg}</body></html>`);
   return page;
 }
 
@@ -100,7 +104,7 @@ export async function openArtwork(browser, file, form, { scale = 1, media = 'scr
         for (const [key, value] of Object.entries(values)) document.documentElement.style.setProperty(`--${key}`, value);
       };
       if (document.documentElement) write(); else new MutationObserver((_, watch) => { if (document.documentElement) { watch.disconnect(); write(); } }).observe(document, { childList: true });
-    }})(${JSON.stringify({ format: form.key, shape: form.shape, ...(form.mm ? { print: '' } : {}) })},${JSON.stringify(set)})`);
+    }})(${JSON.stringify({ format: form.key, shape: form.shape, ...(form.mm ? { print: '' } : {}), ...(form.round ? { round: '' } : {}) })},${JSON.stringify(set)})`);
     await page.goto(/\.svg$/i.test(file) ? wrapSvg(file, folder) : file, { settle: 250 });
     const broken = await page.evaluate(async () => {
       await Promise.all([...document.images].map((image) => image.decode().catch(() => {})));
@@ -110,9 +114,9 @@ export async function openArtwork(browser, file, form, { scale = 1, media = 'scr
     if (lost.length || broken.length) throw new UserError(`The page asks for something that is not there, so nothing was made:\n  ${[...new Set(lost.length ? lost : broken)].join('\n  ')}`);
     const boards = await page.evaluate(() => [...document.querySelectorAll('[data-artboard]')].map((el, i) => {
       const { x, y, width: w, height: h } = el.getBoundingClientRect();
-      return { name: el.dataset.artboard || String(i + 1), x: x + scrollX, y: y + scrollY, width: w, height: h };
+      return { name: el.dataset.artboard || String(i + 1), x: x + scrollX, y: y + scrollY, width: w, height: h, row: /flex/.test(getComputedStyle(el.parentElement).display) };
     }));
-    for (const board of boards) if (Math.abs(board.width - width) > 1.5 || Math.abs(board.height - height) > 1.5) throw new UserError(`Artboard "${board.name}" is ${Math.round(board.width)}x${Math.round(board.height)} px, but ${form.key} needs ${Math.round(width)}x${Math.round(height)}. Give it width: calc(var(--w) + 2*var(--bleed)) and height: calc(var(--h) + 2*var(--bleed)).`);
+    for (const board of boards) if (Math.abs(board.width - width) > 1.5 || Math.abs(board.height - height) > 1.5) throw new UserError(`Artboard "${board.name}" is ${Math.round(board.width)}x${Math.round(board.height)} px, but ${form.key} needs ${Math.round(width)}x${Math.round(height)}. Give it width: calc(var(--w) + 2*var(--bleed)) and height: calc(var(--h) + 2*var(--bleed))${board.row ? ', and flex: none, or it shrinks in its row' : ''}.`);
     page.boards = boards.length ? boards : [{ name: '', x: 0, y: 0, width, height }];
     page.form = form;
     return page;
@@ -356,6 +360,15 @@ export async function inspect(page, board, { detail = 1, twice = false } = {}) {
   // Where no app covers an edge, words still need air: a fortieth of the short side, a working rule.
   const air = form.mm || form.mark ? 0 : Math.min(form.width, form.height) / 40;
   const calm = within(form.safe.map((side) => side || air));
+  // A round sticker and a profile picture lose their corners: there the distance counts from the middle.
+  const middle = [trim.x + trim.width / 2, trim.y + trim.height / 2];
+  const circle = form.circle && !form.mark ? (form.circle * trim.width) / 2 : null;
+  /** How much room is left between a text and the circle; negative when it crosses. */
+  const toRim = (line, box) => {
+    const mask = line.alone ?? line.mask;
+    const [x, y] = middle;
+    return circle - (mask ? farthest(mask, x * detail, y * detail) / detail : Math.max(...[box.x, box.x + box.width].flatMap((px) => [box.y, box.y + box.height].map((py) => Math.hypot(px - x, py - y)))));
+  };
   /** How far a box sticks out, as [side, pixels] for the worst side, or null. */
   const beyond = (box, area, slack = 1) => {
     const sides = [['top', area.y - box.y], ['right', box.x + box.width - area.x - area.width], ['bottom', box.y + box.height - area.y - area.height], ['left', area.x - box.x]].sort((a, b) => b[1] - a[1]);
@@ -369,17 +382,21 @@ export async function inspect(page, board, { detail = 1, twice = false } = {}) {
     line.script = tallScript(line.text);
     if (line.ring && line.ring.width * form.seen < 1.5) line.ring = null; // half of it lies inside the letters
     const ink = seeInk(seen, line);
-    Object.assign(line, { drawn: ink.drawn, visible: ink.visible, contrast: ink.contrast, spot: ink.spot, slips: ink.lost || ink.visible < 0.85 ? 0 : ink.slips ?? 0 });
+    Object.assign(line, { drawn: ink.drawn, visible: ink.visible, contrast: ink.contrast, spot: ink.spot, slips: ink.lost || ink.visible < 0.85 ? 0 : ink.slips ?? 0, tight: ink.tight });
     const box = line.ink ?? line.box;
     const slack = line.ink ? 1 : line.size * 0.25; // without a bitmap only the text box is known, which is taller than the ink
     const cut = beyond(box, { x: 0, y: 0, width: board.width, height: board.height }, slack) ?? (line.limit && beyond(box, line.limit, slack));
+    const rim = circle ? toRim(line, box) : Infinity;
     if (cut) add('fault', 'cut', line, `${short(line.text)} is cut at the ${cut[0]}, ${length(cut[1])} are missing. Make it smaller, break the line or move it.`);
-    else if (form.mm && beyond(box, trim, slack)) add('fault', 'cut', line, `${short(line.text)} crosses the cut line and will be trimmed off.`);
-    else {
+    else if (form.mm && (form.round ? rim < -slack : beyond(box, trim, slack))) add('fault', 'cut', line, `${short(line.text)} crosses the ${form.round ? 'round ' : ''}cut line and will be trimmed off.`);
+    else if (form.round) {
+      if (rim < form.safe[0] - 1) add('fault', 'safe', line, `${short(line.text)} is ${length(Math.max(0, rim))} from the round cut; keep ${length(form.safe[0])}, because cutting shifts.`);
+    } else {
       const tight = line.ink ?? line.drawn ?? box;
       const out = beyond(tight, inside);
-      const near = air && !out && beyond(tight, calm, 0);
-      if (near) close.push({ line, near });
+      const near = air && !out && (rim < air ? ['round', air - rim] : beyond(tight, calm, 0));
+      if (rim < -slack) add('fault', 'safe', line, `${short(line.text)} reaches ${length(-rim)} out of the circle that is left of ${form.key}.`);
+      else if (near) close.push({ line, near });
       if (out && form.mm) add('fault', 'safe', line, `${short(line.text)} is ${length(form.safe[0] - out[1])} from the ${out[0]} cut; keep ${length(form.safe[0])}, because cutting shifts.`);
       else if (out) add('fault', 'safe', line, `${short(line.text)} reaches ${length(out[1])} into the ${out[0]} area that the app covers in ${form.key}.`);
       else if (form.crop && !form.mm) {
@@ -417,6 +434,13 @@ export async function inspect(page, board, { detail = 1, twice = false } = {}) {
   // Large letters may lie across two colours when it is plain that they are meant to. A small line, or a little of a large one, looks like an accident.
   const largest = Math.max(...lines.map(({ size }) => size));
   for (const line of lines) if (line.slips > 0.02 && (line.size < largest / 2 || line.slips < 0.15)) add('warn', 'slips', line, `${short(line.text)} slips over the edge of a colour field with ${Math.round(line.slips * 100)}% of its letters. Move it off the edge${line.size < largest / 2 ? '' : ', or across by half'}.`);
+
+  // Words on a label, a card, a thing in the picture: room inside it is what makes them look placed.
+  const tight = lines.filter((line) => line.tight).sort((a, b) => a.tight.gap / a.size - b.tight.gap / b.size);
+  if (tight.length) {
+    const { tight: { side, gap }, text, size } = tight[0];
+    add('warn', 'tight', tight[0], `${short(text)}${tight.length > 1 ? ` and ${tight.length - 1} more stand` : ' stands'} ${length(gap / detail)} from the ${side} edge of the colour field, ${(gap / detail / size).toFixed(2)} of the type size, as if by mistake. Leave a third of the size or more, or let it clearly cross.`);
+  }
 
   if (cropped.length) {
     const worst = cropped.sort((a, b) => b.lost[1] - a.lost[1])[0];
@@ -458,12 +482,26 @@ export async function inspect(page, board, { detail = 1, twice = false } = {}) {
   drawn.forEach((a, i) => {
     const rest = drawn.slice(i + 1);
     const b = rest.find((other) => other.block === a.block && other.box.y > a.box.y + a.size * 0.3);
-    if (b && inkOf(a).y + inkOf(a).height >= inkOf(b).y - 1 / detail && shared(a, b, 1, 1)) add(a.script || b.script ? 'fault' : 'warn', 'touch', b, `${short(a.text)} and the line below it touch. Raise line-height${b.height ? ` (now ${b.height.toFixed(2)})` : ''}.`);
+    const touching = b && inkOf(a).y + inkOf(a).height >= inkOf(b).y - 1 / detail && shared(a, b, 1, 1);
+    if (touching) add(a.script || b.script ? 'fault' : 'warn', 'touch', b, `${short(a.text)} and the line below it touch. Raise line-height${b.height ? ` (now ${b.height.toFixed(2)})` : ''}.`);
     for (const other of rest) {
       const [p, q] = [inkOf(a), inkOf(other)];
-      if (other.block === a.block || p.x > q.x + q.width || q.x > p.x + p.width || p.y > q.y + q.height || q.y > p.y + p.height || shared(a, other, 6) < 6) continue;
-      const [large, little] = a.size > other.size ? [a, other] : [other, a];
-      add('fault', 'touch', little, `${short(little.text)} and ${short(large.text)} lie on top of each other. Move one of them. If ${short(large.text)} is meant as a picture, mark it data-decor.`);
+      const over = other.block !== a.block && !(p.x > q.x + q.width || q.x > p.x + p.width || p.y > q.y + q.height || q.y > p.y + p.height) && shared(a, other, 6) >= 6;
+      if (over) {
+        const [large, little] = a.size > other.size ? [a, other] : [other, a];
+        add('fault', 'touch', little, `${short(little.text)} and ${short(large.text)} lie on top of each other. Move one of them. If ${short(large.text)} is meant as a picture, mark it data-decor.`);
+      }
+      if (over || (touching && other === b) || !(a.script || other.script) || !a.flat || !other.flat) continue;
+      // Signs below one line and signs above the next one run together long before they touch.
+      const size = Math.min(a.size, other.size);
+      const need = 0.1 * size;
+      const level = Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y); // how far the two stand side by side
+      if (level > Math.min(p.height, q.height) / 3 || level < -need || Math.max(p.x, q.x) - Math.min(p.x + p.width, q.x + q.width) > need) continue;
+      const [upper, lower] = p.y + p.height / 2 < q.y + q.height / 2 ? [a, other] : [other, a];
+      const gap = inkDistance(maskOf(upper), maskOf(lower), need * detail) / detail;
+      if (gap >= need) continue;
+      const closeness = gap ? `stand ${length(gap)} apart at the closest place, ${(gap / size).toFixed(2)} of the type size` : 'touch';
+      add(gap < need / 2 ? 'fault' : 'warn', 'touch', lower, `${short(upper.text)} and ${short(lower.text)} below it ${closeness}; ${upper.script || lower.script} needs 0.1. ${upper.block === lower.block && lower.height ? `Raise line-height (now ${lower.height.toFixed(2)}) or break the lines elsewhere` : 'Move them apart'}.`);
     }
   });
   // A last line that holds one short word looks like a mistake in large type.
@@ -474,6 +512,15 @@ export async function inspect(page, board, { detail = 1, twice = false } = {}) {
   }
 
   for (const item of keep) {
+    if (circle) {
+      // What a box holds at its corners is not known, so only the middles of its sides are sure to be drawn on.
+      const [dx, dy] = [Math.abs(item.x + item.width / 2 - middle[0]), Math.abs(item.y + item.height / 2 - middle[1])];
+      const need = form.round ? form.safe[0] : 0;
+      const rim = circle - Math.max(Math.hypot(dx + item.width / 2, dy), Math.hypot(dx, dy + item.height / 2));
+      if (rim < need - 1) add('fault', 'safe', null, `"${item.name}" (data-keep) ${rim < 0 ? `reaches ${length(-rim)} over the circle` : `is ${length(rim)} from the round cut; keep ${length(need)}`}.`, item);
+      else if (circle - Math.hypot(dx + item.width / 2, dy + item.height / 2) < need - 1) add('warn', 'safe', null, `The corners of "${item.name}" (data-keep) come too close to the circle. If something is drawn there, make it smaller.`, item);
+      if (form.round) continue;
+    }
     const out = beyond(item, inside);
     const near = air && !out && beyond(item, calm, 0);
     if (out) add('fault', 'safe', null, `"${item.name}" (data-keep) reaches ${length(out[1])} beyond the safe area at the ${out[0]}.`, item);

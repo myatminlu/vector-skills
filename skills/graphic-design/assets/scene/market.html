@@ -18,11 +18,13 @@
 <title>Plant night market</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 1080px; --h: 1350px; --bleed: 0px; }
   :root { --ground: #2c1033; --dark: #12041a; --tread: #56305f; --light: #ffeec2; --lit-green: #a8cf4b; --green: #3f9a4e; --night-green: #1d6147;
     --red: #d93a2b; --night-red: #93252f; --lamp: #ff5a38; --amber: #ffa62b; --skin: #d98d5a; }
   body { margin: 0; }
-  main { width: calc(var(--w) + 2 * var(--bleed)); height: calc(var(--h) + 2 * var(--bleed)); overflow: hidden; background: var(--ground); }
-  svg { display: block; width: 100%; height: 100%; }
+  main { width: var(--w); height: var(--h); padding: var(--bleed); overflow: hidden; background: var(--ground); }
+  svg { display: block; width: 100%; height: 100%; overflow: visible; } /* as large as the cut piece; what runs over its edge fills the bleed */
   text { font: 900 42px "Noto Sans Myanmar"; fill: var(--light); font-synthesis: none; }
   .en { font-family: "Gabarito"; } .fact { font-size: 12px; } .fact.en { font-size: 11px; } .fact:not(.name) { font-weight: 700; }
   .plate { fill: var(--dark); text-anchor: middle; } .end { text-anchor: end; }
@@ -51,8 +53,7 @@
     : form === 'tall'
       ? [528, bike(133, 329, 0.97, { grow: 1.12 }) + name(18.5, 338) + facts(18.5, 374, 20) + '<path class="road" d="M136 440H164L167 462H133ZM131 478H169L173 506H127ZM125 520H175L176 528H124Z"/>']
       : [371.25, bike(133, 269, 0.93) + name(16, 278) + facts(16, 314.5, 19.5)];
-  const edge = print === undefined ? 0 : 3;
-  document.querySelector('main').innerHTML = `<svg viewBox="${-edge} ${-edge} ${297 + 2 * edge} ${high + 2 * edge}">${art}</svg>`;
+  document.querySelector('main').innerHTML = `<svg viewBox="0 0 297 ${high}">${art}</svg>`;
 </script>
 </body>
 </html>
