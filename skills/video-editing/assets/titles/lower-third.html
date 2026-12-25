@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lower third: who is speaking</title>
+<!--
+  Copy this file next to edit.json, set the brand colours and the font, then:
+    { "piece": 1, "at": 0.8, "for": 4.5, "html": "lower-third.html", "words": { "name": "…", "role": "…" }, "fade": [0, 0.3] }
+  render-edit.mjs fills data-word, steps the animations picture by picture and holds the last one. The page is transparent.
+  html[data-tall] is set when the words are Burmese, Thai, Khmer or another script with tall stacked letters.
+-->
+<style>
+  :root {
+    --paper: #ffffff; --ink: #14171c; --accent: #ffd400; --on-accent: #14171c;
+    --low: 26vh; /* above two lines of captions, burned in or drawn by a player. A film without captions: 9vh */
+    --font: "Inter", "Segoe UI", system-ui, "Noto Sans Myanmar", "Padauk", "Myanmar Text", "Myanmar Sangam MN", sans-serif;
+  }
+  body { margin: 0; height: 100vh; font-family: var(--font); overflow: hidden; }
+  main { position: absolute; left: 5vw; bottom: var(--low); display: grid; justify-items: start; }
+  p { margin: 0; white-space: nowrap; animation: open 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  [data-word="name"] { background: var(--paper); color: var(--ink); font-size: 3vw; font-weight: 700; line-height: 1.25; padding: 0.35vw 1.3vw 0.45vw; }
+  [data-word="role"] { background: var(--accent); color: var(--on-accent); font-size: 1.75vw; font-weight: 500; line-height: 1.3; padding: 0.35vw 1.3vw 0.45vw; animation-delay: 0.14s; }
+  html[data-tall] p { line-height: 1.75; padding-block: 0.1vw; }
+  /* Vertical video: the lowest third lies under the words and buttons of the apps, and the captions stand above that. */
+  @media (orientation: portrait) {
+    :root { --low: 48vh; }
+    main { left: 11vw; }
+    [data-word="name"] { font-size: 6vw; padding: 0.8vw 2.6vw 1vw; }
+    [data-word="role"] { font-size: 3.9vw; padding: 0.8vw 2.6vw 1vw; }
+  }
+  @keyframes open { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+</style>
+<main>
+  <p data-word="name">Name</p>
+  <p data-word="role">What this person does here</p>
+</main>
+</html>

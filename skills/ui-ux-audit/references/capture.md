@@ -27,29 +27,45 @@ Do not multiply everything by everything. Take:
 
 1. each task from start to end in the main view (the device most people use), every step a picture;
 2. each important screen once in every state it can have (loading, empty, error, offline, no right, long content);
-3. one more pass over the main screens for each other view: second width, dark, largest text, second language, guest or
-   other role.
+3. one more pass over the main screens for each other view: second width, dark, text at 200 %, second language, guest or
+   other role;
+4. one name of 40 letters and more, saved for real where that is allowed: then look at the header, the lists and the
+   receipts that show it.
 
-Keep the list in `ux-audit/matrix.md` with a tick for each picture and a reason for each gap. Gaps go into the report
-under "not checked".
+For more than a few screens keep a list (`ux-audit/matrix.md`: screens down, views across, a tick or a reason). What has
+no tick stands in the report under "not checked".
 
 ## 3. Web
 
 ```bash
 node <this skill>/scripts/page-audit.mjs https://shop.example/ https://shop.example/basket
 node <this skill>/scripts/page-audit.mjs https://shop.example/ --name menu-open --eval "document.querySelector('[aria-controls=menu]').click()"
+node <this skill>/scripts/page-audit.mjs https://shop.example/ --name home-my --lang my --cookie lang=my
+node <this skill>/scripts/page-audit.mjs https://shop.example/account --name long-name --swap "Su Su=Maximiliana Konstantinopolsky-Featherstone"
 node <this skill>/scripts/failure-states.mjs https://shop.example/orders --api /api/
+node <this skill>/scripts/flow-walk.mjs flows.json
 ```
+
+- **`page-audit.mjs` on every page you judge,** not on the first two. It opens each at 390, 768 and 1280 px, looks for
+  sideways scrolling at every width from 1440 down to 320, and sets the text to 200 %. A page that you did not run is
+  listed under "not checked".
+- **Sideways scrolling** is a fault if the whole page moves, or if the main button or a needed column is out of sight. A
+  table that scrolls inside its own frame, with a sign that it does, is allowed. Say what exactly is hidden, and at
+  which widths.
+- **Beside each picture** lies `<picture>.boxes.json`: where every text and control stands. So the report can mark and
+  cover a place by its words.
 
 - **Signed-in pages:** `--login --profile .audit-profile` opens a window in which the person signs in and closes it.
   After that `--profile .audit-profile` audits as that account. The folder holds a live session: add it to `.gitignore`,
-  delete it at the end. Google and some others refuse to sign anyone in in a window that a program opened: ask for a test
-  account with e-mail and password. On a machine without a screen, sign that account in by script: open the sign-in page
-  with `--profile` and an `--eval` that fills in the form and sends it.
-- **States behind a click** (menu, dialog, tab, filled form): `--name` and `--eval`.
+  delete it at the end. Google and some others refuse to sign anyone in in a window that a program opened: ask for a
+  test account with e-mail and password. On a machine without a screen, sign that account in by script: open the sign-in
+  page with `--profile` and an `--eval` that fills in the form and sends it.
+- **States behind a click** (menu, dialog, tab, filled form, the page after sending): `--name` and `--eval`.
 - **`failure-states.mjs`** changes the answers of the server only inside its own browser: late, 500, offline, empty,
   very long. It cannot change data that the server writes into the HTML; there, use an account without data and one with
-  too much.
+  too much. It is about loading; what happens when saving fails, `flow-walk.mjs` finds out.
+- **`flow-walk.mjs`** walks whole tasks and disturbs them (`tasks-and-heuristics.md`, 2). It really presses, sends and
+  books: only on a test system, or on tasks that write nothing.
 - **Long pages:** a full-page picture does not trigger what appears on scrolling. Judge such pages by scrolling with a
   real browser.
 - Session expiry, countdowns, "only 2 left": open the page twice in fresh sessions some seconds apart and compare.
@@ -57,7 +73,12 @@ node <this skill>/scripts/failure-states.mjs https://shop.example/orders --api /
 ## 4. iPhone, iPad, Android
 
 Use a simulator or emulator when there is a build, otherwise ask for a recording (section 5) or for pictures of each
-step.
+step. How to judge what you see, the system's parts, copies and own design, stands in `app-audit.md`.
+
+```bash
+node <this skill>/scripts/native-parts.mjs ./app
+node <this skill>/scripts/screen-measure.mjs home.png
+```
 
 ```bash
 xcrun simctl io booted screenshot home.png
@@ -99,26 +120,31 @@ their priorities and the proof. Your job is to lose nothing.
 
 ```bash
 node <this skill>/scripts/walkthrough.mjs review.mov --transcript review.srt
+node <this skill>/scripts/walkthrough.mjs review.mov --strip 0:44-0:50
 node <this skill>/scripts/walkthrough.mjs review.mov --at 1:28,5:37.5
 ```
 
 1. **See it.** Look at every contact sheet, then read `timeline.md`: which screen from when to when, long stays, returns
-   to an earlier screen.
+   to an earlier screen. With a transcript the sheets `said-*.jpg` show what stood on the screen at each remark. What
+   goes by in a moment (a message, a jump, a double press) `--strip` shows twice a second.
 2. **Get the words.** Ask whether a transcript exists. Otherwise look for a speech recogniser on this machine
    (`whisper`, `whisper-cli`, `faster-whisper`, the Voice Memos or dictation of the system). Never send the sound to an
    outside service without a yes: it holds the client's product and someone's voice. Recognition of Burmese and other
    small languages is often unusable: then ask for a few written notes with times.
 3. **Cut it into topics.** For every topic note: time range, screen, what is shown, what the person said (their words),
    what they want instead, the example product they opened, how strongly they said it.
-4. **Account for every minute.** Each topic becomes a finding, a decision, a rule, something that works well, or is
-   listed as left out with the reason. A topic that disappears silently is the worst mistake you can make here.
+4. **Account for every minute.** Each topic becomes a finding, a decision, a rule, something that works well, a new idea
+   (after a look whether the product has it already), or is listed as left out with the reason. A topic that disappears
+   silently is the worst mistake you can make here. A sentence that breaks off or can mean two things becomes a
+   question, with the exact words, the time and your guess.
 5. **Check on the live product** whether it is still so and where the edges are. Correct what the person got slightly
-   wrong, politely and with proof.
+   wrong, politely and with proof. If all you have is the recording, say so at the top, and what that leaves open.
 6. **Keep the voices apart.** What the person said is theirs; what you add (a cause in the code, a security risk, a
    neighbouring problem) is marked as added. If their wish conflicts with a rule (contrast, security, law), write down
    both and offer a way that serves the wish.
-7. **Take the stills** at the moment that proves the point, crop them, mark the spot, hide personal data. A picture of
+7. **Take the stills** at the moment the person points at it, crop them, mark the spot, hide personal data. A picture of
    the good example they showed helps the designers more than a paragraph.
+8. **Two wishes that contradict each other** become one decision for the owner: name the goal behind both.
 
 Without words you can still find hesitation: long stays, going back and forth, typing twice. These are places to look,
 not yet findings.
@@ -127,8 +153,10 @@ not yet findings.
 
 - Say at once what cannot be judged from still pictures: behaviour, keyboard, screen reader, speed, real data, what
   happens on failure. Ask for the flow between the pictures.
-- Measure contrast with `node <this skill>/scripts/contrast.mjs '#6b7280' '#ffffff'` on colours picked from the picture;
-  sizes only if you know the scale (a 1170 px wide iPhone picture is 3 px for 1 pt).
+- Measure with `node <this skill>/scripts/screen-measure.mjs picture.png`: bars, rows, margins, colours, and with
+  `--area` the contrast at one place. Sizes are only right if the scale is: a picture 1170 px wide from an iPhone has 3
+  px for 1 pt; for others say `--width` or `--density`. Two known colours go to
+  `node <this skill>/scripts/contrast.mjs '#6b7280' '#ffffff'`.
 - **Figma** through its MCP server when it is connected: read the server's own instructions first, then take the frames
   of one flow as pictures plus their values. View and Collab seats have few reading calls a month (about 20 when this
   was written): plan them.

@@ -1,0 +1,195 @@
+/**
+ * What people really see of the words. The artwork is photographed with its ink and without it, and both pictures are
+ * compared pixel by pixel where the letters should be. So a letter under a sticker, white type on a white cloud and a
+ * see-through layer that lies above the words are all found, whatever colour the style sheet gives.
+ */
+import { contrast, over, parseColor } from './color.mjs';
+import { decodePng } from './image.mjs';
+
+/** Takes the ink off the page and puts it back. Shadows and outlines stay: they are part of what is behind the letters. */
+const toggleInk = (page, off) => page.evaluate((hide) => {
+  if (!hide) { for (const el of document.querySelectorAll('[data-ink-off]')) { const old = el.getAttribute('data-ink-off'); if (old) el.setAttribute('style', old); else el.removeAttribute('style'); el.removeAttribute('data-ink-off'); } return; }
+  const list = [document.body, ...document.querySelectorAll('body *')].filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()));
+  const looks = list.map((el) => { const { fill, webkitTextFillColor, backgroundClip } = getComputedStyle(el); return { fill: el instanceof SVGElement ? fill : webkitTextFillColor, clipped: backgroundClip === 'text' }; });
+  list.forEach((el, i) => {
+    el.setAttribute('data-ink-off', el.getAttribute('style') ?? '');
+    const none = /^none$|^transparent$|^rgba\(.*, 0\)$/.test(looks[i].fill);
+    const set = (key, value) => el.style.setProperty(key, value, 'important');
+    if (el.closest('[data-decor]')) { set(el instanceof SVGElement ? 'fill' : '-webkit-text-fill-color', looks[i].fill); return; } // an ornament is part of the ground
+    if (looks[i].clipped) set('background', 'none');
+    if (el instanceof SVGElement) set(none ? 'stroke' : 'fill', 'transparent'); else { set('-webkit-text-fill-color', 'transparent'); set('text-decoration-color', 'transparent'); if (none) set('-webkit-text-stroke-color', 'transparent'); }
+  });
+}, off);
+
+/** Shows nothing but the texts with these numbers in data-solo, black on white, however they are turned or set. */
+const soloInk = (page, numbers) => page.evaluate((only) => {
+  document.getElementById('solo-ink')?.remove();
+  if (!only) return;
+  const style = Object.assign(document.createElement('style'), { id: 'solo-ink' });
+  style.textContent = `html,html *,html *::before,html *::after{visibility:hidden!important;background:none!important;box-shadow:none!important;border-color:transparent!important;text-shadow:none!important;opacity:1!important;mask:none!important;clip-path:none!important;mix-blend-mode:normal!important}
+    ${only.map((number) => `html [data-solo="${number}"][data-solo]`).join()}{visibility:visible!important;-webkit-text-fill-color:#000!important;-webkit-text-stroke:0!important;fill:#000!important;stroke:none!important;text-decoration-color:transparent!important}`;
+  document.head.append(style);
+}, numbers);
+
+/** The pictures of a board that everything here is read from. `lines` come from readText. */
+export async function inkPictures(page, board, detail, lines) {
+  const look = async () => {
+    const { data } = await page.call('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: true, clip: { x: board.x, y: board.y, width: board.width, height: board.height, scale: 1 } }, 60_000);
+    const png = Buffer.from(data, 'base64');
+    return { ...decodePng(png), png };
+  };
+  const full = await look();
+  await toggleInk(page, true);
+  const bare = await look();
+  await toggleInk(page, false);
+  // Lines that a canvas could not draw are photographed alone. The box of a turned line reaches over its neighbours, so
+  // lines whose boxes meet never share a photograph.
+  const apart = (a, b) => a.x > b.x + b.width || b.x > a.x + a.width || a.y > b.y + b.height || b.y > a.y + a.height;
+  const groups = [];
+  for (const line of lines) if (!line.mask && !line.outline) {
+    const free = groups.length < 12 ? groups.find((group) => group.every((other) => other.solo === line.solo || apart(other.box, line.box))) : groups.at(-1);
+    if (free) free.push(line); else groups.push([line]);
+  }
+  for (const group of groups) {
+    await soloInk(page, [...new Set(group.map(({ solo }) => solo))]);
+    const solo = await look();
+    for (const line of group) line.alone = maskFrom({ solo, detail }, line);
+  }
+  if (groups.length) await soloInk(page, null);
+  return { full, bare, detail };
+}
+
+const at = ({ width, channels, data }, x, y) => { const i = (y * width + x) * channels; return { r: data[i] / 255, g: data[i + 1] / 255, b: data[i + 2] / 255, a: 1 }; };
+/** Is there ink in this pixel? */
+const differs = ({ full, bare }, x, y) => { if (x < 0 || y < 0 || x >= full.width || y >= full.height) return false; const [i, j] = [(y * full.width + x) * full.channels, (y * bare.width + x) * bare.channels]; return Math.abs(full.data[i] - bare.data[j]) + Math.abs(full.data[i + 1] - bare.data[j + 1]) + Math.abs(full.data[i + 2] - bare.data[j + 2]) > 14; };
+
+/** The bitmap of a line that a canvas cannot draw (turned, on a curve, with table figures), read from its photograph. */
+function maskFrom({ solo, detail }, line) {
+  const [x, y] = [Math.max(0, Math.floor(line.box.x * detail) - 1), Math.max(0, Math.floor(line.box.y * detail))];
+  const [w, h] = [Math.min(solo.width - x, Math.ceil(line.box.width * detail) + 2), Math.min(solo.height - y, Math.ceil(line.box.height * detail))];
+  if (!(w > 0 && h > 0)) return null;
+  const dark = (i) => 255 - solo.data[((y + Math.floor(i / w)) * solo.width + x + (i % w)) * solo.channels];
+  let most = 0;
+  for (let i = 0; i < w * h; i += 1) most = Math.max(most, dark(i));
+  if (most < 40) return null;
+  const bits = new Uint8Array(Math.ceil((w * h) / 8));
+  let [left, right, top, bottom] = [w, 0, h, 0];
+  for (let i = 0; i < w * h; i += 1) if (dark(i) > most / 2) {
+    bits[i >> 3] |= 1 << (i & 7);
+    left = Math.min(left, i % w); right = Math.max(right, (i % w) + 1); top = Math.min(top, Math.floor(i / w)); bottom = Math.max(bottom, Math.floor(i / w) + 1);
+  }
+  return { x, y, w, h, bits, solid: most / 255, box: { x: (x + left) / detail, y: (y + top) / detail, width: (right - left) / detail, height: (bottom - top) / detail } };
+}
+
+const quantile = (sorted, share) => sorted[Math.floor(sorted.length * share)];
+
+/** Without any bitmap: what was painted inside the box of the line, as letters that are only an outline need it. */
+function fromPictures(pictures, { box }) {
+  const { full, bare, detail } = pictures;
+  const found = [];
+  const reach = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let y = Math.max(0, Math.floor(box.y * detail)); y < Math.min(full.height, Math.ceil((box.y + box.height) * detail)); y += 1) {
+    for (let x = Math.max(0, Math.floor(box.x * detail)); x < Math.min(full.width, Math.ceil((box.x + box.width) * detail)); x += 1) {
+      if (!differs(pictures, x, y)) continue;
+      found.push(contrast(at(full, x, y), at(bare, x, y)));
+      [reach[0], reach[1], reach[2], reach[3]] = [Math.min(reach[0], x), Math.min(reach[1], y), Math.max(reach[2], x + 1), Math.max(reach[3], y + 1)];
+    }
+  }
+  // Edges are blends, so only the full tones count.
+  return { drawn: found.length ? { x: reach[0] / detail, y: reach[1] / detail, width: (reach[2] - reach[0]) / detail, height: (reach[3] - reach[1]) / detail } : null, visible: found.length ? 1 : 0, contrast: found.length ? quantile(found.sort((a, b) => a - b), 0.6) : null, lost: '' };
+}
+
+/**
+ * The share of a line that slips from one flat colour into another, or 0. A photo and a gradient have no flat colours, a
+ * ruled ground has only thin lines of the second one, and a marker stroke or a label ends with the line: none of them counts.
+ */
+function slips({ bare }, { x, y, w, h, bits }, size) {
+  const near = (a, b) => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
+  const inside = (px, py) => px >= 0 && py >= 0 && px < bare.width && py < bare.height;
+  const spots = [];
+  for (let i = 0; i < w * h; i += 1) if (bits[i >> 3] & (1 << (i & 7)) && inside(x + (i % w), y + Math.floor(i / w))) spots.push({ x: x + (i % w), y: y + Math.floor(i / w), ground: at(bare, x + (i % w), y + Math.floor(i / w)) });
+  /** The colour most of these spots stand on. */
+  const field = (list) => {
+    const bins = new Map();
+    for (const { ground } of list) { const key = [ground.r, ground.g, ground.b].map((value) => Math.round(value * 12)).join(); const bin = bins.get(key) ?? { n: 0, ground }; bin.n += 1; bins.set(key, bin); }
+    return [...bins.values()].sort((a, b) => b.n - a.n)[0]?.ground;
+  };
+  const main = field(spots);
+  if (!main) return 0;
+  const rest = spots.filter(({ ground }) => near(ground, main) > 0.08);
+  const other = field(rest);
+  if (!other || near(main, other) < 0.2) return 0;
+  const over_ = rest.filter(({ ground }) => near(ground, other) <= 0.08);
+  if (rest.length - over_.length > spots.length * 0.06) return 0;
+  const [far, across] = [Math.round(size * 0.6), Array.from({ length: 60 }, (_, i) => x + Math.round((w * (i + 0.5)) / 60))];
+  const goesOn = [y - far, y + h + far].some((py) => across.filter((px) => inside(px, py) && near(at(bare, px, py), other) <= 0.08).length > 1);
+  if (!goesOn) return 0;
+  const step = Math.max(2, Math.round(size * 0.12));
+  const wide = over_.filter((spot) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [spot.x + dx * step, spot.y + dy * step])).filter(([px, py]) => inside(px, py) && near(at(bare, px, py), other) <= 0.08).length > 3);
+  const share = wide.length / spots.length;
+  return Math.min(share, 1 - share);
+}
+
+/**
+ * What can be seen of one line: { visible: share of its ink, contrast: at its weakest place, spot: where that is, lost: the
+ * letters nobody can make out, veiled: true when a see-through layer lies above it, slips: the share that stands on another
+ * colour than the rest, drawn: where its ink is, when no canvas could tell }.
+ */
+export function seeInk(pictures, line) {
+  const { full, bare, detail } = pictures;
+  const own = line.alone;
+  const mask = own ?? line.mask;
+  if (!mask || line.outline) return fromPictures(pictures, line);
+  const { x, y, w, h, bits, solid } = mask;
+  const ink = line.colour && parseColor(line.colour);
+  const meantAt = (behind) => over({ ...ink, a: ink.a * line.see }, behind);
+  const letters = line.cells.map(([text, left, right, top, bottom]) => ({ text, x: (left + right) / 2, y: (top + bottom) / 2, left, right, all: 0, seen: 0, ratios: [], spots: [], strength: new Uint32Array(41) }));
+  const nearest = (px, py) => letters.reduce((best, letter) => { const far = line.upright ? Math.max(letter.left - px, px - letter.right, 0) : Math.hypot(letter.x - px, letter.y - py); return far < best.far ? { far, letter } : best; }, { far: Infinity, letter: letters[0] }).letter;
+  const columns = line.upright ? Array.from({ length: w }, (_, i) => nearest((x + i + 0.5) / detail, 0)) : null;
+  let [all, seen] = [0, 0];
+  for (let i = 0; i < w * h; i += 1) {
+    if (!(bits[i >> 3] & (1 << (i & 7)))) continue;
+    const [px, py] = [x + (i % w), y + Math.floor(i / w)];
+    const letter = columns?.[i % w] ?? nearest((px + 0.5) / detail, (py + 0.5) / detail);
+    const here = differs(pictures, px, py);
+    all += 1;
+    letter.all += 1;
+    if (here || differs(pictures, px - 1, py) || differs(pictures, px + 1, py) || differs(pictures, px, py - 1) || differs(pictures, px, py + 1)) { seen += 1; letter.seen += 1; }
+    if (px < 0 || py < 0 || px >= full.width || py >= full.height) continue;
+    const behind = at(bare, px, py);
+    if (ink) {
+      const meant = meantAt(behind);
+      letter.ratios.push(contrast(meant, behind));
+      letter.spots.push(i);
+      // How much of the wanted colour arrives? 1 when nothing lies above the words.
+      const real = at(full, px, py);
+      const way = [meant.r - behind.r, meant.g - behind.g, meant.b - behind.b];
+      const long = way[0] ** 2 + way[1] ** 2 + way[2] ** 2;
+      if (long > 0.01) letter.strength[Math.max(0, Math.min(40, Math.round((40 * ((real.r - behind.r) * way[0] + (real.g - behind.g) * way[1] + (real.b - behind.b) * way[2])) / long / solid)))] += 1;
+    } else if (here) letter.ratios.push(contrast(at(full, px, py), behind));
+  }
+  // The strongest tenth of a letter is its solid core. Small letters have few pixels, so they borrow from their neighbours.
+  const core = (counts) => { let rest = counts.reduce((sum, n) => sum + n, 0) * 0.1; if (!rest) return 1; for (let i = 40; i >= 0; i -= 1) { rest -= counts[i]; if (rest <= 0) return i / 40; } return 0; };
+  let veiled = false;
+  letters.forEach((letter, i) => {
+    const around = letter.all >= 60 ? [letter] : letters.slice(Math.max(0, i - 1), i + 2);
+    const through = core(letter.strength.map((_, bin) => around.reduce((sum, one) => sum + one.strength[bin], 0)));
+    if (through >= 0.9) return;
+    veiled = true;
+    letter.ratios = letter.spots.map((spot) => {
+      const behind = at(bare, x + (spot % w), y + Math.floor(spot / w));
+      const meant = meantAt(behind);
+      return contrast({ r: behind.r + through * (meant.r - behind.r), g: behind.g + through * (meant.g - behind.g), b: behind.b + through * (meant.b - behind.b), a: 1 }, behind);
+    });
+  });
+  for (const letter of letters) letter.ratios.sort((a, b) => a - b);
+  const ratios = letters.flatMap((letter) => letter.ratios).sort((a, b) => a - b);
+  // A line is as good as its weakest letter: one hidden digit changes a price. Dots and commas are too small to tell, and
+  // when most of the line is lost, its contrast says more than a list of letters.
+  const told = letters.filter((letter) => letter.text.trim() && letter.all > 12);
+  const lost = told.filter((letter) => letter.seen < letter.all * 0.6 || quantile(letter.ratios, 0.5) < 1.4);
+  const names = lost.length > told.length / 2 ? '' : letters.map((letter) => (lost.includes(letter) ? letter.text : ' ')).join('').trim().replace(/\s+/g, ' … ');
+  const weakest = told.reduce((best, letter) => (!best || quantile(letter.ratios, 0.5) < quantile(best.ratios, 0.5) ? letter : best), null);
+  // Otherwise the weakest twentieth counts, not the average: a word that is lost on one side of a photo is lost.
+  return { drawn: own?.box, visible: all ? seen / all : 1, contrast: ratios.length ? quantile(ratios, 0.05) : null, spot: weakest && { x: weakest.x, y: weakest.y }, veiled, lost: names, slips: slips(pictures, mask, line.size * detail) };
+}

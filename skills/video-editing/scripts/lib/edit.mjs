@@ -1,0 +1,479 @@
+/**
+ * edit.json: reads it, says what is wrong with it in words that help, and turns every time into whole frames of the film.
+ * All scripts go through here, so that the preview, the captions, the final file and the export agree on every cut.
+ * references/edit-file.md explains the format; assets/edit.example.json shows every field once.
+ *
+ *   const film = await planEdit('edit/edit.json');
+ *   film.pieces[3]   → { id, media, from, start, frames, … }   from = seconds in the source, start and frames = film frames
+ */
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { UserError, runMain } from './browser.mjs';
+import { clock, ffmpeg, fraction, probe } from './media.mjs';
+
+export const RATE = 48_000; // samples per second of everything the scripts mix
+export const show = (file) => path.relative(process.cwd(), file) || '.';
+export const digest = (...parts) => { const hash = createHash('sha256'); for (const part of parts) hash.update(typeof part === 'string' || Buffer.isBuffer(part) ? part : JSON.stringify(part)).update('\0'); return hash.digest('hex').slice(0, 16); };
+
+const REFUSED = { ENOENT: 'there is no such file or folder', EISDIR: 'this is a folder, a file is needed', ENOTDIR: 'this is a file, a folder is needed', EEXIST: 'this is a file, a folder is needed', EACCES: 'no permission to read or write this',
+  EPERM: 'this may not be written, or another program has it open', EBUSY: 'another program has this open', EROFS: 'this disk can only be read', ENOSPC: 'the disk is full' };
+
+/** Runs a script. What the disk refuses is for the person to solve, so it is told in a sentence and without a stack trace. */
+export const run = (main) => runMain(() => main().catch((error) => {
+  const why = error.syscall && REFUSED[error.code];
+  if (!why) throw error;
+  const place = error.dest ?? error.path;
+  throw new UserError(`${place ? show(path.resolve(place)) : 'A file'}: ${why}.`);
+}));
+
+/** The text of a file that somebody has named. */
+export function readText(file) {
+  if (!fs.existsSync(file)) throw new UserError(`No such file: ${show(path.resolve(file))}`);
+  if (fs.statSync(file).isDirectory()) throw new UserError(`${show(path.resolve(file))} is a folder. Name the file in it.`);
+  return fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+}
+
+// ------------------------------------------------------------------------------------------------ what the file may say
+
+/** 88.5, "88.5", "1:28.5" or "1:02:03,5" as seconds; null when it is no time. */
+export function toSeconds(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || !/^\d+(:\d{1,2}){0,2}([.,]\d+)?$/.test(value.trim())) return null;
+  return value.trim().replace(',', '.').split(':').reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+const number = (low, high) => ({ ok: (v) => typeof v === 'number' && v >= low && v <= high, means: `a number from ${low} to ${high}` });
+const words = { ok: (v) => typeof v === 'string' && v.trim() !== '', means: 'text' };
+const time = { ok: (v) => toSeconds(v) !== null && toSeconds(v) >= 0, means: 'a time: seconds (88.5) or "1:28.5"' };
+const shift = { ok: (v) => toSeconds(v) !== null, means: 'a time: seconds (88.5, or -0.5 for earlier) or "1:28.5"' };
+const one = (...list) => ({ ok: (v) => list.includes(v), means: list.map((item) => JSON.stringify(item)).join(', ').replace(/, ([^,]*)$/, ' or $1') });
+const either = (...kinds) => ({ ok: (v) => kinds.some((kind) => kind.ok(v)), means: kinds.map((kind) => kind.means).join(', or ') });
+const colour = { ok: (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), means: 'a colour like "#101418"' };
+const point = { ok: (v) => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && x >= 0 && x <= 1), means: 'a point [across, down] with numbers from 0 to 1' };
+const twice = (kind, example) => either(kind, { ok: (v) => Array.isArray(v) && v.length === 2 && v.every(kind.ok), means: `two of them to move from the first to the second, ${example}` });
+const any = { ok: () => true, means: 'anything' };
+const id = { ok: (v) => ['string', 'number'].includes(typeof v) && String(v).trim() !== '', means: 'a number or a short name' };
+const fades = either(number(0, 30), { ok: (v) => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && x >= 0 && x <= 30), means: '[in, out] in seconds' });
+const group = (fields) => ({ fields, means: `{ ${Object.keys(fields).join(', ')} }` });
+
+const view = {
+  fit: one('fill', 'whole', 'blur'), focus: twice(point, '[[0.3, 0.4], [0.6, 0.4]]'), zoom: twice(number(1, 8), '[1, 1.1]'),
+  color: group({ exposure: number(-4, 4), contrast: number(-100, 100), saturation: number(-100, 100), warmth: number(-100, 100), tint: number(-100, 100), lut: words }),
+};
+const FIELDS = {
+  title: words, note: any, captions: words, fixes: { ok: (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string'), means: '{ "wrong words": "right words" }' },
+  output: group({ size: { ok: (v) => typeof v === 'string' && /^\d{2,4}x\d{2,4}$/.test(v), means: 'a size like "1920x1080"' }, fps: { ok: (v) => toRate(v) !== null, means: 'a frame rate like 25, 29.97 or "30000/1001"' }, for: words, loudness: number(-40, -5), peak: number(-9, 0), background: colour, fade: fades }),
+  sources: { map: { file: words, transcript: words, ...view, note: any,
+    sound: { ...group({ file: words, transcript: words, offset: number(-36_000, 36_000), drift: number(-2000, 2000), track: number(1, 32), side: one('left', 'right', 'mix', 'both'), clean: one('light', 'strong'), gain: number(-60, 60) }), or: one(false) } } },
+  pieces: { list: { id, source: words, html: words, card: colour, words: any, from: time, to: time, for: time, freeze: one(true, false), speed: number(0.1, 100), gain: number(-60, 60), sound: one(true, false), ...view, says: any, note: any,
+    join: group({ crossfade: number(0.04, 10), black: number(0.04, 10), jcut: number(0.02, 10), lcut: number(0.02, 10) }) } },
+  over: { list: { source: words, html: words, card: colour, words: any, piece: id, at: shift, from: time, to: time, for: time, freeze: one(true, false), speed: number(0.1, 100), gain: number(-60, 60), ...view, opacity: number(0, 1), fade: fades,
+    box: group({ x: number(-1, 2), y: number(-1, 2), width: number(0.01, 3), height: number(0.01, 3) }), licence: words, license: words, note: any } },
+  sounds: { list: { source: words, piece: id, at: shift, from: time, to: time, for: time, gain: number(-60, 60), below: number(0, 60), duck: number(0, 40), fade: fades, loop: one(true, false), licence: words, license: words, note: any } },
+};
+
+/** The allowed name that looks most like the wrong one. */
+function closest(name, names) {
+  const distance = (a, b) => {
+    const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i += 1) for (let j = 1, corner = i - 1, last = i; j <= b.length; j += 1) { const next = Math.min(row[j] + 1, last + 1, corner + (a[i - 1] === b[j - 1] ? 0 : 1)); corner = row[j]; row[j - 1] = last; last = next; if (j === b.length) row[j] = last; }
+    return row[b.length];
+  };
+  const [best] = names.map((other) => [distance(name.toLowerCase(), other.toLowerCase()), other]).sort((a, b) => a[0] - b[0]);
+  return best && best[0] <= Math.max(2, name.length / 3) ? best[1] : null;
+}
+
+function check(value, rule, place, problems) {
+  const at = (key) => (place ? `${place}.${key}` : key);
+  const fields = rule.fields ?? rule.map ?? rule.list;
+  if (rule.or?.ok(value)) return;
+  if (!fields) { if (!rule.ok(value)) problems.push(`${place} must be ${rule.means}, not ${JSON.stringify(value)}`); return; }
+  if (rule.list) {
+    if (!Array.isArray(value)) problems.push(`${place} must be a list [ … ]`);
+    else value.forEach((item, i) => check(item, { fields }, `${place}[${i}]`, problems));
+    return;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) { problems.push(`${place || 'The file'} must be ${rule.means ?? '{ … }'}, not ${JSON.stringify(value)}`); return; }
+  for (const [key, item] of Object.entries(value)) {
+    if (rule.map) { check(item, { fields }, at(key), problems); continue; }
+    const next = fields[key];
+    if (!next) { const like = closest(key, Object.keys(fields)); problems.push(`${at(key)} is not a field${like ? `; did you mean ${like}?` : ''} Allowed here: ${Object.keys(fields).join(', ')}`); } else check(item, next, at(key), problems);
+  }
+}
+
+/** Stops with all mistakes at once, so that nobody has to run the script once for each of them. */
+function refuse(file, problems) {
+  const list = [...new Set(problems)];
+  if (list.length) throw new UserError(`${show(path.resolve(file))}: ${list.length === 1 ? list[0] : `${list.length} mistakes\n  - ${list.slice(0, 20).join('\n  - ')}`}`);
+}
+
+/** Turns the numbers among the options of a script into numbers: { quality: [0, 51, 18] } = from 0 to 51, for example 18. */
+export function numbers(values, limits) {
+  for (const [name, [least, most, example]] of Object.entries(limits)) {
+    if (values[name] === undefined) continue;
+    const value = values[name].trim() ? Number(values[name]) : NaN;
+    if (!(value >= least && value <= most)) throw new UserError(`--${name} ${values[name]}: a number from ${least} to ${most}, for example ${example}.`);
+    values[name] = value;
+  }
+}
+
+/** What a .json file holds, or a message that names the line where it is broken. */
+export function readJson(file) {
+  const text = readText(file);
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    // Node does not always say where. The first lines are fine as long as only their end is missed.
+    const lines = text.split('\n');
+    const fine = (count) => { const part = lines.slice(0, count).join('\n'); try { JSON.parse(part); return true; } catch ({ message }) { const at = message.match(/position (\d+)/)?.[1]; return at ? Number(at) >= part.length : /end of JSON/.test(message); } };
+    let [good, bad] = [0, lines.length];
+    while (bad - good > 1) { const middle = (good + bad) >> 1; if (fine(middle)) good = middle; else bad = middle; }
+    throw new UserError(`${show(path.resolve(file))} is not valid JSON near line ${bad}: ${lines[bad - 1].trim().slice(0, 80)}\n  Often a comma that is missing, or one too many before ] or }. ${error.message.replace(/\s+/g, ' ')}`);
+  }
+}
+
+/** The names and values of all fields, also in a file that has no pieces yet. */
+export function checkFields(file, edit) {
+  const problems = [];
+  check(edit, { fields: FIELDS, means: '{ "sources": { … }, "pieces": [ … ] }' }, '', problems);
+  refuse(file, problems);
+}
+
+/** Reads the file and reports every mistake at once, each with its place and what is allowed there. */
+export function readEdit(file) {
+  if (!fs.existsSync(file)) throw new UserError(`No such file: ${file}. Make one with rough-cut.mjs, or copy assets/edit.example.json.`);
+  const edit = readJson(file);
+  const problems = [];
+  check(edit, { fields: FIELDS, means: '{ "pieces": [ … ] }' }, '', problems);
+  if (!problems.length && !edit.pieces?.length) problems.push('pieces is empty: the film needs at least one piece');
+  const seen = new Set();
+  for (const [i, piece] of (Array.isArray(edit.pieces) ? edit.pieces : []).entries()) {
+    const name = String(piece?.id ?? i + 1);
+    if (seen.has(name)) problems.push(`pieces[${i}].id: "${name}" is used twice`);
+    seen.add(name);
+    const pictures = ['source', 'html', 'card'].filter((key) => piece?.[key] !== undefined);
+    if (pictures.length !== 1) problems.push(`pieces[${i}] needs exactly one of source, html or card`);
+    if ((piece?.html || piece?.card || piece?.freeze) && piece.for === undefined) problems.push(`pieces[${i}] needs "for": how many seconds it stays`);
+    if (piece?.to !== undefined && piece?.for !== undefined) problems.push(`pieces[${i}] has both to and for: use one`);
+    if (piece?.join && i === 0) problems.push('pieces[0].join: the first piece has nothing before it; use output.fade');
+    if (piece?.join && ['crossfade', 'black'].every((key) => piece.join[key])) problems.push(`pieces[${i}].join has both crossfade and black: use one`);
+    if (piece?.join && ['jcut', 'lcut'].every((key) => piece.join[key])) problems.push(`pieces[${i}].join has both jcut and lcut: use one`);
+  }
+  for (const key of ['over', 'sounds']) for (const [i, item] of (Array.isArray(edit[key]) ? edit[key] : []).entries()) {
+    if (item?.piece !== undefined && !seen.has(String(item.piece))) problems.push(`${key}[${i}].piece: there is no piece "${item.piece}" (there are ${[...seen].slice(0, 12).join(', ')}${seen.size > 12 ? ', …' : ''})`);
+    if (key === 'over' && ['source', 'html', 'card'].filter((name) => item?.[name] !== undefined).length !== 1) problems.push(`over[${i}] needs exactly one of source, html or card`);
+    if (key === 'sounds' && !item?.source) problems.push(`sounds[${i}] needs a source`);
+  }
+  refuse(file, problems);
+  return edit;
+}
+
+// ------------------------------------------------------------------------------------------------ frame rates and media
+
+const STANDARD = [[24000, 1001], [24, 1], [25, 1], [30000, 1001], [30, 1], [48, 1], [50, 1], [60000, 1001], [60, 1]].map(([num, den]) => ({ num, den, value: num / den }));
+
+/** 29.97, "29.97" or "30000/1001" as an exact fraction. 23.976, 29.97 and 59.94 are rounded names, never exact values. */
+export function toRate(value) {
+  const rate = fraction(String(value));
+  if (!rate || rate.value < 5 || rate.value > 120) return null;
+  if (String(value).includes('/')) return rate;
+  return STANDARD.find((item) => Math.abs(item.value - rate.value) < 0.006) ?? (Number.isInteger(rate.value) ? rate : { num: Math.round(rate.value * 1000), den: 1000, value: rate.value });
+}
+
+/** The ordinary rate next to what a camera or a screen recorder wrote (29.98, 30.02, 17.4 …). */
+export const usualRate = (rate) => STANDARD.reduce((best, item) => (Math.abs(item.value - rate) < Math.abs(best.value - rate) ? item : best));
+
+const PICTURE = /\.(png|jpe?g|webp|bmp|tiff?|gif|avif)$/i;
+const opened = new Map();
+
+/** Phones store a photo lying down and add how to turn it; ffmpeg before version 8 does not look. True = height and width change places. */
+function lyingDown(file) {
+  const bytes = Buffer.alloc(65_536);
+  const handle = fs.openSync(file);
+  try { fs.readSync(handle, bytes, 0, bytes.length, 0); } finally { fs.closeSync(handle); }
+  const at = bytes.indexOf('Exif\0\0');
+  if (at < 0) return false;
+  const [head, little] = [at + 6, bytes[at + 6] === 0x49];
+  const two = (i) => (little ? bytes.readUInt16LE(i) : bytes.readUInt16BE(i));
+  const table = head + (little ? bytes.readUInt32LE(head + 4) : bytes.readUInt32BE(head + 4));
+  if (table + 2 > bytes.length) return false;
+  for (let i = 0, count = two(table); i < count && table + 14 + i * 12 <= bytes.length; i += 1) if (two(table + 2 + i * 12) === 0x0112) return two(table + 10 + i * 12) >= 5;
+  return false;
+}
+
+/** What is in a file, with the things the renderer has to know on top of probe(). Every file is looked at once. */
+export function openMedia(file) {
+  if (!opened.has(file)) opened.set(file, (async () => {
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) throw new UserError(`${show(file)} is a folder. Name the files in it.`);
+    const info = await probe(file).catch((error) => {
+      if (!(error instanceof UserError)) throw error;
+      const [, reason] = error.message.replace(/\[[^\]]*@ 0x[0-9a-f]+\]\s*/g, '').match(/^ffprobe failed: ([\s\S]*)/) ?? [];
+      throw new UserError(reason ? `${show(file)} cannot be read as film, sound or picture: ${reason.replaceAll(`${file}: `, '')}` : error.message.replaceAll(file, show(file)));
+    });
+    const more = JSON.parse((await ffmpeg(['-v', 'error', '-show_entries', 'format=start_time:format_tags=creation_time:stream=index,field_order', '-of', 'json', file], { tool: 'ffprobe' })).stdout);
+    const zero = Number(more.format.start_time) || 0;
+    const { mtimeMs, size } = fs.statSync(file);
+    const kind = info.video && PICTURE.test(file) ? 'still' : info.video ? 'film' : 'sound';
+    if (kind === 'sound' && !info.audio.length) throw new UserError(`${show(file)} has neither picture nor sound.`);
+    const field = more.streams.find((stream) => stream.index === info.video?.index)?.field_order;
+    if (kind === 'still' && !info.video.rotation && lyingDown(file)) [info.video.width, info.video.height] = [info.video.height, info.video.width];
+    return { ...info, kind, stamp: `${size}-${Math.round(mtimeMs)}`, taken: more.format.tags?.creation_time ?? null,
+      // Times in edit.json count from the start of the file. In some files the picture starts a little later than that.
+      pictureStart: info.video ? Math.max(0, info.video.start - zero) : 0, soundStart: info.audio[0] ? info.audio[0].start - zero : 0,
+      interlaced: ['tt', 'bb', 'tb', 'bt'].includes(field), seekable: !/mpeg|^avi/.test(info.format) };
+  })());
+  return opened.get(file);
+}
+
+// ------------------------------------------------------------------------------------------------ the plan
+
+const two = (value, fallback) => (value === undefined ? fallback : Array.isArray(value) && (Array.isArray(value[0]) || typeof fallback[0] === 'number') ? value : [value, value]);
+const inOut = (value) => (value === undefined ? [0, 0] : Array.isArray(value) ? value : [value, value]);
+
+/**
+ * How a picture stands in a frame of `width` x `height` pixels, at `progress` 0 to 1 of a move. "fill" covers the frame;
+ * "whole" and "blur" show everything, and zoom enlarges them until the sides are cut off.
+ * { x, y, width, height } = the part of the source that is seen, { across, down } = the part of the frame it takes, in the
+ * middle, all as fractions; size = pixels of the film for one pixel of the source.
+ */
+export function windowOf(item, width, height, progress = 0) {
+  const { video } = item.media;
+  const between = (pair) => pair[0] + (pair[1] - pair[0]) * progress;
+  const shares = [width / video.width, height / video.height];
+  const size = (item.fit === 'fill' ? Math.max(...shares) : Math.min(...shares)) * between(item.zoom);
+  const seen = shares.map((share) => Math.min(1, share / size));
+  const [x, y] = [0, 1].map((axis) => Math.min(1 - seen[axis], Math.max(0, between([item.focus[0][axis], item.focus[1][axis]]) - seen[axis] / 2)));
+  return { x, y, width: seen[0], height: seen[1], across: Math.min(1, size / shares[0]), down: Math.min(1, size / shares[1]), size };
+}
+
+/** Where a layer stands in a film of this size, in even pixels: [width, height, left, top]. A box without a height takes the shape of its picture. */
+export function boxOf({ box, media }, width, height) {
+  if (!box) return [width, height, 0, 0];
+  const even = (value) => Math.max(2, Math.round(value / 2) * 2);
+  const [w, h] = [even(box.width * width), even(box.height ? box.height * height : (box.width * width) / (media ? media.video.width / media.video.height : width / height))];
+  const place = (share, size, whole) => Math.round((share === undefined ? (whole - size) / 2 : share * whole) / 2) * 2;
+  return [w, h, place(box.x, w, width), place(box.y, h, height)];
+}
+
+export async function planEdit(file, override = {}) {
+  const edit = readEdit(file);
+  const folder = path.dirname(path.resolve(file));
+  const problems = [];
+  const warnings = [];
+  const sources = edit.sources ?? {};
+  const locate = (name) => path.resolve(folder, name);
+
+  const find = async (item, place) => {
+    const known = item.source !== undefined && Object.hasOwn(sources, item.source) ? sources[item.source] : null;
+    const target = locate(known ? known.file ?? '' : item.source);
+    if (known && !known.file) { problems.push(`sources.${item.source} needs a file`); return null; }
+    if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+      const names = Object.keys(sources);
+      problems.push(known ? `sources.${item.source}.file: no such file ${show(target)}` : `${place}.source: "${item.source}" is neither a name in sources${names.length ? ` (${names.join(', ')})` : ''} nor a file (${show(target)})`);
+      return null;
+    }
+    const media = await openMedia(target);
+    const settings = known ?? {};
+    const sound = settings.sound || {};
+    const lost = [settings.transcript, sound.file, sound.transcript, settings.color?.lut, item.color?.lut].filter((name) => name && !fs.existsSync(locate(name)));
+    if (lost.length) { problems.push(`${known ? `sources.${item.source}` : place}: no such file ${lost.map((name) => show(locate(name))).join(', ')}`); return null; }
+    const recorder = sound.file ? await openMedia(locate(sound.file)) : media;
+    if ((sound.track ?? 1) > recorder.audio.length && (sound.track || sound.file)) problems.push(`sources.${item.source}.sound: ${recorder.name} has ${recorder.audio.length || 'no'} sound track${recorder.audio.length === 1 ? '' : 's'}`);
+    const heard = settings.sound === false || !recorder.audio.length ? null : { media: recorder, track: sound.track ?? 1, side: sound.side ?? 'both', clean: sound.clean ?? null, gain: sound.gain ?? 0, offset: sound.file ? sound.offset ?? 0 : 0, drift: sound.file ? sound.drift ?? 0 : 0 };
+    return { ...media, name: known ? item.source : path.basename(target), settings, heard };
+  };
+
+  // Look at every file first, side by side; the rest of the plan needs no waiting.
+  const all = [...edit.pieces.map((item, i) => [item, `pieces[${i}]`]), ...(edit.over ?? []).map((item, i) => [item, `over[${i}]`]), ...(edit.sounds ?? []).map((item, i) => [item, `sounds[${i}]`])];
+  const media = new Map(await Promise.all(all.filter(([item]) => item.source !== undefined).map(async ([item, place]) => [item, await find(item, place)])));
+  for (const [item, place] of all) if (item.html && !fs.existsSync(locate(item.html))) problems.push(`${place}.html: no such file ${show(locate(item.html))}. Copy a page from assets/titles of the skill into the folder of edit.json, or write one`);
+  refuse(file, problems);
+
+  const output = { ...edit.output, ...override };
+  const first = [...media.values()].find((item) => item.kind === 'film') ?? [...media.values()].find((item) => item.video);
+  const even = (value) => Math.max(2, Math.round(value / 2) * 2);
+  const [width, height] = (output.size ?? (first ? `${first.video.width}x${first.video.height}` : '1920x1080')).split('x').map((value) => even(Number(value)));
+  const fps = toRate(output.fps ?? 0) ?? (first?.video.fps && first.kind === 'film' ? usualRate(first.video.fps.value) : toRate(30));
+  const frames = (time) => Math.round((time * fps.num) / fps.den + 1e-6);
+  const time = (count) => (count * fps.den) / fps.num;
+
+  const look = (item, from) => {
+    const settings = from?.settings ?? {};
+    const pick = (key) => item[key] ?? settings[key];
+    const color = { ...settings.color, ...item.color };
+    return { fit: pick('fit') ?? 'fill', focus: two(pick('focus'), [[0.5, 0.5], [0.5, 0.5]]), zoom: two(pick('zoom'), [1, 1]), color: { ...color, ...(color.lut ? { lut: locate(color.lut) } : {}) }, aimed: pick('focus') !== undefined || pick('fit') !== undefined };
+  };
+  /** The time of a real picture of the source: cutting between two pictures would shift sound against picture. */
+  const snap = (item, at) => {
+    const { video, pictureStart } = item;
+    if (item.kind !== 'film' || video.uneven || !video.fps) return at;
+    return Math.max(0, pictureStart + (Math.round(((at - pictureStart) * video.fps.num) / video.fps.den + 1e-6) * video.fps.den) / video.fps.num);
+  };
+  const sized = (item, source, place) => {
+    const kind = item.html ? 'html' : item.card ? 'card' : item.freeze ? 'freeze' : source.kind;
+    const speed = item.speed ?? 1;
+    const from = source && kind !== 'still' ? snap(source, toSeconds(item.from ?? 0)) : 0;
+    const base = { kind, media: source ?? null, speed, from, html: item.html ? locate(item.html) : null, card: item.card ?? null, words: item.words ?? {}, ...(source || item.html ? look(item, source) : { fit: 'fill', color: {} }) };
+    if (source && ['film', 'freeze', 'sound'].includes(kind) && from >= source.duration) problems.push(`${place}.from: ${clock(from, true)} is after the end of ${source.name} (${clock(source.duration, true)})`);
+    if (source?.kind === 'sound' && !place.startsWith('sounds')) problems.push(`${place}.source: ${source.name} has no picture; ${place.startsWith('over') ? 'put it in sounds' : 'show a card, a still or a html page, and put this file in sounds'}`);
+    return base;
+  };
+
+  // The main line: pieces one after the other, without gaps.
+  let total = 0;
+  const pieces = [];
+  edit.pieces.forEach((item, i) => {
+    const source = media.get(item) ?? null;
+    const place = `pieces[${i}]`;
+    const piece = { id: String(item.id ?? i + 1), index: i, place, ...sized(item, source, place), gain: item.gain ?? 0, says: item.says ?? '', note: item.note ?? '', start: total, continues: false };
+    piece.heard = piece.kind === 'film' && item.sound !== false ? source.heard : null;
+    const previous = pieces.at(-1);
+    let length;
+    if (item.for !== undefined) length = toSeconds(item.for);
+    else if (piece.kind === 'still') { problems.push(`${place} is a picture and needs "for": how many seconds it stays`); return; } else {
+      let to = item.to === undefined ? source.duration : toSeconds(item.to);
+      if (to > source.duration) { if (to > source.duration + 0.5) problems.push(`${place}.to: ${clock(to, true)} is after the end of ${source.name} (${clock(source.duration, true)})`); to = source.duration; }
+      if (to <= toSeconds(item.from ?? 0)) { problems.push(`${place}.to: ${clock(to, true)} is not after from (${clock(toSeconds(item.from ?? 0), true)})`); return; }
+      piece.to = to;
+      // A piece that goes on where the one before stopped is no cut: keep counting from there, so that nothing jumps.
+      const start = toSeconds(item.from ?? 0);
+      if (previous?.to !== undefined && previous.media.file === source.file && previous.speed === piece.speed && Math.abs(previous.to - start) < 0.5 / fps.value && !item.join) {
+        piece.from = previous.from + time(previous.frames) * previous.speed;
+        piece.continues = true;
+      }
+      length = (to - piece.from) / piece.speed;
+    }
+    piece.frames = Math.max(1, frames(length));
+    if (item.for !== undefined && piece.kind === 'film') piece.to = piece.from + length * piece.speed;
+    const split = (seconds) => { const count = Math.max(2, frames(seconds)); return { before: Math.floor(count / 2), after: count - Math.floor(count / 2) }; };
+    const { crossfade, black, jcut, lcut } = item.join ?? {};
+    piece.join = { crossfade: crossfade ? split(crossfade) : null, black: black ? split(black) : null, sound: jcut ? -frames(jcut) : lcut ? frames(lcut) : 0 };
+    total += piece.frames;
+    pieces.push(piece);
+  });
+
+  // J and L cuts: from and to say what is heard, so no word moves; only the picture changes later or earlier than the sound.
+  for (const [i, piece] of pieces.entries()) {
+    const later = -piece.join.sound;
+    if (later >= piece.frames) problems.push(`${piece.place}.join.jcut is as long as the piece itself`);
+    else if (later && -later >= pieces[i - 1].frames) problems.push(`${piece.place}.join.lcut is as long as the piece before it`);
+    else if (later) {
+      pieces[i - 1].frames += later;
+      piece.start += later;
+      piece.frames -= later;
+      if (piece.kind === 'film') piece.from += time(later) * piece.speed;
+    }
+  }
+  for (const [i, piece] of pieces.entries()) {
+    const next = pieces[i + 1];
+    const needed = (piece.join.crossfade ?? piece.join.black)?.after ?? 0;
+    const leaving = (next?.join.crossfade ?? next?.join.black)?.before ?? 0;
+    if (needed + leaving > piece.frames) problems.push(`${piece.place} lasts ${time(piece.frames).toFixed(2)} s, too short for the transitions at its ends`);
+    if (piece.kind !== 'film') continue;
+    const early = time(piece.join.crossfade?.before ?? 0) - piece.from / piece.speed;
+    const late = time(piece.frames + (next?.join.crossfade?.after ?? 0)) - (piece.media.duration - piece.from) / piece.speed;
+    if (early > 0.1) warnings.push(`piece ${piece.id}: ${piece.media.name} begins ${early.toFixed(1)} s too late for the transition, so its first picture stands still that long`);
+    if (late > 0.1) warnings.push(`piece ${piece.id}: ${piece.media.name} ends ${late.toFixed(1)} s too early for the transition, so its last picture stands still that long`);
+  }
+
+  // Layers and sounds belong to words, so they count from where their piece begins to be heard.
+  const anchor = (item) => { const home = item.piece === undefined ? null : pieces.find((piece) => piece.id === String(item.piece)); return home ? home.start + home.join.sound : 0; };
+  const over = (edit.over ?? []).flatMap((item, i) => {
+    const place = `over[${i}]`;
+    const source = media.get(item) ?? null;
+    const layer = { place, index: i, ...sized(item, source, place), gain: item.gain ?? 0, heard: item.gain === undefined ? null : source?.heard ?? null, box: item.box ?? null, opacity: item.opacity ?? 1, fade: inOut(item.fade).map(frames), licence: item.licence ?? item.license ?? null };
+    layer.start = anchor(item) + frames(toSeconds(item.at ?? 0));
+    const home = item.piece === undefined ? null : pieces.find((piece) => piece.id === String(item.piece));
+    const rest = layer.kind === 'film' ? frames((source.duration - layer.from) / layer.speed) : (home ? home.start + home.frames : total) - layer.start;
+    if (item.to !== undefined && item.for !== undefined) problems.push(`${place} has both to and for: use one`);
+    if (item.to !== undefined && toSeconds(item.to) <= layer.from) { problems.push(`${place}.to is not after from`); return []; }
+    layer.frames = item.for !== undefined ? frames(toSeconds(item.for)) : item.to !== undefined ? frames((toSeconds(item.to) - layer.from) / layer.speed) : rest;
+    if (layer.kind === 'film' && layer.frames > rest + 1) { warnings.push(`${place} asks for ${time(layer.frames).toFixed(1)} s, but ${source.name} has only ${time(rest).toFixed(1)} s from there: the last picture stands still`); }
+    if (layer.start < 0) { layer.from += time(-layer.start) * layer.speed; layer.frames += layer.start; layer.start = 0; }
+    layer.frames = Math.min(layer.frames, total - layer.start);
+    if (layer.frames < 1) { warnings.push(`${place} starts after the end of the film and is not shown`); return []; }
+    return [layer];
+  });
+
+  const sounds = (edit.sounds ?? []).flatMap((item, i) => {
+    const place = `sounds[${i}]`;
+    const source = media.get(item);
+    // A named recording is heard here as in the film: from its recorder, its one good side, cleaned. So its pauses fit as room tone.
+    const heard = source.heard ?? (source.audio.length ? { media: source, track: 1, side: 'both', clean: null, gain: 0, offset: 0, drift: 0 } : null);
+    if (!heard) { problems.push(`${place}.source: ${source.name} has no sound`); return []; }
+    const from = toSeconds(item.from ?? 0);
+    if (from >= source.duration) { problems.push(`${place}.from is after the end of ${source.name} (${clock(source.duration, true)})`); return []; }
+    const to = item.to === undefined ? null : toSeconds(item.to);
+    if (to !== null && to <= from) { problems.push(`${place}.to is not after from`); return []; }
+    const start = Math.max(0, time(anchor(item)) + toSeconds(item.at ?? 0));
+    const rest = item.loop ? Infinity : Math.min(source.duration, to ?? Infinity) - from;
+    const length = Math.min(item.for === undefined ? rest : Math.min(rest, toSeconds(item.for)), time(total) - start);
+    if (length <= 0) { warnings.push(`${place} starts after the end of the film and is not heard`); return []; }
+    if (item.for === undefined && !item.loop && item.piece === undefined && start + length < time(total) - 1) warnings.push(`${place}: ${source.name} ends at ${clock(start + length)}, the film at ${clock(time(total))}`);
+    const licence = item.licence ?? item.license ?? null;
+    if (!licence) warnings.push(`${place}: ${source.name} has no licence line; write down where it comes from and what it may be used for`);
+    return [{ place, media: source, heard, from, to, start, length, gain: (item.gain ?? 0) + heard.gain, below: item.below ?? null, duck: item.duck ?? (item.below === undefined ? 0 : 6), fade: inOut(item.fade), loop: item.loop ?? false, licence }];
+  });
+
+  // What will look wrong although the file is right.
+  const seen = new Set();
+  const once = (key, text) => { if (!seen.has(key)) { seen.add(key); warnings.push(text); } };
+  for (const item of [...pieces, ...over]) {
+    const picture = item.media?.video;
+    if (!picture || item.box || item.kind === 'sound') continue;
+    const name = item.id ? `piece ${item.id}` : item.place;
+    const shapes = [picture.width / picture.height, width / height];
+    if (Math.max(...shapes) / Math.min(...shapes) > 1.02 && !item.aimed) once(`aim-${item.media.file}`, `${name} (${item.media.name}): ${picture.width} × ${picture.height} is cropped to ${width} × ${height} around the middle, because it has neither focus nor fit. Look at \`render-edit.mjs … --frames\` and set one`);
+    const views = [0, 1].map((progress) => windowOf(item, width, height, progress));
+    const near = views[0].size > views[1].size ? views[0] : views[1];
+    if (near.size > 1.4) once(`soft-${item.media.file}`, `${name} (${item.media.name}) is enlarged ${near.size.toFixed(1)} times and will look soft: only ${Math.round(near.width * picture.width)} × ${Math.round(near.height * picture.height)} source pixels are seen`);
+    if (views.some((view) => Math.min(view.across, view.down) < 0.99) && views.some((view) => Object.keys(view).some((key) => Math.abs(view[key] - views[0][key]) > 1e-6))) once(`rest-${item.place}`, `${name}: a picture with "fit": "${item.fit}" stands still; of zoom and focus only the first value counts. "fill" can move`);
+    if (item.kind === 'film' && item.speed < 1 && picture.fps && picture.fps.value * item.speed < fps.value * 0.9) once(`slow-${item.place}`, `${name} runs at ${item.speed} speed from ${picture.fps.value.toFixed(0)} pictures a second: movement will stutter`);
+  }
+  // A picture on top that ends three frames before the cut below it: the picture underneath flashes up.
+  const full = over.filter((layer) => !layer.box && layer.kind !== 'html' && layer.opacity === 1);
+  const marks = [...new Set([0, total, ...pieces.map((piece) => piece.start), ...full.flatMap((layer) => [layer.start, layer.start + layer.frames])])].sort((a, b) => a - b);
+  let run = null;
+  for (const mark of marks) {
+    const item = mark === total ? null : full.findLast((layer) => layer.start <= mark && layer.start + layer.frames > mark) ?? pieces.findLast((piece) => piece.start <= mark);
+    // Two pieces without a cut between them are one picture.
+    if (run && item && (item === run.item || (item.continues && pieces[item.index - 1] === run.item))) { run.item = item; continue; }
+    if (run && mark - run.from < 6) warnings.push(`${run.item.id ? `piece ${run.item.id}` : run.item.place} is seen for only ${mark - run.from} frame${mark - run.from === 1 ? '' : 's'} at ${clock(time(run.from), true)}, which looks like a mistake. ${run.item.frames < 6 ? 'Make it longer or take it out' : 'Let the picture on top begin or end exactly on the cut'}`);
+    run = { from: mark, item };
+  }
+  refuse(file, problems);
+
+  return {
+    file: path.resolve(file), folder, name: path.basename(file).replace(/\.json$/i, ''), edit, title: edit.title ?? path.basename(file).replace(/\.json$/i, ''),
+    width, height, fps, background: output.background ?? '#000000', fade: inOut(output.fade).map(frames), target: output.for ?? null, loudness: output.loudness ?? null, peak: output.peak ?? null,
+    frames: total, duration: time(total), time, count: frames, pieces, over, sounds, warnings, captions: edit.captions ? locate(edit.captions) : null,
+    // Changes whenever a word would move or read differently: captions made for another cut must not end up on this one.
+    print: digest(pieces.map((piece) => [piece.media?.name ?? piece.kind, Number((piece.from + time(piece.join.sound) * piece.speed).toFixed(3)), piece.start + piece.join.sound, piece.speed, piece.heard?.offset ?? 0, piece.says]), edit.fixes ?? {}, total, fps.num, fps.den),
+  };
+}
+
+/** Number of real cuts: where the picture or the sound jumps. */
+export const cutsOf = (film) => film.pieces.filter((piece, i) => i > 0 && !piece.continues).length;
+
+/** The piece that is on screen at a frame of the film. */
+export const pieceAt = (film, frame) => film.pieces.findLast((piece) => piece.start <= frame) ?? film.pieces[0];
+
+/** One value on one line, with spaces where a person expects them. */
+export function oneLine(value) {
+  if (Array.isArray(value)) return `[${value.map(oneLine).join(', ')}]`;
+  if (value && typeof value === 'object') return `{ ${Object.entries(value).filter(([, item]) => item !== undefined).map(([key, item]) => `${JSON.stringify(key)}: ${oneLine(item)}`).join(', ')} }`;
+  return JSON.stringify(value);
+}
+
+/** One piece, layer or sound on one line: a change is one line, and a person can read the cut from top to bottom. */
+export function writeJson(file, data) {
+  fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+  const parts = Object.entries(data).filter(([, value]) => value !== undefined).map(([key, value]) => {
+    const rows = Array.isArray(value) ? value.map((item) => `\n    ${oneLine(item)}`) : value && typeof value === 'object' && Object.values(value).some((item) => item && typeof item === 'object' && !Array.isArray(item)) ? Object.entries(value).map(([name, item]) => `\n    ${JSON.stringify(name)}: ${oneLine(item)}`) : null;
+    if (!rows?.length) return `  ${JSON.stringify(key)}: ${oneLine(value)}`;
+    return `  ${JSON.stringify(key)}: ${Array.isArray(value) ? `[${rows.join(',')}\n  ]` : `{${rows.join(',')}\n  }`}`;
+  });
+  fs.writeFileSync(file, `{\n${parts.join(',\n')}\n}\n`);
+}

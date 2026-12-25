@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Starter: one page that draws every icon format from the mark. The commands are in logo-sheet.html. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Icons: Example Bakery</title>
+<style>
+  :root { --ground: #5b1a3a; --mark: #ff9a56; --wide: 62%; }
+  body { margin: 0; width: var(--w); height: var(--h); display: grid; place-items: center; background: var(--ground); color: var(--mark); }
+  svg { grid-area: 1 / 1; width: var(--wide); fill: currentColor; }
+  .small { display: none; }
+
+  /* A tab shows 16 px and may be light or dark: no margin, the bold drawing, and white in the cuts, so that the E stays. */
+  [data-format="favicon"] { --ground: transparent; --mark: #5b1a3a; --wide: 100%; }
+  [data-format="favicon"] .mark, [data-format="pwa-192"] .mark { display: none; }
+  [data-format="favicon"] .small, [data-format="pwa-192"] .small { display: block; }
+  [data-format="favicon"] .small { background: radial-gradient(closest-side, #fff 96%, transparent 97%); }
+
+  /* Cut to a circle or a drop by the phone: only the middle is sure to be seen. */
+  [data-format="pwa-maskable"] { --wide: 54%; }
+  [data-format^="adaptive"] { --ground: transparent; --wide: 46%; }
+  [data-format="adaptive-monochrome"] { --mark: #fff; }
+</style>
+<svg class="mark" viewBox="0 0 200 200"><path fill-rule="evenodd" d="M100 0a100 100 0 0 1 0 200a100 100 0 0 1 0-200ZM50 34A132.9 132.9 0 0 1 66 170A132.9 132.9 0 0 1 50 34ZM80 59A65 65 0 0 1 162 35A65 65 0 0 1 80 59ZM85 104A75.5 75.5 0 0 1 176 85A75.5 75.5 0 0 1 85 104ZM89 151A57 57 0 0 1 165 138A57 57 0 0 1 89 151Z"/></svg>
+<svg class="small" viewBox="0 0 200 200"><path fill-rule="evenodd" d="M100 0a100 100 0 0 1 0 200a100 100 0 0 1 0-200ZM46 38A113 113 0 0 1 56 166A113 113 0 0 1 46 38ZM86 62A52.8 52.8 0 0 1 160 42A52.8 52.8 0 0 1 86 62ZM91 109A70.4 70.4 0 0 1 180 92A70.4 70.4 0 0 1 91 109ZM89 157A51.5 51.5 0 0 1 162 147A51.5 51.5 0 0 1 89 157Z"/></svg>
+</html>

@@ -2,7 +2,9 @@
 
 What each platform expects of a screen in 2026. Use it to design for a platform and to name the yardstick in a finding
 ("44 × 44 pt, Apple" is not "24 × 24 px, WCAG"). Numbers were read from the official pages in December 2026; both
-companies change them every year, so open the linked page before a number decides something.
+companies change them every year, so open the linked page before a number decides something. For an app there is more:
+`native-or-custom.md` (what the system draws and what you draw), `native-ios.md`, `native-android.md`,
+`native-parts.md`.
 
 Contents: 1 Side by side · 2 iPhone and iPad · 3 Android · 4 Web · 5 One product on several platforms · 6 States every
 screen needs
@@ -19,7 +21,7 @@ screen needs
 | Side margin on a phone | the system's (`systemMinimumLayoutMargins`) | 16 | 16 to 20 |
 | Main navigation on a phone | tab bar | navigation bar, 3 to 5 places | visible links, or a bar at the bottom |
 | … on a wide window | tab bar on top or sidebar | navigation rail | top bar or sidebar |
-| Going back | swipe from the edge, Back at the top left | system gesture with preview | browser Back and the address |
+| Going back | swipe from anywhere on the page, Back at the top left | system gesture with preview | browser Back and the address |
 | Short choice over the page | sheet, half or full height | bottom sheet, 640 wide at most | dialog; on phones a sheet |
 
 ## 2. iPhone and iPad
@@ -29,14 +31,15 @@ screen needs
   styles, not fixed sizes, so that Dynamic Type works. At the largest setting captions grow 3.6 times, Body 3.1 times
   and Large Title only 1.8 times: the order of sizes flattens, and rows must be able to stack.
 - **Tab bar:** moves between sections, never holds actions, stays visible except under a full cover. One-word labels,
-  filled symbols. Never hide or disable a tab. Search may be a tab of its own at the end. Apple names no maximum for
-  iPhone; with more than five the last one turns into "More".
+  filled symbols. Never hide or disable a tab. Search may stand apart at the end, from iOS 27 one other tab too. Apple
+  names no maximum for iPhone; with more than five the last one turns into "More".
 - **Top toolbar:** title under 15 characters, at most three groups, one prominent action on the trailing side, the
   standard Back and Close symbols. Say which actions may move into the "More" menu first.
 - **Sheet:** Cancel leading, Done trailing, one sheet at a time, swipe down closes it, and unsaved changes ask first.
   Long jobs get a full screen.
 - **Alert:** only when something must be decided now; at most three buttons with verbs, the safe one is called Cancel.
-  An action sheet has the destructive choice on top and Cancel at the bottom.
+  Choices for one action open at the button that was pressed (since iOS 26, without a Cancel button), the destructive
+  one in red.
 - **Liquid Glass** is the look of every new app: uploads need the iOS 26 SDK or later since April 2026, and apps built
   for iOS 27 cannot opt out. It belongs to bars and controls, not to content. Remove own backgrounds behind bars. Tint
   one primary action, not several. Section headings are written in title case, not in capitals.
@@ -44,8 +47,9 @@ screen needs
 - **Widths:** design for compact and regular width, not for device names; there is a foldable iPhone, where bars can
   move to the side. No layout that needs one exact width.
 - **People:** ask for an account as late as possible, for a permission when the feature is first used, for a rating or
-  purchase after someone has got something out of the app. A refused permission is respected and there is another way to
-  the goal. The rating question is the system's own, never a drawn one. Deleting the account (not only switching it off)
+  purchase after someone has got something out of the app. A page of your own before the question has one button on
+  iPhone ("Continue") and a way to say no on Android. A refused permission is respected and there is another way to the
+  goal. The rating question is the system's own, never a drawn one. Deleting the account (not only switching it off)
   starts inside the app; Google Play also wants a web page for it.
 
 Pages: [typography](https://developer.apple.com/design/human-interface-guidelines/typography) ·

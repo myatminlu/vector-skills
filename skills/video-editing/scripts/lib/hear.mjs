@@ -1,0 +1,146 @@
+/**
+ * What a script can know about sound without ears: how loud it is over time, where somebody speaks, and the loudness in
+ * LUFS. The threshold between speech and pause is taken from the recording itself, because a fixed one fits no second room.
+ *
+ *   const { levels, peak } = await listen('take.mov');          // one level in dB for every 10 ms
+ *   const { floor, speech, stretches } = speechIn(levels);      // [[from, to], …] in seconds
+ */
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { ffmpeg } from './media.mjs';
+
+export const STEP = 0.01; // seconds in one level
+const QUIET = -120;
+const decibels = (power) => (power > 1e-12 ? 10 * Math.log10(power) : QUIET);
+
+/** The value below which `share` of the numbers lie. */
+export function percentile(values, share) {
+  const sorted = Float64Array.from(values).sort();
+  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))] : QUIET;
+}
+
+/**
+ * Levels of one sound track: { levels (all channels together), sides: [left, right], peak, clipped, alike }.
+ * Rumble below 100 Hz is taken out for `levels`, or an air conditioner would count as speech. `clipped` = seconds with
+ * flattened peaks; `alike` = how much left and right are the same, from -1 (opposite) to 1.
+ */
+export async function listen(file, { track = 1, channels = 2, from = 0, length } = {}) {
+  const rate = 16_000;
+  const block = rate * STEP;
+  const many = Math.min(2, channels);
+  const [levels, sides] = [[], [[], []]];
+  let [peak, clipped, cross, power, filled, rest] = [0, 0, 0, [0, 0], 0, Buffer.alloc(0)];
+  let [sum, low, flat, both] = [[0, 0], [0, 0], [0, 0], 0];
+  const onData = (chunk) => {
+    const data = rest.length ? Buffer.concat([rest, chunk]) : chunk;
+    const whole = data.length - (data.length % (4 * many));
+    for (let i = 0; i < whole; i += 4 * many) {
+      for (let c = 0; c < many; c += 1) {
+        const value = data.readFloatLE(i + c * 4);
+        low[c] += (value - low[c]) * 0.0385; // one-pole high-pass at 100 Hz
+        sum[c] += value * value;
+        both += (value - low[c]) ** 2;
+        const size = Math.abs(value);
+        if (size > peak) peak = size;
+        flat[c] = size > 0.985 ? flat[c] + 1 : 0;
+        if (flat[c] === 3) clipped += 1;
+      }
+      if (many === 2) cross += data.readFloatLE(i) * data.readFloatLE(i + 4);
+      filled += 1;
+      if (filled < block) continue;
+      levels.push(decibels(both / block / many));
+      for (let c = 0; c < many; c += 1) { sides[c].push(decibels(sum[c] / block)); power[c] += sum[c]; }
+      [sum, both, filled] = [[0, 0], 0, 0];
+    }
+    rest = data.subarray(whole);
+  };
+  await ffmpeg(['-v', 'error', ...(from ? ['-ss', from.toFixed(3)] : []), ...(length ? ['-t', length.toFixed(3)] : []), '-i', file, '-map', `0:a:${track - 1}`, '-af', `aresample=${rate}:async=1:first_pts=0`, '-ac', String(many), '-f', 'f32le', '-'], { onData });
+  return { levels, sides: sides.slice(0, many), peak: 20 * Math.log10(peak || 1e-6), clipped: clipped * 0.01, alike: many === 2 && power[0] && power[1] ? cross / Math.sqrt(power[0] * power[1]) : 1 };
+}
+
+/**
+ * Levels of a source in the clock of its camera: { levels, left, right }, the last two only for a stereo recording. Kept in
+ * the cache beside edit.json, because listening to an hour takes a while.
+ */
+export async function levelsOf(heard, { track = 1, offset = 0, drift = 0, file: separate }, duration, cache) {
+  const file = path.join(cache, `levels-${createHash('sha256').update(`2 ${heard.file} ${heard.stamp} ${track}`).digest('hex').slice(0, 16)}.bin`);
+  const rows = heard.audio[track - 1]?.channels > 1 ? 3 : 1;
+  if (!fs.existsSync(file)) {
+    const { levels, sides } = await listen(heard.file, { track, channels: heard.audio[track - 1]?.channels });
+    fs.mkdirSync(cache, { recursive: true });
+    fs.writeFileSync(file, Buffer.from(Int16Array.from(rows > 1 ? [levels, ...sides].flat() : levels, (level) => Math.round(level * 100)).buffer));
+  }
+  const bytes = fs.readFileSync(file);
+  const own = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  const long = own.length / rows;
+  const [levels, left, right] = Array.from({ length: rows }, (_, k) => {
+    const row = own.subarray(k * long, (k + 1) * long);
+    if (!separate) return Array.from(row, (value) => value / 100);
+    return Array.from({ length: Math.floor(duration / STEP) }, (_, i) => (row[Math.round((i * STEP - offset) * (1 + drift / 1e6) / STEP)] ?? -12_000) / 100);
+  });
+  return { levels, left, right };
+}
+
+/**
+ * Where somebody speaks. floor = the quietest tenth of the recording, speech = its loudest tenth, and the threshold lies
+ * between them. Our own rule, found with test voices, not a standard: look at the paper edit before you trust it.
+ * Levels over 50 ms, so that the short stop inside "stop" or "back" is no pause.
+ */
+export function speechIn(levels, { shortest = 0.08 } = {}) {
+  const wide = levels.map((_, i) => { let total = 0; let n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(levels.length - 1, i + 2); k += 1) { total += 10 ** (levels[k] / 10); n += 1; } return decibels(total / n); });
+  const sounding = wide.filter((level) => level > -90); // digital silence says nothing about the room
+  const [floor, speech] = [percentile(sounding, 0.1), percentile(sounding, 0.9)];
+  const threshold = Math.max(floor + 6, Math.min(speech - 20, floor + 0.45 * (speech - floor)));
+  const stretches = [];
+  let start = -1;
+  for (let i = 0; i <= wide.length; i += 1) {
+    const loud = i < wide.length && wide[i] > threshold;
+    if (loud && start < 0) start = i;
+    if (!loud && start >= 0) { if ((i - start) * STEP >= shortest) stretches.push([start * STEP, i * STEP]); start = -1; }
+  }
+  return { floor, speech, threshold, stretches };
+}
+
+/** Pauses shorter than `gap` belong to the sentence: joins the stretches around them. */
+export const joined = (stretches, gap) => stretches.reduce((list, [from, to]) => { const last = list.at(-1); if (last && from - last[1] < gap) last[1] = Math.max(last[1], to); else list.push([from, to]); return list; }, []);
+
+/** Loudness in LUFS after ITU-R BS.1770 for 48 kHz stereo that arrives piece by piece: feed(samples, from, to), then loudness(). */
+export function loudnessMeter() {
+  const state = new Float64Array(16);
+  const tenths = [];
+  let [sum, count] = [0, 0];
+  return {
+    feed(samples, from = 0, to = samples.length) {
+      for (let i = from; i < to; i += 2) {
+        for (let c = 0; c < 2; c += 1) {
+          const s = c * 8;
+          const x = samples[i + c];
+          const shelf = 1.53512485958697 * x - 2.69169618940638 * state[s] + 1.19839281085285 * state[s + 1] + 1.69065929318241 * state[s + 2] - 0.73248077421585 * state[s + 3];
+          state[s + 1] = state[s]; state[s] = x; state[s + 3] = state[s + 2]; state[s + 2] = shelf;
+          const y = shelf - 2 * state[s + 4] + state[s + 5] + 1.99004745483398 * state[s + 6] - 0.99007225036621 * state[s + 7];
+          state[s + 5] = state[s + 4]; state[s + 4] = shelf; state[s + 7] = state[s + 6]; state[s + 6] = y;
+          sum += y * y;
+        }
+        count += 1;
+        if (count === 4800) { tenths.push(sum / 4800); [sum, count] = [0, 0]; }
+      }
+    },
+    loudness() {
+      const blocks = tenths.length < 4 ? [tenths.reduce((a, b) => a + b, 0) / Math.max(1, tenths.length)] : tenths.slice(3).map((_, i) => (tenths[i] + tenths[i + 1] + tenths[i + 2] + tenths[i + 3]) / 4);
+      const lufs = (list) => (list.length ? -0.691 + decibels(list.reduce((a, b) => a + b, 0) / list.length) : QUIET);
+      const heard = blocks.filter((power) => -0.691 + decibels(power) > -70);
+      const gate = lufs(heard) - 10;
+      return lufs(heard.filter((power) => -0.691 + decibels(power) > gate));
+    },
+  };
+}
+
+/** Integrated loudness, range and true peak of anything ffmpeg can read. args = the input, for example ['-i', file]. */
+export async function measure(args, filter = '') {
+  const { stderr } = await ffmpeg(['-v', 'info', '-nostats', ...args, '-vn', '-af', `${filter}ebur128=peak=true:framelog=quiet`, '-f', 'null', '-']);
+  const summary = stderr.slice(stderr.lastIndexOf('Summary:'));
+  const value = (name) => Number(summary.match(new RegExp(`${name}:\\s+(-?[\\d.]+)`))?.[1] ?? -Infinity);
+  return { loudness: value('I'), range: value('LRA'), peak: value('Peak') };
+}

@@ -6,7 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { findBrowser, launch } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
 import { contrast, parseColor } from '../skills/ui-ux-audit/scripts/lib/color.mjs';
@@ -66,15 +66,60 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     await run(tokens, ['check', 'tok/tokens.json'], 1);
   });
 
-  test('report.mjs --check accepts the example and names what a finding lacks', async () => {
-    const report = path.join(audit, 'scripts/report.mjs');
-    const findings = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.example.json'), 'utf8'));
-    findings.findings[0].evidence = [];
-    write('audit/findings.json', JSON.stringify(findings));
-    await run(report, ['audit/findings.json', '--check']);
-    delete findings.findings[0].accept;
-    write('audit/bad.json', JSON.stringify(findings));
-    assert.match(await run(report, ['audit/bad.json', '--check'], 1), /accept/);
+  test('report.mjs --check accepts the example and names what makes a finding hard to act on', async () => {
+    const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.example.json'), 'utf8'));
+    for (const finding of example.findings) finding.evidence = [];
+    const check = async (name, change, expected, says) => {
+      const data = structuredClone(example);
+      change(data);
+      write(`check/${name}.json`, JSON.stringify(data));
+      assert.match(await run(path.join(audit, 'scripts/report.mjs'), [`check/${name}.json`, '--check'], expected), says);
+    };
+    await Promise.all([
+      check('example', () => {}, 0, /finding 1: no evidence/),
+      check('lacks', (data) => { delete data.findings[0].accept; }, 1, /"accept" is missing/),
+      check('late', (data) => { data.order.reverse(); }, 0, /1 is critical and does not stand in the first step/),
+      check('vague', (data) => { data.findings[1].accept = ['Signing in works correctly.']; }, 0, /"works correctly" says nothing/),
+      check('code', (data) => { data.findings[1].why = 'Breaks P12.'; }, 0, /does not know "P12"/),
+      check('logo', (data) => { data.logo = 'nowhere.svg'; }, 1, /logo not found/),
+      check('picture', (data) => { data.findings[0].evidence = [{ image: 'nowhere.png', caption: 'The button' }]; }, 1, /picture not found/),
+    ]);
+  });
+
+  test('report.mjs builds a printed page, marks a place by its words and really covers another', { skip: needs.browser }, async () => {
+    write('shop/pay.html', '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pay</title><style>body{margin:16px;font:16px/1.5 sans-serif}button{min-height:48px;padding:0 24px}</style><h1>Check and pay</h1><p>Su Su Hlaing</p><p>12,000 Ks for two evenings</p><button>Pay now</button>');
+    await run(path.join(audit, 'scripts/page-audit.mjs'), ['shop/pay.html', '--name', 'pay', '--out', 'shop', '--widths', '390', '--no-focus']);
+    write('shop/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect width="40" height="20" fill="#175c3c"/></svg>');
+    const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.example.json'), 'utf8'));
+    const image = 'shots/pay-390-first-screen.png';
+    example.findings.forEach((finding, i) => { finding.evidence = [{ image, caption: 'The page before paying', crop: [0, 0, 1, 1], ...(i ? {} : { mark: 'Pay now', hide: 'Su Su Hlaing' }) }]; });
+    write('shop/findings.json', JSON.stringify({ ...example, logo: 'logo.svg', checklists: true }));
+    await run(path.join(audit, 'scripts/report.mjs'), ['shop/findings.json', '--out', 'shop/out', '--font', 'none']);
+    const html = read('shop/out/report.html');
+    for (const words of ['data:image/svg', 'data:image/jpeg', 'Fig. 1', 'Done when', 'What first, and who does it', 'Said, but not a finding', '“Pay”']) assert.ok(html.includes(words), `${words} is not in the report`);
+    assert.match(read('shop/out/report.md'), /- \[ \] On a slow line tap `Pay` three times/);
+    assert.equal(fs.readFileSync(path.join(tmp, 'shop/out/report.pdf')).subarray(0, 5).toString(), '%PDF-');
+
+    const { measure, prepare } = await import(pathToFileURL(path.join(audit, 'scripts/lib/measure.mjs')));
+    const place = JSON.parse(read(`shop/${image}.boxes.json`)).find((box) => box.text === 'Su Su Hlaing');
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 1100, height: 900 });
+      await page.goto(path.join(tmp, 'shop/out/report.html'));
+      await prepare(page);
+      assert.deepEqual(await measure(page, 'habits'), [], 'the report has none of the looks it warns of');
+      assert.equal((await measure(page, 'overflow')).extra, 0);
+      const pixels = await page.evaluate(async (spots) => {
+        const picture = document.querySelector('article img');
+        const canvas = Object.assign(document.createElement('canvas'), { width: picture.naturalWidth, height: picture.naturalHeight });
+        const pen = canvas.getContext('2d');
+        pen.drawImage(picture, 0, 0);
+        return spots.map(([x, y]) => [...pen.getImageData(Math.round(x * canvas.width), Math.round(y * canvas.height), 1, 1).data].slice(0, 3));
+      }, [0.1, 0.3, 0.5, 0.7, 0.9].map((part) => [place.x + place.width * part, place.y + place.height / 2]));
+      for (const [r, g, b] of pixels) assert.ok(Math.abs(r - 0x8a) < 9 && Math.abs(g - 0x8f) < 9 && Math.abs(b - 0x98) < 9, `the name shines through: ${JSON.stringify(pixels)}`);
+    } finally {
+      await browser.close();
+    }
   });
 
   test('app-tree-audit.mjs finds small and nameless controls in an Android tree', async () => {
@@ -104,6 +149,57 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     const kinds = (folder) => JSON.stringify(JSON.parse(read(`${folder}/signals.json`)));
     for (const kind of ['contrast', 'no-name', 'sideways-scroll', 'clipped-text', 'small-field']) assert.ok(kinds('bad').includes(kind), `${kind} was not found\n${read('bad/signals.md')}`);
     assert.ok(!/"kind":"(contrast|no-name|sideways-scroll|clipped-text|small-field)"/.test(kinds('good')), read('good/signals.md'));
+  });
+
+  test('page-audit.mjs and failure-states.mjs open a page in another language, with other words, behind a press', { skip: needs.browser }, async () => {
+    const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Orders</title><style>body{margin:16px;font:16px/1.6 sans-serif}button{min-height:48px}</style>
+      <h1>Orders</h1><p>Su Su</p><button id="past">Past</button><ul></ul><script>
+      const load = async (kind) => { const list = document.querySelector('ul'); try { const answer = await fetch('/api/orders?kind=' + kind); if (!answer.ok) throw 0; const { title } = await answer.json(); document.querySelector('h1').textContent = title; list.innerHTML = '<li>Bread</li>'; } catch { list.innerHTML = kind === 'open' ? '<li>Could not load. <button>Try again</button></li>' : ''; } };
+      document.querySelector('#past').onclick = () => load('past'); load('open');</script></html>`;
+    const server = http.createServer((request, response) => {
+      const burmese = /lang=my/.test(request.headers.cookie ?? '') && (request.headers['accept-language'] ?? '').startsWith('my');
+      if (request.url.startsWith('/api')) response.setHeader('content-type', 'application/json').end(JSON.stringify({ title: burmese ? 'မှာထားသည်များ' : request.url.includes('past') ? 'Past orders' : 'Orders' }));
+      else response.setHeader('content-type', 'text/html').end(page);
+    });
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    try {
+      const url = `http://127.0.0.1:${server.address().port}/`;
+      const [pageAudit, states] = ['page-audit.mjs', 'failure-states.mjs'].map((name) => path.join(audit, 'scripts', name));
+      const quick = ['--widths', '390', '--no-focus', '--out', 'ways'];
+      await Promise.all([
+        run(pageAudit, [url, '--name', 'burmese', '--lang', 'my', '--cookie', 'lang=my', ...quick]),
+        run(pageAudit, [url, '--name', 'long', '--swap', 'Su Su=Maximiliana Konstantinopolsky-Featherstone', '--widths', '390', '--no-focus', '--out', 'ways-long']),
+        run(states, [url, '--states', 'error', '--out', 'states-open']),
+        run(states, [url, '--states', 'error', '--out', 'states-past', '--eval', "document.querySelector('#past').click()"]),
+      ]);
+      assert.match(read('ways/shots/burmese-390-first-screen.png.boxes.json'), /မှာထားသည်များ/);
+      assert.match(read('ways-long/shots/long-390-first-screen.png.boxes.json'), /Maximiliana Konstantinopolsky/);
+      assert.match(read('states-open/states.md'), /nothing a script would object to/);
+      assert.match(read('states-past/states.md'), /On the screen: "Past orders[^\n]*\n\n## error[^\n]*\n\n- no message/);
+      assert.match(await run(states, [url, '--states', 'slow', '--out', 'states-none', '--eval', 'nothing.click()'], 2), /The code of --eval stopped/);
+    } finally {
+      server.close();
+    }
+  });
+
+  test('the looks of a template are counted, those of a plain page are not', { skip: needs.browser }, async () => {
+    const page = (body) => `<!doctype html><html lang="en"><meta charset="utf-8"><title>Look</title><style>body{margin:24px;font:16px/1.5 sans-serif}.b{padding:12px;margin:12px 0}</style>${body}`;
+    write('looks/template.html', page(`<p style="font-size:12px;letter-spacing:.12em">OUR SERVICE</p><h2 style="background:linear-gradient(90deg,#7c3aed,#2563eb);-webkit-background-clip:text;color:transparent">Everything you need</h2>
+      <div class="b" style="border-left:5px solid #c0392b">Bring your card with you.</div><div class="b" style="background:#e6f4ea">Open today until six.</div><div class="b" style="background:#fdecea">One book is late.</div><div class="b" style="background:#fff4d6">Two are due on Friday.</div>
+      <p style="font-size:12px;letter-spacing:.12em">HOW IT WORKS</p><h2>🚀 Three steps</h2><h3>⏰ Fast</h3>`));
+    write('looks/plain.html', page(`<nav><a href="#a" aria-current="page" style="display:block;padding:12px;width:200px;border-left:4px solid #2563eb">Books</a></nav><h1>Your books</h1><p>Two are due on Friday 🎉</p>
+      <blockquote style="border-left:3px solid #999;margin:0;padding:8px 16px">A book is a garden carried in the pocket.</blockquote><table><tr><th>Book</th><th>Due</th></tr><tr><td>Smile as They Bow</td><td>Friday</td></tr></table>`));
+    const { HABITS, measure, prepare } = await import(pathToFileURL(path.join(audit, 'scripts/lib/measure.mjs')));
+    const browser = await launch();
+    try {
+      const tab = await browser.newPage({ width: 1000, height: 800 });
+      const found = async (name) => { await tab.goto(path.join(tmp, name)); await prepare(tab); return (await measure(tab, 'habits')).map(({ habit }) => habit).sort(); };
+      assert.deepEqual(await found('looks/template.html'), ['emoji', 'eyebrow', 'gradientText', 'stripe', 'tint']);
+      assert.deepEqual(await found('looks/plain.html'), []);
+      for (const name of ['emoji', 'eyebrow', 'gradientText', 'stripe', 'tint']) assert.ok(HABITS[name]);
+    } finally {
+      await browser.close();
+    }
   });
 
   test('a browser profile keeps somebody signed in, also with a cookie that ends with the browser', { skip: needs.browser }, async () => {
@@ -148,6 +244,222 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(await run(script, ['check', 'design/prototype', '--no-dark'], 1), /link/);
   });
 
+  /** A small prototype: choose a time, write name and phone, pay, note. `faults` spoils one thing in each place. */
+  const shop = async (folder, faults) => {
+    const bad = (good, spoiled) => (faults ? spoiled : good);
+    await run(path.join(designer, 'scripts/prototype.mjs'), ['new', `${folder}/prototype`]);
+    const index = `${folder}/prototype/index.html`;
+    const flows = [
+      { name: 'Pay for a table', budget: { presses: bad(8, 1) }, steps: [['table', 'chooses a time'], ['guest', 'writes, goes on'], ['pay', 'pays'], ['pay?state=busy', 'waits'], ['done']] },
+      { name: 'Leave a note', steps: [['done', 'opens the note'], ['done?state=note', 'saves', { type: { Note: 'By the window' } }], ['done?state=saved']] },
+      { name: 'By an own script', steps: [['table', 'opens the map', { press: 'Show the map' }], ['table?state=map', 'somebody calls', { outside: true }], ['guest']] },
+      { name: 'Only pictures', walk: false, steps: [['table'], ['pay']] },
+    ];
+    const screens = `
+      <section data-screen="table" data-title="Choose a table" data-states="ready map"><main class="stack"><h1>Choose a table</h1><p data-when="map">Here is the map.</p><a class="button" href="#/guest">18:00, by the window</a><button type="button" id="map" class="button">Show the map</button></main></section>
+      <section data-screen="guest" data-title="Who comes"><main class="stack"><h1>Who comes</h1><form data-go="#/pay">
+        <div class="field"><label for="n">Name</label><input id="n" required autocomplete="name"><p class="error">Write a name</p></div>
+        <div class="field"><label for="t">Phone</label><input id="t" type="tel" required pattern="09[0-9 ]{7,12}"><p class="error">Starts with 09</p></div>
+        ${bad('<button class="button">Go on</button>', '<div class="button" data-go="#/pay">Go on</div>')}</form></main></section>
+      <section data-screen="pay" data-title="Pay" data-states="ready busy"><main class="stack"><h1>Pay</h1><div style="height:900px">The rules of the house</div><button type="button" class="button" data-when="ready" data-go="#/pay?state=busy">Pay now</button><p data-when="busy" data-after="300 #/done">Paying …</p>
+        ${bad('', '<div style="position:fixed;inset:auto 0 0;height:140px;background:#fff">We use cookies</div>')}</main></section>
+      <section data-screen="done" data-title="Booked" data-states="ready note saved"><main class="stack"><h1>Your table is booked</h1><a class="button" href="#/table">Another table</a><button type="button" class="button second" data-go="#/done?state=note">Write a note</button><p data-when="saved" role="status">The note is saved.</p></main>
+        <dialog data-when="note" aria-labelledby="dn" ${bad('', 'oncancel="event.preventDefault()"')}><h2 id="dn">Note for the house</h2><form data-go="#/done?state=saved"><div class="field"><label for="note">Note</label><input id="note"></div><button class="button">Save</button></form></dialog></section>`;
+    const block = (html, id, value) => html.replace(new RegExp(`(<script type="application/json" id="${id}">)[\\s\\S]*?(</script>)`), (all, open, close) => `${open}${JSON.stringify(value)}${close}`);
+    let html = block(block(read(index), 'prototype', { device: 'phone', flows }), 'strings', {});
+    html = html.slice(0, html.indexOf('<section')) + screens + html.slice(html.lastIndexOf('</section>') + 10);
+    const own = `<script>document.addEventListener('click', (event) => { if (event.target.closest('#map')) window.prototype.go('#/table?state=${bad('map', 'ready')}'); });</script>`;
+    write(index, html.replace('<script src="shell.js">', () => `${own}\n<script src="shell.js">`));
+  };
+
+  test('prototype.mjs walks every flow, and writes it as a test for the finished product', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await shop('walk-good', false);
+    const out = await run(script, ['check', 'walk-good/prototype', '--fast']);
+    assert.match(out, /3 flows walked\. Must be fixed: nothing found/, `${out}${read('walk-good/review/check.md')}`);
+    assert.match(read('walk-good/review/check.md'), /\| Pay for a table \| 4 \| 5 \| 2 \| \d+ \| \d+ s \| 8 presses \|/);
+    await run(script, ['tests', 'walk-good/prototype', '--app', 'com.example.table', '--url', 'http://localhost:3000']);
+    assert.match(read('walk-good/tests/01-pay-for-a-table.yaml'), /- tapOn: "Phone"\n- inputText: "09/);
+    assert.match(read('walk-good/tests/flows.spec.ts'), /getByRole\("button", \{ name: "Pay now" \}\)/);
+  });
+
+  test('prototype.mjs finds what breaks a flow', { skip: needs.browser }, async () => {
+    await shop('walk-bad', true);
+    const out = await run(path.join(designer, 'scripts/prototype.mjs'), ['check', 'walk-bad/prototype', '--fast'], 1);
+    for (const kind of ['covered', 'flow-broken', 'form-silent', 'form-no-button', 'escape', 'over-budget']) assert.ok(out.includes(`${kind} `), `${kind} was not found\n${out}${read('walk-bad/review/check.md')}`);
+  });
+
+  test('prototype.mjs draws one design for iPhone and Android and names the parts of both', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'phones/prototype', '--platform', 'ios,android']);
+    const out = await run(script, ['check', 'phones/prototype', '--no-dark']);
+    assert.match(out, /Must be fixed: nothing found\.\n/, `${out}${read('phones/review/check.md')}`);
+    assert.ok(fs.existsSync(path.join(tmp, 'phones/review/android.jpg')));
+    const index = 'phones/prototype/index.html';
+    const clean = read(index);
+
+    // The same page is drawn with other sizes, icons and places on each system.
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 402, height: 874 });
+      const look = async (platform) => {
+        await page.goto(`${pathToFileURL(path.join(tmp, index))}?raw#/book?platform=${platform}`, { settle: 150 });
+        return page.evaluate(() => { const back = document.querySelector('[data-screen=book] .top button'); const box = back.getBoundingClientRect(); return { size: [box.width, box.height], glass: getComputedStyle(back, '::after').backdropFilter.includes('blur'), icon: back.querySelector('path').getAttribute('d').slice(0, 40), row: getComputedStyle(document.querySelector('[data-screen=books] .list a')).minHeight }; });
+      };
+      const [ios, android] = [await look('ios'), await look('android')];
+      assert.deepEqual([ios.size, ios.glass, ios.row], [[44, 44], true, '52px']);
+      assert.deepEqual([android.size, android.glass, android.row], [[48, 48], false, '56px']);
+      assert.notEqual(ios.icon, android.icon);
+      // A grey accent must not turn the page pink.
+      assert.match(await page.evaluate(() => getComputedStyle(document.querySelector('[data-screen=book]')).backgroundColor), /^oklch\(0\.984 0 /);
+    } finally {
+      await browser.close();
+    }
+
+    // Habits of the wrong system, and a part of our own.
+    write(index, clean
+      .replace('<main class="stack reading">', '<main class="stack reading"><div style="border-left: 6px solid #c0392b; padding: 12px">Bring your card</div><div class="card" style="backdrop-filter: blur(12px)">Glass where the content is</div><div data-own="shelf" role="slider" tabindex="0" aria-label="Shelf" style="height:120px"></div><span tabindex="0">Loose</span>')
+      .replace('<header class="top large">', '<header class="top large" style="background: #0b6bcb">')
+      .replace('data-t="book.remove">Remove from saved</span></button>', 'data-t="book.remove">REMOVE THIS BOOK</span></button>'));
+    await run(script, ['check', 'phones/prototype', '--fast']);
+    const report = read('phones/review/check.md');
+    for (const sign of [/glass in the content/, /top bar with a colour of its own/, /in capitals/, /a coloured stripe at one side of a box/]) assert.match(report, sign);
+    assert.doesNotMatch(report, /"Shelf"[^\n]*glass/);
+    // Before a permission question iPhone wants one button, Android a way to say no.
+    const asks = (buttons) => clean.replace('</main>\n</section>', `</main>\n</section>\n<section data-screen="permission" data-title="Reminders"><header class="top"><h1 class="text-title">Reminders</h1></header><main class="stack"><p>We remind you of the day a book is due.</p>${buttons}</main></section>`);
+    const next = '<a class="button" href="#/books">Continue</a>', no = '<a class="button quiet" href="#/books">No thanks</a>';
+    for (const [buttons, wrong] of [[next + no, /iPhone wants exactly one/], [next, /no way to say no/], [next.replace('Continue', 'Allow'), /"Allow" on its button/]]) {
+      write(index, asks(buttons));
+      await run(script, ['check', 'phones/prototype', '--no-dark', '--screens', 'permission']);
+      assert.match(read('phones/review/check.md'), wrong);
+    }
+    write(index, asks(`${next}<a class="button quiet" data-only="android" href="#/books">No thanks</a>`));
+    await run(script, ['check', 'phones/prototype', '--no-dark', '--screens', 'permission']);
+    assert.doesNotMatch(read('phones/review/check.md'), /before a permission question/);
+    write(index, clean.replace('<main class="stack reading">', '<main class="stack reading"><div data-own="shelf" role="slider" tabindex="0" aria-label="Shelf" style="height:120px"></div><span tabindex="0">Loose</span>'));
+
+    assert.match(await run(script, ['parts', 'phones/prototype']), /1 own, 1 without a name/);
+    const parts = read('phones/parts.md');
+    assert.match(parts, /iPhone: SwiftUI \| Android: Compose/);
+    assert.match(parts, /\| Sheet at half height \| book \| `\.sheet` with [^|]+\| `ModalBottomSheet` \|/);
+    assert.match(parts, /- \*\*shelf\*\* on book: \d+ × 120, role `slider`, says "Shelf"/);
+    assert.match(parts, /- "Loose" on book/);
+    await run(script, ['parts', 'phones/prototype', '--framework', 'expo', '--out', 'phones/expo.md']);
+    assert.match(read('phones/expo.md'), /iPhone and Android: Expo/);
+    await run(script, ['parts', 'phones/prototype', '--framework', 'cobol'], 2);
+    await run(script, ['new', 'web/prototype']);
+    await run(script, ['parts', 'web/prototype'], 2);
+  });
+
+  test('every part of native-parts.md has a name in every framework and a selector the browser reads', { skip: needs.browser }, async () => {
+    const { readTable } = await import(pathToFileURL(path.join(designer, 'scripts/lib/native.mjs')));
+    const rows = readTable();
+    assert.ok(rows.length > 30, `${rows.length} rows`);
+    for (const { part, names } of rows) for (const [framework, name] of Object.entries(names)) assert.ok(name, `${part}: ${framework} is empty`);
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 400, height: 400 });
+      assert.deepEqual(await page.evaluate((list) => list.filter((selector) => { try { document.querySelector(selector); return false; } catch { return true; } }), rows.map(({ selector }) => selector)), []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a flow says what must stand on the next screen, and a form cannot be passed by', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'sees/prototype']);
+    const index = 'sees/prototype/index.html';
+    const clean = read(index);
+    const confirms = '["book?state=remove", "confirms"]';
+    assert.ok(clean.includes(confirms));
+    write(index, clean.replace(confirms, '["book?state=remove", "confirms", {"sees": "Removed"}]'));
+    await run(script, ['check', 'sees/prototype', '--fast']);
+    write(index, clean.replace(confirms, '["book?state=remove", "confirms", {"sees": "Moved to the bin"}]'));
+    assert.match(await run(script, ['check', 'sees/prototype', '--fast'], 1), /flow-broken/);
+    // A button in the bar that leads on without the form asking for its required field; "Skip" beside the real one is fine.
+    const form = (bar) => clean.replace('<main class="stack reading">', `<main class="stack reading"><form id="f" data-go="#/books"><div class="field"><label for="n">Name</label><input id="n" required><p class="error">Write a name</p></div><button class="button">Save</button><a class="button quiet" href="#/books">Skip</a></form>`).replace('data-t-aria-label="back"><i data-icon="back"></i></button></header>', `data-t-aria-label="back"><i data-icon="back"></i></button>${bar}</header>`);
+    write(index, form('<button class="icon-button main" aria-label="Save" data-go="#/books"><i data-icon="check"></i></button>'));
+    assert.match(await run(script, ['check', 'sees/prototype', '--fast'], 1), /form-silent/);
+    write(index, form('<button class="icon-button main" aria-label="Save" type="submit" form="f"><i data-icon="check"></i></button>'));
+    await run(script, ['check', 'sees/prototype', '--fast']);
+  });
+
+  test('the bundled file opens as the product, and as the board when asked', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'send/prototype', '--platform', 'ios,android']);
+    const index = 'send/prototype/index.html';
+    write(index, read(index).replace('</body>', '<!-- the end --></body>'));
+    await run(script, ['bundle', 'send/prototype']);
+    await run(script, ['bundle', 'send/prototype', '--board', '--out', 'send/team.html']);
+    await run(script, ['bundle', 'send/prototype', '--start', 'nowhere'], 2);
+    const browser = await launch();
+    try {
+      const frames = async (file, width, query = '') => {
+        const page = await browser.newPage({ width, height: 900 });
+        await page.goto(`${pathToFileURL(path.join(tmp, file))}${query}`, { settle: 400 });
+        const seen = await page.evaluate(() => ({ frames: [document, ...[...document.body.children].map((el) => el.shadowRoot)].flatMap((root) => (root ? [...root.querySelectorAll('iframe')] : [])).length, screen: document.querySelector('[data-screen]:not([hidden])')?.dataset.screen ?? null, wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+        await page.close();
+        return seen;
+      };
+      assert.deepEqual(await frames('send/prototype.html', 402), { frames: 0, screen: 'books', wide: false }); // on a phone: just the product
+      assert.equal((await frames('send/prototype.html', 1280)).frames, 2); // on a computer: one phone for each system
+      const board = await frames('send/prototype.html', 1280, '?board');
+      assert.ok(board.frames > 4, JSON.stringify(board));
+      assert.ok((await frames('send/team.html', 1280)).frames > 4);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('prototype.mjs starts in Burmese, keeps phrases whole and writes all texts', { skip: needs.browser }, async () => {
+    const script = path.join(designer, 'scripts/prototype.mjs');
+    await run(script, ['new', 'burmese/prototype', '--lang', 'my']);
+    assert.match(read('burmese/prototype/index.html'), /<html lang="my">[\s\S]*<h1[^>]*>သိမ်းထားသော စာအုပ်များ</);
+    assert.match(read('burmese/tokens.json'), /Noto Sans Myanmar/);
+    await run(script, ['texts', 'burmese/prototype']);
+    assert.match(read('burmese/TEXTS.csv'), /^\ufeffkey,screens,my,en\r\n/);
+    assert.match(read('burmese/TEXTS.csv'), /books\.title,books,သိမ်းထားသော စာအုပ်များ,Saved books/);
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 200, height: 600 });
+      await page.goto(`${pathToFileURL(path.join(tmp, 'burmese/prototype/index.html'))}?raw#/books`, { settle: 100 });
+      const phrases = await page.evaluate(() => [...document.querySelectorAll('[data-screen=books] h1 whole-phrase')].map((el) => [el.textContent, el.getClientRects().length]));
+      assert.deepEqual(phrases, [['သိမ်းထားသော', 1], ['စာအုပ်များ', 1]]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('tokens.mjs adds a colour of its own only if it can be read', async () => {
+    const tokens = path.join(designer, 'scripts/tokens.mjs');
+    await run(tokens, ['new', '--accent', '#0f766e', '--out', 'own/tokens.json']);
+    await run(tokens, ['add', 'own/tokens.json', 'late', '--light', '#fde68a', '--dark', '#4a3a06', '--carries', 'text']);
+    assert.match(await run(tokens, ['build', 'own/tokens.json', '--css', 'own/tokens.css']), /tokens\.css/);
+    assert.match(read('own/tokens.css'), /--color-late:/);
+    const before = read('own/tokens.json');
+    await run(tokens, ['add', 'own/tokens.json', 'odd', '--light', '#ffffff', '--dark', '#000000', '--carries', 'nothing-like-it'], 2);
+    assert.equal(read('own/tokens.json'), before);
+  });
+
+  test('measuring finds texts that lie on each other, and leaves tall scripts alone', { skip: needs.browser }, async () => {
+    write('pile.html', `<!doctype html><html lang="en"><meta charset="utf-8"><title>Pile</title><style>body{margin:20px;font:16px/1.5 sans-serif;width:360px}</style>
+      <p>Total sum</p><p style="margin-top:-34px">Price per night</p><p style="line-height:1.5">First line of a text</p><p style="line-height:1.5;margin:0">Second line right under it</p>
+      <a href="#x" style="position:absolute;top:200px;left:20px;width:300px;height:60px;z-index:2" aria-label="Open the card"></a><div style="position:absolute;top:210px;left:30px">A card with a link over it</div>
+      <input style="position:absolute;top:300px;left:20px;width:120px" aria-label="Search" placeholder="Search for a city, a hotel or a street">`);
+    const { measure, prepare } = await import(pathToFileURL(path.join(audit, 'scripts/lib/measure.mjs')));
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 400, height: 600 });
+      await page.goto(path.join(tmp, 'pile.html'));
+      await prepare(page);
+      const over = (await measure(page, 'texts')).filter((run) => run.over).map((run) => [run.text, run.over.text].sort());
+      assert.deepEqual(over, [['Price per night', 'Total sum']]);
+      assert.ok((await measure(page, 'clipped')).some((item) => item.text.startsWith('Search for a city')), 'a hint that is longer than its field');
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('walkthrough.mjs keeps one picture of each screen and puts the words beside it', { skip: needs.browser || needs.ffmpeg }, async () => {
     const parts = ['red', 'white', 'blue'].map((color, i) => ['-f', 'lavfi', '-i', `testsrc2=s=360x640:r=10:d=3,drawbox=c=${color}:t=fill:y=${i * 150}:h=300`]).flat();
     const made = spawnSync('ffmpeg', ['-v', 'error', '-y', ...parts, '-filter_complex', '[0]trim=end_frame=1,loop=29:1,setpts=N/10/TB[a];[1]trim=end_frame=1,loop=29:1,setpts=N/10/TB[b];[2]trim=end_frame=1,loop=29:1,setpts=N/10/TB[c];[a][b][c]concat=n=3,fps=10', '-pix_fmt', 'yuv420p', path.join(tmp, 'rec.mp4')], { encoding: 'utf8' });
@@ -156,5 +468,8 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     await run(path.join(audit, 'scripts/walkthrough.mjs'), ['rec.mp4', '--transcript', 'rec.srt', '--out', 'walk']);
     assert.equal(fs.readdirSync(path.join(tmp, 'walk/screens')).length, 3, read('walk/timeline.md'));
     assert.match(read('walk/timeline.md'), /Where is the price\?/);
+    assert.ok(fs.readdirSync(path.join(tmp, 'walk')).some((name) => /^said(-\d+)?\.jpg$/.test(name)), 'a sheet of what stood there at each remark');
+    await run(path.join(audit, 'scripts/walkthrough.mjs'), ['rec.mp4', '--strip', '0:02-0:04', '--out', 'strip']);
+    assert.ok(fs.readdirSync(path.join(tmp, 'strip')).some((name) => /^strip-.*\.jpg$/.test(name)));
   });
 });

@@ -1,0 +1,197 @@
+/*
+ * Android's own parts, drawn for the prototype: Material 3 as Compose draws it, on a screen of 412 × 915, 1 px = 1 dp.
+ * The product takes them from the library and never copies this file: references/native-android.md names the part behind each class.
+ * The numbers stand in the source of material3 1.5.0 and of Android 16, read in December 2026.
+ * It needs base.css before it. Load Roboto with fonts.mjs, so that it looks right on machines without it.
+ */
+:root[data-platform="android"] {
+  --layout-screen-x: 16px; --layout-control-height: 56px; --radius-sheet: 28px;
+  --font-system: Roboto, "Roboto Flex", system-ui;
+  --spring: linear(0, 0.127, 0.39, 0.662, 0.877, 1.013, 1.079, 1.095, 1.081, 1.055, 1.03, 1.01, 0.998, 0.992, 0.991, 0.993, 1) 320ms;
+
+  /* The system makes a whole family of colours out of one. These come close, from the accent; Material Theme Builder gives the
+     exact ones for the product. Delete the second block to keep the product's own grounds and text colours on Android too.
+     A grey accent stays grey: under a chroma of 0.02 browsers drop the hue, and what is left would turn pink. */
+  --primary-container: light-dark(oklch(from var(--color-accent) 0.918 min(c, 0.048, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.41 min(c, 0.134, 9 * max(0, c - 0.02)) h));
+  --on-primary-container: light-dark(oklch(from var(--color-accent) 0.41 min(c, 0.134, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.918 min(c, 0.048, 9 * max(0, c - 0.02)) h));
+  --secondary: light-dark(oklch(from var(--color-accent) 0.485 min(c, 0.037, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.83 min(c, 0.037, 9 * max(0, c - 0.02)) h));
+  --secondary-container: light-dark(oklch(from var(--color-accent) 0.916 min(c, 0.037, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.401 min(c, 0.034, 9 * max(0, c - 0.02)) h));
+  --on-secondary-container: light-dark(oklch(from var(--color-accent) 0.401 min(c, 0.034, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.916 min(c, 0.037, 9 * max(0, c - 0.02)) h));
+  --inverse-surface: light-dark(oklch(from var(--color-accent) 0.311 min(c, 0.011, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.914 min(c, 0.014, 9 * max(0, c - 0.02)) h));
+  --inverse-text: light-dark(oklch(from var(--color-accent) 0.959 min(c, 0.012, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.311 min(c, 0.011, 9 * max(0, c - 0.02)) h));
+  --inverse-primary: light-dark(oklch(from var(--color-accent) 0.835 min(c, 0.095, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.45 min(c, 0.13, 9 * max(0, c - 0.02)) h));
+
+  --color-bg: light-dark(oklch(from var(--color-accent) 0.984 min(c, 0.013, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.187 min(c, 0.012, 9 * max(0, c - 0.02)) h));
+  --container-low: light-dark(oklch(from var(--color-accent) 0.967 min(c, 0.012, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.227 min(c, 0.01, 9 * max(0, c - 0.02)) h));
+  --color-surface: light-dark(oklch(from var(--color-accent) 0.954 min(c, 0.015, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.245 min(c, 0.013, 9 * max(0, c - 0.02)) h));
+  --color-surface-raised: light-dark(oklch(from var(--color-accent) 0.933 min(c, 0.015, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.286 min(c, 0.013, 9 * max(0, c - 0.02)) h));
+  --container-highest: light-dark(oklch(from var(--color-accent) 0.914 min(c, 0.014, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.33 min(c, 0.012, 9 * max(0, c - 0.02)) h));
+  --row: light-dark(oklch(from var(--color-accent) 0.984 min(c, 0.013, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.346 min(c, 0.011, 9 * max(0, c - 0.02)) h));
+  --color-text: light-dark(oklch(from var(--color-accent) 0.227 min(c, 0.01, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.914 min(c, 0.014, 9 * max(0, c - 0.02)) h));
+  --color-text-muted: light-dark(oklch(from var(--color-accent) 0.398 min(c, 0.017, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.829 min(c, 0.018, 9 * max(0, c - 0.02)) h));
+  --color-text-faint: var(--color-text-muted);
+  --color-control-border: light-dark(oklch(from var(--color-accent) 0.567 min(c, 0.016, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.657 min(c, 0.015, 9 * max(0, c - 0.02)) h));
+  --color-border: light-dark(oklch(from var(--color-accent) 0.829 min(c, 0.018, 9 * max(0, c - 0.02)) h), oklch(from var(--color-accent) 0.398 min(c, 0.017, 9 * max(0, c - 0.02)) h));
+  --color-scrim: rgb(0 0 0 / 0.32);
+}
+
+[data-platform="android"] {
+  &, & body { font-family: var(--font-system), var(--font-body); }
+  & [data-screen] { background: var(--color-bg); }
+  & [data-screen]:has(> main .list.grouped) { background: var(--color-surface); --color-bg: var(--color-surface); }
+  & main { padding-top: var(--space-sm); padding-bottom: calc(var(--space-xxl) + var(--safe-bottom)); }
+
+  /* Type: the sizes of the system. The brand's own font stays in display text and in headings of the content. */
+  & :is(.text-large-title, .text-title, .text-headline, .text-body, .text-reading, .text-callout, .text-footnote, .text-caption) { --lead: calc(var(--line) * var(--script-leading, 1)); line-height: max(var(--lead), var(--script-floor, 1)); }
+  & :is(.text-headline, .text-body, .text-reading, .text-callout, .text-footnote, .text-caption) { font-family: var(--font-system), var(--font-body); }
+  & .text-large-title { font-size: 1.75rem; font-weight: 400; --line: 1.286; }
+  & .text-title { font-size: 1.375rem; font-weight: 400; --line: 1.273; }
+  & .text-headline { font-size: 1rem; font-weight: 500; --line: 1.5; }
+  & .text-body, & .text-reading { font-size: 1rem; --line: 1.5; }
+  & .text-callout { font-size: 0.875rem; font-weight: 500; --line: 1.429; }
+  & .text-footnote { font-size: 0.875rem; --line: 1.429; }
+  & .text-caption { font-size: 0.75rem; --line: 1.333; }
+  & [data-icon] { width: 1.5rem; height: 1.5rem; }
+  & strong { font-weight: 500; }
+
+  /* The bar at the top: on the ground of the page, a step darker once something lies under it. The title stands at the start. */
+  & .top { gap: 0; min-height: calc(64px + var(--safe-top)); padding-inline: 4px; border: 0; background: var(--color-bg); animation: lift linear both; animation-timeline: scroll(); animation-range: 0 16px; }
+  & .top h1 { margin-inline: 12px; font: 400 1.375rem / max(1.273 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & .top > .icon-button + h1 { margin-inline-start: 4px; }
+  & .top > :is(.icon-button, .end):is(:first-child, :last-child):not(#x) { margin-inline: 0; }
+  & .top .end { margin-inline-start: auto; color: var(--color-text-muted); }
+  & .top .button { padding-inline: 12px; }
+  & .top .button:not(.quiet, .second) { margin-inline-end: 12px; padding-inline: 16px; }
+  /* A page of the first level may have the taller bar: the title goes into the small one as the page moves. */
+  & .top.large { display: grid; grid-template: calc(64px + var(--safe-top)) auto / 1fr auto; padding: 0 4px; align-items: center; }
+  & .top.large > * { padding-top: var(--safe-top); }
+  & .top.large > h1 { grid-area: 2 / 1 / 3 / -1; padding: 0 0 12px; font-size: 1.75rem; line-height: max(1.286 * var(--script-leading, 1), var(--script-floor, 1)); animation: leave linear both; animation-timeline: scroll(); animation-range: 0 48px; }
+  & .top.large > :not(h1) { grid-area: 1 / 2; }
+  & .top.large::before { content: attr(data-title); grid-area: 1 / 1; padding: var(--safe-top) 12px 0; font-size: 1.375rem; opacity: 0; animation: arrive linear both; animation-timeline: scroll(); animation-range: 32px 48px; }
+  @supports not (animation-timeline: scroll()) { & .top.large { position: relative; } }
+
+  /* Three to five places. The pill hardly shows against the bar, so the filled icon says where you are too. */
+  & .tabs { padding-inline: 0; border: 0; background: var(--color-surface); }
+  & .tabs a { min-height: 64px; gap: 4px; color: var(--color-text-muted); font: 500 0.75rem / max(1.333 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & .tabs a [data-icon] { width: 56px; height: 32px; padding: 4px 16px; border-radius: 16px; }
+  & .tabs a[aria-current] { color: var(--secondary); }
+  & .tabs a[aria-current] [data-icon] { background: var(--secondary-container); color: var(--on-secondary-container); }
+  & .tabs a[aria-current] .fill { display: block; } & .tabs a[aria-current] .line { display: none; }
+  & .badge { top: 8px; inset-inline-start: calc(50% + 2px); min-width: 16px; padding: 0 4px; font: 500 0.6875rem / 1rem var(--font-system); }
+  & .bar { min-height: calc(64px + var(--safe-bottom)); padding: 4px 16px calc(4px + var(--safe-bottom)); border: 0; background: var(--color-surface); }
+  & .bar:has(> .button:only-child) { padding-block: 8px calc(8px + var(--safe-bottom)); background: var(--color-bg); }
+
+  /* Buttons look 40 high and answer to a finger over 48: the frame above and below is clear. The main one is 56. */
+  & .button { min-height: 48px; padding: 6px 16px; border: 0 solid transparent; border-block-width: 4px; border-radius: 20px / 24px; background-clip: padding-box; font-size: 0.875rem; line-height: max(1.429 * var(--script-leading, 1), var(--script-floor, 1)); font-weight: 500; transition: border-radius var(--spring); }
+  & .button:active { border-radius: 8px / 12px; }
+  & .button [data-icon] { width: 1.25rem; height: 1.25rem; }
+  & .button.second { background-color: var(--secondary-container); color: var(--on-secondary-container); }
+  & .button.quiet { padding-inline: 12px; }
+  & :is(.button.wide, .bar > .button:only-child) { min-height: 56px; padding: 8px 24px; border: 0; border-radius: 28px; font-size: 1rem; }
+  & :is(.button.wide, .bar > .button:only-child):active { border-radius: 12px; }
+  & .icon-button.main { border: 4px solid transparent; background-clip: padding-box; }
+  & .icon-button:not(.main):hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+  & .fab { bottom: calc(16px + var(--foot, 0px) + var(--safe-bottom)); padding: 0 16px; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); font-size: 1rem; font-weight: 500; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15); }
+  & [data-screen]:has(> .tabs) { --foot: 64px; }
+
+  /* On or off, one of several, choices, search */
+  & .switch { min-height: 56px; }
+  & .switch input { width: 52px; height: 32px; padding: 0; border: 2px solid var(--color-control-border); background: var(--container-highest); }
+  & .switch input::before { width: 16px; height: 16px; margin: 6px; background: var(--color-control-border); transition: all var(--spring); }
+  & .switch input:checked { border-color: var(--color-accent-text); background: var(--color-accent-text); }
+  & .switch input:checked::before { width: 24px; height: 24px; margin: 2px; translate: 20px; background: var(--color-bg); }
+  &[dir="rtl"] .switch input:checked::before { translate: -20px; }
+  & .segments { gap: 2px; padding: 0; border-radius: 0; background: none; }
+  & .segments label { min-height: 48px; border-block: 4px solid transparent; border-radius: 8px / 12px; background: var(--container-highest) padding-box; box-shadow: none; font-size: 0.875rem; font-weight: 500; transition: border-radius var(--spring); }
+  & .segments label:first-child { border-start-start-radius: 20px 24px; border-end-start-radius: 20px 24px; }
+  & .segments label:last-child { border-start-end-radius: 20px 24px; border-end-end-radius: 20px 24px; }
+  & .segments label:has(:checked) { border-radius: 20px / 24px; background: var(--color-accent) padding-box; box-shadow: none; color: var(--color-on-accent); font-weight: 500; }
+  & .chip { min-height: 48px; padding: 0 16px; border: 0 solid transparent; border-block-width: 8px; border-radius: 8px / 16px; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--color-border); color: var(--color-text-muted); font-size: 0.875rem; font-weight: 500; }
+  & .chip:is([aria-pressed="true"], :has(:checked)) { background-color: var(--secondary-container); box-shadow: none; color: var(--on-secondary-container); font-weight: 500; }
+  & .search { min-height: 56px; gap: 16px; padding-inline: 16px; border: 0; background: var(--color-surface-raised); }
+  & .search input { min-height: 48px; }
+  & .top .search { flex: 1; min-height: 48px; margin-inline: 12px; }
+
+  /* Lists: no lines and no arrows. Rows of a group stand 2 apart, each on its own ground. */
+  & .list > li { border: 0; }
+  & .list > li > :is(a, button) { min-height: 56px; gap: 16px; padding-block: 14px; }
+  & .list > li [data-icon] { color: var(--color-text-muted); }
+  & .list [data-icon="chevron-right"] { display: none; }
+  & .list.grouped { display: grid; gap: 2px; border: 0; border-radius: 16px; background: none; }
+  & .list.grouped > li { border-radius: 4px; background: var(--row); }
+  & .list.grouped > li > :is(a, button, .switch, .line) { min-height: 56px; gap: 16px; padding: 10px 16px; }
+  & .list-title { padding-inline: 16px; color: var(--color-accent-text); font: 500 0.875rem / max(1.429 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & .list-note { padding-inline: 16px; }
+  & .card { border: 0; border-radius: 12px; background: var(--container-highest); }
+
+  /* A field holds its own name. The line below it turns into the accent when someone types, and into the error colour. */
+  & .field { gap: 4px; }
+  & .field:has(> :is(input:not([type="radio"], [type="checkbox"]), select, textarea)) {
+    --name: calc(0.75rem * max(1.333 * var(--script-leading, 1), var(--script-floor, 1)));
+    & > label:not(.choice) { grid-area: 1 / 1; z-index: 1; align-self: start; padding: 8px 16px 0; color: var(--color-text-muted); font-size: 0.75rem; font-weight: 400; line-height: var(--name); pointer-events: none; }
+    & > :is(input, select, textarea) { grid-area: 1 / 1; min-height: 56px; padding: calc(8px + var(--name)) 16px 8px; border: 0; border-radius: 4px 4px 0 0; background: var(--container-highest); box-shadow: inset 0 -1px var(--color-text-muted); }
+    & > :is(input, select, textarea):focus { outline: none; box-shadow: inset 0 -2px var(--color-accent-text); }
+    & > [aria-invalid="true"] { box-shadow: inset 0 -2px var(--color-danger-text); }
+    & > select:not([multiple]) { appearance: none; padding-inline-end: 48px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23777'%3E%3Cpath d='m7 10 5 5 5-5z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 24px; }
+    & > select:not([multiple]):dir(rtl) { background-position-x: 12px; }
+  }
+  & .field :is(.hint, .error) { padding-inline: 16px; font-size: 0.75rem; }
+  & .list.grouped .field > :is(input, select, textarea) { border-radius: 0; background-color: transparent; }
+
+  /* A short message, and maybe one way to take it back: at the bottom, above everything that stays there. */
+  & .toast { inset-inline: 12px; bottom: calc(12px + var(--foot, 0px) + var(--over-fab, 0px) + var(--safe-bottom)); width: auto; max-width: 600px; min-height: 48px; justify-content: space-between; padding: 0 4px 0 16px; border-radius: 4px; background: var(--inverse-surface); color: var(--inverse-text); font-size: 0.875rem; }
+  & [data-screen]:has(.fab:not([data-only]), .fab[data-only~="android"]) { --over-fab: 72px; } /* above the button, which stays free */
+  & .toast :is(a, button, .button.quiet) { color: var(--inverse-primary); font-weight: 500; text-decoration: none; }
+
+  /* A sheet from the bottom edge with a handle. Class full: the whole screen, close at the start, the word that saves at the end. */
+  & dialog { max-width: 640px; margin-inline: auto; padding: 0 16px calc(24px + var(--safe-bottom)); border-radius: 28px 28px 0 0; background: var(--container-low); box-shadow: none; }
+  & dialog:not(.full, .alert, .menu)::before { content: ""; display: block; width: 32px; height: 4px; margin: 22px auto; border-radius: 2px; background: var(--color-text-muted); }
+  & dialog .top { min-height: 48px; margin-inline: -16px; background: inherit; animation: none; }
+  & dialog:not(.full) .top { top: 0; margin-top: -12px; margin-bottom: 8px; padding-top: 0; }
+  & dialog.full { max-width: none; border-radius: 0; background: var(--color-bg); }
+  & dialog.full:has(.list.grouped) { background: var(--color-surface); }
+  & dialog.full .top { min-height: calc(64px + var(--safe-top)); padding-top: var(--safe-top); }
+
+  /* A question in the middle: words at the start, the answers as plain words at the end. */
+  & dialog.alert { width: min(560px, 100vw - 96px); min-width: 280px; margin: auto; padding: 24px; border-radius: 28px; background: var(--color-surface-raised); color: var(--color-text-muted); font-size: 0.875rem; }
+  & dialog.alert :is(h1, h2) { margin-bottom: 16px; color: var(--color-text); font: 400 1.5rem / max(1.333 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & dialog.alert .stack { gap: 0; }
+  & dialog.alert .answers { justify-content: end; margin-top: 20px; }
+  & dialog.alert .answers > .button { flex: none; padding-inline: 12px; background: none; color: light-dark(oklch(from var(--color-accent-text) min(l, 0.5) c h), var(--color-accent-text)); }
+  & dialog.alert .answers > .button.danger { color: light-dark(oklch(from var(--color-danger-text) min(l, 0.5) c h), var(--color-danger-text)); }
+
+  /* More of one thing: a menu at its button. What to do with it: rows in a sheet, there is no list of choices as on iPhone. */
+  & dialog.menu { min-width: 112px; max-width: 280px; padding: 8px 0; border: 0; border-radius: 4px; background: var(--color-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15); }
+  & dialog.menu :is(a, button) { min-height: 48px; gap: 12px; padding: 4px 12px; border-radius: 0; font-size: 0.875rem; font-weight: 500; }
+  & dialog.menu [data-icon] { color: var(--color-text-muted); } & dialog.menu .danger [data-icon] { color: inherit; }
+  & dialog.menu:has([data-icon="check"]) :is(a, button):not(:has([data-icon="check"])) { padding-inline-start: calc(24px + 1.5rem); }
+  & dialog.menu hr { margin: 8px 0; }
+  & dialog.actions { position-anchor: auto; position-area: none; inset: auto 0 0; width: 100%; margin: auto auto 0; padding: 0 0 calc(16px + var(--safe-bottom)); border: 0; border-radius: 28px 28px 0 0; }
+  & dialog.actions::backdrop { background: var(--color-scrim); }
+  & dialog.actions :is(h1, h2, p) { padding: 0 16px 8px; color: var(--color-text-muted); font: 500 0.875rem / max(1.429 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & dialog.actions :is(a, button) { min-height: 56px; gap: 16px; padding: 8px 16px; border-radius: 0; }
+
+  /* From 600 wide the places stand at the side. */
+  @media (min-width: 600px) {
+    & [data-screen]:has(> .tabs) { padding-inline-start: 96px; --foot: 0px; }
+    & .tabs { position: fixed; inset: 0 auto 0 0; width: 96px; flex-direction: column; gap: 4px; padding: calc(44px + var(--safe-top)) 0 0; background: var(--color-bg); }
+    &[dir="rtl"] .tabs { inset: 0 0 0 auto; }
+    & .tabs a { flex: none; min-height: 64px; }
+    & [data-screen]:has(> .tabs) .toast { inset-inline-start: 108px; }
+    & dialog:not(.full, .alert, .menu) { margin: auto auto 0; }
+    & dialog.full { width: min(720px, 92vw); border-radius: 28px; background: var(--color-surface-raised); }
+    & dialog.full .top { min-height: 64px; padding-top: 0; }
+  }
+}
+@keyframes lift { to { background: var(--color-surface); } }
+@keyframes leave { 30%, to { opacity: 0; } to { translate: 0 -120px; } }
+@keyframes arrive { to { opacity: 1; } }
+
+/* The phone's own bars in a picture: clock and signs at the top, the handle at the bottom edge. */
+[data-frame][data-platform="android"] { --safe-top: 24px; --safe-bottom: 24px; }
+[data-frame][data-platform="android"]::before, [data-frame][data-platform="android"] dialog.full::before { content: "9:30"; position: fixed; inset: 0 0 auto; z-index: 9; height: 24px; padding-inline-start: 16px; pointer-events: none; color: var(--color-text); font: 500 0.875rem / 24px var(--font-system); direction: ltr; text-align: left; }
+[data-frame][data-platform="android"] body::before, [data-frame][data-platform="android"] dialog.full .top::before {
+  content: ""; position: fixed; top: 5px; right: 16px; z-index: 9; width: 46px; height: 15px; pointer-events: none; background: var(--color-text);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 15'%3E%3Cpath d='M8 13.500.3 4A12 12 0 0 1 8 1.200 12 12 0 0 1 15.700 4zM30 1.500v12H18zM37 2.700h1.700V1.500h2.600v1.200H43c.6 0 1 .4 1 1v8.800c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V3.700c0-.6.4-1 1-1z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+[data-frame][data-platform="android"]::after, [data-frame][data-platform="android"] dialog:not(.alert, .menu)::after { content: ""; position: fixed; left: 50%; bottom: 10px; z-index: 9; width: 108px; height: 4px; translate: -50%; border-radius: 2px; background: var(--color-text); pointer-events: none; }

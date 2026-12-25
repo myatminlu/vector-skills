@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Title card: opening, chapter or closing words</title>
+<!--
+  Copy this file next to edit.json, set the brand colours and the font. As a piece of its own:
+    { "id": "title", "html": "title-card.html", "words": { "title": "…", "line": "…" }, "for": 2.5 }
+  Over running pictures use it in "over" and set the ground to transparent. An empty word ("line": "") leaves its element out.
+-->
+<style>
+  :root {
+    --ground: #14171c; --ink: #ffffff; --quiet: #b9c0ca;
+    --font: "Inter", "Segoe UI", system-ui, "Noto Sans Myanmar", "Padauk", "Myanmar Text", "Myanmar Sangam MN", sans-serif;
+  }
+  body { margin: 0; height: 100vh; background: var(--ground); font-family: var(--font); overflow: hidden; }
+  main { position: absolute; inset: 0 8vw; display: grid; align-content: center; gap: 2.2vw; }
+  h1, p { margin: 0; animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  h1 { color: var(--ink); font-size: 6.4vw; font-weight: 750; line-height: 1.08; letter-spacing: -0.015em; text-wrap: balance; }
+  p { color: var(--quiet); font-size: 2.3vw; line-height: 1.4; text-wrap: balance; animation-delay: 0.12s; }
+  html[data-tall] h1 { font-size: 5.4vw; line-height: 1.6; letter-spacing: 0; }
+  html[data-tall] p { line-height: 1.75; }
+  @media (orientation: portrait) {
+    main { inset: 14vh 11vw 35vh; gap: 5vw; }
+    h1 { font-size: 11.5vw; }
+    p { font-size: 5vw; }
+    html[data-tall] h1 { font-size: 9.5vw; }
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(1.6vw); } to { opacity: 1; transform: none; } }
+</style>
+<main>
+  <h1 data-word="title">Title of the film</h1>
+  <p data-word="line">One line that says what the viewer gets</p>
+</main>
+</html>

@@ -1,0 +1,7 @@
+# The approved words, one line each. Lines that start with # are notes. render.mjs --copy copy.txt compares them.
+# Write down who approved them and when: "approved by the owner, 2 December".
+မနက် ၆ နာရီကတည်းက
+မုန့်ဟင်းခါး ပူပူနွေးနွေး
+နမူနာ မုန့်ဟင်းခါးဆိုင်
+အမှတ် ၁၂၊ နမူနာလမ်း
+နေ့တိုင်း ၁၁ နာရီအထိ

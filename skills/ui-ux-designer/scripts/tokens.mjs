@@ -5,15 +5,18 @@
  *   node tokens.mjs new --accent "#0f766e" [--neutral "#8a8175"] [--font Inter] [--display Fraunces]
  *                       [--radius 12] [--script my] [--out design/tokens.json] [--force: start over]
  *   node tokens.mjs set design/tokens.json color.light.accent="#115e59" color.dark.accent="#2dd4bf"
+ *   node tokens.mjs add design/tokens.json busy --light "#fde7c8" --dark "#4a3410" --carries text,textMuted
+ *   node tokens.mjs add design/tokens.json chart1 --light "#7c3aed" --dark "#c4b5fd" --on bg,surface --ratio 3
  *   node tokens.mjs check design/tokens.json
  *   node tokens.mjs build design/tokens.json --css prototype/tokens.css [--tailwind app/theme.css]
  *                       [--rn src/constants/theme.ts] [--figma design/figma]
  *
  * `new` starts a light and a dark palette from one brand colour. The brand colour itself is never changed for the light
  * theme; what has to be readable next to it (its text colour, links, soft backgrounds) is moved until it is.
+ * Without --font it uses the system's font. A font you name has to be loaded as well (fonts.mjs).
+ * `add` puts in a colour of your own: --carries names the words that stand on it, --on names what it lies on itself.
  * `check` and `build` measure every text and control colour on every background it is meant for, in both themes, and
- * fail when a pair is under WCAG 2.2 AA (4.5:1 for text, 3:1 for the edge of a control and the focus ring). A colour
- * you add yourself is measured too when it says what it lies on (the script tells you how).
+ * fail when a pair is under WCAG 2.2 AA (4.5:1 for text, 3:1 for the edge of a control and the focus ring).
  *
  * The file follows the Design Tokens format (designtokens.org, version 2025.10): other tools read it too, and
  * `set` keeps the two spellings of a colour in it (components and hex) the same.
@@ -85,7 +88,8 @@ function palette(accent, neutral, dark) {
   const grey = (l, amount = 1) => at(l, tint * amount, hue);
   const c = dark
     ? { bg: grey(0.165), surface: grey(0.215), surfaceRaised: grey(0.26), text: grey(0.955, 0.5), border: grey(0.33) }
-    : { bg: grey(0.992, 0.3), surface: grey(0.962), surfaceRaised: parseColor('#ffffff'), text: grey(0.22, 1.5), border: grey(0.9) };
+    // On a large light area a tint is seen much sooner than in a line of text, so it is weaker there.
+    : { bg: grey(0.992, 0.25), surface: grey(0.962, 0.6), surfaceRaised: parseColor('#ffffff'), text: grey(0.22, 1.5), border: grey(0.9, 0.8) };
   const backgrounds = BACKGROUNDS.map((name) => c[name]);
   c.textMuted = readable(grey(dark ? 0.74 : 0.46), backgrounds, 6.8);
   c.textFaint = readable(grey(dark ? 0.5 : 0.7), backgrounds, 4.6);
@@ -123,7 +127,7 @@ const colorValue = (color) => ({
 });
 const px = (value) => ({ $value: { value, unit: 'px' } });
 
-function create({ accent: accentText, neutral: neutralText, font = 'Inter', display, radius: radiusText = '12', script = [] }) {
+function create({ accent: accentText, neutral: neutralText, font = 'system-ui', display, radius: radiusText = '12', script = [] }) {
   const accent = parseColor(accentText ?? '');
   if (!accent) throw new UserError(`--accent needs a colour, for example --accent "#0f766e"${accentText ? ` (got "${accentText}")` : ''}.`);
   const own = toOklch(accent);
@@ -140,7 +144,7 @@ function create({ accent: accentText, neutral: neutralText, font = 'Inter', disp
   if (unknown.length) throw new UserError(`--script knows ${Object.keys(SCRIPTS).join(', ')} (got ${unknown.join(', ')}). Latin, Greek, Cyrillic, Chinese, Japanese and Korean need nothing.`);
 
   const colors = (dark) => Object.fromEntries(Object.entries(palette(accent, neutral, dark)).map(([name, color]) => [name, { $value: colorValue(color) }]));
-  const fonts = (first) => [first, ...script.map((code) => SCRIPTS[code].font), 'system-ui', 'sans-serif'];
+  const fonts = (first) => [...new Set([first, ...script.map((code) => SCRIPTS[code].font), 'system-ui', 'sans-serif'])];
   const text = (size, lineHeight, fontWeight, wide, family = 'body') => ({
     $type: 'typography',
     $value: { fontFamily: `{font.${family}}`, fontSize: { value: size, unit: 'px' }, fontWeight, letterSpacing: { value: 0, unit: 'px' }, lineHeight },
@@ -188,7 +192,7 @@ function read(file) {
     const own = node.$type ?? type;
     if ('$value' in node) {
       const extra = node.$extensions ?? {};
-      flat.set(trail.join('.'), { type: own, value: node.$value, raw: node.$value, wide: extra['design.wide'], on: extra['design.on'], ratio: extra['design.ratio'] });
+      flat.set(trail.join('.'), { type: own, value: node.$value, raw: node.$value, wide: extra['design.wide'], on: extra['design.on'], carries: extra['design.carries'], ratio: extra['design.ratio'] });
       return;
     }
     for (const [key, child] of Object.entries(node)) if (!key.startsWith('$') && child && typeof child === 'object') walk(child, [...trail, key], own);
@@ -237,7 +241,9 @@ function colors(tokens) {
 
 function check(tokens, themes) {
   let failed = 0;
-  const own = [...tokens.group('color.light')].filter(([, token]) => token.on).map(([name, token]) => [name, [token.on].flat(), token.ratio ?? 4.5]);
+  const own = [...tokens.group('color.light')].flatMap(([name, { on, carries, ratio = 4.5 }]) => [...(on ? [[name, [on].flat(), ratio]] : []), ...[carries ?? []].flat().map((words) => [words, [name], ratio])]);
+  const unknown = [...new Set(own.flatMap(([name, under]) => [name, ...under]))].filter((name) => !themes.light.has(name));
+  if (unknown.length) throw new UserError(`There is no colour called ${unknown.join(', ')} (design.on or design.carries names it).`);
   const pairs = [...PAIRS, ...own];
   for (const [theme, map] of Object.entries(themes)) {
     const results = pairs.flatMap(([name, backgrounds, target]) => backgrounds.filter((under) => map.has(name) && map.has(under)).map((under) => ({ name, under, target, ratio: contrast(map.get(name), map.get(under)) })));
@@ -252,7 +258,7 @@ function check(tokens, themes) {
   }
   const measured = new Set([...pairs.flatMap(([name, under]) => [name, ...under]), 'border', 'scrim']);
   const others = [...themes.light.keys()].filter((name) => !measured.has(name));
-  if (others.length) console.log(`! Not measured: ${others.join(', ')}. Give each colour that carries words or draws a control "$extensions": { "design.on": ["what it lies on"], "design.ratio": 4.5 }.`);
+  if (others.length) console.log(`! Not measured: ${others.join(', ')}. Say what each one is for: tokens.mjs add FILE ${others[0]} --light … --dark … with --carries text (it lies under words) or --on bg (it is drawn on something).`);
   return failed;
 }
 
@@ -309,7 +315,10 @@ function css(tokens, themes, from) {
     const spacing = value.letterSpacing?.value ? ` letter-spacing: ${rem(value.letterSpacing.value)};` : '';
     return `.text-${kebab(name)} { font: ${value.fontWeight} ${size(value.fontSize, wide)} / ${LEADING(value.lineHeight)} ${family(token)};${spacing} }`;
   });
-  return `${header(from)}:root {\n  color-scheme: light;\n${lines(themed.light)}\n${lines(base)}\n${lines(rest)}\n}\n${darkBlocks(themed.dark)}\n\n/* Text styles. The line height grows by itself for scripts that need it, see :lang() below. */\n${type.join('\n')}\n${scripts(tokens)}\n`;
+  // The same as values, for rules of your own. The line height is worked out again wherever the language changes.
+  const own = [...tokens.group('text')].flatMap(([name, { value, wide }]) => [[`--text-${kebab(name)}-size`, size(value.fontSize, wide)], [`--text-${kebab(name)}-weight`, value.fontWeight]]);
+  const heights = [...tokens.group('text')].map(([name, { value }]) => [`--text-${kebab(name)}-line`, LEADING(value.lineHeight)]);
+  return `${header(from)}:root {\n  color-scheme: light;\n${lines(themed.light)}\n${lines(base)}\n${lines(rest)}\n${lines(own)}\n}\n:root, [lang] {\n${lines(heights)}\n}\n${darkBlocks(themed.dark)}\n\n/* Text styles. The line height grows by itself for scripts that need it, see :lang() below. */\n${type.join('\n')}\n${scripts(tokens)}\n`;
 }
 
 function tailwind(tokens, themes, from) {
@@ -361,7 +370,7 @@ runMain(async () => {
   let parsed;
   try {
     const text = { type: 'string' };
-    parsed = parseArgs({ allowPositionals: true, options: { accent: text, neutral: text, font: text, display: text, radius: text, script: { ...text, multiple: true }, out: { ...text, default: 'design/tokens.json' }, css: text, tailwind: text, rn: text, figma: text, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+    parsed = parseArgs({ allowPositionals: true, options: { accent: text, neutral: text, font: text, display: text, radius: text, script: { ...text, multiple: true }, out: { ...text, default: 'design/tokens.json' }, css: text, tailwind: text, rn: text, figma: text, light: text, dark: text, on: text, carries: text, ratio: text, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
   } catch (error) { throw new UserError(`${error.message}\n\n${help()}`); }
   const { values, positionals: [command, file, ...changes] } = parsed;
   if (values.help || !command) { console.log(help()); return values.help ? 0 : 2; }
@@ -374,8 +383,26 @@ runMain(async () => {
     const made = read(values.out);
     return check(made, colors(made)) ? 1 : 0;
   }
-  if (!['set', 'check', 'build'].includes(command) || !file) throw new UserError(`Commands: new, set FILE, check FILE, build FILE.\n\n${help()}`);
+  if (!['set', 'add', 'check', 'build'].includes(command) || !file) throw new UserError(`Commands: new, set FILE, add FILE NAME, check FILE, build FILE.\n\n${help()}`);
 
+  if (command === 'add') {
+    const { json } = read(file);
+    const [name] = changes;
+    if (!/^[a-z][a-zA-Z0-9]*$/.test(name ?? '')) throw new UserError('Which colour? A name such as busy or chart1: add design/tokens.json busy --light "#fde7c8" --dark "#4a3410" --carries text');
+    const list = (words) => words?.split(',').map((word) => word.trim()).filter(Boolean);
+    const [on, carries, ratio] = [list(values.on), list(values.carries), values.ratio && Number(values.ratio)];
+    if (!on && !carries) throw new UserError('Say what the colour is for: --carries text (it lies under words) or --on bg,surface (it is drawn on something, with --ratio 3 for shapes).');
+    const strange = [...(on ?? []), ...(carries ?? [])].filter((word) => !json.color?.light?.[word]);
+    if (strange.length) throw new UserError(`There is no colour called ${strange.join(', ')}. There are ${Object.keys(json.color?.light ?? {}).join(', ')}.`);
+    if (ratio !== undefined && !(ratio >= 1 && ratio <= 21)) throw new UserError('--ratio needs a number such as 4.5 (words) or 3 (shapes and lines).');
+    for (const theme of ['light', 'dark']) {
+      if (!json.color[theme]) continue;
+      const color = parseColor(values[theme] ?? '');
+      if (!color) throw new UserError(`--${theme} needs a colour${values[theme] ? ` (got "${values[theme]}")` : ''}.`);
+      json.color[theme][name] = { $value: colorValue(color), ...(theme === 'light' ? { $extensions: { ...(on && { 'design.on': on }), ...(carries && { 'design.carries': carries }), ...(ratio && { 'design.ratio': ratio }) } } : {}) };
+    }
+    fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);
+  }
   if (command === 'set') {
     const { json } = read(file);
     if (!changes.length) throw new UserError('Nothing to set. Example: set design/tokens.json color.light.accent="#115e59"');

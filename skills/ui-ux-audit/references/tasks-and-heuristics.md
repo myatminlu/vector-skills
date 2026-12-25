@@ -4,7 +4,7 @@ An audit that starts with a checklist finds small faults and misses the big one:
 for. So walk real tasks first, as a particular person, and write down every moment of doubt. The lists come after that.
 
 Contents: 1 Choose the tasks · 2 Walk and log · 3 Read the log · 4 Heuristics · 5 Words · 6 Forms · 7 Pressure and trust
-· 8 Speed · 9 Comparing with other products
+· 8 Easy and fast · 9 Comparing with other products
 
 ## 1. Choose the tasks
 
@@ -27,17 +27,33 @@ questions:
 3. Do they understand from its words that this is the one?
 4. After pressing: do they see that it worked and that they are closer?
 
-Every "no" and every "well…" is a line in `ux-audit/friction.md`:
-
-| Step | Picture | What I expected | What happened | What it costs the person | Certain? |
-|---|---|---|---|---|---|
+Write down every "no" and every "well…" with five things: step, picture, what I expected, what happened, what it costs
+the person. For a long task keep them in `ux-audit/friction.md`.
 
 Then walk it again in a hurry, with one hand on a phone, with the wrong input, with Back in the middle, with the
 connection cut before the last step, and as a guest or a second role. After each action look at three things: this page,
-every other page that shows the same fact, and both again after a reload. Look from the other side too: publish, then
-search for it as a reader; invite, then accept; give a right, then use it. Count on the way: screens, decisions, fields,
-waits, things to remember, words not understood. Compare these with what the task really needs. The number of clicks
-alone says little: there is no evidence for a three-click rule. A clear path with six easy steps beats two hard ones.
+every other page that shows the same fact, and both again after a reload. **Follow what was typed to the person who has
+to read it:** the note at the counter, the address in the shop's list, the name on the receipt. Look from the other side
+too: publish, then search for it as a reader; invite, then accept; give a right, then use it. In a second language do
+not only read: type in it, search with half a word, sort.
+
+**Press where something is saved, sent or paid once more, while it goes wrong.** That is where products do the most harm
+and look the most innocent:
+
+| Try | A good product | The usual fault |
+|---|---|---|
+| Two quick presses | one order | two orders, two messages, paid twice |
+| An answer that takes three seconds | says at once that it works, takes no second press | nothing moves, so people press again |
+| An error from the server | says so, keeps what was typed, works when pressed again | says "Saved", and nothing is saved |
+| No connection | the same | an empty page, or typed text is gone |
+
+On a website `flow-walk.mjs` does all of this for you. Write each task as a flow in the words on the screen (`--example`
+prints one to start from) and let it walk: as on a phone, with the keyboard alone, with Back after every page, and each
+writing press again twice, slowly, with an error and offline. It leaves a picture of each step, the answers of the
+server and the counts. It does what the steps say, several times: on a test system only. Then look at its pictures
+yourself, and walk the main task once by hand: a script does not hesitate.
+
+If a flow is worth keeping, `--test` writes it as a test for the project, so that it is noticed when it breaks.
 
 ## 3. Read the log
 
@@ -65,10 +81,10 @@ prove that there is one.
 | 9 Recognise, diagnose, recover from errors | Does the message say what to do, at the place, in everyday words? |
 | 10 Help and documentation | Is help where the question comes up? |
 
-Then the lists of this collection: `product-patterns.md`, for tools people work in all day also `work-tools.md`, and
-`platform-rules.md`. One evaluator finds about a third of the problems, and two evaluators often agree on less than
-half. So make a second pass with fresh eyes, another role or another agent before you write the report, and never call a
-list complete.
+Then the lists of this collection: `product-patterns.md`, for tools people work in all day also `work-tools.md`,
+`platform-rules.md`, and for apps `app-audit.md`. One evaluator finds about a third of the problems, and two evaluators
+often agree on less than half. So make a second pass with fresh eyes, another role or another agent before you write the
+report, and never call a list complete.
 
 ## 5. Words
 
@@ -86,7 +102,8 @@ For every field: does the task need it, now, from this person? Is it known alrea
 the right keyboard; `autocomplete`; the format explained before, not after; paste allowed; errors at the field. Compare
 the count with the task: a usual checkout asks for about 11 fields where about 8 are enough (Baymard, 2024). Try: a name
 with one word, a name in another script, a phone number with spaces, +95 and 09, an e-mail with a trailing space,
-yesterday's date, 0, a very large number, an emoji, Enter in the middle, submit twice.
+yesterday's date, 0, a very large number, an emoji, Enter in the middle, submit twice. If the product has a second
+language, type it into every field, also where a name in Latin letters is expected.
 
 ## 7. Pressure and trust
 
@@ -107,12 +124,21 @@ word "illegal" to lawyers.
 And what builds trust: who is behind this, how to reach a person, what happens to my data, what it costs in total, how
 to get out again.
 
-## 8. Speed
+## 8. Easy and fast
 
-Say what people feel: "The list appears after five seconds; the page is blank until then." Core Web Vitals count at the
-75th percentile of real visits (largest content 2.5 s, reaction 200 ms, layout shift 0.1): ask for field data (Search
-Console, analytics) before you state a figure. A lab run on your machine shows causes: huge pictures, blocking scripts,
-fonts that change the layout. It never gives the reaction time of real people.
+**Count what the task asks for,** and compare it with what it really needs: screens, presses, fields, characters to
+type, waits, things to remember, words not understood. `flow-walk.mjs` counts presses, fields and characters and gives
+the seconds that somebody needs who knows the way (from the keystroke-level model: 1.35 s to decide, 1.2 s for a press,
+0.33 s for a character on a phone). Use the seconds to compare two ways, never as a promise. The number of clicks alone
+says little: there is no evidence for a three-click rule, and a clear path with six easy steps beats two hard ones.
+
+**What makes a task shorter,** in the order in which it pays: do not ask (known already, or not needed now), choose
+instead of type, a good default, the last answer offered again, two pages in one, the common case first.
+
+**Say what people feel:** "The list appears after five seconds; the page is blank until then." Core Web Vitals count at
+the 75th percentile of real visits (largest content 2.5 s, reaction 200 ms, layout shift 0.1): ask for field data
+(Search Console, analytics) before you state a figure. A lab run on your machine shows causes: huge pictures, blocking
+scripts, fonts that change the layout. It never gives the reaction time of real people.
 
 ## 9. Comparing with other products
 

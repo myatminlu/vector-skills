@@ -4,22 +4,49 @@
  *   A screen          <section data-screen="cart" data-title="Cart" data-states="ready, loading, empty, error">…</section>
  *   Part of a state   data-when="loading" or data-when="empty error"; without it the element is always there
  *   A dialog          <dialog data-when="remove">: opens as a real one in that state, Escape and the backdrop close it
- *   Going somewhere   <a href="#/cart">, data-go="#/cart?state=empty" on a button or a form, data-go="back"
+ *                     and lead to data-back="#/cart", or to the first state of its screen
+ *   Going somewhere   <a href="#/cart">, data-go="#/cart?state=empty" on a button or a form, data-go="back".
+ *                     On a form it waits until every required field is right.
  *   Going by itself   data-after="1200 #/cart" on anything inside the state that is showing
+ *   One system only   data-only="ios" or data-only="android web"; the systems stand in "platforms" of the first JSON block
  *   Shared parts      <template data-part="tabs">…</template> once, <nav data-use="tabs"></nav> where it belongs;
  *                     the link to the open screen gets aria-current (name another one with data-current="cart")
- *   Icons             <i data-icon="search"></i>, names in icons.js
+ *   Icons             <i data-icon="search"></i>, names in icons.js; "back", "more", "share" and "close" are drawn the way
+ *                     each system does it
+ *   Menus, choices    <dialog class="menu"> and <dialog class="actions"> open at the button whose data-go leads to them
  *   Words             <span data-t="cart.title">Cart</span>, data-t-placeholder, data-t-aria-label;
  *                     the other languages are in <script type="application/json" id="strings">
- *   Your own script   document.addEventListener('screen', (event) => event.detail)  // { screen, state, lang, theme }
  *
- * Opened in a browser it shows the board: every flow as a row of live screens, then every state. A click opens one.
- * index.html?raw#/cart?state=empty&theme=dark&lang=my shows that screen alone.
+ * The first JSON block of index.html: "device", "flows", "start", "platforms", "widths" and "decided" (points of the check
+ * that are right as they are, with the reason). A step of a flow is ["cart?state=empty", "taps Continue", how]. `check`
+ * walks every flow and finds the control that leads on. Only where your own script does that, `how` names it:
+ * {"press": "Pay"}, {"type": {"Phone": "09 123 456"}}, or {"outside": true} for what nobody presses. {"sees": "Su Su"} says
+ * what must stand on the next screen. "budget": {"presses": 6, "seconds": 25} beside the name says what the flow may cost;
+ * "walk": false is for a row that only shows states.
+ *
+ * Your own script, for what must really work (a sum, a filter, a map). It stands before this file, waits for the screen,
+ * and dresses what it adds. It must not count on being asked once only: every state and every language calls it again.
+ *
+ *   document.addEventListener('screen', ({ detail: { screen, state, lang, theme, platform } }) => {
+ *     if (screen !== 'cart') return;
+ *     const list = document.querySelector('[data-screen=cart] .list');
+ *     list.innerHTML = goods.map((item) => `<li>${item.name[lang]} <i data-icon="x"></i></li>`).join('');
+ *     window.prototype.dress(list);          // icons and shared parts in what was just added
+ *   });                                      // window.prototype.go('#/cart?state=empty') leads on
+ *
+ * Opened in a browser it shows the board: every flow as a row of live screens, then every state. A click opens one. On a
+ * phone it starts with the first screen. index.html?raw#/cart?state=empty&theme=dark&lang=my shows that screen alone.
+ * "start": "home" in the first JSON block opens the product itself, an app in a wide window as one phone for each system;
+ * ?board shows the board all the same.
  */
 (() => {
   const source = `<!doctype html>${document.documentElement.outerHTML}`;
   const json = (id) => { const text = document.getElementById(id)?.textContent.trim(); return text ? JSON.parse(text) : {}; };
-  const config = { device: 'phone', flows: [], widths: { phone: [390, 844], tablet: [820, 1180], desktop: [1280, 800] }, ...json('prototype') };
+  const own = json('prototype');
+  const PHONES = { web: [390, 844], ios: [402, 874], android: [412, 915] };
+  const config = { device: 'phone', flows: [], platforms: ['web'], ...own };
+  const sizeOf = (device, platform = config.platforms[0]) => (device === 'phone' && !own.widths?.phone && PHONES[platform]) || config.widths[device];
+  config.widths = { phone: PHONES.web, tablet: [820, 1180], desktop: [1280, 800], ...own.widths };
   const strings = json('strings');
   const firstLanguage = document.documentElement.lang || 'en';
   const screens = [...document.querySelectorAll('[data-screen]')].map((el) => ({
@@ -32,37 +59,77 @@
     const [, name, query] = String(route).match(/^#?\/?([^?]*)\??(.*)$/);
     return { ...Object.fromEntries(new URLSearchParams(query)), screen: name };
   };
-  const format = ({ screen, state, theme, lang, still }) => {
-    const query = new URLSearchParams(Object.entries({ state: state === byName(screen)?.states[0] ? undefined : state, theme, lang, still }).filter(([, value]) => value));
+  const format = ({ screen, state, platform, theme, lang, still }) => {
+    const query = new URLSearchParams(Object.entries({ state: state === byName(screen)?.states[0] ? undefined : state, platform, theme, lang, still }).filter(([, value]) => value));
     return `#/${screen}${query.size ? `?${query}` : ''}`;
   };
 
   let holder = null;
   try { holder = window.frameElement; } catch { /* another site's frame */ }
   const inBoard = holder?.dataset.route !== undefined;
-  if (inBoard || new URLSearchParams(location.search).has('raw')) screenMode(); else boardMode();
+  const asked = new URLSearchParams(location.search);
+  const begin = config.start ?? [config.flows[0]?.steps[0]].flat()[0] ?? screens[0]?.name;
+  // For the people who will use it: no board and no switches. In a wide window an app stands there as one phone for each system.
+  const asProduct = !!config.start && !asked.has('board');
+  const phones = asProduct && config.device === 'phone' && config.platforms.some((name) => name !== 'web') && innerWidth >= 700;
+  // Somebody who opens it on a phone gets the look of that phone.
+  if (asProduct && !phones) { const theirs = /Android/.test(navigator.userAgent) ? 'android' : /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'web'; if (config.platforms.includes(theirs)) config.platforms = [theirs, ...config.platforms.filter((name) => name !== theirs)]; }
+  if (inBoard || asked.has('raw') || (asProduct && !phones)) screenMode(); else if (phones) phonesMode(); else boardMode();
 
   // ---------------------------------------------------------------------------------------------- one screen
 
   function screenMode() {
-    const view = { screen: screens[0]?.name, state: undefined, theme: undefined, lang: firstLanguage };
+    const view = { screen: undefined, state: undefined, theme: undefined, lang: firstLanguage, platform: config.platforms[0] };
     const past = []; // the places the back button leads to
+    let pressed = null;
     let swapped = false;
     const place = ({ screen, state }) => format({ screen, state });
     const missing = new Set();
     let timers = [];
 
+    /**
+     * Burmese writes no spaces between words. They stand between phrases, and a browser may end a line inside a word. In
+     * texts of up to two or three lines every phrase stays whole here. Tags of their own, so that no rule for spans hits them.
+     */
+    const joined = (before, after) => (/[\d\u1040-\u1049]$/.test(before) && /^[\d\u1000-\u102a\u1040-\u1049]/.test(after)) // a number with its unit
+      || (/[A-Za-z]$/.test(before) && /^(ကို|က|မှာ|နဲ့|ရဲ့|ထဲ|သို့)/.test(after)); // a Latin word with its particle
+    const make = (name, ...content) => { const el = document.createElement(name); el.append(...content); return el; };
+    const keepPhrases = (root) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const texts = [];
+      while (walker.nextNode()) if (walker.currentNode.length < 130 && /[\u1000-\u109f]\S* +\S/.test(walker.currentNode.data)) texts.push(walker.currentNode);
+      for (const text of texts) {
+        if (text.parentElement.closest('whole-phrase,option,textarea,svg,script,style,title')) continue;
+        const parts = text.data.split(/( +)/); // word, gap, word, gap, word
+        for (let i = 2; i < parts.length;) if (joined(parts[i - 2], parts[i])) parts.splice(i - 2, 3, parts.slice(i - 2, i + 1).join('')); else i += 2;
+        const whole = make('whole-text', ...parts.map((part) => (/^ *$/.test(part) ? part : make('whole-phrase', part))));
+        // Underlines and strikes do not reach into an inline block. The style sheet takes over those of the parent, this those from further up.
+        let line = 'none';
+        for (let el = text.parentElement.parentElement; line === 'none' && el && el !== document.body; el = el.parentElement) line = getComputedStyle(el).textDecorationLine;
+        if (line !== 'none' && getComputedStyle(text.parentElement).textDecorationLine === 'none') whole.style.textDecorationLine = line;
+        text.replaceWith(whole);
+      }
+    };
+    const drawIcons = (root) => {
+      const theirs = { ios: window.ICONS_IOS, android: window.ICONS_ANDROID }[view.platform];
+      for (const el of root.querySelectorAll('[data-icon]')) {
+        const name = el.dataset.icon;
+        const [line, fill] = theirs?.[name] ?? [];
+        el.setAttribute('aria-hidden', 'true');
+        if (line) { el.innerHTML = `<svg viewBox="${theirs.view}" fill="currentColor">${fill ? `<path class="line" d="${line}"/><path class="fill" d="${fill}"/>` : `<path d="${line}"/>`}</svg>`; continue; }
+        if (!window.ICONS?.[name]) console.error(`No icon "${name}" in icons.js`);
+        el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${window.ICONS?.[name] ?? ''}</svg>`;
+      }
+    };
     const dress = (root) => {
       for (const el of root.querySelectorAll('[data-use]')) {
         const part = document.querySelector(`template[data-part="${el.dataset.use}"]`);
         if (part && !el.childElementCount) el.append(part.content.cloneNode(true));
       }
-      for (const el of root.querySelectorAll('[data-icon]')) {
-        const shape = window.ICONS?.[el.dataset.icon];
-        if (!shape) console.error(`No icon "${el.dataset.icon}" in icons.js`);
-        el.setAttribute('aria-hidden', 'true');
-        el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${shape ?? ''}</svg>`;
-      }
+      drawIcons(root);
+      // Otherwise it would be the button that the Enter key presses in this form.
+      for (const button of root.querySelectorAll('form button[data-go]:not([type])')) button.type = 'button';
+      keepPhrases(root);
     };
     dress(document);
 
@@ -80,53 +147,78 @@
           if (place) el.setAttribute(place, words ?? el.firstWords[name]); else el.textContent = words ?? el.firstWords[name];
         }
       }
+      keepPhrases(document.body);
     };
+
+    const listed = (words) => words.split(/[\s,]+/);
+    /** Does this element belong to the screen, state and system that are showing? */
+    const belongs = (el) => el.closest('[data-screen]')?.dataset.screen === view.screen
+      && (!el.dataset.when || listed(el.dataset.when).includes(view.state)) && (!el.dataset.only || listed(el.dataset.only).includes(view.platform));
 
     const show = (route, { focus = true } = {}) => {
       const wanted = parse(route);
-      const screen = byName(wanted.screen) ?? screens[0];
+      const screen = byName(wanted.screen) ?? byName(parse(begin).screen) ?? screens[0];
       if (!screen) return;
       if (wanted.screen && !byName(wanted.screen)) console.error(`No screen "${wanted.screen}"`);
       const state = wanted.state ?? screen.states[0];
       if (!screen.states.includes(state)) console.error(`Screen "${screen.name}" has no state "${state}" in data-states`);
+      const stays = view.screen === screen.name && !wanted.still;
       const languageChanged = wanted.lang && wanted.lang !== view.lang;
-      Object.assign(view, { ...wanted, screen: screen.name, state, theme: wanted.theme ?? view.theme, lang: wanted.lang ?? view.lang, still: wanted.still ?? view.still });
-      if (view.theme) document.documentElement.dataset.theme = view.theme; else delete document.documentElement.dataset.theme;
-      if (languageChanged || !document.documentElement.dataset.ready) translate();
-      view.over = false;
+      const systemChanged = wanted.platform && wanted.platform !== view.platform;
+      Object.assign(view, { ...wanted, screen: screen.name, state, theme: wanted.theme ?? view.theme, lang: wanted.lang ?? view.lang, platform: wanted.platform ?? view.platform, still: wanted.still ?? view.still });
+      const { dataset } = document.documentElement;
+      if (view.theme) dataset.theme = view.theme; else delete dataset.theme;
+      if (view.platform !== 'web') dataset.platform = view.platform; else delete dataset.platform;
+      // In a picture the system's own bars are drawn; on a real phone they are there.
+      if ((inBoard || view.still) && view.platform !== 'web' && innerWidth < 600) dataset.frame = ''; else delete dataset.frame;
+      if (systemChanged) drawIcons(document);
+      if (languageChanged || dataset.ready === undefined) translate();
       timers.forEach(clearTimeout);
       timers = [];
-      for (const dialog of document.querySelectorAll('dialog[open]')) { dialog.leaving = true; dialog.close(); }
       for (const { el, name } of screens) el.hidden = name !== screen.name;
-      for (const el of screen.el.querySelectorAll('[data-when]')) {
-        const on = el.dataset.when.split(/[\s,]+/).includes(state);
-        if (el.localName !== 'dialog') { el.hidden = !on; continue; }
-        el.leaving = false;
-        if (on) { el.showModal(); view.over = true; }
-        if (on && view.still) document.activeElement.blur(); // no focus ring in a picture
+      for (const dialog of document.querySelectorAll('dialog[data-when][open]')) if (!belongs(dialog)) dialog.close();
+      for (const el of screen.el.querySelectorAll('[data-when],[data-only]')) {
+        if (!el.matches('dialog[data-when]')) el.hidden = !belongs(el);
+        else if (belongs(el) && !el.open) el.showModal();
+      }
+      const over = screen.el.querySelector('dialog[open]');
+      view.over = !!over;
+      if (over?.matches('.menu,.actions')) {
+        const leadsHere = (el) => { const to = parse(el.dataset.go ?? el.getAttribute('href')); return to.screen === screen.name && to.state === state && !over.contains(el) && el.checkVisibility(); };
+        document.querySelectorAll('[style*="anchor-name"]').forEach((el) => { el.style.anchorName = ''; });
+        const opener = [pressed, ...screen.el.querySelectorAll('[data-go],a[href^="#/"]')].find((el) => el?.isConnected && leadsHere(el));
+        if (opener) opener.style.anchorName = '--opener';
       }
       for (const link of screen.el.querySelectorAll('[data-use] a[href^="#/"]')) {
         const current = link.closest('[data-use]').dataset.current ?? screen.name;
         if (parse(link.getAttribute('href')).screen === current) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
       }
       document.title = screen.title;
-      if (!view.still) for (const el of screen.el.querySelectorAll('[data-after]')) {
+      // With ?hold nothing goes on by itself: whoever walks through the screens says when.
+      if (!view.still && !asked.has('hold')) for (const el of screen.el.querySelectorAll('[data-after]')) {
         const [wait, target] = el.dataset.after.trim().split(/\s+/);
         if (!el.closest('[hidden]')) timers.push(setTimeout(() => go(target, { replace: true }), Number(wait)));
       }
-      if (focus) {
-        scrollTo(0, 0);
-        const heading = screen.el.querySelector('dialog[open]') ? null : screen.el.querySelector('h1') ?? screen.el;
-        if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
-      }
-      document.documentElement.dataset.ready = '';
+      if (view.still) document.activeElement?.blur(); // no focus ring in a picture
+      if (focus && !stays) scrollTo(0, 0);
+      dataset.ready = '';
+      for (const bar of screen.el.querySelectorAll('.top.large')) bar.dataset.title = bar.querySelector('h1')?.textContent.trim() ?? ''; // the small title that comes when the large one has scrolled away
       document.dispatchEvent(new CustomEvent('screen', { detail: { ...view } }));
+      keepPhrases(screen.el);
+      // Only now, because what the prototype's own script draws again has lost the focus. Whoever closes a dialog or
+      // changes something is back at the control they used, if it is still there.
+      const held = document.activeElement;
+      if (focus && !view.still && !((over || stays) && held !== document.body && (over ?? screen.el).contains(held) && held.checkVisibility())) {
+        const next = over ? over.querySelector('[autofocus],a[href],button,input,select,textarea') ?? over : [...screen.el.querySelectorAll('h1')].find((el) => el.checkVisibility()) ?? screen.el;
+        if (!next.matches('a,button,input,select,textarea')) next.tabIndex = -1;
+        next.focus({ preventScroll: !over });
+      }
       if (inBoard) window.parent.dispatchEvent(new CustomEvent('prototype-moved', { detail: { ...view } }));
     };
 
     function go(target, { replace = false } = {}) {
       if (target === 'back') {
-        if (inBoard) show(past.pop() ?? format({ screen: screens[0].name })); else history.back();
+        if (inBoard) show(past.pop() ?? begin); else history.back();
         return;
       }
       // A dialog is not a place: whoever leaves it does not come back into it with the back button.
@@ -145,6 +237,7 @@
       const link = event.target.closest('a[href^="#/"], [data-go]:not(form)');
       if (!link || link.matches('[aria-disabled=true]')) return;
       event.preventDefault();
+      pressed = link;
       go(link.dataset.go ?? link.getAttribute('href'));
     });
     // A field complains when it is left, not while someone is still typing, and stops as soon as it is right.
@@ -160,7 +253,8 @@
       else if (event.target.dataset.go) go(event.target.dataset.go);
     });
     for (const dialog of document.querySelectorAll('dialog[data-when]')) {
-      dialog.addEventListener('close', () => { if (!dialog.leaving) go(dialog.dataset.back ?? format({ screen: view.screen })); });
+      // This also comes, a moment later, when the prototype has closed the dialog itself on the way to another state.
+      dialog.addEventListener('close', () => { if (belongs(dialog) && !dialog.open) go(dialog.dataset.back ?? format({ screen: view.screen })); });
       dialog.addEventListener('click', (event) => {
         const box = dialog.getBoundingClientRect();
         if (event.target === dialog && event.detail && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) dialog.close();
@@ -168,8 +262,8 @@
     }
 
     window.prototype = {
-      go, dress, format, parse, missing, view, config, strings, languages: [firstLanguage, ...Object.keys(strings)],
-      screens: screens.map(({ name, title, states }) => ({ name, title, states })),
+      go, dress, format, parse, sizeOf, missing, view, config, strings, languages: [firstLanguage, ...Object.keys(strings)],
+      screens: screens.map(({ name, title, states }) => ({ name, title, states })), begin,
     };
     if (inBoard) show(holder.dataset.route, { focus: false });
     else {
@@ -179,21 +273,43 @@
         if (past.at(-1) === place(view)) past.pop(); else if (!swapped) past.push(before);
         swapped = false;
       });
-      show(location.hash, { focus: false });
+      show(location.hash || begin, { focus: false });
     }
+  }
+
+  // ---------------------------------------------------------------------------------------------- one phone for each system
+
+  function phonesMode() {
+    const names = { ios: 'iPhone', android: 'Android', web: 'Web' };
+    document.body.replaceChildren(...config.platforms.map((platform) => {
+      const [width, height] = sizeOf('phone', platform);
+      const scale = Math.min(1, (innerHeight - 72) / height);
+      const live = Object.assign(document.createElement('iframe'), { width, height, title: names[platform] ?? platform, srcdoc: source });
+      live.dataset.route = format({ ...parse(begin), platform });
+      live.style.cssText = `border:0;border-radius:${platform === 'ios' ? 62 : 36}px;background:#fff;box-shadow:0 0 0 10px #15171b,0 24px 60px rgb(0 0 0/.35);transform:scale(${scale});transform-origin:0 0`;
+      const box = document.createElement('div');
+      box.style.cssText = `width:${width * scale}px;height:${height * scale}px;margin:16px`;
+      box.append(live);
+      return box;
+    }));
+    document.documentElement.style.cssText = 'background:#c9ccd3';
+    document.body.style.cssText = 'margin:0;min-height:100vh;display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:center;background:#c9ccd3';
   }
 
   // ---------------------------------------------------------------------------------------------- the board
 
   function boardMode() {
     const languages = [firstLanguage, ...Object.keys(strings)];
-    const look = { device: config.device, theme: 'light', lang: firstLanguage };
+    const look = { device: config.device, platform: config.platforms[0], theme: 'light', lang: firstLanguage };
+    // Someone who opens the file on a phone wants to use the product, not to study forty small pictures of it.
+    const small = innerWidth < 600;
+    if (small && !location.hash) { look.device = 'full'; history.replaceState(null, '', format({ state: byName(parse(begin).screen)?.states[0], ...parse(begin) })); }
     const host = document.createElement('div');
     document.body.replaceChildren(host);
-    document.body.style.cssText = 'margin:0;background:#1e2126';
+    document.documentElement.style.cssText = document.body.style.cssText = 'margin:0;background:#1e2126';
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>
-      :host{all:initial;display:block;font:14px/1.5 system-ui,sans-serif;color:#e8eaee;color-scheme:dark}
+      :host{all:initial;display:block;font:14px/1.6 system-ui,var(--font-body,sans-serif);color:#e8eaee;color-scheme:dark}
       *{box-sizing:border-box} [hidden]{display:none!important}
       button,a.open{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
       button:hover,a.open:hover{background:#343942} button[aria-pressed=true]{background:#434a55;font-weight:600}
@@ -207,16 +323,19 @@
       .shot iframe{border:0;transform-origin:0 0;pointer-events:none;display:block;background:#fff} figure{margin:0} figcaption{font-size:12.5px;margin-top:6px;color:#dfe2e8;max-width:300px} figcaption span{color:#a5adba}
       .stage{display:grid;justify-content:center;padding:18px 8px} .stage iframe{border:0;border-radius:14px;background:#fff;max-width:100%;box-shadow:0 12px 40px rgb(0 0 0/.4)}
       @media (max-width:700px){main{padding:0 14px 40px} .stage{padding:0} .stage iframe{border-radius:0} header{padding:4px 8px;gap:0 8px} header strong{display:none}}
-    </style><header></header><main></main>`;
+      .small main:has(.stage){padding:0} .small:has(.stage) header{position:fixed;inset:auto 0 0;max-height:60dvh;overflow:auto} .small:has(.stage) header.shut{display:none}
+      #open{display:none} .small:has(.stage) #open{display:block;position:fixed;z-index:3;inset-inline-end:8px;top:40%;min-height:44px;min-width:32px;padding:0 8px;background:#15171b;opacity:.72;border-radius:16px}
+    </style><div class="${small ? 'small' : ''}"><header class="shut"></header><main></main><button id="open" aria-label="Show the controls of the prototype">⋮</button></div>`;
     const bar = root.querySelector('header');
+    root.getElementById('open').onclick = () => bar.classList.toggle('shut');
     const main = root.querySelector('main');
     const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
-    const size = () => (look.device === 'full' ? [innerWidth, innerHeight - bar.offsetHeight] : config.widths[look.device]);
+    const size = () => (look.device === 'full' ? [innerWidth, innerHeight - (small ? 0 : bar.offsetHeight)] : sizeOf(look.device, look.platform));
 
     const frame = (route, scale, still) => {
       const [width, height] = size();
       const node = el('iframe', { width, height, title: route, tabIndex: scale < 1 ? -1 : 0 });
-      node.dataset.route = format({ ...parse(route), theme: look.theme, lang: look.lang, still });
+      node.dataset.route = format({ ...parse(route), platform: config.platforms.length > 1 ? look.platform : undefined, theme: look.theme, lang: look.lang, still });
       node.style.transform = scale < 1 ? `scale(${scale})` : '';
       return node;
     };
@@ -276,6 +395,7 @@
       bar.replaceChildren(
         el('strong', { textContent: known?.title ?? (document.title || 'Prototype') }),
         ...(known ? [el('button', { textContent: '▦ All screens', onclick: () => open('') }), choice('state', known.states.map((state) => [state, state]), (state) => open(format({ screen: known.name, state })))] : []),
+        ...(config.platforms.length > 1 ? [choice('platform', config.platforms.map((name) => [name, { ios: 'iPhone', android: 'Android', web: 'Web' }[name] ?? name]), change('platform'))] : []),
         choice('device', [...Object.keys(config.widths).map((name) => [name, name]), ...(known ? [['full', 'full']] : [])], change('device')),
         choice('theme', [['light', 'light'], ['dark', 'dark']], change('theme')),
         ...(languages.length > 1 ? [choice('lang', languages.map((code) => [code, code]), change('lang'))] : []),
@@ -283,8 +403,9 @@
     }
     function render() {
       current = parse(location.hash);
+      bar.classList.add('shut');
       if (!byName(current.screen)) { current = {}; if (look.device === 'full') look.device = config.device; }
-      else current.state ??= byName(current.screen).states[0];
+      else { current.state ??= byName(current.screen).states[0]; if (small) look.device = 'full'; }
       toolbar();
       if (current.screen) stage(format(current)); else board();
     }

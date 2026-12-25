@@ -35,8 +35,19 @@ They have to differ in structure, not in hue. Choose one with a reason from the 
 the **same real screen** in each (not a mood board) and recommend one. Then one person decides; mixing two directions
 gives none.
 
-Spend the boldness in one place: a type size, a layout, a picture, a gesture. The rest stays quiet, so that people can
-work.
+**Then carry one thing from the trade through the whole flow.** The most common weakness of generated designs is a home
+page with an idea and a time page that could belong to a clinic. Write down where the idea lives before you draw:
+
+| Place | Example: a nail salon, every stylist is one polish |
+|---|---|
+| the choice | stylists are painted nails, not grey avatars |
+| the steps after it | dates, times and the main button wear the chosen colour and the nail's shape |
+| the end | the confirmation is the finished nail, large, with day, time and price on it |
+| the other side | the owner's day shows whose booking it is by the same colours |
+| what is empty or closed | an unpainted nail |
+
+An idea that has nothing to say in four of five places is decoration: take another one. It helps people as well: here
+they recognise the person they chose until the end. The rest stays quiet, so that people can work.
 
 ## 3. Type
 
@@ -101,14 +112,31 @@ it is there, it came from habit:
 
 - **Whole looks:** cream paper with a serif headline and terracotta; near-black with one neon colour; newspaper
   hairlines everywhere; a page of rounded white cards on light grey with a purple-blue gradient.
-- **Details:** small spaced capitals above every heading, sections numbered 01, 02, 03, gradient text, an icon in a
-  tinted square above each column, three equal feature cards, a coloured line at the left of a box, cards in cards, pill
-  badges on everything, glass over blobs, a fake browser window, four statistics in a row, "trusted by" logos.
+- **Details:** the table below, and glass over blobs, a fake browser window, four statistics in a row, "trusted by"
+  logos, every block fading in from below.
 - **Fonts out of habit:** Inter for everything, Space Grotesk, Playfair Display, Fraunces, DM Sans.
-- **Words out of habit:** "seamless", "unlock", "elevate", "effortless", "your journey".
+- **Words out of habit:** "seamless", "unlock", "elevate", "effortless", "your journey". A bold word and a dash at the
+  start of every line of a list. Every label twice, in two languages.
 
-Two questions uncover it. *Could I swap the logo for that of a company in another trade and nobody would notice? If five
-other agents got this brief, how many would hand in the same page?*
+People see these signs before they read a word, and trust the page less. `prototype.mjs check` counts them.
+
+| Habit | What a designer does |
+|---|---|
+| A coloured stripe at the left or on top of a box | Says it in words ("Not paid"), sets them in bold, and separates with space or one thin line |
+| Boxes tinted pink, green, yellow | Leaves them white. One colour, for the one thing that needs somebody |
+| A pill for every status | The word in its column. Only what somebody must act on gets a colour or an icon |
+| A small spaced label in capitals above every heading | Leaves it out, or puts what it says into the heading |
+| Three equal cards, each with an icon in a tinted square | Shows the thing itself, or says all three in one sentence |
+| Gradient behind the title, or in its letters | One flat colour from the trade, or a picture of the real thing |
+| Emoji as icons | An icon from the one family, or none |
+| Parts numbered 01, 02, 03 | Numbers only where the order matters |
+| Cards inside cards, a shadow and round corners on everything | One way to separate things (section 5) |
+
+Taking them out is not enough: a white page with nothing on it is a habit too. What stands in their place comes from
+sections 1 and 2.
+
+Two questions uncover the rest. *Could I swap the logo for that of a company in another trade and nobody would notice?
+If five other agents got this brief, how many would hand in the same page?*
 
 ## 9. Dark theme
 
@@ -121,5 +149,7 @@ from an editor. The theme follows the device and can be changed. Receipts, ticke
 - **From far away** (the picture at 25 %): what do I see first, second, third? Is that the order of importance?
 - **In grey:** does the order survive without colour?
 - **Ten screens next to each other** (`states.jpg`, `style.jpg`): one product? Do equal things look equal?
-- **The logo question** from section 8.
+- **The logo question** from section 8, asked of the middle of the flow: cover the first screen, the logo and the name
+  in `flow-1.jpg`. Could the time page, the form and the confirmation belong to another trade? Then the idea stopped too
+  early.
 - **With the real worst content:** the longest name, no picture, a price of eleven digits.

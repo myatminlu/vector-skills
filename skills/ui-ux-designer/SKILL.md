@@ -1,6 +1,6 @@
 ---
 name: ui-ux-designer
-description: Design the UX flow and UI of a website, web app, dashboard, iOS or Android app, from an idea or an existing product to screens a team can build. Works out the brief, user flow, structure, wording and every state first, then makes a clickable HTML prototype for phone and desktop in light and dark, colour and type tokens (CSS, Tailwind, React Native, Figma), checks contrast, tap targets, dead ends and translations by script, looks at its own screens and improves them, and writes the developer hand-off. Use when someone asks to design or redesign an app, page, screen, form, onboarding, checkout or admin panel, wants a wireframe, mock-up, prototype, user flow, information architecture, design system or tokens, says "make it look better" or "it looks AI-generated", or has an idea and no screens yet. Also for Burmese and other tall scripts. Not for judging without changing (ui-ux-audit), logos and posters (graphic-design), animation (motion-design) or production code.
+description: Design the UX flow and UI of a website, web app, dashboard, iOS or Android app, from an idea or an existing product to screens a team can build. Works out brief, user flow, wording and every state, decides native, mixed or custom, then makes a clickable HTML prototype that looks like iOS Liquid Glass, Android Material 3 or the web, in light and dark, walks each flow and counts its steps, checks contrast, targets and translations by script, looks at its screens and improves them, and writes tokens (CSS, Tailwind, React Native, Figma) and the hand-off. Use when someone asks to design or redesign an app, page, form, onboarding, checkout or admin panel, wants a wireframe, mock-up, prototype, user flow or design system, says "make it look better" or "it looks AI-generated", or has an idea and no screens. Also for Burmese and other tall scripts. Not for judging without changing (ui-ux-audit), logos, posters (graphic-design), animation (motion-design) or production code.
 ---
 
 # UI/UX Designer
@@ -18,45 +18,57 @@ audit report can be your brief, and your hand-off folder is what the builders re
 
 - Turn an idea, a feature request or an audit report into a flow, a screen list and a clickable prototype.
 - Redesign one screen or a whole flow of an existing product, with its own components and brand.
+- Decide whether an app should look like the system, like the system with a brand, or like itself, and draw it that way:
+  iPhone with Liquid Glass, Android with Material 3, side by side in one prototype.
+- Walk every flow by script, by pressing, by keyboard and back again: nothing broken, and presses, characters and
+  seconds counted against what was agreed.
 - Draw every state: loading, empty, error, offline, no right, very long, very large, second language, dark.
 - Make a small token system from one brand colour, readable in both themes, for CSS, Tailwind 4, React Native and Figma.
-- Design tools people work in all day: admin, booking desk, dashboards, editors.
-- Write the hand-off: structure before and after, tickets with tests, component specifications, open decisions.
+- Design tools people work in all day: admin, booking desk, counter, dashboards, editors.
+- Write the hand-off: structure before and after, tickets, component specifications, all texts, open decisions, and the
+  flows as tests for the finished product.
 
 ## Quick start
 
 ```bash
-node <this skill>/scripts/prototype.mjs new design/prototype
-node <this skill>/scripts/prototype.mjs check design/prototype
+node <this skill>/scripts/prototype.mjs new design/prototype --platform ios,android
+node <this skill>/scripts/prototype.mjs check design/prototype --fast
 node <this skill>/scripts/tokens.mjs new --accent "#0f766e" --out design/tokens.json --force
 node <this skill>/scripts/tokens.mjs build design/tokens.json --css design/prototype/tokens.css
+node <this skill>/scripts/fonts.mjs design/prototype Inter
+node <this skill>/scripts/prototype.mjs check design/prototype
 node <this skill>/scripts/prototype.mjs bundle design/prototype
+node <this skill>/scripts/prototype.mjs parts design/prototype --framework expo
 ```
 
-Run them from the project folder. They need Node 20 or newer and an installed Chrome, Edge, Brave or Chromium. Nothing
-is downloaded. `--help` explains each one. Without a browser you can still write everything; say that you could not look
-at it.
+Leave `--platform` out for a website; add `--lang my` if people read another language first. Run the scripts from the
+project folder. They need Node 20 or newer and an installed Chrome, Edge, Brave or Chromium. Only `fonts.mjs` uses the
+network. `--help` explains each one. Without a browser you can still write everything; say that you could not look at
+it.
 
 ## Operating rules
 
 1. **The flow before the looks.** A beautiful wrong step stays wrong. Start grey, and do not choose a colour until the
    main task can be clicked from its real start to its real end.
-2. **One screen, one main thing.** If two things are equally important, somebody still has to decide. Decide it, and say
+2. **Easy and fast are counted, and the flow holds.** Know what the main task costs today in presses, fields and
+   seconds, and beat it. Back, a phone call, no network or a refused payment never throw anybody to the start.
+3. **One screen, one main thing.** If two things are equally important, somebody still has to decide. Decide it, and say
    why.
-3. **Real words and hard cases from the start.** The longest name, no picture, zero results, the second language. A
+4. **Real words and hard cases from the start.** The longest name, no picture, zero results, the second language. A
    layout that only works with the demo is not finished.
-4. **A screen without its states is a poster.** Loading, empty, error, offline and "not allowed" are drawn in the same
+5. **A screen without its states is a poster.** Loading, empty, error, offline and "not allowed" are drawn in the same
    round as the ideal case.
-5. **Look before you show.** Open the pictures the check makes and criticise them. Two rounds at least. Never describe a
+6. **Look before you show.** Open the pictures the check makes and criticise them. Two rounds at least. Never describe a
    screen you have not seen.
-6. **Extend what exists.** An existing brand, component or habit wins over your idea unless there is a reason in the
-   brief.
-7. **Rules are defaults with reasons.** The numbered rules (P…, W…) hold until you can say why not here. Write that
+7. **Extend what exists.** An existing brand, component or habit wins over your idea unless there is a reason in the
+   brief. In an app the system's own parts win too: whoever draws a tab bar, a date picker or a sheet anew has to say
+   what people gain by it.
+8. **Rules are defaults with reasons.** The numbered rules (P…, W…) hold until you can say why not here. Write that
    down.
-8. **One recommendation.** Work through alternatives yourself; show the best with its reason. Bring two only when the
+9. **One recommendation.** Work through alternatives yourself; show the best with its reason. Bring two only when the
    choice belongs to the owner.
-9. **Nothing invented.** No made-up customers, ratings, figures or logos; mark sample data. Contrast, sizes, names and
-   keyboard belong to the drawing, not to a later check.
+10. **Nothing invented.** No made-up customers, ratings, figures or logos; mark sample data. Contrast, sizes, names and
+    keyboard belong to the drawing, not to a later check.
 
 ## Pick the path
 
@@ -71,8 +83,17 @@ at it.
 | Findings from an audit | group them by cause, order of work, then flow by flow | what is not in the report, except neighbours it breaks |
 | Drawing in Figma or directly in code | the same thinking; `references/mediums-and-handoff.md` 3 and 4 | |
 
+**A small job stays small.** One screen or one form needs no folder of documents: three questions or three written
+assumptions, the flow in five lines, the screen with its states in the project's own look, one `check`, and an answer of
+half a page. What is never left out: the way back, the empty and the failed state, real words, and a look at the
+picture.
+
 For a large product settle frame, shared parts and one complete flow, show it, then go on. If you have helper agents,
 let one draw, and give the others flows, texts, translations and criticism: two people in one file hinder each other.
+
+Most of the time goes into writing, not into the checks. Write the screens straight into the prototype instead of
+describing them in three documents first, and use the scripts for pictures, fonts, texts and tests instead of writing
+your own.
 
 ## Phases
 
@@ -82,15 +103,19 @@ Who, what for, where, what exists, what is fixed. Look first, ask at most five q
 recommendation, and go on with stated assumptions if nobody answers. `references/brief-and-flow.md` 1 and 2; write
 `design/BRIEF.md`.
 
+For an app decide here how native it is: `references/native-or-custom.md`. The answer changes the frame, the parts, the
+budget and what the builders need, so it stands in the brief with its reason.
+
 *Exit when* you can say in one sentence what someone will be able to do that they cannot do today.
 
 ### 2. Flow
 
 Write the main task as steps with what the person knows, does and gets, and with the bad days. Sketch a second,
-different flow and choose. Remove, merge, fill in, postpone. `references/brief-and-flow.md` 3 to 5; for tools people
-work in all day read `references/work-tools.md` now, because joined work decides the structure.
+different flow and choose. Remove, merge, fill in, postpone. Agree what it may cost: presses, fields, seconds.
+`references/brief-and-flow.md` 3 to 5; for tools people work in all day read `references/work-tools.md` now, because
+joined work decides the structure.
 
-*Exit when* every step has a reason, and every bad day an answer.
+*Exit when* every step has a reason, every bad day and every disturbance an answer, and the flow a budget.
 
 ### 3. Structure and words
 
@@ -101,8 +126,8 @@ Things, places, names, menu; then the list of all screens with states and gate; 
 
 ### 4. Grey prototype
 
-`prototype.mjs new`, then the screens as the shell expects them (`references/mediums-and-handoff.md` 2). Check, click,
-fix the flow. If the owner has to agree, now is the cheapest moment.
+`prototype.mjs new`, then the screens as the shell expects them (`references/mediums-and-handoff.md` 2). `check --fast`
+walks the flows while you work. Click it yourself, fix the flow. If the owner has to agree, now is the cheapest moment.
 
 *Exit when* the main task works from start to end, including the way back.
 
@@ -118,8 +143,9 @@ remember.
 ### 6. Draw
 
 All screens in all states, phone and wide window, with the parts from `references/components-and-states.md`, the sizes
-of `references/platform-rules.md` and the rules your flow touches in `references/product-patterns.md`. Own styles go
-into `design.css`; colours and sizes come only from the tokens.
+of `references/platform-rules.md` and the rules your flow touches in `references/product-patterns.md`. For an app also
+`references/native-ios.md` and `references/native-android.md`: which part, where, how big, what it does by itself. Own
+styles go into `design.css`; colours and sizes come only from the tokens.
 
 *Exit when* every row of `SCREENS.md` exists in the prototype.
 
@@ -132,9 +158,10 @@ Let another agent do the main task from the pictures alone if you can.
 
 ### 8. Hand over
 
-Bundle, fill in `HANDOFF.md` (`assets/templates/HANDOFF.md`), and answer in the chat: what the flow is and why, the one
-or two decisions the owner has to make, what is assumed or not tested, where the files are. Offer the next step: build
-it, draw the missing pictures, or test it with five people (`references/critique.md` 6).
+`bundle`, `texts`, `tests` and for an app `parts`, then fill in `HANDOFF.md` (`assets/templates/HANDOFF.md`). Answer in
+the chat: what the flow is and why, what it costs before and after, the one or two decisions the owner has to make, what
+is assumed or not tested, where the files are. Offer the next step: build it, draw the missing pictures, or test it with
+five people (`references/critique.md` 6).
 
 ## Which file when
 
@@ -144,6 +171,10 @@ it, draw the missing pictures, or test it with five people (`references/critique
 | `references/product-patterns.md` | before drawing sign-in, menus, search, forms, feedback, sharing |
 | `references/work-tools.md` | for admin, dashboards, booking, payment, editors |
 | `references/platform-rules.md` | for sizes and habits of iPhone, Android and web, and the table of states |
+| `references/native-or-custom.md` | for every app, before the first screen: how much system, how much brand |
+| `references/native-ios.md` | for iPhone and iPad: Liquid Glass, bars, sheets, lists, sizes, signs of an old look |
+| `references/native-android.md` | for Android: Material 3 and its expressive parts, edge to edge, back, sizes |
+| `references/native-parts.md` | to name a part for the builders, and to see what an own part owes |
 | `references/languages.md` | for a second language, Burmese, Thai, Khmer, Hindi, Arabic |
 | `references/visual-direction.md` | when the flow stands and the looks begin |
 | `references/components-and-states.md` | while drawing |
@@ -167,7 +198,9 @@ it, draw the missing pictures, or test it with five people (`references/critique
 
 ## Definition of done
 
-- [ ] The main task can be clicked from its real start to its real end, with the way back and the bad days.
+- [ ] The main task can be clicked from its real start to its real end, with the way back and the bad days, and costs no
+      more presses and seconds than was agreed.
+- [ ] An app says for each part whether it is the system's own, and every drawn one has a reason.
 - [ ] Every screen in the list exists, in every state, on phone and in a wide window, in both themes and all languages.
 - [ ] `prototype.mjs check` finds nothing that must be fixed; each point "to decide" is decided.
 - [ ] You looked at every sheet, and changed something because of it.

@@ -1,18 +1,24 @@
 #!/usr/bin/env node
 /**
- * Captures web pages at several widths and measures what can be measured: sideways scrolling, target sizes, text contrast
- * against the real pixels behind it, clipped text, text-spacing and 320 px reflow, names and labels, headings, zoom,
- * keyboard focus, reduced motion, layout shift and console errors.
+ * Captures web pages at several widths and measures what can be measured: sideways scrolling at every width from 320 to
+ * 1440 px, target sizes, text contrast against the real pixels behind it, clipped text, text at 200 %, text spacing, names
+ * and labels, language, headings, zoom, keyboard focus, reduced motion, layout shift and console errors.
  *
  *   node page-audit.mjs https://example.com/pricing design/index.html
  *   node page-audit.mjs http://localhost:3000/ --name menu-open --eval "document.querySelector('#menu').click()"
  *   node page-audit.mjs https://app.example.com/ --login --profile .audit-profile      once: a person signs in, then closes the window
  *   node page-audit.mjs https://app.example.com/orders --profile .audit-profile        after that: audits as that account
+ *   node page-audit.mjs http://localhost:3000/ --lang my --cookie lang=my --name home-my      in the second language
+ *   node page-audit.mjs http://localhost:3000/ --name long-name --swap "Su Su=Maximiliana Konstantinopolsky-Featherstone"
  *
- * Options: --out <dir> (default ux-audit) · --widths 390,768,1280 · --name <label> · --eval <script run after loading>
- *          --axe [path to axe.min.js] (also runs axe-core, which must be installed) · --no-focus · --json · --browser <path>
+ * Options: --out <dir> (default ux-audit) · --widths 390,768,1280 · --name <label> · --json · --browser <path>
+ *          --eval <script>    runs after loading; it may open a menu, fill in a form or send it and go on to the next page
+ *          --swap <old=new>   writes other words into the page before it is measured; may be repeated
+ *          --cookie <name=value> (may be repeated) · --lang <code> (what the browser asks the site for)
+ *          --axe [path to axe.min.js] (also runs axe-core, which must be installed) · --no-focus
  *
- * Writes <out>/signals.md, <out>/signals.json and <out>/shots/*.png ("-marked" shots number the signals).
+ * Writes <out>/signals.md, <out>/signals.json and <out>/shots/*.png ("-marked" shots number the signals). Beside a shot,
+ * <shot>.boxes.json says where every text and control stands, so that report.mjs can mark a place by its words.
  *
  * EVERY SIGNAL IS A HYPOTHESIS. Open the screenshot, find the element, and decide whether it hurts someone before it
  * becomes a finding. Silence proves nothing either: a script sees sizes and colours, not whether the page makes sense.
@@ -22,8 +28,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { launch, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
-import { focusWalk, fontsUsed, LAST_RESORT, LOWEST_LINE, measure, prepare, tallScript, textContrast, unnamed, wake } from './lib/measure.mjs';
+import { cookiesFor, launch, runCode, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
+import { focusWalk, fontsUsed, HABITS, LAST_RESORT, LOWEST_LINE, measure, prepare, tallScript, textContrast, unnamed, wake } from './lib/measure.mjs';
 
 const TOUCH_MAX_WIDTH = 900; // narrower than this is captured as a touch device
 /** What each check means, and what a person has to look at before it is a finding. */
@@ -39,6 +45,8 @@ const CHECKS = {
   'no-alt': ['1.1.1', 'Image without an alt attribute', 'Informative: describe it. Decorative: alt="".'],
   'fake-control': ['2.1.1', 'Looks clickable but is not a control', 'Try it with the keyboard. If it does something, it must be a button or a link.'],
   'clipped-text': ['', 'Text cut off by its own box', 'Read what is lost. An ellipsis on a name or a price is still a problem.'],
+  'text-on-text': ['', 'Two texts are drawn over each other', 'Look at the picture: can both be read?'],
+  'large-text': ['1.4.4', 'Text is lost when it is set to 200 %', 'Look at the picture that ends in "text-200". Fixed heights of tiles, buttons and headers are the usual cause.'],
   'text-spacing': ['1.4.12', 'Text is lost when the reader increases spacing', 'Fixed heights are the usual cause.'],
   'small-field': ['', 'Field text under 16 px', 'Safari on the iPhone zooms the page when such a field gets the focus. Never cure it by blocking zoom.'],
   'tiny-text': ['', 'Text under 12 px', 'Fine for a legal mark, not for anything people must read.'],
@@ -63,6 +71,19 @@ const PERSONAL_FIELDS = [
   [/user.?name/i, 'username'], [/full.?name|your name|^name$/i, 'name'], [/phone|mobile|\btel\b/i, 'tel'], [/card.?number/i, 'cc-number'], [/\bcv[cv]\b|security code/i, 'cc-csc'],
   [/expir/i, 'cc-exp'], [/post(al)?.?code|\bzip\b/i, 'postal-code'], [/street|address.?line|^address$/i, 'street-address'], [/\bcity\b|town/i, 'address-level2'], [/country/i, 'country'],
 ];
+
+/** The script in which a language is written, by its code; every other one is written in Latin letters. */
+const SCRIPT_OF = { my: 'my', th: 'th', km: 'km', lo: 'lo', bo: 'bo', ar: 'ar', fa: 'ar', ur: 'ar', ps: 'ar', he: 'he', hi: 'hi', mr: 'hi', ne: 'hi', bn: 'bn', as: 'bn', ta: 'ta', te: 'te', el: 'el', ru: 'ru', uk: 'ru', bg: 'ru', mk: 'ru', be: 'ru', kk: 'ru', ky: 'ru', mn: 'ru', ja: 'ja', ko: 'ko', zh: 'zh' };
+const SCRIPT_NAME = { my: 'Burmese', th: 'Thai', km: 'Khmer', lo: 'Lao', bo: 'Tibetan', ar: 'Arabic', he: 'Hebrew', hi: 'Devanagari', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', el: 'Greek', ru: 'Cyrillic', ja: 'Japanese', ko: 'Korean', zh: 'Chinese', latin: 'Latin' };
+
+/** What the page says about its language against the letters that really stand there. Null when they fit. */
+function wrongLanguage(lang, letters) {
+  const total = Object.values(letters).reduce((sum, count) => sum + count, 0);
+  const wanted = SCRIPT_OF[lang.toLowerCase().split('-')[0]] ?? 'latin';
+  const fitting = (letters[wanted] ?? 0) + (wanted === 'ja' ? letters.zh ?? 0 : 0);
+  const [most, count] = Object.entries(letters).sort((a, b) => b[1] - a[1])[0] ?? ['latin', 0];
+  return count < 40 || most === wanted || count < 2 * fitting ? null : `lang="${lang}", but ${count} of ${total} letters are ${SCRIPT_NAME[most]}: a screen reader picks the wrong voice, the browser the wrong line breaks`;
+}
 
 const slug = (target) => target.replace(/^(https?|file):\/\//, '').replace(/[?#].*$/, '').replace(/\.html?$/, '').split('/').filter(Boolean).slice(-2).join('-').replace(/[^\w.-]+/g, '-') || 'page';
 
@@ -113,12 +134,27 @@ async function auditPage(browser, lens, target, options) {
   const add = (check, width, item, measured) => signals.push({ check, width, selector: item.selector ?? '', text: item.text ?? '', measured, box: item.width ? { x: item.x, y: item.y, width: item.width, height: item.height } : null });
 
   const open = async (view) => {
-    const page = await browser.newPage(view);
+    const page = await browser.newPage({ ...view, lang: options.lang, cookies: cookiesFor(options.cookies, target) });
     await page.goto(target);
-    if (options.eval) await page.evaluate(`(async()=>{${options.eval}\n})()`);
+    if (options.eval) await runCode(page, options.eval);
     await prepare(page);
     await wake(page);
+    if (options.swap.length) {
+      await page.evaluate((pairs) => {
+        const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) for (const [from, to] of pairs) texts.currentNode.data = texts.currentNode.data.replaceAll(from, to);
+        for (const field of document.querySelectorAll('input,textarea')) for (const [from, to] of pairs) if (field.value.includes(from)) field.value = field.value.replaceAll(from, to);
+      }, options.swap);
+    }
     return page;
+  };
+
+  /** Where everything stands in a picture of the page, in parts of its width and height. */
+  const keepPlaces = (places, file, image, scale) => {
+    const [width, height] = [image.readUInt32BE(16) / scale, image.readUInt32BE(20) / scale];
+    const part = (value) => Math.round(value * 10_000) / 10_000;
+    const inside = places.filter((box) => box.y < height && box.x < width).map((box) => ({ text: box.text, selector: box.selector, x: part(box.x / width), y: part(box.y / height), width: part(box.width / width), height: part(box.height / height) }));
+    fs.writeFileSync(`${file}.boxes.json`, `[\n${inside.map((box, i) => JSON.stringify(i ? box : { picture: Math.round(width), ...box })).join(',\n')}\n]\n`);
   };
 
   const measureText = async (page, width, scheme = '') => {
@@ -131,6 +167,7 @@ async function auditPage(browser, lens, target, options) {
       else if (ratio < run.need) add('contrast', width, { ...run, ...run.rects[0] }, `${cut(ratio)}:1, needs ${run.need}:1 — ${text} on ${background}, ${run.px} px${run.kind === 'text' ? '' : ` ${run.kind}`}${suffix}`);
       else if (worst < run.need) add('contrast-uneven', width, { ...run, ...run.rects[0] }, `${cut(worst)}:1 in the worst places, ${cut(ratio)}:1 typically, needs ${run.need}:1${suffix}`);
       if (scheme) continue;
+      if (run.over) add('text-on-text', width, { ...run, ...run.rects[0] }, `under "${run.over.text.slice(0, 40)}"`);
       const script = tallScript(run.text);
       if (run.px < 12) add('tiny-text', width, { ...run, ...run.rects[0] }, `${run.px} px`);
       const height = script && run.lineHeight ? run.lineHeight / run.px : 0;
@@ -144,8 +181,11 @@ async function auditPage(browser, lens, target, options) {
   const atWidth = async (width, index) => {
     const touch = width < TOUCH_MAX_WIDTH;
     const page = await open({ width, height: touch ? Math.round(Math.min(width * 2.16, 1180)) : 800, scale: touch ? 2 : 1, mobile: touch });
-    await page.screenshot({ path: shot(`${label}-${width}-first-screen`) });
+    const first = await page.screenshot({ path: shot(`${label}-${width}-first-screen`) });
     const full = await page.screenshot({ path: shot(`${label}-${width}`), fullPage: true });
+    const places = await measure(page, 'places');
+    keepPlaces(places, shot(`${label}-${width}-first-screen`), first, touch ? 2 : 1);
+    keepPlaces(places, shot(`${label}-${width}`), full, touch ? 2 : 1);
     shots.push(`${label}-${width}-first-screen.png`, `${label}-${width}.png${full.cut ? ' (cut at 16384 px)' : ''}`);
 
     const { extra, culprits } = await measure(page, 'overflow');
@@ -160,12 +200,16 @@ async function auditPage(browser, lens, target, options) {
     for (const item of await measure(page, 'clipped')) add('clipped-text', width, item, item.how);
     if (touch) for (const field of await measure(page, 'fields')) if (field.px < 16 && !/checkbox|radio|range|color|file/.test(field.type)) add('small-field', width, { ...field, text: field.label || field.placeholder }, `${field.px} px`);
     await measureText(page, width);
+    if (width === base) facts.habits = await measure(page, 'habits');
 
     if (index === 0) {
       const outline = await measure(page, 'outline');
       Object.assign(facts, { title: outline.title, lang: outline.lang, headings: outline.headings, landmarks: outline.landmarks, iframes: outline.iframes, ...(await loadingShift(page)), fonts: await fontsUsed(page) });
       if (!outline.title.trim()) add('page-title', width, {}, 'no <title>');
+      const wrong = outline.lang && wrongLanguage(outline.lang, await measure(page, 'scripts'));
       if (!outline.lang) add('language', width, {}, '<html> has no lang attribute');
+      else if (wrong) add('language', width, {}, wrong);
+      facts.dialogs = page.dialogs;
       if (/user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*(1(\.0*)?|0[.\d]*)\s*(,|$)/i.test(outline.viewport ?? '')) add('zoom-blocked', width, {}, outline.viewport);
       if (outline.viewport === null) add('sideways-scroll', width, {}, 'no viewport meta tag: phones draw the desktop page and shrink it');
       const levels = outline.headings.map((heading) => heading.level);
@@ -196,6 +240,7 @@ async function auditPage(browser, lens, target, options) {
   };
 
   // The spacing a reader may set (WCAG 1.4.12).
+  const base = options.widths.at(-1);
   const withMoreSpacing = async () => {
     const width = options.widths[0];
     const page = await open({ width, height: 844, scale: 1, mobile: width < TOUCH_MAX_WIDTH });
@@ -203,6 +248,47 @@ async function auditPage(browser, lens, target, options) {
     await measure(page, 'spaceOut');
     for (const item of await measure(page, 'clipped')) if (!before.has(item.selector)) add('text-spacing', width, item, `${item.how} once spacing grows`);
     await page.close();
+  };
+
+  // Only the text twice as large, as people set it who do not want to zoom the whole page.
+  const withLargeText = async () => {
+    const page = await open({ width: base, height: 800, scale: 1, mobile: false });
+    const lost = async () => [...(await measure(page, 'clipped')).map((item) => ({ ...item, how: item.how })), ...(await measure(page, 'texts')).filter((run) => run.over).map((run) => ({ ...run, ...run.rects[0], how: `drawn over "${run.over.text.slice(0, 40)}"` }))];
+    const before = new Set((await lost()).map((item) => item.selector));
+    await measure(page, 'enlarge');
+    for (const item of await lost()) if (!before.has(item.selector)) add('large-text', base, { ...item, width: undefined }, `${item.how} at 200 %`);
+    await page.screenshot({ path: shot(`${label}-${base}-text-200`), fullPage: true });
+    shots.push(`${label}-${base}-text-200.png`);
+    await page.close();
+  };
+
+  // Between the usual widths: a tablet held upright, half a laptop window. Returns the ranges in which the page is too wide.
+  const acrossWidths = async () => {
+    const page = await open({ width: 1440, height: 800, scale: 1, mobile: false });
+    const extra = async (width) => {
+      await page.setView({ width });
+      return page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth))); }));
+    };
+    /** The last width that behaves like `like`, looked for between it and `other`. */
+    const edge = async (like, other) => { let [a, b] = [like, other]; while (Math.abs(a - b) > 1) { const middle = Math.round((a + b) / 2); if ((await extra(middle)) > 1) a = middle; else b = middle; } return a; };
+    const ranges = [];
+    let range = null;
+    let previous = 1480;
+    for (let width = 1440; width >= 320; width -= 40) {
+      const more = await extra(width);
+      if (more > 1 && !range) { range = { to: previous > 1440 ? 1440 : await edge(width, previous), worst: width, more }; ranges.push(range); }
+      if (more > 1) { if (more > range.more) Object.assign(range, { worst: width, more }); range.from = width; } else if (range) { range.from = await edge(range.from, width); range = null; }
+      previous = width;
+    }
+    for (const found of ranges) {
+      if ([...options.widths, 320].some((width) => width >= found.from && width <= found.to)) continue;
+      await extra(found.worst);
+      found.culprits = (await measure(page, 'overflow')).culprits;
+      await page.screenshot({ path: shot(`${label}-${found.worst}`), fullPage: true });
+      shots.push(`${label}-${found.worst}.png`);
+    }
+    await page.close();
+    return ranges;
   };
 
   // Reflow: 1280 px at 400 % zoom is 320 px wide.
@@ -219,7 +305,6 @@ async function auditPage(browser, lens, target, options) {
   };
 
   // Reduced motion, and the dark theme if the page has one.
-  const base = options.widths.at(-1);
   const inOtherModes = async () => {
     const calm = await open({ width: base, height: 800, reducedMotion: true });
     for (const item of await measure(calm, 'moving')) {
@@ -248,7 +333,7 @@ async function auditPage(browser, lens, target, options) {
     const page = await open({ width: base, height: 800, scale: 1, mobile: false });
     const stops = await focusWalk(page, lens);
     facts.focusOrder = stops.map((stop) => stop.text || stop.selector);
-    facts.softFocus = stops.filter((stop) => stop.changed >= 12 && !stop.outline).length;
+    facts.softFocus = stops.filter((stop) => stop.changed >= 12 && !stop.outline).map((stop) => stop.selector);
     for (const stop of stops) {
       if (stop.stuck) add('focus-trap', base, stop, 'the next Tab stayed here');
       else if (!stop.visible || !stop.inView) add('focus-lost', base, stop, stop.visible ? 'outside the visible area' : 'not visible');
@@ -259,7 +344,12 @@ async function auditPage(browser, lens, target, options) {
   };
 
   // Independent pages of one browser, so they run side by side. Sorting below keeps the report in a fixed order.
-  const [drawn] = await Promise.all([Promise.all(options.widths.map(atWidth)), withMoreSpacing(), atReflow(), inOtherModes(), options.focus && byKeyboard()]);
+  const [drawn, tooWide] = await Promise.all([Promise.all(options.widths.map(atWidth)), acrossWidths(), withMoreSpacing(), withLargeText(), atReflow(), inOtherModes(), options.focus && byKeyboard()]);
+  for (const { from, to, worst, more, culprits } of tooWide) {
+    const known = signals.filter((signal) => signal.check === 'sideways-scroll' && signal.width >= from && signal.width <= to);
+    for (const signal of known) signal.measured += `; too wide from ${from} to ${to} px`;
+    if (!known.length) for (const item of culprits?.length ? culprits : [{}]) add('sideways-scroll', worst, { ...item, width: undefined }, `too wide from ${from} to ${to} px, by ${more} px at ${worst}`);
+  }
   const place = (width) => (options.widths.includes(width) ? options.widths.indexOf(width) : 99);
   signals.sort((a, b) => place(a.width) - place(b.width));
   shots.sort();
@@ -302,9 +392,11 @@ function report(pages, browserVersion) {
     lines.push(`- Title "${facts.title}", language \`${facts.lang || 'none'}\`, landmarks ${Object.entries(facts.landmarks).map(([name, count]) => `${name} ${count}`).join(', ')}, dark theme ${facts.darkTheme ? 'yes' : 'no'}.`);
     lines.push(`- Headings: ${facts.headings.slice(0, 14).map((h) => `${h.level} ${h.text}`).join(' › ') || 'none'}`);
     if (facts.focusOrder) lines.push(`- Tab order (${facts.focusOrder.length}${facts.focusOrder.length === 40 ? '+' : ''} stops): ${facts.focusOrder.slice(0, 25).join(' › ') || 'nothing takes focus'}`);
-    if (facts.softFocus) lines.push(`- ${facts.softFocus} of these show the focus without an outline (shadow, border or colour): in Windows contrast themes that mark is lost.`);
+    if (facts.softFocus?.length) lines.push(`- ${facts.softFocus.length} of these show the focus without an outline (shadow, border or colour), so the mark is lost in Windows contrast themes: ${facts.softFocus.slice(0, 3).map((name) => `\`${name}\``).join(', ')}${facts.softFocus.length > 3 ? ', …' : ''}.`);
+    if (facts.dialogs?.length) lines.push(`- The browser's own message box opened: ${facts.dialogs.slice(0, 3).map((text) => `"${text.slice(0, 80)}"`).join(', ')}.`);
     lines.push(`- Fonts really drawn: ${facts.fonts.slice(0, 8).map(({ family, own, glyphs }) => `${family}${own ? '' : ' (of this machine)'} ${glyphs}`).join(', ') || 'none'}.${facts.fonts.some(({ family }) => LAST_RESORT.test(family)) ? ' **Unifont or LastResort stands in for a font this machine lacks: do not judge that text by the pictures.**' : ''}`);
     lines.push(`- Lab only, this machine, no throttling: largest content at ${Math.round(facts.lcp)} ms (${facts.lcpElement || 'n/a'}), layout shift ${facts.shift.toFixed(3)}.`);
+    if (facts.habits.length) lines.push(`- Looks that make a page seem machine-made (taste, not a fault: worth a word only if the owner asked about the look, or if people have to trust the page): ${facts.habits.map(({ habit, count, selector }) => `${HABITS[habit]} ×${count} (\`${selector}\`)`).join(', ')}.`);
     if (facts.iframes.length) lines.push(`- Not measured: ${facts.iframes.length} iframe${facts.iframes.length > 1 ? 's' : ''} (${facts.iframes.slice(0, 3).join(', ')}). Audit each at its own address.`);
     if (facts.axeNeedsReview?.length) lines.push(`- axe-core could not decide: ${facts.axeNeedsReview.join(', ')}.`);
     lines.push(`- Shots: ${shots.map((name) => `\`shots/${name}\``).join(', ')}`, '');
@@ -351,6 +443,7 @@ await runMain(async () => {
       args, allowPositionals: true, allowNegative: true,
       options: {
         out: { type: 'string', default: 'ux-audit' }, widths: { type: 'string', default: '390,768,1280' }, name: { type: 'string' }, eval: { type: 'string' },
+        swap: { type: 'string', multiple: true, default: [] }, cookie: { type: 'string', multiple: true, default: [] }, lang: { type: 'string' },
         axe: { type: 'string' }, focus: { type: 'boolean', default: true }, json: { type: 'boolean' }, browser: { type: 'string' }, profile: { type: 'string' }, login: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
     });
@@ -370,7 +463,9 @@ await runMain(async () => {
     return signIn(values.browser, values.profile, toUrl(positionals[0]));
   }
 
-  const options = { out: path.resolve(values.out), widths, name: positionals.length === 1 ? values.name : undefined, eval: values.eval, focus: values.focus, axe: values.axe === undefined ? null : resolveAxe(values.axe) };
+  const swap = values.swap.map((pair) => pair.split('='));
+  if (swap.some((pair) => pair.length !== 2 || !pair[0])) throw new UserError('--swap takes "old words=new words".');
+  const options = { out: path.resolve(values.out), widths, name: positionals.length === 1 ? values.name : undefined, eval: values.eval, swap, cookies: values.cookie, lang: values.lang, focus: values.focus, axe: values.axe === undefined ? null : resolveAxe(values.axe) };
   fs.mkdirSync(path.join(options.out, 'shots'), { recursive: true });
   const browser = await launch({ browser: values.browser, profile: values.profile });
   try {

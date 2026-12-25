@@ -1,0 +1,178 @@
+# Print
+
+This file decides what must be known before the layout starts, which tool makes the file, and what you may honestly call it.
+Paper has no undo: read it before you draw, not before you export.
+
+**The printer's own template, profile and answer win over every number here.** Values marked * come from printers, trade pages
+or profile registries, checked December 2026; they are safe starting points, not standards.
+
+## First write to the printer
+
+One message, before the layout. The answers decide size, colours and file type; each one that comes later is a repair.
+
+```text
+Hello, we are preparing <what, size, number of pages, amount>. Before we start:
+1. Do you have a template (cut line, folds) for this product?
+2. How much bleed, and how far must text stay from the cut?
+3. Do you want CMYK or do you convert RGB yourselves? Which colour profile and which PDF version (PDF/X-1a, X-4)?
+4. What is the highest total ink for this paper?
+5. Do you print spot colours, white, varnish or foil, and how should they be named in the file?
+6. Can we see a printed proof on the real paper, what does it cost, and until when do you need the file?
+```
+
+If nobody answers: 3 mm bleed (0.125 in in the US*), text at least 3 mm from the cut and better 5, 300% total ink on coated
+paper, K100 text, fonts embedded, one PDF with one page for each side. And say that these are assumptions.
+
+## Which route makes the file
+
+| Job | Route | Why |
+| --- | --- | --- |
+| Poster, flyer, cover, few flat colours | `render.mjs --type pdf` with `--ink` | Everything from HTML and SVG, flat colours and type in real CMYK or spot, trim and bleed box |
+| The shop converts RGB, digital print, many photos | `render.mjs --type pdf` without `--ink` | The honest RGB file. Only after the shop has said that it converts |
+| Cards, forms, menus, long text, CMYK photos | Typst, `assets/print/card.typ` | Exact millimetres, CMYK throughout. No spot colours, no PDF/X |
+| The shop insists on PDF/X | Affinity (free since autumn 2025 with a free Canva account), InDesign or Scribus | They embed the profile. Of Affinity's presets, "PDF (press ready)" has bleed, the three PDF/X ones have it switched off* |
+| PDF/X without a desktop program | WeasyPrint with `device-cmyk()` | It worked in our test, but it also put the PDF/X label on a file with RGB pictures, without a warning. Preflight it |
+| Packaging | The shop's template in Illustrator or Affinity; you deliver the artwork as SVG or PDF | The cut line is theirs. Never draw your own |
+
+Figma exports RGB without bleed, and Canva's bleed has to be switched on. Neither is a press file by itself.
+
+### What a PDF from the browser is, and what it is not
+
+Chrome writes RGB, one page box and no bleed information. `render.mjs` adds trim and bleed boxes, embeds the fonts, and turns the
+flat colours you name into ink:
+
+```bash
+node <this skill>/scripts/render.mjs poster.html --for a3 --copy brief.md --review \
+  --ink "#17191b=K100" --ink "#a3c2ae=C38 M10 Y36" --ink "#c8a24a=spot:PANTONE 871 C/C20 M36 Y79 K8"
+node <this skill>/scripts/preflight.mjs artwork/poster-a3.pdf --print
+```
+
+A plain gradient between two named colours changes with them. Photos, shadows and gradients that fade out, repeat or turn round
+a point stay RGB, and it says so. The same red then stands on the sheet twice, once from your ink values and once from the printer's
+conversion, and the two do not match: redraw such a piece flat. The file is not PDF/X and carries no output profile.
+
+**Never write "print-ready"** because a PDF exists. Say what the preflight found and what is open: *A3 with 3 mm bleed, all type and
+colours in CMYK, one photo in RGB at 280 ppi. Not a PDF/X file, no printed proof yet.*
+
+Two traps while drawing: a CSS border is never thinner than 0.75 pt on paper, and boxes snap to whole pixels (3 mm became
+2.91 in our test). Fine lines and exact measures belong into an SVG with a `viewBox` in millimetres, or into Typst.
+
+## Bleed, cut, safe
+
+- Every colour and picture that touches the edge continues to the end of the bleed. The paper moves in the machine, and what
+  stops at the line shows as a white hair.
+- Words, logos and codes stay inside the safe area. So do frames: an even border close to the cut is never even afterwards.
+- In the page the body is as large as the sheet with bleed; `--w`, `--h` and `--safe-…` count from the cut. The marked picture
+  shows the cut in pink and the safe line in blue.
+
+## Black, white, colour
+
+| Thing | Do | Why |
+| --- | --- | --- |
+| Small text, lines, codes | K100 alone | RGB black turns into about C77 M68 Y59 K93: four plates, coloured edges as soon as one shifts |
+| Large black areas | C60 M40 Y40 K100*, if the ink limit allows | K alone looks dark grey beside it |
+| Registration colour | Never in artwork | It prints on all plates in full |
+| White on colour | Leave the paper free, never "overprint" | White set to overprint is invisible in most previews and missing on the sheet |
+| White on brown or clear stock | Ask for white ink, as a spot colour with the shop's name | Paper white is not white there |
+| Coloured small text | At most two inks | The plum of the example is C51 M92 Y42 K50 after conversion. C0 M80 Y0 K75 looks almost the same, and small letters keep clean edges |
+| Bright screen colours | Show the client what is left before they fall in love | Through a common European profile #0000ff prints about as #224b99, #00ff00 as #8abf40, #ff00ff as #aa579c |
+| Brand colour that must hit | Spot colour or a printed proof | A HEX value is no promise on paper, and a Pantone name is not the CMYK value next to it |
+
+**Total ink**, all four added: newspaper about 240%*, uncoated paper 260 to 300%*, coated paper 300 to 330%*. `preflight.mjs`
+warns above `--max-ink` (300 without another number). It does not measure photos.
+
+**Values for your colours.** With the printer's ICC profile and ImageMagick (version 6: `convert` instead of `magick`), divide the
+numbers by 2.55 for percent:
+
+```bash
+magick -size 1x1 "xc:#5b1a3a" -profile sRGB.icc -intent Relative -black-point-compensation -profile printer.icc -depth 8 txt:-
+```
+
+Then round and clean: drop inks under 5%, and look for a mix with fewer inks for small type. `-colorspace CMYK` is no conversion,
+it ignores the profile. Without a profile write values from experience, call them a start, and ask for a proof.
+
+## Small type, lines, pictures
+
+| | At least | Safer |
+| --- | --- | --- |
+| Text, dark on light | 6 pt* | 7.5 pt |
+| Text, light on dark or on a photo | 8 pt*, medium or bold, no thin serifs | 9 pt |
+| Lines, dark | 0.25 pt* | 0.5 pt |
+| Lines, light on dark | 0.5 pt* | 0.75 pt |
+
+Ink spreads into light letters, so they need **more** weight on paper; on a screen it is the other way round.
+
+**Resolution** is pixels divided by the printed size, never the number written in the file.
+
+| Read from | Good | `preflight.mjs` stops |
+| --- | --- | --- |
+| Hand | 300 ppi | under 150 |
+| 1 to 1.5 m | 150 to 200* | under 100 at 1 m |
+| 1.5 to 3 m | 100 to 150* | under 50 at 2 m |
+| Beyond 6 m | 50 to 100* | under 33 |
+
+`preflight.mjs photo.jpg --print --mm 297x420` answers it before you place the picture. Enlarging a small file adds pixels, not
+detail.
+
+**Text by distance**, our working rule: about 17 pt for each metre is the least one can read without trying, twice as much for
+people walking past. `render.mjs` prints how far every size carries. For official signs the law sets sizes: ask.
+
+## Folded, bound, cut
+
+- **Three panels are not equal.** The one that folds in is narrower, or it buckles: on A4 about 100, 100 and 97 mm*, on Letter
+  3.6875, 3.6875 and 3.625 in*. On the back the order is reversed. In a zigzag fold all panels are equal.
+- No word and no face across a fold. Heavier paper must be scored before it is folded (US printers say from 80 lb text, about
+  120 g*; ask), and dark areas crack along the fold.
+- Stapled booklets have pages in multiples of four. Count before you write.
+- Glue areas, windows, holes and lips stay empty. Cut and fold lines lie on their own layer as spot colours, named as the shop
+  names them, and are never mixed into the artwork.
+- Large formats: a PDF page ends at 5.08 m. Build at 1:10 and write the scale into the file name; pictures then need ten times
+  the resolution.
+
+## Piece by piece
+
+| Piece | What decides |
+| --- | --- |
+| Business card | Name, one role, two ways to reach. Two sides for two languages beat one crowded one. Usual sizes: 85x55 (most of Europe), 90x54 or 90x55, 3.5x2 in (US), 91x55 (Japan): conventions, so ask |
+| Flyer | Front: one reason. Back: what, when, where, how. It is read in the hand, at 40 cm |
+| Poster | Three distances: from across the street one thing, from 3 m what and when, from 1 m the rest |
+| Menu | The dish names lead, prices stand in one quiet column (figures of equal width), in short groups under clear headings. Prices change: put them on an insert or a separate layer. Ask who names allergens |
+| Label | What the law demands comes first: get the list and the smallest letter sizes from the client. For food in the EU the x-height is at least 1.2 mm, 0.9 on packs under 80 cm²; in the US 1/16 in on the lowercase o. The bar code comes from the owner of the number |
+| Roll-up | The lowest strip disappears in the foot: ask how much. People stand in front of it, so name and line go to the top and nothing that matters below the knee |
+| Shop sign | The name and one word what it is. Test at the real distance with a printed strip |
+
+**QR codes.** Dark on light, never reversed; four modules of empty space on all sides; level H if a logo covers the middle, and
+then at most 30% of the width. Gold on white and white on black were not read in our test. At least 2 cm wide in the hand, and
+about a tenth of the distance on a wall: 20 cm if people stand 2 m away*. A short address makes fewer and larger squares. A code from
+this command is one vector shape and becomes K100 with `--ink "#000000=K100"`:
+
+```bash
+npx --yes qrcode@1.5.4 --type svg --error H --qzone 4 --output qr.svg "https://example.org/repair"
+```
+
+Read the code back **from the finished file**, with a phone or a program, and once more from the printed proof. Use an address the client
+controls, not one of a free redirect service that can end.
+
+## Typst
+
+`assets/print/card.typ` is a complete two-sided card in CMYK with Burmese and English. Its header has the commands. What to know:
+write `cmyk()` for every colour, also for white and black; `text(fallback: false)`; line spacing `1em` for Burmese; a missing font
+family leaves the words out with a warning, a missing weight is replaced **without** one; RGB pictures stay RGB; its PNG preview shows
+neither bleed nor true colours. Tested with version 0.15.2 of the Python package.
+
+## Proof and approval
+
+1. **Words** read by a second person, in each language by somebody who speaks it. Numbers are dialled, addresses typed.
+2. **On paper at 100%** from an office printer: cut it out, fold it, hang it up, step back.
+3. **Printed proof** on the real paper when colour, fine type or money is involved. A screen shows neither paper nor ink.
+4. Approval in writing for exactly one file: *approved: poster-a3-v3.pdf, 1200 pieces, <name>, <date>.*
+
+## Before it goes out
+
+- [ ] `preflight.mjs … --print` was run on **this** file, and its open points are in the message.
+- [ ] The printer's answers are written into the brief, or it says that they are missing.
+- [ ] Bleed on all sides, words inside the safe area, folds free.
+- [ ] Small text K100 or at most two inks, large black agreed, total ink under the limit.
+- [ ] Every picture has enough pixels for its size and distance.
+- [ ] The code was read back. Names, dates, prices were compared with the brief (`--copy`).
+- [ ] The message does not say "print-ready", it says what was checked and what was not.

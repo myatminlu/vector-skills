@@ -1,10 +1,15 @@
 # Hand-off: <product or feature>
 
-Open `prototype.html`. Screens are numbered as in `SCREENS.md`. If a picture and these words differ, the words win.
+`prototype.html` is the product to try. `prototype.html?board` shows every flow and every screen; a click opens one.
+Screens are numbered as in `SCREENS.md`. If a picture and these words differ, the words win.
 
 **The rule above all others:** <if there is one, in the owner's words, and what it means for the build>
 
 ## What changes, in five lines
+
+## The look, in five lines
+
+<character, colour, type, shape, the one thing people remember; the long version is in `DIRECTION.md`>
 
 ## Structure, before and after
 
@@ -35,12 +40,21 @@ Tickets that touch money, rights or existing data carry **Risk** as well, whatev
 - **Data and rights:** <fields, endpoints, who may; checked on the server>
 - **States and texts:** <all states; texts in every language, or the keys>
 - **Risk:** <two people at once, double tap, old records, someone else's id>
-- **Done when:** <tests that fail today>
+- **Done when:** <tests that fail today; for a whole flow the file in `tests/`>
 - **Not in it:** …
+
+## Data and rules
+
+| Thing | What the screens need to know about it | A rule that holds whatever happens | Who keeps it |
+|---|---|---|---|
+| <booking> | <person, service, start, end, state> | <no two for one stylist at the same time> | <database> |
 
 ## New or changed components
 
 <one block each: name, does, parts, size, states, content, behaviour, keyboard, spoken, tokens>
+
+For an app: `parts.md` names every part of the system on every screen. Take those as they are. Drawn by us are only:
+<own part, what people gain by it, who keeps it up to date>
 
 ## Must keep working
 
@@ -50,6 +64,10 @@ Tickets that touch money, rights or existing data carry **Risk** as well, whatev
 
 | # | Question | Options (recommended first) | Who | Until then |
 |---|---|---|---|---|
+
+## Not drawn, not in the model
+
+<the same list the owner gets: sign-in, prices, opening hours, printing …>
 
 ## Later, not now
 

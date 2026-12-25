@@ -16,6 +16,8 @@ The line heights and wrapping behaviour below were measured in Chromium in Decem
 - **The language switch is written in the language itself** (မြန်မာ, ไทย, English) and is reachable without being able to
   read the current one.
 - **Mark the language of the text** (`lang="my"`): fonts, line breaks, hyphenation and screen readers depend on it.
+- **People also write in it.** A product that shows Burmese gets Burmese in every field: names, notes, search. Lists
+  have to sort it, receipts and exports have to print it.
 - **Typography that belongs to Latin only:** capitals, letter-spacing, italics, first-letter effects. Switch all of it
   off for other scripts.
 
@@ -52,20 +54,39 @@ too:
 
 ## Burmese
 
-- **Spaces separate phrases, not words.** A line may break between syllables, but a break inside a word reads badly.
-  Browsers get it wrong in names and long words. Look at every heading, button and tab, and repair by hand: U+200B
-  (zero-width space) allows a break, U+2060 (word joiner) forbids one. Do not insert them by program: automatic word
-  splitting cuts common words in the wrong place.
+- **Spaces separate phrases, not words.** A line may break between syllables, but a break inside a word reads badly, and
+  browsers do it in names, long words and even in everyday ones such as အကောင့်. The remedy that needs no dictionary is to
+  keep every phrase between two spaces whole in headings, buttons, labels and texts of up to about three lines:
+  - *web:* an inline block around each phrase, with the spaces between the blocks (`shell.js` of the design prototype
+    does it). A number stays with its unit, a Latin word with its particle (ကို, က, မှာ);
+  - *app:* the word joiner U+2060 between the syllables of a phrase:
+    `text.replace(/(?<=[\u1000-\u109f])(?<!\u1039)(?=[\u1000-\u102a\u103f](?!\u1037?[\u1039\u103a]))/g, '\u2060')`. Do
+    it only at the moment of showing, never in what is stored, searched, copied, sent as an SMS or read aloud
+    (`accessibilityLabel`), and not together with `overflow-wrap: anywhere`, which would then tear syllables apart.
+- **Leave long paragraphs to the browser, and do not split words by program:** automatic word splitting cuts common
+  words in the wrong place. A name that is longer than its column needs a decision: smaller, two lines, or a wider
+  column. For one single place, U+200B (zero-width space) allows a break.
 - **Never** `word-break: break-all` or `line-break: anywhere`: they tear syllables apart and show dotted circles.
-  `overflow-wrap: anywhere` is safe.
+  `overflow-wrap: anywhere` is safe as long as the text holds no word joiners.
 - **Search has to work without spaces** and with different spellings of the same name; test it with half a word.
+- **Sort on the server.** Chrome 159 has no sorting order for Burmese or Khmer (`Intl.Collator.supportedLocalesOf('my')`
+  is empty there), and sorting by the codes of the letters gets only the first consonant right. Node has the order
+  (`new Intl.Collator('my')`), and so has PostgreSQL (`COLLATE "my-x-icu"`).
 - **Unicode only.** Text pasted or imported from old sources can be in the Zawgyi encoding and looks like noise. Detect
   first ([myanmar-tools](https://github.com/google/myanmar-tools) gives a probability: above 0.95 convert, below 0.05
   leave, between them and for very short texts ask), because converting real Unicode destroys it.
 - **Fonts:** Noto Sans Myanmar, Noto Serif Myanmar, Padauk and Pyidaungsu may be embedded (SIL Open Font License; check
   the file you use). Phones differ in the font they bring, so ship one.
 - **Burmese digits** (၁၂၃) read naturally in counts and dates; prices, codes and phone numbers are usually typed and
-  read in Latin digits. Accept both in every input.
+  read in Latin digits. Accept both in every input. Inside one table, report or work tool use one system, and inside one
+  line always: a column or a sentence with both cannot be read at a glance.
+- **Digits have tails** (၂ ၃ ၅ ၆ ၇ ၉). Where a date stands over a word, as in "၂၅ / ပြည့်" in a row of days, leave clear
+  space between the two lines and look at 20 to 31 with every word that can stand below them.
+- **Narrow columns need a short name.** Under about 100 px (a day board, a table on a phone) give every service, state
+  and branch a second, shorter name instead of letting the long one break inside a word.
+- **An SMS in Burmese is short.** Letters outside the SMS alphabet leave room for 70 characters, or 67 in each part of a
+  longer one; plain English has 160 and 153. One curly apostrophe or long dash moves an English message to the 70 as
+  well. Write the message to the limit, with the link in the first part, and count the parts: each one is paid.
 - **Register:** pick one polite level for buttons and messages and keep it. Familiar English terms (Login, Wi-Fi) are
   often clearer than an invented translation: ask a native reader, and never let a machine translation go live unread.
 
@@ -79,5 +100,5 @@ too:
 ## Check
 
 Switch to each language and walk one whole task · longest language at 320 px and at the largest text size · every
-heading, button, tab and badge looked at closely · search with half a word · paste an old text · a name in the other
-script in every name field.
+heading, button, tab and badge looked at closely · search with half a word, with and without the space · paste an old
+text · type a name in the other script into every field, save it, and read it wherever it comes back.

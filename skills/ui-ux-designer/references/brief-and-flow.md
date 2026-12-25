@@ -49,7 +49,10 @@ place. Then write the steps before any screen, in `design/FLOWS.md`:
 
 - **Start where the person really starts:** a message, a search result, a QR code, the home screen of the phone. Not on
   "Home".
-- **End after the end:** what they get, what they can do next, how they come back or undo it.
+- **End after the end:** what they get, what they can do next, how they come back or undo it. Then somebody has to
+  notice: who receives the order, and where do they see it? If a product has two sides (customer and shop, sender and
+  receiver, author and reader), one flow crosses over: the customer books, the owner's day shows it, the customer moves
+  it, the owner sees that too. All sides of the prototype use the same data.
 - **Write the bad days too:** wrong input, nothing found, no connection, no permission, payment refused, session
   expired, interrupted in the middle, two people at once, changed their mind.
 - **Sketch two different flows for the main task** and choose one with a reason: account first or last, one page or
@@ -68,8 +71,30 @@ Go through each step and ask:
 6. **What is the cheapest way back?** Undo is better than a question, a question is better than an apology.
 7. **What happens to the work if they stop here?** It is still there.
 
-Count decisions, fields, waits and things to remember before and after. Fewer screens is not the goal: six easy steps
-beat two hard ones, and the "three click rule" has no evidence behind it.
+**Easy and fast are numbers.** Walk today's product, or the best similar one, and count for the main task: presses,
+fields, characters typed, waits, things to remember. That is what the new flow has to beat. Write what you agree beside
+the flow in the prototype (`"budget": {"presses": 6, "seconds": 25}`); `prototype.mjs check` walks each version and
+counts again. The seconds come from a model of somebody who knows the way: 1.35 s for a decision, 1.2 s for a press,
+0.33 s for a character on a phone and 0.28 s on a keyboard. So one field with ten characters costs more than two taps:
+take fields away first. The model compares two versions; how long a stranger needs, only a test with people shows.
+
+Fewer screens is not the goal: six easy steps beat two hard ones, and the "three click rule" has no evidence behind it.
+
+**The flow holds when it is disturbed.** Every flow has to survive these, and each needs an answer in `FLOWS.md`:
+
+| Disturbance | The flow holds if |
+|---|---|
+| Back, or the system's swipe | one step back with everything still filled in; never into a payment that is over |
+| Sign-in, bank, map or camera in the middle | they come back to the same step, and what they wanted to do is done |
+| A phone call, the screen locks, the app is closed | the same place and the same input, today and tomorrow |
+| Wrong input, a refusal from the server | nothing is lost, the place is marked, the way on is said |
+| No connection | what is true now is said; what can be done later is kept |
+| Somebody else took it meanwhile | the nearest other choice, and not the beginning |
+| They come in through a link or a message | straight to the thing, with a way up from there |
+| They cannot use a mouse, or not see the screen | the same way with keyboard and screen reader |
+
+`check` finds the mechanical breaks: a step without a way on, a covered button, a form that swallows wrong input, a
+dialog without Escape, a dead end, a back button that leads into the finished payment. The rest is your thinking.
 
 ## 5. Flows people know
 
@@ -115,12 +140,14 @@ reads:
 |---|---|---|---|---|---|---|---|
 | 4 | Pick a time | `/visits/:id/move` | visit, reminder | free times (`GET /slots`) | hold a time (`POST /holds`) | loading, none free, taken, offline | account |
 
-Gate: *public, account, consent, plan*. If there is no API yet, write in words what is shown and done.
+Gate: *public, account, consent, plan*; on the web also *link* (whoever holds the private link) and *role: …*. If there
+is no API yet, write in words what is shown and done.
 
-**Screens nobody draws** and everybody needs: sign-in prompt for guests, permission explained before the system asks, no
-connection, nothing found, session expired, not allowed, page not found, delete account, consent for personal data (for
-an AI service in particular), report and block where people write to each other, notification settings, the messages
-(e-mail, push, SMS) that bring people back, and what a receipt or export looks like.
+**Screens nobody draws** and everybody needs: sign-in prompt for guests, permission explained before the system asks (an
+app: iPhone and Android want different pages, `native-or-custom.md` 3), no connection, nothing found, session expired,
+not allowed, page not found, delete account, consent for personal data (for an AI service in particular), report and
+block where people write to each other, notification settings, the messages (e-mail, push, SMS) that bring people back,
+and what a receipt or export looks like.
 
 ## 8. Words first
 

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Explainer that repeats: how a canal lock lifts a boat</title>
+<!--
+  Idea      The water lifts the boat, no machine does. So the water is the one large movement, and the boat only rides on it.
+  Reason    One thing moves at a time, in the order in which it happens: boat, gate, water, gate, boat. The lock has to empty for the
+            next boat anyway, and that brings the picture back to its first frame: the loop closes because the story does.
+  Look at   boat and water rise with the same curve at the same time, or the boat would float or sink. The small waves travel exactly
+            6 of their own lengths in one turn, so they go on through the seam. Each step also stands there in words.
+-->
+<link rel="stylesheet" href="../stage/stage.css">
+<style>
+  #stage { --wide: 100cqw; --top: 0cqh; background: linear-gradient(#e6f0e8 50%, #26332f 50%); color: #f7f2e2; font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif; }
+  #picture { position: absolute; top: var(--top); left: calc((100cqw - var(--wide)) / 2); width: var(--wide); aspect-ratio: 16 / 9; }
+  h1 { position: absolute; left: 7.5cqw; right: 7.5cqw; top: 8cqh; margin: 0; font-size: 6.4cqmin; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; color: #26332f; }
+  #words { position: absolute; left: 7.5cqw; right: 7.5cqw; top: calc(var(--top) + var(--wide) * var(--below, 0.462)); display: flex; align-items: center; gap: 4cqmin; }
+  #count { display: flex; gap: 1.2cqmin; }
+  #count i { display: grid; place-items: center; width: 6.4cqmin; height: 6.4cqmin; border-radius: 50%; border: 0.35cqmin solid #e9b02f; font-size: 3.6cqmin; line-height: 1; font-weight: 700; font-style: normal; }
+  #steps { position: relative; flex: 1; height: 7cqmin; }
+  #steps p { position: absolute; inset: 0 auto auto 0; margin: 0; font-size: 5.2cqmin; line-height: 7cqmin; font-weight: 600; text-wrap: balance; }
+  @container (aspect-ratio < 1.3) {
+    #picture, #words { --wide: 138cqw; --top: 7cqh; --below: 0.475; }
+    #words { flex-direction: column; align-items: flex-start; gap: 2cqmin; }
+    #steps { width: 100%; }
+    #steps p { font-size: 6cqmin; }
+  }
+  /* Upright: nearer to the lock, and all words between the top 14 % and the lowest 25 %, where the apps put their own things. */
+  @container (aspect-ratio < 0.7) { #picture, #words { --wide: 165cqw; --top: 19cqh; } h1 { top: 16cqh; font-size: 8cqmin; } #steps p { font-size: 6.6cqmin; line-height: 8cqmin; } }
+</style>
+
+<div id="stage">
+  <svg id="picture" viewBox="0 0 1600 900" role="img" aria-label="A boat enters a lock, the water rises and lifts it, and it leaves on the higher side">
+    <defs>
+      <!-- The waters overlap a little where the gates stand, so there is water and no seam when a gate is open. -->
+      <clipPath id="low"><path d="M0 480H571V670H0z"/></clipPath>
+      <clipPath id="chamber"><path d="M563 290H1037V670H563z"/></clipPath>
+      <clipPath id="high"><path d="M1029 290H1600V480H1029z"/></clipPath>
+      <symbol id="tree" viewBox="0 0 80 120" overflow="visible"><path d="M40 60v60" stroke="#6b5842" stroke-width="9"/><circle cx="40" cy="42" r="38" fill="#7fae74"/></symbol>
+    </defs>
+
+    <path d="M0 0h1600v700H0z" fill="#e6f0e8"/>
+
+    <!-- What stands behind the water -->
+    <g fill="#a9c99a"><path d="M0 486h571v184H0z"/><path d="M1029 296h571v184h-571z"/></g>
+    <use href="#tree" x="80" y="372" width="80" height="120"/><use href="#tree" x="340" y="372" width="80" height="120"/><use href="#tree" x="440" y="396" width="66" height="96"/><use href="#tree" x="1440" y="182" width="80" height="120"/>
+    <g transform="translate(-150 0)"><path d="M1290 210h120v90h-120z" fill="#fbf6e8"/><path d="M1274 214l76-58 76 58z" fill="#c4553d"/><path d="M1334 244h32v56h-32z" fill="#4c6a66"/></g>
+    <path d="M540 288h520v390H540z" fill="#cbbfa8"/>
+    <g stroke="#b3a68d" stroke-width="4"><path d="M571 352h458M571 416h458M571 480h458M571 544h458M571 608h458M660 288v64M800 288v64M940 288v64M730 352v64M870 352v64M660 416v64M800 416v64M940 416v64M730 480v64M870 480v64M660 544v64M800 544v64M940 544v64M730 608v64M870 608v64"/></g>
+
+    <g id="boat">
+      <path d="M-104 440h30v-34h16v34h88v44h-134z" fill="#fbf6e8"/><path d="M-88 450h26v20h-26zM-46 450h26v20h-26zM-4 450h22v20h-22z" fill="#2b5b66"/>
+      <path d="M-160 482H160l-30 70q-4 10-14 10h-232q-10 0-14-10z" fill="#d8432e"/><path d="M-153 498H153" stroke="#fbf6e8" stroke-width="6"/>
+      <path d="M118 482v-74" stroke="#3b4a48" stroke-width="5"/><path d="M118 408l46 15-46 15z" fill="#e9b02f"/>
+    </g>
+
+    <g fill="#2b7d8c" stroke="#a9dbe0" stroke-width="4">
+      <g clip-path="url(#low)"><g transform="translate(0 520)"><path class="wave"/></g></g>
+      <g clip-path="url(#chamber)"><g id="level"><g transform="translate(0 520)"><path class="wave"/></g></g></g>
+      <g clip-path="url(#high)"><g transform="translate(0 330)"><path class="wave"/></g></g>
+    </g>
+
+    <g fill="#e9b02f"><path id="lower" d="M549 300h22v378h-22z"/><path id="upper" d="M1029 300h22v186h-22z"/></g>
+
+    <!-- The ground, with the two channels through which the water runs -->
+    <path d="M0 660h540v10h489V470h571v440H0z" fill="#26332f"/>
+    <g fill="none" stroke="#2b7d8c" stroke-width="26"><path d="M1150 466v158h-124"/><path d="M620 666v52H470v-52"/></g>
+    <g fill="none" stroke="#d3f0f0" stroke-width="6" stroke-dasharray="26 34"><path id="in" d="M1150 466v158H1010"/><path id="out" d="M620 640v78H470v-60"/></g>
+    <g stroke="#e9b02f" stroke-width="10"><path id="valve-in" d="M1086 606v36"/><path id="valve-out" d="M545 700v36"/></g>
+  </svg>
+
+  <h1>How a lock lifts a boat</h1>
+  <div id="words">
+    <div id="count" aria-hidden="true" data-read="no"><i>1</i><i>2</i><i>3</i><i>4</i></div>
+    <div id="steps">
+      <p>The boat enters on the low side</p>
+      <p>Water from above fills the chamber</p>
+      <p>The boat leaves on the high side</p>
+      <p>The chamber empties for the next boat</p>
+    </div>
+  </div>
+</div>
+
+<script src="../stage/stage.js"></script>
+<script>
+  const film = stage({
+    seconds: 12, fps: 30, loop: true,
+    shapes: { wide: [1920, 1080], square: [1080, 1080], story: [1080, 1920] },
+    beats: {
+      enter: [0, 'The boat comes in, the gate closes behind it'],
+      fill: [2.9, 'Water runs in from above and lifts the boat'],
+      leave: [6.3, 'The upper gate sinks, the boat goes on'],
+      empty: [9.1, 'The gate closes, the water runs out, the lower gate opens: as at the start'],
+    },
+    still: 5,
+  });
+
+  // The waves: each is 80 long, and in one turn they travel 6 whole lengths.
+  for (const water of document.querySelectorAll('.wave')) water.setAttribute('d', `M-480 0${'q20-10 40 0t40 0'.repeat(26)}V400H-480z`);
+  film.move('.wave', { at: 0, for: 12, x: [0, 480], ease: 'linear' });
+
+  film.move('#boat', { at: 'enter', for: 2.1, x: [-220, 800], ease: [0.35, 0.55, 0.5, 1] });
+  film.move('#lower', { at: 'enter+2.1', for: 0.5, y: [372, 0], ease: 'inOut' });
+
+  // Boat and water: the same curve at the same time.
+  film.move('#valve-in', { at: 'fill-0.1', for: 0.25, rotate: [0, 90], ease: 'inOut' });
+  film.move('#level', { at: 'fill', for: 3, y: [0, -190], ease: 'inOut' });
+  film.move('#boat', { at: 'fill', for: 3, y: [0, -190], ease: 'inOut' });
+  film.move('#valve-in', { at: 'fill+3', for: 0.25, rotate: [90, 0], ease: 'inOut' });
+
+  film.move('#upper', { at: 'leave', for: 0.5, y: [0, 180], ease: 'inOut' });
+  film.move('#boat', { at: 'leave+0.45', for: 2.1, x: [800, 1820], ease: [0.5, 0, 0.65, 0.45] });
+
+  film.move('#upper', { at: 'empty', for: 0.5, y: [180, 0], ease: 'inOut' });
+  film.move('#boat', { at: 'empty+0.5', for: 0, x: [1820, -220], y: [-190, 0] }); // out of sight, back to the start
+  film.move('#valve-out', { at: 'empty+0.4', for: 0.25, rotate: [0, 90], ease: 'inOut' });
+  film.move('#level', { at: 'empty+0.5', for: 1.7, y: [-190, 0], ease: 'inOut' });
+  film.move('#valve-out', { at: 'empty+2.1', for: 0.25, rotate: [90, 0], ease: 'inOut' });
+  film.move('#lower', { at: 'empty+2.3', for: 0.5, y: [0, 372], ease: 'inOut' });
+
+  // Water in the channels runs while the level changes.
+  film.move('#in', { at: 'fill', for: 0.2, opacity: [0, 1] }).move('#in', { at: 'fill+2.8', for: 0.3, opacity: [1, 0] });
+  film.move('#out', { at: 'empty+0.5', for: 0.2, opacity: [0, 1] }).move('#out', { at: 'empty+2', for: 0.3, opacity: [1, 0] });
+  film.draw(({ t }) => { for (const id of ['in', 'out']) document.getElementById(id).style.strokeDashoffset = -180 * t; });
+
+  // The words: the old line leaves, then the new one comes.
+  const [chips, lines] = ['#count i', '#steps p'].map((all) => [...document.querySelectorAll(all)]);
+  ['enter', 'fill', 'leave', 'empty'].forEach((beat, i, all) => {
+    const ends = film.time(all[i + 1] ?? 12) - 0.2;
+    film.move([lines[i]], { at: beat, for: 0.25, opacity: [0, 1] });
+    film.move([lines[i]], { at: ends, for: 0.2, opacity: [1, 0] });
+    film.move([chips[i]], { at: beat, for: 0.25, background: ['#e9b02f00', '#e9b02f'], color: ['#f7f2e2', '#26332f'] });
+    film.move([chips[i]], { at: ends, for: 0.25, background: ['#e9b02f', '#e9b02f00'], color: ['#26332f', '#f7f2e2'] });
+  });
+</script>
+</html>

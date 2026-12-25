@@ -1,66 +1,83 @@
 # From notes to a report that gets things fixed
 
 A report is finished when a designer, a front-end and a back-end developer can each start on Monday without asking what
-was meant. `scripts/report.mjs` builds it from `ux-audit/findings.json`: a page, a PDF and Markdown.
+was meant, and when the owner has understood page 1 in two minutes. `scripts/report.mjs` builds it from
+`ux-audit/findings.json`: a page for the screen, a PDF to read, Markdown to copy from.
 
-Contents: 1 What becomes a finding · 2 Priority · 3 Writing one · 4 Pictures · 5 Splitting the fix · 6 The rest of the
-report · 7 findings.json · 8 Hand-off tickets · 9 Retest
+Contents: 1 What becomes a finding · 2 Priority · 3 Writing one · 4 Pictures · 5 Splitting the fix · 6 Page 1 · 7 The
+other parts · 8 findings.json · 9 The look · 10 Before you send it · 11 Tickets · 12 Retest
 
 ## 1. What becomes a finding
 
 - **One cause, one finding.** Five symptoms of one missing rule are one finding with five places. Two teams, one cause:
-  still one finding.
-- **It hurts somebody in a task.** If you cannot say whom, when and how, it is taste. Put it under "ideas" or leave it
-  out.
+  still one finding. Two causes on one screen: two findings.
+- **It hurts somebody in a task.** If you cannot say whom, when and how, it is taste. Put it under `ideas` or leave it
+  out. A number alone is no finding either: a table that scrolls inside its own frame is fine as long as the needed
+  column and the button are in view.
 - **You have seen it, or measured it, or you say that you infer it.** `confidence` is `seen`, `measured` or `inferred`.
-  A guess about the cause in the code is marked as a guess: "probably".
+  A guess about the cause in the code is marked as a guess: "probably". "It happens on that page too" needs its own
+  look.
 - **Checked twice.** Repeat it once in a fresh window. To find the cause of a bug, put the broken item beside one that
   works and list how they differ.
+- **No doubtful claim behind a sure one.** If half of a finding is measured and half is opinion, the opinion gets the
+  whole thing thrown out. Split them.
 - **Nothing is made up to fill the list.** Eight solid findings are better than thirty with noise.
 
 ## 2. Priority
 
 One scale, printed in every report:
 
-| | Name | Meaning |
-|---|---|---|
-| P0 | critical | People cannot finish the main task, lose money or data, or see data of others. Stop and fix. |
-| P1 | high | Many people fail, give up or decide wrongly in an important task; or a Level A or AA barrier blocks somebody. |
-| P2 | medium | It costs time or trust; there is a way around. |
-| P3 | low | Cosmetic, rare. |
+| `priority` | Meaning |
+|---|---|
+| `critical` | The main task cannot be finished and there is no other way; money or data is lost, doubled or wrong; people see data of others. Stop and fix. |
+| `high` | Many people fail, give up or decide wrongly in an important task; or a Level A or AA barrier blocks somebody. |
+| `medium` | It costs time or trust; there is a way around. |
+| `low` | Cosmetic or rare. More than three of them go into `small`, one line each. |
 
-Priority = harm × how many meet it × whether there is a way around. Judge the product as it is now. That building
-something is delicate (money, rights, migration) is a **risk** and has its own field: a P2 can carry a big risk. If
-everything is high, nothing is: compare the findings with each other before you hand them in.
+Priority = harm × how many meet it × whether there is a way around. Paid twice, booked twice, "saved" and not saved
+stand above everything that is only annoying. Judge the product as it is now. That building something is delicate
+(money, rights, migration) is a **risk** and has its own field: a medium finding can carry a big risk. If everything is
+high, nothing is: compare the findings with each other before you hand them in.
 
 ## 3. Writing one
 
-**Title: what is wrong and what it causes**, with the words from the screen: "'My items' replaces the whole app with the
+**Title: what is wrong and what it causes**, with the words from the screen: "`My items` replaces the whole app with the
 log-in page", not "Improve login UX".
 
-**Now** – what a person does, what happens, exact words, values, addresses. Several faults get numbers. No opinions
-here.
+**Now:** what a person does, what happens, exact words, values, addresses. Several steps get numbers. No opinions here.
 
-**Why it matters** – one or two sentences about the person or the business. Cite a rule (`P2`, `W22`, WCAG 1.4.3) if one
-fits, but never instead of the reason. Quote a store rule or a law only with its number and today's text.
+**Why:** one or two sentences about the person or the business. Cite WCAG with its number if a success criterion fails,
+but never instead of the reason. The numbers of this skill's own rules (P12, W22) mean nothing to the reader: write the
+rule as a sentence. Quote a store rule or a law only with its number and today's text.
 
-**What to change** – orders with final words, sizes, states, limits: "Button `Log in to continue`, returns to this tab".
-One clear recommendation; an accepted alternative in brackets. Say what has to stay as it is. A colour is the target
-value of a token, and is measured before you write it down.
+**Fix:** orders with final words, sizes, states, limits: "Button `Log in to continue`, returns to this tab". One clear
+recommendation; an accepted alternative in brackets. Say what has to stay as it is.
 
-**Risks** – what can go wrong while building it: rights, two people at once, old data, side effects of your own advice.
+- **Try each fix once** against its own test before you write it down: change the style, the word or the size in the
+  running page (`page-audit.mjs --eval` or `--swap`) and measure again. A colour is the target value of a token.
+- Name a status code, a function, a file or a browser feature only if you have seen that it exists.
 
-**Done when** – what somebody can do and see. A good line fails today and passes tomorrow: "A guest opens each personal
+**Risks:** what can go wrong while building it: rights, two people at once, old data, side effects of your own advice.
+
+**Done when:** what somebody can do and see. A good line fails today and passes tomorrow: "A guest opens each personal
 tab: the sidebar stays." Not "works correctly".
+
+**From a recording:** `quote` holds the person's own words with their time, `source` is `said` or `added`. A sentence
+that breaks off, or can mean two things, is a question for the owner with the exact words, the time and your guess;
+never `said`.
 
 ## 4. Pictures
 
-- Every finding you saw has at least one picture. Left the problem, right the good example or the second state.
-- The caption tells what to look at, with the time: "02:02 – 'My items' as a guest: no sidebar, no way back".
-- Keep the address bar as proof; cut off tabs, bookmarks and other windows.
-- `hide` paints over names, faces, addresses, numbers, balances. The script writes a new picture, so what is hidden is
-  really gone. Look at every picture in the finished report once more.
-- If the only proof is private, draw the arrangement in text instead.
+- Every finding you saw has at least one picture. Left the problem, right the good example or the second state. At most
+  two upright phone pictures side by side; a third makes all of them too small to read.
+- `crop` cuts to the place, `mark` draws a frame, `hide` paints over names, faces, addresses, numbers, balances. The
+  script writes a new picture, so what is hidden is really gone.
+- **A place is the words that stand there** (`"mark": "Log in"`), if `page-audit.mjs` or `flow-walk.mjs` took the
+  picture: they leave a list of all words beside it. Otherwise `[x, y, width, height]`, as parts of the picture or in
+  its pixels.
+- The caption tells what to look at: "`My items` as a guest: no sidebar, no way back". Not "Screenshot of the page".
+- In screenshots from a browser window keep the address bar as proof; cut off tabs, bookmarks and other windows.
+- If the only proof is private, describe the arrangement in words instead.
 
 ## 5. Splitting the fix
 
@@ -68,7 +85,7 @@ Give each team only what it has to do; a team without work is left out. Typical 
 
 | Team | Decides or builds |
 |---|---|
-| UI/UX | what is shown, in which words, order, sizes, states |
+| Design | what is shown, in which words, order, sizes, states |
 | Front-end | component, route, event, state, focus, where it is kept |
 | Back-end | data, rights, limits, errors, what happens when two act at once |
 | Content | words, translation, pictures, prices |
@@ -76,38 +93,77 @@ Give each team only what it has to do; a team without work is left out. Typical 
 If you know the code, name the file. If you do not, describe the behaviour and let the developer choose the way. For a
 solo developer or one agent one list is enough: put everything under one team name.
 
-## 6. The rest of the report
+## 6. Page 1
 
-Order: what this is about and the sum in three sentences → rules that several findings share (three at most) → what
-works and must not be broken → table of all findings → the findings → order of work → decisions for the owner → later →
-what was not checked.
+Most people read only this page, and the chat message that comes with it. Both say the same.
 
-- **Rules:** if four findings come from one missing decision, write the decision once at the top.
-- **What works:** concrete, with the place. It protects good parts and shows that you looked.
-- **Order of work:** steps with a goal each ("A guest never gets stuck"). A finding depends only on the same or an
-  earlier step. A screen that will be removed is not repaired first.
-- **Decisions:** only what the owner has to choose, two options, your recommendation first.
-- **Not checked:** screens, roles, devices, screen reader. An honest gap is useful, a hidden one is a trap.
-- **Language:** the reader's language in everyday words; names of buttons, routes and code stay as they are on the
-  screen, in backticks.
-- Put the few most important points into the chat message as well: many people read only that.
+- **`summary`: three sentences.** The first names every critical finding with its number. Then what else is worth fixing
+  first, then what is good. No method, no praise of the report.
+- **`order`: two to four steps**, each with a goal in the reader's words ("A guest never gets stuck") and the findings
+  that belong to it. The table then shows each team its own numbers; `teams` adds a sentence for one of them ("start
+  with 3: the others wait for it"). A finding depends only on the same or an earlier step. A screen that will be removed
+  is not repaired first. Quick repairs in one place may go beside the big ones, not in front of them.
+- **`about`:** what was checked, as whom, on which widths and connections, when. Four or five lines.
+- **`decisions`:** only what the owner has to choose, two options, your advice first, and what it changes. Two wishes
+  that contradict each other become one decision: name the goal behind both.
 
-## 7. findings.json
+## 7. The other parts
 
-`assets/findings.example.json` shows every field. `node <this skill>/scripts/report.mjs ux-audit/findings.json --check`
-checks the file without building.
+- **`rules`:** if four findings come from one missing decision, write the decision once at the top. Three at most.
+- **`works`:** concrete, with the place, and tried like everything else. It protects good parts.
+- **`small`:** place, what stands there, what should stand there. One line each.
+- **`ideas`:** new wishes, without a priority. Look first whether the product already has it in another place.
+- **`leftOut`:** what was said and is not in the report, with the reason, so that nobody thinks it was not heard.
+- **`notChecked`:** screens, roles, devices, screen reader, text at 200 % on pages you did not open. An honest gap is
+  useful, a hidden one is a trap.
+- **Language:** the reader's language in everyday words. Names of buttons, routes and code stay as they are on the
+  screen, in backticks: words then stand in quotation marks, code in typewriter letters.
+
+## 8. findings.json
+
+`assets/findings.example.json` shows the fields. `node <this skill>/scripts/report.mjs ux-audit/findings.json --check`
+checks the file in a moment: missing parts, vague words, pictures too tall to read, a critical finding that is not in
+the first step.
 
 | Field | |
 |---|---|
-| `title`, `summary`, `about` | `about` is a list of pairs: product, source, date, role, for whom |
-| `language` | `en` or `my` have built-in words; `labels` replaces them for any other language |
+| `title`, `summary`, `about` | `summary` is a text or a list of sentences, `about` a list of pairs |
+| `logo` | the picture of the brand for page 1, if there is one |
+| `language` | `en` or `my` have built-in words; `labels` changes them, or gives those of any other language (`--labels en` prints all) |
 | `teams` | names in the order in which they appear |
-| `rules`, `works`, `later`, `notChecked` | short texts |
-| `findings[]` | required: `id`, `title`, `where`, `priority`, `confidence`, `now`, `why`, `fix` (team → list), `accept`. Optional: `time`, `size` (S, M, L), `risks`, `evidence` |
-| `evidence[]` | `image`, `caption`, and areas as fractions 0–1 of the whole picture, `[x, y, width, height]`: `crop`, `mark` (list), `hide` (list) |
-| `order[]`, `decisions[]` | refer to findings by `id` |
+| `findings[]` | required: `id`, `title`, `where`, `priority`, `now`, `fix` (team → list), `accept`. Usual: `why`, `confidence`, `evidence`. As needed: `size` (S one place, M several places or teams, L a new part or changed data), `risks`, `time`, `source`, `quote` (a text, or `text` and `time`) |
+| `evidence[]` | `image`, `caption`, `crop`, `mark`, `hide` |
+| `order[]` | `name`, `goal`, `findings`, `teams` (team → sentence) |
+| `decisions[]` | `id`, `question`, `options`, `findings`, `evidence` |
+| `rules`, `works`, `later`, `notChecked` | short texts, or `title` and `text` |
+| `small[]`, `ideas[]`, `leftOut[]` | texts, or `where`, `text`, `fix` for `small` and `quote`, `time`, `text` for the other two |
+| `checklists` | `true` prints one list per team at the end, `"full"` with all orders. Off by default: it says everything twice |
 
-## 8. Hand-off tickets
+## 9. The look
+
+The report looks like a printed one: labels hang at the left, the text stands in one column, thin lines separate, and
+one colour means "here is the trouble". It has no tinted boxes, no coloured stripes, no pills, no shadows, no emoji, and
+it stays that way in anything you add or make yourself. Pages made of those read as if a machine had filled a template,
+and they shout at every finding equally.
+
+- The words do the work. "Critical" stands there once, in words, not as a badge, a colour and an icon.
+- No label twice in two languages, no bold word and dash at the start of every line, no heading over a single sentence.
+- The PDF is for reading, the page for clicking, the Markdown for tickets. All three come from one file: change
+  `findings.json` and build again, never the HTML.
+- The letters of the report are embedded. For a script without built-in choice name a font: `--font "Noto Sans Tamil"`.
+- If the owner's brand has a font and a logo, use them (`--font`, `logo`). Nothing else.
+
+## 10. Before you send it
+
+`--pages` writes every page of the PDF into one picture. Look at it, then at three pages at full size:
+
+- Is page 1 enough for somebody who reads nothing else?
+- Is anybody's name, phone number or address still readable?
+- Does each picture show what its caption says? Are frames on the right place?
+- Are the pages filled, or does one hold three lines?
+- In Burmese, Thai, Khmer and Arabic: real letters everywhere, no boxes, no marks cut off?
+
+## 11. Tickets
 
 If the findings go straight into a build, make a ticket from each (or from several that touch the same part): `T-01`,
 title, route, priority, size, what it waits for. Contents as in section 3, plus: data model and API if they change,
@@ -115,7 +171,7 @@ states and texts in all languages, what must keep working (with tests), and what
 names the exact part that counts; where ticket and picture differ, the ticket wins. When a field is removed, say what
 happens to its data. A ticket that waits for a decision says for whose, and its text holds for every option.
 
-## 9. Retest
+## 12. Retest
 
 After the fixes go through "Done when" line by line on the same devices, look once at the neighbouring screens, and set
 each finding to fixed, partly or open, with a new picture. New problems get new numbers. Never change the old text of a

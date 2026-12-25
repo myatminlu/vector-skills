@@ -22,12 +22,14 @@ Contents: 1 What to claim · 2 Order of work · 3 The criteria · 4 Traps · 5 A
 
 ## 2. Order of work
 
-1. `page-audit.mjs` on each important screen and state: contrast against real pixels, names, labels, targets, reflow,
-   text spacing, focus.
+1. `page-audit.mjs` on each important screen and state: contrast against real pixels, names, labels, targets, sideways
+   scrolling at every width, text at 200 %, text spacing, focus.
 2. **Keyboard only, one whole task:** Tab, Shift+Tab, Enter, Space, arrows, Esc. Is everything reachable, in an order
    that makes sense, always visible? Does a dialog take the focus, keep it while it is open, close with Esc and give it
-   back? The script tabs through the page, but does not open menus or dialogs.
-3. **Zoom:** browser at 200 %, then a 1280 px window at 400 % (equals 320 px). Text at 200 %, not only the page.
+   back? `flow-walk.mjs` walks a task by keyboard and says what it could not reach; whether the order makes sense you
+   have to see.
+3. **Zoom:** browser at 200 %, then a 1280 px window at 400 % (equals 320 px). The script sets the text to 200 %; open
+   its picture, and list the pages you did not run under "not checked".
 4. **Listen or read the tree:** names, roles, states, headings, landmarks, order; what is announced when something
    changes without a new page.
 5. **Colour and motion:** meaning without colour, forced colours, reduced motion, anything that moves by itself.
@@ -48,9 +50,9 @@ Contents: 1 What to claim · 2 Order of work · 3 The criteria · 4 Traps · 5 A
 | 1.4.1 Use of colour | A | H | links in text, required fields, status, charts readable without colour |
 | 1.4.2 Audio control | A | H | sound over 3 seconds can be stopped |
 | 1.4.3 Contrast | AA | S | 4.5:1; 3:1 from 24 px, or 18.66 px bold; also placeholder, hover, text on pictures |
-| 1.4.4 Resize text | AA | H | at every step up to 200 % without loss; text sized only in `vw` fails |
+| 1.4.4 Resize text | AA | S H | at every step up to 200 % without loss; text sized only in `vw` fails |
 | 1.4.5 Images of text | AA | H | real text, except logos |
-| 1.4.10 Reflow | AA | S | 320 px wide without scrolling sideways; tables, maps, code excepted |
+| 1.4.10 Reflow | AA | S | 320 px wide without scrolling sideways; a table, map or code block may scroll inside its own frame |
 | 1.4.11 Non-text contrast | AA | H | 3:1 for what identifies a control, its state, or a part of a chart; ✕ and › used as icons count here |
 | 1.4.12 Text spacing | AA | S | nothing cut at line height 1.5, letters 0.12, words 0.16, paragraphs 2 |
 | 1.4.13 Hover or focus content | AA | H | closes with Esc, the pointer can move on to it, it stays |
@@ -81,8 +83,16 @@ Contents: 1 What to claim · 2 Order of work · 3 The criteria · 4 Traps · 5 A
 
 ## 4. Traps
 
-- **Target size has exceptions.** 20 × 20 px with 4 px of air passes, a link in a sentence passes. Under 44 pt or 48 dp
-  is a platform matter: write "Apple" or "Android", not "WCAG".
+- **Three criteria have exceptions that turn a finding into nothing.** Go through them before you write:
+
+  | Criterion | No failure if | |---|---| | 2.5.8 Target size | a circle of 24 px around it touches no other target (20
+  × 20 with 4 px of air passes); the same can be done with a larger control on this page; it is a link in a sentence;
+  the browser draws it and nobody changed it; the size is essential (a point on a map) | | 3.3.7 Redundant entry |
+  typing again is the purpose (a new password twice), it is needed for security, or the first answer is no longer valid.
+  Offering the earlier answer to choose from is enough | | 3.3.8 Accessible authentication | there is another way in,
+  something helps (paste, a password manager), or the test only asks to recognise objects or the person's own pictures |
+
+- **Under 44 pt or 48 dp** is a platform matter: write "Apple" or "Android", not "WCAG".
 - **Links inside text** need an underline or another sign that is not colour, or a colour that differs from the words
   around it by 3:1. Both still need 4.5:1 on the background.
 - **A thin border on a field is a failure only if nothing else shows the field.** A label or icon inside is enough. An
@@ -116,6 +126,8 @@ bold text, Android from 18 sp): name the yardstick.
   intended), touch targets 48 dp. Accessibility Scanner gives a first list.
 - React Native: `accessibilityLabel`, `accessibilityRole`, `accessibilityState`; `accessibilityLiveRegion` on Android
   for messages; `accessibilityViewIsModal` on iOS.
+- A drawn control owes everything a system control does by itself: `app-audit.md` and the last part of
+  `native-parts.md`. Voice Control on iPhone ("Show numbers") is the quickest way to find what has no name.
 
 ## 6. axe-core and Lighthouse
 

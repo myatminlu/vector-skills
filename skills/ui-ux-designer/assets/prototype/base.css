@@ -6,17 +6,26 @@
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
 [hidden] { display: none !important; }
+/* What the phone's own bars take. In a picture they are drawn, see ios.css and android.css. */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }
 body { font: 400 1rem / max(1.5 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-body); overflow-wrap: break-word; }
 img, svg, video { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 h1, h2, h3, p { text-wrap: pretty; }
 ul, ol { padding: 0; list-style: none; }
+fieldset { min-width: 0; padding: 0; border: 0; }
+legend { padding: 0; }
 a { color: var(--color-accent-text); text-underline-offset: 0.18em; }
 :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
 [tabindex="-1"]:focus { outline: none; }
 [data-icon] { display: inline-flex; flex: none; width: 1.375rem; height: 1.375rem; }
 [data-icon] svg { width: 100%; height: 100%; }
+[dir="rtl"] :is([data-icon="back"], [data-icon="arrow-left"], [data-icon="arrow-right"], [data-icon="chevron-left"], [data-icon="chevron-right"]) { transform: scaleX(-1); } /* where to go turns with the writing */
+[data-icon] .fill { display: none; } /* the systems' own icons have an outline and a filled form, see ios.css and android.css */
+/* Set by shell.js, so that no line ends inside a Burmese word. */
+whole-text, whole-phrase { text-decoration: inherit; }
+whole-phrase { display: inline-block; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Layout: a screen is a bar, a part that grows, and maybe something at the bottom that stays in reach. */
@@ -24,19 +33,28 @@ a { color: var(--color-accent-text); text-underline-offset: 0.18em; }
 main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: auto; padding: var(--space-lg) max(var(--layout-screen-x), env(safe-area-inset-left)) var(--space-block); }
 .stack { display: flex; flex-direction: column; gap: var(--gap, var(--space-lg)); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap, var(--space-sm)); }
+.row:has(> .field) { align-items: end; }
 .push { margin-inline-start: auto; }
 .narrow { width: 100%; max-width: var(--layout-form-width); margin-inline: auto; }
 .reading { max-width: var(--layout-reading-width); }
 .muted { color: var(--color-text-muted); }
-.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-sm); min-height: 56px; padding-top: env(safe-area-inset-top); background: var(--color-bg); border-bottom: 1px solid var(--color-border); }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-sm); min-height: 56px; padding-top: var(--safe-top); background: var(--color-bg); border-bottom: 1px solid var(--color-border); }
+.top h1 { flex: 1; min-width: 0; }
+.top > .end { display: flex; align-items: center; margin-inline-start: auto; } /* what stands at the end of the bar, if it is more than one thing */
+.group { display: flex; align-items: center; } /* buttons that belong together */
 /* An icon button is wider than its icon, so it moves out until the icon stands on the edge of the content. */
 .top > .icon-button:first-child { margin-inline-start: -13px; }
-.top > .icon-button:last-child { margin-inline-end: -13px; }
-.tabs { position: sticky; bottom: 0; z-index: 2; display: flex; padding-bottom: env(safe-area-inset-bottom); background: var(--color-bg); border-top: 1px solid var(--color-border); }
+.top > .icon-button:last-child, .top > .end:last-child:has(> .icon-button:last-child, > .group:last-child) { margin-inline-end: -13px; }
+.tabs { position: sticky; bottom: 0; z-index: 2; display: flex; padding-bottom: var(--safe-bottom); background: var(--color-bg); border-top: 1px solid var(--color-border); }
 .tabs a { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 0.75rem; color: var(--color-text-muted); text-decoration: none; }
 .tabs a[aria-current] { color: var(--color-accent-text); font-weight: 600; }
+.tabs a { position: relative; }
+.badge { position: absolute; top: 4px; inset-inline-start: calc(50% + 4px); min-width: 1.125rem; padding: 0 5px; border-radius: var(--radius-pill); background: var(--color-danger); color: var(--color-on-danger); font: 600 0.6875rem / 1.125rem var(--font-body); text-align: center; }
+/* At the bottom edge: the one main button, or the tools of a page without tabs. */
+.bar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--layout-screen-x) calc(var(--space-sm) + var(--safe-bottom)); background: var(--color-bg); border-top: 1px solid var(--color-border); }
+.bar > .button:only-child { flex: 1; max-width: 30rem; margin-inline: auto; }
 /* In a wide window the bar lines up with the content, and the tabs stand at the side: the bottom edge is far from everything there. */
-.top { padding-inline: max(var(--layout-screen-x), (100% - var(--layout-max-width)) / 2 + var(--layout-screen-x)); }
+.top, .bar { padding-inline: max(var(--layout-screen-x), (100% - var(--layout-max-width)) / 2 + var(--layout-screen-x)); }
 @media (min-width: 900px) {
   [data-screen]:has(> .tabs) { padding-inline-start: 96px; }
   .tabs { position: fixed; inset: 0 auto 0 0; width: 96px; flex-direction: column; gap: var(--space-sm); padding: var(--space-lg) 0; border-top: 0; border-inline-end: 1px solid var(--color-border); }
@@ -56,27 +74,68 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
 .button[aria-busy="true"]::before { content: ""; width: 1.1em; height: 1.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn 0.8s linear infinite; }
 .button:disabled, .button[aria-disabled="true"] { background: var(--color-surface); border-color: transparent; color: var(--color-text-faint); cursor: not-allowed; }
 .icon-button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; cursor: pointer; }
+.icon-button.main { background: var(--color-accent); color: var(--color-on-accent); }
 @media (hover: hover) {
   .button:not(.second, .quiet, .danger, :disabled, [aria-disabled="true"]):hover { background: var(--color-accent-hover); }
-  .button.second:hover, .button.quiet:hover, .icon-button:hover { background: var(--color-surface); }
+  .button.second:hover, .button.quiet:hover, .icon-button:not(.main):hover { background: var(--color-surface); }
 }
 
 /* A field: label, hint, control, then what is wrong and how to put it right. The message shows once aria-invalid is true. */
 .field { display: grid; gap: var(--space-xs); }
-.field > label, .field > .label { font-weight: 600; }
+.field > label:not(.choice), .field > legend, .field > .label { font-weight: 600; }
 .field .hint { color: var(--color-text-muted); font-size: 0.875rem; }
-.field input, .field select, .field textarea { width: 100%; min-height: var(--layout-control-height); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-md); background: var(--color-bg); font-size: max(1rem, 16px); }
+.field input:not([type="radio"], [type="checkbox"]), .field select, .field textarea { width: 100%; min-height: var(--layout-control-height); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-md); background: var(--color-bg); font-size: max(1rem, 16px); }
 .field ::placeholder { color: var(--color-text-faint); opacity: 1; }
 .field .error { display: none; color: var(--color-danger-text); font-size: 0.875rem; }
 .field:has([aria-invalid="true"]) .error { display: block; }
 .field [aria-invalid="true"] { border-color: var(--color-danger-text); }
 .choice { display: flex; align-items: center; gap: var(--space-md); min-height: var(--layout-control-height); cursor: pointer; }
-.choice input { flex: none; width: 1.375rem; height: 1.375rem; accent-color: var(--color-accent-text); }
+.choice input, .field input:is([type="radio"], [type="checkbox"]) { flex: none; width: 1.375rem; height: 1.375rem; accent-color: var(--color-accent-text); }
+
+/* On or off, at once: <label class="switch"><span class="grow">Reminders</span><input type="checkbox" role="switch"></label> */
+.switch { display: flex; align-items: center; gap: var(--space-md); min-height: var(--layout-control-height); cursor: pointer; }
+.switch input { flex: none; appearance: none; width: 52px; height: 32px; margin: 0; padding: 4px; border-radius: var(--radius-pill); background: var(--color-control-border); cursor: pointer; transition: background-color var(--duration-base) var(--ease-standard); }
+.switch input::before { content: ""; display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: translate var(--duration-base) var(--ease-standard); }
+.switch input:checked { background: var(--color-accent); }
+.switch input:checked::before { translate: 20px; background: var(--color-on-accent); }
+[dir="rtl"] .switch input:checked::before { translate: -20px; }
+/* One of two to five, all in sight: <div class="segments" role="radiogroup" aria-label="View"><label><input type="radio" name="view" checked>Day</label>… */
+.segments { display: flex; padding: 3px; border-radius: var(--radius-md); background: var(--color-surface); }
+.segments label { flex: 1; min-width: 0; display: grid; place-items: center; min-height: 42px; padding: 2px var(--space-sm); border-radius: calc(var(--radius-md) - 3px); text-align: center; cursor: pointer; }
+.segments label:has(:checked) { background: var(--color-surface-raised); box-shadow: var(--shadow-card); font-weight: 600; }
+.segments input, .chip input { position: absolute; opacity: 0; pointer-events: none; }
+.segments label:has(:focus-visible), .chip:has(:focus-visible), .search:has(:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* A filter or a quick choice: a button with aria-pressed, or a label around a hidden checkbox. */
+.chip { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 40px; padding: var(--space-xs) var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-pill); background: transparent; color: inherit; font-size: 0.9375rem; cursor: pointer; }
+.chip[aria-pressed="true"], .chip:has(:checked) { background: var(--color-accent-soft); border-color: var(--color-accent-text); color: var(--color-accent-text); font-weight: 600; }
+/* <label class="search"><i data-icon="search"></i><input type="search" placeholder="Search books" aria-label="Search books"></label> */
+.search { display: flex; align-items: center; gap: var(--space-sm); min-height: var(--layout-control-height); padding-inline: var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-pill); background: var(--color-bg); color: var(--color-text-muted); }
+.search input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: var(--color-text); font-size: max(1rem, 16px); }
+.search input:focus-visible { outline: none; }
+.search ::placeholder { color: inherit; opacity: 1; }
+/* The one thing people come to do on this page; Android's own part, on iPhone it stands in the bar. */
+.fab { position: fixed; z-index: 2; inset-inline-end: var(--layout-screen-x); bottom: calc(var(--space-lg) + var(--foot, 0px) + var(--safe-bottom)); display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 56px; min-height: 56px; justify-content: center; padding: 0 var(--space-lg); border: 0; border-radius: var(--radius-lg); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-raised); cursor: pointer; }
+@media (max-width: 899px) { [data-screen]:has(> .tabs) { --foot: 56px; } }
 
 /* Lists, cards, messages */
 .list > li { border-bottom: 1px solid var(--color-border); }
 .list > li > :is(a, button) { width: 100%; min-height: 64px; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md) 0; border: 0; background: none; color: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+/* Settings, details, forms: rows that belong together on one ground. Heading and note stand outside: .list-title, .list-note. */
+.list.grouped { overflow: clip; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
+.list.grouped > li:last-child { border-bottom: 0; }
+.list.grouped > li > :is(a, button, .switch, .line) { min-height: 56px; padding: var(--space-sm) var(--space-lg); }
+.line { display: flex; align-items: center; gap: var(--space-md); min-height: 56px; } /* a row that only says something */
+.value { color: var(--color-text-muted); text-align: end; }
+.list-title { margin: 0 0 calc(var(--space-sm) - var(--gap, var(--space-lg))); font: 600 0.9375rem / max(1.4 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-body); color: var(--color-text-muted); }
+.list-note { margin-top: calc(var(--space-sm) - var(--gap, var(--space-lg))); color: var(--color-text-muted); font-size: 0.875rem; }
 .grow { flex: 1; min-width: 0; }
+/* A table: numbers stand at the end of their column in digits of one width, and the head stays in sight. */
+.table { width: 100%; border-collapse: collapse; }
+.table :is(th, td) { padding: var(--space-md) var(--space-sm); border-bottom: 1px solid var(--color-border); text-align: start; }
+.table thead th { position: sticky; top: 0; z-index: 1; background: var(--color-bg); color: var(--color-text-muted); font-size: 0.8125rem; font-weight: 600; }
+.table .number { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table tr[aria-selected="true"] { background: var(--color-accent-soft); }
+.sideways { overflow-x: auto; } /* around a table or board that is wider than a phone: it scrolls there, and not the page */
 .card { padding: var(--space-lg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
 .tag { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 2px var(--space-sm); border-radius: var(--radius-sm); background: var(--tone-soft, var(--color-surface)); color: var(--tone-text, var(--color-text-muted)); font-size: 0.8125rem; font-weight: 600; }
 .notice { display: flex; gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-md); background: var(--tone-soft, var(--color-surface)); }
@@ -90,18 +149,53 @@ main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: 
 .empty { flex: 1; display: grid; align-content: center; justify-items: center; gap: var(--space-md); padding: var(--space-xxxl) var(--space-lg); text-align: center; }
 .empty p { max-width: 38ch; color: var(--color-text-muted); }
 .skeleton { display: block; min-height: 1em; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-border) 50%, var(--color-surface) 75%) 0 0 / 300% 100%; animation: shimmer 1.6s linear infinite; }
-.toast { position: fixed; inset-inline: 0; bottom: calc(var(--space-lg) + env(safe-area-inset-bottom)); z-index: 3; width: fit-content; max-width: min(92vw, 480px); margin-inline: auto; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-lg); min-height: 48px; border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); }
-@media (max-width: 899px) { [data-screen]:has(> .tabs) .toast { bottom: calc(56px + var(--space-md) + env(safe-area-inset-bottom)); } }
+.toast { position: fixed; inset-inline: 0; bottom: calc(var(--space-lg) + var(--foot, 0px) + var(--over-fab, 0px) + var(--safe-bottom)); z-index: 3; width: fit-content; max-width: min(92vw, 480px); margin-inline: auto; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-lg); min-height: 48px; border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); }
+[data-screen]:has(.fab:not([data-only])) { --over-fab: calc(56px + var(--space-md)); } /* the button stays free */
 .toast :is(a, button, .button.quiet) { background: none; color: inherit; font-weight: 700; text-decoration: underline; }
 
-/* A dialog is a sheet from the bottom on a phone and a box in the middle on a larger window. */
-dialog { width: 100%; max-width: none; max-height: 88dvh; margin: auto 0 0; padding: var(--space-xxl) var(--layout-screen-x) calc(var(--space-xxl) + env(safe-area-inset-bottom)); border: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--color-surface-raised); color: inherit; box-shadow: var(--shadow-raised); overflow: auto; overscroll-behavior: contain; }
+/*
+ * A dialog is a sheet from the bottom on a phone and a box in the middle on a larger window. By class it is something else:
+ *   (none)    a short task or details; people may close it without deciding
+ *   full      a task of its own over the whole screen: write, choose, fill in
+ *   alert     one short question that must be decided now, two or three buttons
+ *   actions   what to do with this one thing; opens at the button that leads here
+ *   menu      the same for more, or for choices: <button><i data-icon="check"></i>Name</button> as rows; opens at its button
+ */
+dialog { width: 100%; max-width: none; max-height: 88dvh; margin: auto 0 0; padding: var(--space-xxl) var(--layout-screen-x) calc(var(--space-xxl) + var(--safe-bottom)); border: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--color-surface-raised); color: inherit; box-shadow: var(--shadow-raised); overflow: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: var(--color-scrim); }
-@media (min-width: 700px) { dialog { width: min(480px, 92vw); margin: auto; border-radius: var(--radius-lg); padding: var(--space-xxl); } }
+dialog.full { height: 100dvh; max-height: none; padding-top: 0; border-radius: 0; }
+dialog .top { position: sticky; top: 0; margin-inline: calc(-1 * var(--layout-screen-x)); }
+dialog:not(.full) .top { top: calc(-1 * var(--space-xxl)); margin-top: calc(-1 * var(--space-xxl)); padding-top: 0; background: inherit; } /* it sticks to the inside of the padding */
+dialog.alert { width: min(340px, 100vw - 48px); margin: auto; padding: var(--space-xxl); border-radius: var(--radius-lg); }
+.answers { display: flex; flex-wrap: wrap; gap: var(--space-sm); } /* the buttons of an alert: side by side as long as the words fit */
+.answers > .button { flex: 1 1 auto; }
+@media (min-width: 700px) { dialog { width: min(480px, 92vw); margin: auto; border-radius: var(--radius-lg); padding: var(--space-xxl); } dialog.full { height: auto; max-height: 88dvh; width: min(720px, 92vw); border-radius: var(--radius-lg); } }
+/* shell.js names the button that leads to this state --opener. */
+dialog:is(.menu, .actions) { width: max-content; min-width: 200px; max-width: min(320px, 100vw - 32px); margin: 0; padding: var(--space-sm); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+dialog:is(.menu, .actions)::backdrop { background: transparent; }
+dialog:is(.menu, .actions) :is(a, button) { width: 100%; min-height: 48px; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-xs) var(--space-md); border: 0; border-radius: var(--radius-md); background: none; color: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+dialog:is(.menu, .actions) .danger { color: var(--color-danger-text); }
+dialog.menu hr { height: 1px; margin: var(--space-xs) var(--space-md); border: 0; background: var(--color-border); }
+@supports (anchor-name: --a) { dialog:is(.menu, .actions) { position-anchor: --opener; inset: auto; position-area: bottom span-left; margin-block: var(--space-xs); position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; } }
+@supports not (anchor-name: --a) { dialog:is(.menu, .actions) { margin: auto; } }
+
+/* A tool that people work in all day with mouse and keyboard: data-density="compact" on the screen. Fingers keep the full size. */
+@media not (pointer: coarse) {
+  [data-density="compact"] { --layout-control-height: 36px; font-size: 0.875rem; }
+  [data-density="compact"] .button { padding: var(--space-xs) var(--space-md); }
+  [data-density="compact"] .icon-button { width: 36px; height: 36px; }
+  [data-density="compact"] .top { min-height: 48px; }
+  [data-density="compact"] .top > .icon-button:first-child { margin-inline-start: -7px; }
+  [data-density="compact"] .top > .icon-button:last-child { margin-inline-end: -7px; }
+  [data-density="compact"] main { padding-top: var(--space-md); }
+  [data-density="compact"] .list > li > :is(a, button) { min-height: 40px; padding: var(--space-xs) 0; }
+  [data-density="compact"] .table :is(th, td) { padding: var(--space-xs) var(--space-sm); }
+  [data-density="compact"] .field :is(input, select, textarea) { padding: var(--space-xs) var(--space-sm); font-size: 0.875rem; }
+}
 
 @keyframes turn { to { transform: rotate(1turn); } }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
   .button[aria-busy="true"]::before { border-right-color: currentColor; opacity: 0.6; }
 }

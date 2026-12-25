@@ -132,8 +132,17 @@ export async function probe(file) {
   };
 }
 
-/** One picture at a time in seconds. The ending of `target` decides the format; width makes it smaller, never larger. */
-export const grab = (file, at, target, { width } = {}) => ffmpeg(['-v', 'error', '-y', '-ss', at.toFixed(3), '-i', file, '-frames:v', '1', '-update', '1', ...(/\.jpe?g$/i.test(target) ? ['-q:v', '3'] : []), ...(width ? ['-vf', `scale=min(${width}\\,iw):-2`] : []), target]);
+/**
+ * One picture at a time in seconds. The ending of `target` decides the format; width makes it smaller, never larger.
+ * Give it the `video` of probe(), so that the colours are right: a JPEG has colour rules of its own, and a large video
+ * that does not name its rules follows those of HD. Measure colours only in a PNG.
+ */
+export const grab = (file, at, target, { width, video } = {}) => {
+  const jpeg = /\.jpe?g$/i.test(target);
+  const silent = video && (!video.matrix || video.matrix === 'unknown') && Math.min(video.width, video.height) >= 700;
+  const scale = [width && `min(${width}\\,iw):-2`, silent && 'in_color_matrix=bt709', jpeg && 'out_color_matrix=bt601:out_range=pc'].filter(Boolean).join(':');
+  return ffmpeg(['-v', 'error', '-y', '-ss', at.toFixed(3), '-i', file, '-frames:v', '1', '-update', '1', ...(scale ? ['-vf', `scale=${scale}${jpeg ? ',format=yuvj444p' : ''}`] : []), ...(jpeg ? ['-q:v', '3'] : []), target]);
+};
 
 /** 83.5 → "01:23"; with `exact`, "01:23.500". */
 export function clock(time, exact = false) {

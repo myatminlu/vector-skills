@@ -11,11 +11,11 @@
 /** Runs inside the page and leaves window.__measure behind. It must not use anything from this file's scope. */
 function install() {
   if (window.__measure) return;
-  const INTERACTIVE = [
+  const CONTROLS = [
     'a[href]', 'button', 'input:not([type=hidden])', 'select', 'textarea', 'summary', 'audio[controls]', 'video[controls]', '[contenteditable=""]', '[contenteditable=true]',
     ...['button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'slider', 'spinbutton', 'combobox', 'textbox', 'searchbox', 'treeitem'].map((role) => `[role=${role}]`),
-    '[tabindex]:not([tabindex^="-"])',
   ].join(',');
+  const INTERACTIVE = `${CONTROLS},[tabindex]:not([tabindex^="-"])`;
 
   /** The document and every open shadow root in it. */
   const roots = () => {
@@ -26,13 +26,16 @@ function install() {
   const all = (selector) => roots().flatMap((root) => [...(root.body ?? root).querySelectorAll(selector)]);
   const parentOf = (node) => node.parentElement ?? node.getRootNode().host ?? null;
 
+  /** Text for screen readers only: one pixel, or clipped away. */
+  const forReaders = (el) => {
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return (box.width <= 1 && box.height <= 1 && style.overflowX !== 'visible') || /inset\(50%|inset\(100%/.test(style.clipPath) || (style.position === 'absolute' && /rect\(0/.test(style.clip));
+  };
   const shown = (el) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) return false;
     const box = el.getBoundingClientRect();
-    if (box.width < 1 || box.height < 1) return false;
-    // Text for screen readers only: one pixel, or clipped away.
-    const style = getComputedStyle(el);
-    return !(box.width <= 1 && box.height <= 1) && !/inset\(50%|inset\(100%/.test(style.clipPath) && !(style.position === 'absolute' && /rect\(0/.test(style.clip));
+    return box.width >= 1 && box.height >= 1 && !(box.width <= 1 && box.height <= 1) && !chain(el).slice(0, 4).some(forReaders);
   };
   const words = (el) => (el.getAttribute?.('aria-label') || [...(el.labels ?? [])].map((label) => label.innerText).join(' ') || el.innerText || el.placeholder || el.value || el.alt || el.title || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
@@ -67,16 +70,40 @@ function install() {
   const round = (b) => ({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width * 10) / 10, height: Math.round(b.height * 10) / 10 });
   const center = (b) => [b.x + b.width / 2, b.y + b.height / 2];
 
+  /** Where a control can be pressed besides its own box: a link stretched over its card with ::after, a child that sticks out. */
+  const stretched = (el) => {
+    const number = (value) => Number.parseFloat(value) || 0;
+    const inline = getComputedStyle(el).display === 'inline'; // its own box is one line high, whatever stands in it
+    const parts = [...el.querySelectorAll('*')].slice(0, 40).filter((child) => { const style = getComputedStyle(child); return (inline || style.position === 'absolute') && style.pointerEvents !== 'none' && shown(child); }).map(boxOf);
+    for (const name of ['::before', '::after']) {
+      const style = getComputedStyle(el, name);
+      if (style.content === 'none' || style.position !== 'absolute' || style.pointerEvents === 'none' || style.display === 'none') continue;
+      let holder = el;
+      while (holder !== document.body && getComputedStyle(holder).position === 'static' && getComputedStyle(holder).transform === 'none') holder = parentOf(holder);
+      const frame = holder.getBoundingClientRect();
+      const inner = style.boxSizing === 'border-box';
+      const width = number(style.width) + (inner ? 0 : number(style.paddingLeft) + number(style.paddingRight));
+      const height = number(style.height) + (inner ? 0 : number(style.paddingTop) + number(style.paddingBottom));
+      const { e, f } = new DOMMatrixReadOnly(style.transform === 'none' ? '' : style.transform);
+      const [tx = '0', ty = '0'] = style.translate === 'none' ? [] : style.translate.split(' ');
+      const by = (value, whole) => (value.endsWith('%') ? (number(value) / 100) * whole : number(value));
+      parts.push({ x: frame.left + scrollX + holder.clientLeft + number(style.left) + e + by(tx, width), y: frame.top + scrollY + holder.clientTop + number(style.top) + f + by(ty, height), width, height });
+    }
+    return parts.filter((box) => box.width > 1 && box.height > 1);
+  };
+
   const targets = () => {
     const seen = all(INTERACTIVE).filter((el) => shown(el) && !el.closest('[inert]'));
     // A checkbox inside or beside a visually hidden input is drawn by its label; the label is what people press.
     const hiddenInputs = all('input:not([type=hidden])').filter((el) => !shown(el) && [...(el.labels ?? [])].some(shown));
+    // <a><button>Buy</button></a> is one target, the outer one. A scroll area that takes the focus, or a row with its own small button, is not the button.
+    const same = (el) => seen.some((other) => other !== el && other.contains(el) && !el.matches('input,select,textarea') && words(other) === words(el));
+    const frames = seen.filter((el) => !el.matches(CONTROLS) && el.querySelector(INTERACTIVE));
     const list = [...seen, ...hiddenInputs]
-      // The outermost control is the target: <a><button>…</button></a> is counted once.
-      .filter((el) => !seen.some((other) => other !== el && other.contains(el) && !el.matches('input,select,textarea')))
+      .filter((el) => !frames.includes(el) && !same(el))
       .map((el) => {
         const type = el.localName === 'input' ? el.type : '';
-        let box = shown(el) ? boxOf(el) : null;
+        let box = shown(el) ? stretched(el).reduce(join, boxOf(el)) : null;
         if (['checkbox', 'radio', 'file'].includes(type)) for (const label of el.labels ?? []) if (shown(label)) box = box ? join(box, boxOf(label)) : boxOf(label);
         const style = getComputedStyle(el);
         const block = el.closest('p,li,td,dd,dt,figcaption,blockquote,label,h1,h2,h3,h4,h5,h6') ?? el.parentElement;
@@ -112,12 +139,22 @@ function install() {
 
   const chain = (el) => { const list = []; for (let node = el; node; node = parentOf(node)) list.push(node); return list; };
 
+  const alphaOf = (color) => (color === 'transparent' ? 0 : Number(color.match(/^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/)?.slice(1).find(Boolean) ?? 1));
+  /** Whether this element puts something over what lies below it: a picture, a ground at least this dense, or frosted glass. */
+  const paints = (el, alpha) => { const style = getComputedStyle(el); return /^(img|video|canvas|iframe|picture)$/.test(el.localName) || alphaOf(style.backgroundColor) > alpha || style.backgroundImage !== 'none' || parseFloat(style.backdropFilter?.match(/blur\(([\d.]+)px/)?.[1]) >= 6; };
+  /** The parents of `el`, itself included, that `other` does not share. */
+  const apart = (el, other) => { const across = chain(other); const up = chain(el); return up.slice(0, up.findIndex((node) => across.includes(node))); };
+
   /** True when something else is drawn on top: a cookie bar, an open dialog, a sticky header. Only the current view can be asked. */
   const covered = (el, rects) => {
     const middle = rects.map((r) => [r.left + r.width / 2, r.top + r.height / 2]).filter(([x, y]) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight);
     if (!middle.length) return false;
     const family = chain(el);
-    return middle.every(([x, y]) => { const hit = document.elementFromPoint(x, y); return hit && !family.includes(hit) && !el.contains(hit) && !el.getRootNode().elementFromPoint?.(x, y)?.contains(el); });
+    return middle.every(([x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      // A link stretched over a card is on top and hides nothing.
+      return hit && !family.includes(hit) && !el.contains(hit) && !el.getRootNode().elementFromPoint?.(x, y)?.contains(el) && apart(hit, el).some((node) => paints(node, 0.1));
+    });
   };
 
   /** Bars, bubbles and dialogs that stay in place while the page scrolls under them. */
@@ -133,22 +170,63 @@ function install() {
     lifted = [];
   };
 
+  /** Whether a line can break inside this text. A name of one syllable or a time of day never needs a second line. */
+  const breakable = (el, content, style) => {
+    if (/nowrap|^pre$/.test(style.whiteSpace)) return false;
+    if (!TALL.test(content)) return true;
+    const probe = document.createElement('div');
+    probe.lang = el.closest('[lang]')?.lang ?? '';
+    probe.textContent = content;
+    for (const name of ['font', 'wordBreak', 'lineBreak', 'whiteSpace']) probe.style[name] = style[name];
+    Object.assign(probe.style, { position: 'absolute', visibility: 'hidden', width: 0 });
+    document.documentElement.append(probe);
+    const range = document.createRange();
+    range.selectNodeContents(probe);
+    const lines = range.getClientRects().length;
+    probe.remove();
+    return lines > 1;
+  };
+
+  /**
+   * Marks texts that are drawn over each other with `over`. A bar that floats above what scrolls, and a menu with a
+   * ground of its own, cover the text below them and are no mistake.
+   */
+  const markPiles = (found, live) => {
+    const runs = live.map(({ el, node, rects, style }, index) => ({
+      el, node, rects, style, run: found[index], left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)), top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)),
+    })).filter(({ node, run }) => node && run.opacity > 0.1).sort((a, b) => a.top - b.top);
+    const inks = (run) => (run.inks ??= linesOf(run.node).map((line, i) => ({ ...inkLine(line, run.style), left: run.rects[i]?.left ?? 0, right: run.rects[i]?.right ?? 0 })));
+    const meet = (a, b) => inks(a).some((p) => inks(b).some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 3
+      && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > Math.max(2, 0.25 * Math.min(p.bottom - p.top, q.bottom - q.top))));
+    runs.forEach((a, i) => {
+      for (let j = i + 1; j < runs.length && runs[j].top < a.bottom; j += 1) {
+        const b = runs[j];
+        if (a.el === b.el || a.run.over || a.run.floating !== b.run.floating || Math.min(a.right, b.right) - Math.max(a.left, b.left) < 3 || !meet(a, b)) continue;
+        if (![...apart(a.el, b.el), ...apart(b.el, a.el)].some((el) => paints(el, 0.6))) a.run.over = { selector: b.run.selector, text: b.run.text };
+      }
+    });
+  };
+
   /** Every run of visible text with its style, and the boxes it covers, in page coordinates. */
   const texts = () => {
     const found = [];
-    const add = (el, content, rects, style, kind) => {
+    const live = [];
+    const add = (el, content, rects, style, kind, node) => {
       const parents = chain(el);
+      live.push({ el, node, rects, style });
       const opacity = parents.reduce((total, node) => total * Number.parseFloat(getComputedStyle(node).opacity), 1);
       const odd = parents.some((node) => { const s = getComputedStyle(node); return s.mixBlendMode !== 'normal' || (s.filter !== 'none' && !/^drop-shadow/.test(s.filter)); });
       const px = Number.parseFloat(style.fontSize);
       const weight = Number.parseInt(style.fontWeight, 10);
+      const drawing = el instanceof SVGElement && !!el.ownerSVGElement;
+      const flat = !drawing || !/^url|^none|context/.test(style.fill);
       found.push({
-        selector: nameOf(el), text: content.slice(0, 80), kind, color: style.webkitTextFillColor || style.color, opacity,
-        gradientText: style.webkitBackgroundClip === 'text' || style.backgroundClip === 'text', odd,
+        selector: nameOf(el), text: content.slice(0, 80), kind, color: drawing && flat ? style.fill : style.webkitTextFillColor || style.color, opacity: drawing ? opacity * Number.parseFloat(style.fillOpacity) : opacity,
+        gradientText: style.webkitBackgroundClip === 'text' || style.backgroundClip === 'text' || !flat, odd,
         px, weight, lineHeight: style.lineHeight === 'normal' ? null : Number.parseFloat(style.lineHeight), letterSpacing: Number.parseFloat(style.letterSpacing) || 0,
         family: style.fontFamily, large: px >= 24 || (px >= 18.66 && weight >= 700),
         disabled: !!el.closest(':disabled,[aria-disabled=true],[inert]'), ariaHidden: !!el.closest('[aria-hidden=true]'),
-        floating: parents.some(floats), wraps: kind === 'text' && !/nowrap|^pre$/.test(style.whiteSpace),
+        floating: parents.some(floats), wraps: kind === 'text' && (rects.length > 1 || breakable(el, content, style)),
         separator: !/[^\s·•|/–—,:-]/.test(content),
         rects: rects.map((r) => ({ x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height })),
       });
@@ -164,7 +242,7 @@ function install() {
         const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
         if (!rects.length || covered(el, rects)) continue;
         const style = getComputedStyle(el);
-        add(el, content, rects, style, 'text');
+        add(el, content, rects, style, 'text', style.writingMode === 'horizontal-tb' ? node : null);
         if (rects.length > 1 && TALL.test(content)) {
           const lines = linesOf(node).map((line) => inkLine(line, style));
           found.at(-1).overlap = Math.max(...lines.slice(1).map((line, i) => lines[i].bottom - line.top));
@@ -180,6 +258,7 @@ function install() {
       if (value) add(el, value, [inner], style, 'value');
       else if (el.placeholder) add(el, el.placeholder, [inner], getComputedStyle(el, '::placeholder'), 'placeholder');
     }
+    markPiles(found, live);
     return found;
   };
 
@@ -188,11 +267,18 @@ function install() {
     const page = document.scrollingElement;
     const extra = page.scrollWidth - page.clientWidth;
     if (extra <= 1) return { extra: 0, culprits: [] };
-    const wide = all('*').filter((el) => {
+    const out = all('*').filter((el) => {
       const box = el.getBoundingClientRect();
-      if (box.right + scrollX <= page.clientWidth + 1 || box.width === 0 || !shown(el)) return false;
+      if (box.right + scrollX <= page.clientWidth + 1 || box.width === 0) return false;
       return !chain(parentOf(el)).some((node) => node !== document.body && node !== document.documentElement && getComputedStyle(node).overflowX !== 'visible');
     });
+    // Text for screen readers only can push the page wider too, and nobody sees why.
+    let wide = out.some(shown) ? out.filter(shown) : out;
+    // A long word leaves its box, and the box stays as narrow as before.
+    if (!wide.length) {
+      const range = document.createRange();
+      wide = all('*').filter((el) => textNodes(el).some((node) => { range.selectNodeContents(node); return range.getBoundingClientRect().right + scrollX > page.clientWidth + 1; }) && shown(el));
+    }
     return { extra, culprits: wide.filter((el) => !wide.includes(parentOf(el))).slice(0, 8).map((el) => ({ selector: nameOf(el), text: words(el), ...round(boxOf(el)) })) };
   };
 
@@ -306,18 +392,50 @@ function install() {
       if (worst) add(cutter, worst.text, `${Math.round(worst.lost)} px of the letters are cut at the ${worst.edge}`, false);
       else if (hidden && visible) add(cutter, words(el), `${hidden} of ${hidden + visible} lines are hidden`, clamp);
     }
-    // The line of an input is as high as its line height and cuts what is taller.
+    // The line of an input is as high as its line height and cuts what is taller. An empty one is asked with words of this
+    // page: what people type is as tall as what the page writes.
+    const lostIn = (content, style) => {
+      const { above, below, ascent, descent } = inkOf(content, style);
+      const lead = (Number.parseFloat(style.lineHeight) - ascent - descent) / 2;
+      return Math.max(above - ascent - lead, below - descent - lead);
+    };
+    let typed = [...new Set(document.body.innerText.match(/[\p{L}\p{M}]{1,29}/gu) ?? [])].filter((word) => TALL.test(word)).slice(0, 300);
     for (const el of all('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=image]):not([type=password])')) {
       const text = el.value || el.placeholder;
       const style = getComputedStyle(el);
-      if (!text || !shown(el) || style.lineHeight === 'normal') continue;
-      const { above, below, ascent, descent } = inkOf(text, style);
-      const lead = (Number.parseFloat(style.lineHeight) - ascent - descent) / 2;
-      const lost = Math.max(above - ascent - lead, below - descent - lead);
+      if (!shown(el) || style.lineHeight === 'normal') continue;
+      const lost = text ? lostIn(text, style) : 0;
       if (lost > CUT) add(el, text, `${Math.round(lost)} px of the letters are cut by the line height`, false);
+      if (lost > CUT || !typed.length || !/^(text|search|tel)$/.test(el.type)) continue;
+      const samples = el.type === 'tel' || /numeric|decimal|tel/.test(el.inputMode) ? (/[\u1000-\u109f]/.test(typed[0]) ? ['၀၉၂၃၅၆၇'] : []) : typed;
+      const worst = samples.map((word) => ({ word, lost: lostIn(word, style) })).sort((a, b) => b.lost - a.lost);
+      if (samples === typed) typed = worst.slice(0, 12).map(({ word }) => word); // enough for the next field
+      if (worst[0]?.lost > CUT) add(el, words(el) || el.name, `${Math.round(worst[0].lost)} px of the letters will be cut by the line height when somebody types "${worst[0].word}"`, false);
+    }
+    // What somebody types scrolls along; a hint does not.
+    for (const el of all('input[placeholder]')) {
+      const style = getComputedStyle(el);
+      if (el.value || !el.placeholder || !shown(el) || found.has(el)) continue;
+      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const more = pen.measureText(el.placeholder).width - (el.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight));
+      if (more > 1) add(el, el.placeholder, `the hint is ${Math.ceil(more)} px longer than its field`, false);
     }
     return [...found.values()];
   };
+
+  /** Short Burmese texts of controls and headings in which a line ends inside a phrase. Spaces stand between phrases there, not between words, and the browser breaks where it can. */
+  const splits = () => all('h1,h2,h3,h4,[role=heading],button,a,label,legend,th,summary,[role=tab],[role=button]').filter(shown).flatMap((el) => {
+    const found = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.data.trim().length > 70 || !/[\u1000-\u109f\ua9e0-\ua9fe\uaa60-\uaa7f]/.test(node.data) || !shown(parentOf(node))) continue;
+      const lines = linesOf(node).map(({ text }) => text.replace(/[\u2060\u200b]/g, ''));
+      lines.slice(1).forEach((line, i) => {
+        if (!/[\s\u104a\u104b,.:;!?/)\u2013\u2014-]$/.test(lines[i]) && !/^\s/.test(line)) found.push({ selector: nameOf(el), text: `${lines[i].slice(-14)}|${line.slice(0, 14)}`, ...round(boxOf(el)) });
+      });
+    }
+    return found;
+  });
 
   /** Gives the text the spacing a reader may set (WCAG 1.4.12). It says "at least", so nothing is made tighter. */
   const spaceOut = () => {
@@ -352,6 +470,18 @@ function install() {
     for (const [el, set] of plan) for (const [name, value] of set) el.style.setProperty(name, value, 'important');
   };
 
+  /** Doubles the size of all text and nothing else, as a browser that zooms only text does (WCAG 1.4.4). */
+  const enlarge = () => {
+    const plan = all('*').filter((el) => shown(el) && !el.closest('svg') && (textNodes(el).length || el.matches('input,select,textarea'))).map((el) => {
+      const style = getComputedStyle(el);
+      return [el, Number.parseFloat(style.fontSize) * 2, Number.parseFloat(style.lineHeight) * 2];
+    });
+    for (const [el, size, line] of plan) {
+      el.style.setProperty('font-size', `${size}px`, 'important');
+      if (line) el.style.setProperty('line-height', `${line}px`, 'important');
+    }
+  };
+
   const outline = () => {
     const headings = all('h1,h2,h3,h4,h5,h6,[role=heading]').filter(shown).map((el) => ({ level: Number(el.getAttribute('aria-level') ?? el.localName.slice(1)) || 2, text: words(el) }));
     const count = (selector) => document.querySelectorAll(selector).length;
@@ -361,6 +491,119 @@ function install() {
       iframes: all('iframe').filter(shown).map((el) => el.src || 'inline'),
       imagesWithoutAlt: all('img').filter((el) => !el.hasAttribute('alt') && !el.closest('[aria-hidden=true]') && !/^(presentation|none)$/.test(el.getAttribute('role') ?? '') && shown(el)).map((el) => ({ selector: nameOf(el), src: el.currentSrc.slice(-80), ...round(boxOf(el)) })),
     };
+  };
+
+  /** How many letters of each script stand under the language of the page, without those under a `lang` of their own. */
+  const scripts = () => {
+    const SCRIPTS = { my: /\p{Script=Myanmar}/gu, th: /\p{Script=Thai}/gu, km: /\p{Script=Khmer}/gu, lo: /\p{Script=Lao}/gu, bo: /\p{Script=Tibetan}/gu, ar: /\p{Script=Arabic}/gu, he: /\p{Script=Hebrew}/gu, hi: /\p{Script=Devanagari}/gu, bn: /\p{Script=Bengali}/gu, ta: /\p{Script=Tamil}/gu, te: /\p{Script=Telugu}/gu, el: /\p{Script=Greek}/gu, ru: /\p{Script=Cyrillic}/gu, ja: /[\p{Script=Hiragana}\p{Script=Katakana}]/gu, ko: /\p{Script=Hangul}/gu, zh: /\p{Script=Han}/gu, latin: /\p{Script=Latin}/gu };
+    const count = {};
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement;
+      if (!node.data.trim() || !el || el.closest('script,style,noscript,template') || (el.closest('[lang]') ?? document.documentElement) !== document.documentElement || !shown(el)) continue;
+      for (const [name, pattern] of Object.entries(SCRIPTS)) { const letters = node.data.match(pattern)?.length; if (letters) count[name] = (count[name] ?? 0) + letters; }
+    }
+    return count;
+  };
+
+  /** What can be read or pressed, and where it stands: so a report can mark a place by its words. */
+  const places = () => [
+    ...texts().map(({ selector, text, rects }) => ({ selector, text, ...round(rects.reduce(join)) })),
+    ...targets().map(({ selector, text, x, y, width, height }) => ({ selector, text, x, y, width, height })),
+  ].filter(({ text }) => text);
+
+  const mixed = new Map();
+  /** A colour as people name it: hue in degrees, strength and lightness from 0 to 1. */
+  const tone = (color) => {
+    if (!mixed.has(color)) {
+      pen.clearRect(0, 0, 1, 1);
+      pen.fillStyle = color;
+      pen.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+      const [most, least] = [Math.max(r, g, b), Math.min(r, g, b)];
+      const range = most - least || 1;
+      const hue = most === r ? (60 * (g - b)) / range : most === g ? (60 * (b - r)) / range + 120 : (60 * (r - g)) / range + 240;
+      mixed.set(color, { hue: (hue + 360) % 360, strength: a ? (most - least) / 255 : 0, light: (most + least) / 510, alpha: a / 255 });
+    }
+    return mixed.get(color);
+  };
+  const turn = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+
+  /**
+   * Looks that generated pages fall into when nobody has chosen one: stripes at one side of a box, gradient text, emoji as
+   * icons, a small spaced label above every heading. Each can be right. Several together say that the look came from habit.
+   */
+  const habits = () => {
+    const signs = { stripe: [], gradientText: [], gradientGround: [], emoji: [], eyebrow: [], pill: [], iconTile: [], tint: [], nested: [], numbered: [] };
+    const px = (value) => Number.parseFloat(value) || 0;
+    const strong = (color) => { const { strength, alpha } = tone(color); return strength > 0.2 && alpha > 0.5; };
+    const colours = (image) => (image.match(/(?:rgba?|hsla?|oklch|oklab|lch|lab|color)\([^()]*\)/g) ?? []).map(tone).filter(({ alpha, strength }) => alpha > 0.3 && strength > 0.2);
+    const cards = new Set();
+    for (const el of all('*')) {
+      if (el.closest('svg') || !shown(el)) continue;
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      const text = (el.innerText ?? '').trim();
+      const colourful = colours(style.backgroundImage);
+      const spread = colourful.length > 1 && colourful.some((a) => turn(a.hue, colourful[0].hue) > 12);
+      if (/text/.test(`${style.webkitBackgroundClip} ${style.backgroundClip}`)) { if (text && style.backgroundImage !== 'none') signs.gradientText.push(el); } else if (spread && text && ((box.width > innerWidth * 0.6 && box.height > 100) || el.matches(CONTROLS))) signs.gradientGround.push(el);
+      if (!text) continue;
+      const menu = el.closest('nav,[role=navigation],[role=tablist],[role=menu],[role=listbox],[role=tree],[aria-current],[aria-selected]');
+      const large = box.width >= 120 && box.height >= 28 && !el.matches('td,th,tr,input,select,textarea') && style.display !== 'inline';
+      const line = (side) => (style[`border${side}Style`] === 'none' ? 0 : px(style[`border${side}Width`]));
+      const ground = tone(style.backgroundColor);
+      const framed = ['Top', 'Right', 'Bottom', 'Left'].every((side) => line(side) > 0 && tone(style[`border${side}Color`]).alpha > 0.05);
+      const lifted_ = style.boxShadow !== 'none' && !/^rgba\([\d, ]+0\)/.test(style.boxShadow);
+      if (large && !menu) {
+        const [left, right, top] = ['Left', 'Right', 'Top'].map(line);
+        const side = left > right ? 'Left' : 'Right';
+        const bar = Math.max(left, right) >= 3 && Math.min(left, right) <= 1.5 && strong(style[`border${side}Color`]);
+        const roof = top >= 3 && line('Bottom') <= 1.5 && strong(style.borderTopColor) && (framed || lifted_ || px(style.borderTopLeftRadius) > 0) && box.width < innerWidth * 0.95;
+        // The same stripe, drawn as a box of its own.
+        const drawn = ['::before', '::after'].some((name) => { const own = getComputedStyle(el, name); return own.content !== 'none' && own.position === 'absolute' && px(own.width) >= 2 && px(own.width) <= 8 && px(own.height) >= box.height * 0.7 && strong(own.backgroundColor); })
+          || [...el.children].some((child) => { const own = child.getBoundingClientRect(); return own.width >= 2 && own.width <= 8 && own.height >= box.height * 0.7 && !child.innerText?.trim() && strong(getComputedStyle(child).backgroundColor); });
+        if (bar || roof || drawn) signs.stripe.push(el);
+      }
+      const round_ = px(style.borderTopLeftRadius);
+      if (box.height >= 14 && box.height <= 34 && box.width > box.height && text.length <= 28 && round_ >= box.height * 0.45 && ground.alpha > 0.05 && !el.closest(CONTROLS) && !el.querySelector(CONTROLS)) signs.pill.push(el);
+      if (box.width >= 120 && box.height >= 40 && ground.alpha > 0.5 && ground.light > 0.85 && ground.strength > 0.03 && ground.strength < 0.3 && !el.matches(CONTROLS)) signs.tint.push(el);
+      if (box.width >= 120 && box.height >= 48 && round_ >= 6 && (framed || lifted_) && !el.matches(CONTROLS) && !el.closest('dialog,[role=dialog]')) {
+        if (chain(parentOf(el)).some((node) => cards.has(node))) signs.nested.push(el);
+        cards.add(el);
+      }
+    }
+    const EMOJI = /(?![\u{1f1e6}-\u{1f1ff}])(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f)/u;
+    const START = new RegExp(`^\\s*${EMOJI.source}`, 'u');
+    const TILE = /^[\s\p{Emoji_Presentation}\p{Extended_Pictographic}\ufe0f\u200d]*$/u;
+    const numbers = new Set();
+    for (const el of all('*')) {
+      const own = textNodes(el).map((node) => node.data).join(' ').trim();
+      if (!own || !shown(el) || el.closest('script,style,svg')) continue;
+      if (EMOJI.test(own) && (TILE.test(own) || (START.test(own) && el.closest('h1,h2,h3,h4,button,a,label,summary,th,li,[role=heading]')))) signs.emoji.push(el);
+      if (/^0[1-9][.)]?$/.test(own) && !numbers.has(own)) { numbers.add(own); signs.numbered.push(el); }
+    }
+    for (const heading of all('h1,h2,h3,[role=heading]').filter(shown)) {
+      const before = heading.previousElementSibling ?? parentOf(heading)?.previousElementSibling;
+      if (!before || !shown(before) || before.matches('h1,h2,h3,nav,ul,ol,table')) continue;
+      const label = [before, ...before.querySelectorAll('*')].find((el) => el instanceof HTMLElement && textNodes(el).length && shown(el));
+      const words_ = label?.innerText.trim() ?? '';
+      if (!label || before.innerText?.trim() !== words_ || words_.length > 48 || !/\p{Lu}{3}/u.test(words_) || /\p{Ll}/u.test(words_)) continue;
+      const style = getComputedStyle(label);
+      if (px(style.fontSize) <= 15 && px(style.letterSpacing) >= px(style.fontSize) * 0.03) signs.eyebrow.push(label);
+    }
+    // Three or more neighbours that each begin with a picture in a tinted square.
+    for (const row of all('*').filter((el) => el.children.length >= 3 && el.children.length <= 12 && shown(el))) {
+      const tiles = [...row.children].filter((card) => [...card.querySelectorAll('*')].slice(0, 6).some((el) => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return box.width >= 28 && box.width <= 80 && Math.abs(box.width - box.height) < 4 && px(style.borderTopLeftRadius) >= 4 && (tone(style.backgroundColor).alpha > 0.05 || style.backgroundImage !== 'none') && (el.querySelector('svg,img,i') || TILE.test(el.innerText ?? '')) && !el.closest(CONTROLS);
+      }) && (card.innerText ?? '').trim().length > 20);
+      if (tiles.length >= 3) signs.iconTile.push(...tiles);
+    }
+    const hues = signs.tint.map((el) => tone(getComputedStyle(el).backgroundColor).hue);
+    if (!hues.some((a) => hues.some((b) => turn(a, b) > 50))) signs.tint = [];
+    const FROM = { stripe: 1, gradientText: 1, gradientGround: 1, emoji: 2, eyebrow: 2, pill: 6, iconTile: 3, tint: 3, nested: 2, numbered: 3 };
+    return Object.entries(signs).filter(([name, list]) => list.length >= FROM[name]).map(([habit, list]) => ({ habit, count: list.length, selector: nameOf(list[0]), text: words(list[0]), ...round(boxOf(list[0])) }));
   };
 
   const fields = () => all('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),select,textarea')
@@ -404,12 +647,18 @@ function install() {
     }
   };
 
-  window.__measure = { hideText, liftFloating, putBack, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, overflow, clipped, spaceOut, outline, fields, moving, focused };
+  window.__measure = { hideText, liftFloating, putBack, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, overflow, clipped, splits, spaceOut, enlarge, outline, scripts, fields, moving, focused, places, habits };
 }
 
 export async function prepare(page) {
   await page.evaluate(install);
 }
+
+/** The names of the looks that `habits` counts, for a sentence such as "a coloured stripe at one side of a box ×6". */
+export const HABITS = {
+  stripe: 'a coloured stripe at one side of a box', gradientText: 'text filled with a gradient', gradientGround: 'a colourful gradient behind text', emoji: 'emoji in the place of icons', eyebrow: 'a small spaced label in capitals above a heading',
+  pill: 'small tinted pills', iconTile: 'cards in a row that each begin with an icon in a tinted square', tint: 'text boxes tinted in several colours', nested: 'a card inside a card', numbered: 'parts numbered 01, 02, 03',
+};
 
 /** Calls one of the measurements above by name. */
 export async function measure(page, what) {
@@ -483,6 +732,7 @@ export function wake(page) {
 
 const HIDE_TEXT = `*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;
   text-decoration-color:transparent!important;caret-color:transparent!important;transition:none!important;animation-play-state:paused!important}
+  svg text,svg tspan,svg textPath{fill:transparent!important;stroke:transparent!important}
   ::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important}`;
 
 /**

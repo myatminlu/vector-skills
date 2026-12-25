@@ -5,20 +5,24 @@
  *
  *   node failure-states.mjs https://example.com/orders
  *   node failure-states.mjs http://localhost:3000/orders --api /api/orders --profile .audit-profile
+ *   node failure-states.mjs http://localhost:3000/orders --lang my --eval "document.querySelector('#past').click()"
  *
  * Options: --api <text>       only requests whose address contains this (default: everything the page fetches by script)
  *          --states <list>    of slow, error, offline, empty, long (default: all)
  *          --width <px>       window width (default 390) · --out <dir> (default ux-audit/states)
+ *          --eval <code>      runs in the page once it is open: a tab, a filter, a dialog with data of its own
+ *          --lang <code>      what the browser asks the site for · --cookie <name=value> (may be repeated)
  *          --profile <dir>    a browser profile that is signed in (page-audit.mjs --login makes one) · --browser <path>
  *
  * Writes states.jpg to look at, states.md, and one picture for each state. Data that the server puts into the HTML cannot
- * be changed from here; the report says so when nothing matched.
+ * be changed from here; the report says so when nothing matched. This is about loading. What happens when saving, sending
+ * or paying fails is the work of flow-walk.mjs.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { launch, runMain, sleep, UserError } from './lib/browser.mjs';
+import { cookiesFor, launch, runCode, runMain, sleep, UserError } from './lib/browser.mjs';
 import { measure, prepare } from './lib/measure.mjs';
 import { drawSheets } from './lib/sheet.mjs';
 
@@ -42,8 +46,8 @@ const lengthened = (value) => {
   return /\s/.test(value) ? `${value} ${value} ${value} ${value}` : `${value}${value.toLowerCase().repeat(3)}`;
 };
 
-async function look(browser, url, state, { api, width, out }) {
-  const page = await browser.newPage({ width, height: width < 700 ? 844 : 800, mobile: width < 700, scale: 1 });
+async function look(browser, url, state, { api, width, out, lang, cookies, code }) {
+  const page = await browser.newPage({ width, height: width < 700 ? 844 : 800, mobile: width < 700, scale: 1, lang, cookies: cookiesFor(cookies, url) });
   const touched = [];
   const wanted = (request) => (!api || request.url.includes(api));
   page.on('Fetch.requestPaused', async ({ requestId, request, responseStatusCode, responseHeaders = [], responseErrorReason }) => {
@@ -68,7 +72,9 @@ async function look(browser, url, state, { api, width, out }) {
   });
   const requestStage = ['error', 'empty', 'long'].includes(state) ? 'Response' : 'Request';
   await page.call('Fetch.enable', { patterns: ['XHR', 'Fetch'].map((resourceType) => ({ urlPattern: '*', resourceType, requestStage })) });
-  const opened = page.goto(url, { limit: 15_000, settle: state === 'slow' ? 0 : 700 }).catch((error) => { if (state === 'normal') throw error; });
+  // The code may look for something that an empty or broken page does not have. Only on the page as it is that is a mistake.
+  const step = () => code && runCode(page, code);
+  const opened = page.goto(url, { limit: 15_000, settle: state === 'slow' ? 0 : 700 }).then(step).catch((error) => { if (state === 'normal') throw error; });
   if (state === 'slow') await Promise.race([opened, sleep(1500)]);
   else { await opened; await sleep(state === 'normal' ? 300 : SETTLE - 700); }
   await prepare(page);
@@ -117,7 +123,7 @@ function judge(result, normal) {
 await runMain(async () => {
   let parsed;
   try {
-    parsed = parseArgs({ allowPositionals: true, options: { api: { type: 'string' }, states: { type: 'string', default: 'slow,error,offline,empty,long' }, width: { type: 'string', default: '390' }, out: { type: 'string', default: 'ux-audit/states' }, profile: { type: 'string' }, browser: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+    parsed = parseArgs({ allowPositionals: true, options: { api: { type: 'string' }, states: { type: 'string', default: 'slow,error,offline,empty,long' }, width: { type: 'string', default: '390' }, out: { type: 'string', default: 'ux-audit/states' }, eval: { type: 'string' }, lang: { type: 'string' }, cookie: { type: 'string', multiple: true, default: [] }, profile: { type: 'string' }, browser: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   } catch (error) {
     throw new UserError(error.message);
   }
@@ -135,11 +141,11 @@ await runMain(async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await launch({ browser: values.browser, profile: values.profile });
   try {
-    const results = await Promise.all(['normal', ...states].map((state) => look(browser, url, state, { api: values.api, width, out })));
+    const results = await Promise.all(['normal', ...states].map((state) => look(browser, url, state, { api: values.api, width, out, lang: values.lang, cookies: values.cookie, code: values.eval })));
     const [normal] = results;
     await drawSheets(browser, { folder: out, name: 'states', columns: width < 700 ? 6 : 3, cells: results.map(({ state }) => ({ image: path.join(out, `${state}.png`), badge: state, text: STATES[state] })) });
 
-    const lines = ['# When the data does not come', '', `\`${url}\` at ${width} px. Look at [states.jpg](states.jpg) first; the notes are only what a script can see.`, '',
+    const lines = ['# When the data does not come', '', `\`${url}\` at ${width} px. Look at [states.jpg](states.jpg) first; the notes are only what a script can see. Only loading was tried: what happens when saving or sending fails, \`flow-walk.mjs\` finds out.`, '',
       normal.touched.length ? `The page fetched: ${normal.touched.map((name) => `\`${name}\``).join(', ')}.` : `**The page fetched nothing by script${values.api ? ` whose address contains "${values.api}"` : ''}.** Its data comes with the HTML, so these states have to be made on the server: ask for a test account with no data, or for a switch.`, ''];
     for (const result of results) {
       const notes = judge(result, normal);

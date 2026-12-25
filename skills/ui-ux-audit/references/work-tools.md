@@ -7,7 +7,7 @@ and payment, content management, reports. They add to `product-patterns.md`. Cit
 The first rule decides most of the others: **a person who is in the middle of a job can finish it from where they are.**
 
 Contents: 1 Joined work · 2 Structure · 3 Lists, filters, reports · 4 Roles and people · 5 Money, records, several
-people at once · 6 Time and place · 7 Changing a tool that is in use
+people at once · 6 Time and place · 7 Changing a tool that is in use · 8 Counter and stock
 
 ## 1. Joined work
 
@@ -99,6 +99,12 @@ people at once · 6 Time and place · 7 Changing a tool that is in use
   streak follows the day of the person.
 - **W36 · Fit the place of use.** Names in both languages, room for tall scripts, a language switch within two taps at
   shift change, scanners that end with Enter, a customer standing opposite, bright light, a weak network.
+- **W47 · Every entry of a day board says when, who and what**, also the shortest one: start time, name, short name of
+  the job. If the box is too small, change the scale or the columns, not the facts. What stands fixed above the board
+  takes less than about 200 px on a phone. Each line in a list of changes opens its entry.
+- **W48 · The staff's bad day is a task.** Somebody is ill, the shop closes early. From the name one step leads to the
+  customers concerned, with call, give to somebody else, move; the public page stops offering at the same moment, and
+  the finished list says where everybody went.
 
 ## 7. Changing a tool that is in use
 
@@ -111,8 +117,32 @@ people at once · 6 Time and place · 7 Changing a tool that is in use
 - **W40 · A matter of taste becomes a decision before it becomes code:** two options, one recommendation, who decides,
   what happens meanwhile.
 
+## 8. Counter and stock
+
+For shops, pharmacies, clinics, cafés: somebody stands opposite and waits.
+
+- **W41 · The keyboard leads.** After every step the next field has the focus: scan or type, Enter, amount, Enter. A
+  number typed after an item was added is its quantity, and the units have keys as well. The five most used actions have
+  one key each, and the key stands on the button ("Pay F9"). Leave the browser its own keys (in Chrome F1, F3, F5, F6,
+  F7, F10, F11, F12 and Ctrl with T, W, N) and test the others on the shop's machine. A scanner is a fast keyboard that
+  ends with Enter: it must work wherever the focus is.
+- **W42 · Fit the machine on the counter.** Often 1366 × 768, which leaves about 600 px of height under the bars of
+  browser and system. Items, sum and the pay button are visible without scrolling, also with twelve items.
+- **W43 · A sale does not wait for the network.** What was sold stands in a visible queue ("3 not sent yet"), each entry
+  with its own key, so that sending twice counts once. Every counter has its own series of receipt numbers. What cannot
+  be done without a connection says so before the customer has paid.
+- **W44 · Units belong to the thing.** Bought by the box, sold by the strip or the piece: one smallest unit, a factor
+  and a price for each larger one, and the rest shown as "2 boxes 3 strips", never as 2.3 boxes.
+- **W45 · Batches leave by their date.** The one that expires first is proposed, another can be chosen, an expired one
+  cannot be sold. What expires soon is a list to act on while it can still be returned.
+- **W46 · Stock is a history, not a number.** Each change is an entry with a reason: sale, return, count, damage,
+  transfer. A transfer is "on the way" until the other side has received it. If more is asked for than there is, paying
+  stops and offers the ways out ("sell 3", "ask shop 2"). Whether stock may go below zero is the owner's decision; if it
+  does, it shows up as work. A count is compared with the stock at the moment of counting.
+
 ## Short checklist
 
 One real job without leaving the page · the same record in two windows · every role signed in once, also by direct
 address · totals against rows · yesterday, today and midnight in another time zone · 30 branches · a refund, a
-correction, a cancelled draft · the keyboard alone for one hour's typical work.
+correction, a cancelled draft · the keyboard alone for one hour's typical work · at a counter: ten sales with a scanner
+and without a mouse, one of them without network.

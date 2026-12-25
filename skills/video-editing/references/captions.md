@@ -1,0 +1,142 @@
+# Words: transcripts, captions, translations
+
+This file decides where the words come from, who checks them, how they are broken and timed, and whether they are burned
+into the picture or travel as a file. The transcript comes first in the job, long before the captions: it is what the cut is
+decided on.
+
+## Getting a transcript
+
+1. **Ask whether one exists**: the script, the subtitles of an earlier upload, the `.vtt` of a video call. Put it beside the
+   recording with the same name (`host.mp4`, `host.srt`) and the scripts find it.
+2. **See what is installed.** `media-report.mjs` names the local programs it finds (whisper.cpp, Whisper, faster-whisper,
+   mlx-whisper).
+3. **Install one, if the person agrees.** The model is downloaded once; the sound stays on this computer.
+4. **An outside service only after a clear yes.** Say what would be sent (somebody's voice), to whom, and that a local way
+   exists. No answer is not a yes.
+
+All of them read the 16 kHz sound best: `ffmpeg -i host.mp4 -vn -ar 16000 -ac 1 -c:a pcm_s16le host.wav`
+
+| Program | Command, with word times |
+|---|---|
+| whisper.cpp | `whisper-cli -m models/ggml-small.bin -l en -ojf -of footage/host host.wav` (get the model with `models/download-ggml-model.sh small`) |
+| Whisper (Python) | `whisper host.wav --model small --language en --word_timestamps True --output_format json --output_dir footage` |
+| mlx-whisper (Apple computers) | `mlx_whisper host.wav --model mlx-community/whisper-large-v3-turbo --language en --word-timestamps True --output-format json --output-dir footage` (without `--model` it takes the smallest and worst one) |
+| faster-whisper (Python) | It has no command of its own. Save the lines below and run `python write_words.py host.wav footage/host.json en` |
+
+```python
+import json, sys
+from faster_whisper import WhisperModel
+
+recording, target, language = sys.argv[1:]
+segments, info = WhisperModel("small", compute_type="int8").transcribe(recording, language=language, word_timestamps=True)
+lines = [{"start": s.start, "end": s.end, "text": s.text,
+          "words": [{"word": w.word, "start": w.start, "end": w.end} for w in s.words]} for s in segments]
+json.dump({"language": info.language, "segments": lines}, open(target, "w", encoding="utf-8"), ensure_ascii=False)
+```
+
+`small` is enough for clear English. For accents, noise and other languages take `large-v3-turbo` before you correct by
+hand. Name the language: a program that guesses it from the first seconds of music guesses wrong. **Word times are worth the
+trouble**: only with them can words and "um" be cut out of a sentence. With an `.srt`, whole sentences go or stay.
+
+**What these programs get wrong**, always in the same places: names, numbers, terms of the trade, short words like *not*;
+and whole sentences that nobody said, in silence and under music ("Thanks for watching"). `rough-cut.mjs` marks lines where
+nothing like speech is heard. The rest is reading.
+
+## Burmese, Khmer, Lao: a person writes the words
+
+Whisper cannot be used here. Its own test chart leaves these languages out, and a study of 2026 counted every single word as
+wrong in Burmese, Khmer and Lao (read as a quotation in a search result; counting words is a harsh measure for scripts
+without spaces). Do not show such a transcript to anybody, and do not cut by it.
+
+- **The person writes, the script does the times.** `rough-cut.mjs talk.mov` works without a transcript: it finds the
+  stretches of speech and writes `edit/paper.md` with a line for each. Make a preview, whose strip shows the number of the
+  line. The person writes the words in place of `(no words)`, and `--apply` takes them over as captions with their times.
+- A draft to correct can come from Omnilingual ASR (free, Apache-2.0, needs a graphics card, pieces under 40 s). Its makers
+  count about 4 wrong letters in 100 for Burmese, an independent test about 8. That is a draft, not captions.
+- **Old Burmese text may be in the Zawgyi encoding**: it looks right on one computer and falls apart everywhere else. The
+  scripts refuse it. Convert it, for example with `uconv -x Zawgyi-my old.srt -o new.srt` (part of ICU), and let a reader
+  compare.
+- Thai is in that chart and does better, but its "words" are pieces of words. Let somebody who reads Thai check every line
+  break.
+
+## Correcting
+
+Correct before anything is drawn, and only once:
+
+- a word that is wrong everywhere: `"fixes": { "Wizper": "Whisper" }` in edit.json;
+- a single line: in `paper.md`, or in `says` of the piece.
+
+Read for names (ask how they are spelled), numbers and units, *not* and *no*, terms as they stand on the product. **Captions
+repeat what was said.** Leaving out "um" and a false start is fine; better grammar, a softer word or a tidier claim is not.
+
+## Making captions
+
+```bash
+node <this skill>/scripts/captions.mjs edit/edit.json                       # cut and moved along with the film
+node <this skill>/scripts/captions.mjs edit/edit.json --words 4 --mark      # fast vertical film, spoken word in colour
+```
+
+The script breaks at the ends of phrases, closes gaps of a few frames, keeps clear of what the app covers, measures every
+line in the real font, and lists what it could not satisfy:
+
+| It says | Do |
+|---|---|
+| "Too fast to read" | Say it in fewer words without changing the sense, or leave the piece longer. Never make the type smaller |
+| "Ends in the middle of a phrase" | Usually a very long sentence without a pause: fine, or shorten it |
+| "no words for piece 5" | Music, laughter, or words that are missing in the transcript: `[music]`, `[laughs]`, or write them |
+| "No font on this computer has the letters" | `--font` with the path of a font file. Burmese: Noto Sans Myanmar or Padauk, both free |
+
+The limits stand in `assets/targets.json` under `reading`: for English 42 characters a line and 20 a second, at least 0.8
+and at most 7 s, two lines. They come from the published style guides of Netflix. **For Burmese nobody has published any.**
+We borrow the Thai ones (35 and 17), so let a reader say whether it is too fast.
+
+Three looks: `box` (safe on every picture, the default for wide films), `outline` (default for vertical ones), `card` (dark
+on light, for a brand). For your own colours copy `assets/captions.css` beside edit.json and pass `--css`. No italics,
+capitals or letter-spacing for Burmese, Thai, Khmer, Arabic or Hindi: they break the script. The room for signs above and
+below is set by itself.
+
+**Captions belong to exactly one cut.** After a change of the cut the final render refuses the old ones and prints the
+command that makes them again. So make them last.
+
+## Another language
+
+1. Finish the cut and the captions of the spoken language. Its `.srt` now has the times of the film.
+2. Copy it (`en.srt` → `my.srt`) and translate the text. Leave numbers and time lines as they are.
+3. `captions.mjs edit/captions/my.srt --edit edit/edit.json --font Padauk.ttf` draws it and says what is too long.
+
+- Several films out of one recording: translate its transcript instead, with the times left alone, and pass it to each cut
+  with `--transcript host=talk.my.srt`. Lines that a cut goes through are divided by time only, so read those.
+- **Translate sentences, not lines.** A sentence that runs over three captions is translated whole and then divided, or
+  every caption is nonsense. The order of the words may change; the meaning may not.
+- Shorter than the original: reading is slower than hearing, and it happens beside a picture.
+- Names of buttons stay as they are on the screen, with the meaning behind them if needed. Money and measures stay what they
+  were, unless the client wants them converted.
+- Somebody who speaks the language reads it before it goes out. If nobody is there to do it, say so with the file.
+- One language in the picture, the others as files. Two languages at once cover half of a phone.
+
+## Burned in, or as a file?
+
+| Where it goes | Do this |
+|---|---|
+| YouTube, long | Upload the `.srt` for each language: it can be switched off, searched and translated. Nothing burned in |
+| Shorts, Reels, TikTok, Stories | Burned in: many people watch without sound, and few turn captions on |
+| Facebook | Burned in, or `film.en_US.srt`. The name must carry the language, for Burmese `film.my_MM.srt` |
+| LinkedIn | Burned in, or an `.srt` added from a computer |
+| A web page | The `.vtt` in `<track kind="captions" srclang="my" src="my.vtt">`. Browsers do not read `.srt`, and renaming it does not help |
+| A file that is handed over | In the film, to be switched on: `ffmpeg -i final.mp4 -i my.srt -map 0 -map 1 -c copy -c:s mov_text -metadata:s:s:0 language=mya film.mp4` |
+| An editing program | The `.srt` beside the project; no burned-in captions in the film |
+
+Never both: burned-in captions with a file on top show every sentence twice. Files are UTF-8, always.
+
+For people who do not hear, the words are not enough: name who speaks when it cannot be seen, and write sounds that matter
+in brackets, `[phone rings]`. Captions for recorded films with sound are a requirement of WCAG (1.2.2, level A), and in many
+places of the law.
+
+## Checklist
+
+- [ ] A person who speaks the language has read every line, or the delivery says that nobody has.
+- [ ] Names, numbers and every *not* were compared with the sound.
+- [ ] `sheet.jpg` was looked at: no single word alone in a line, nothing under the pink zones, no box over a name or a
+  mouth.
+- [ ] Captions stand in the first second when the film starts with speech.
+- [ ] `deliver-check.mjs … --captions` finds no speech without a line.

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="my">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Film title in Burmese and English, an invented documentary</title>
+<!--
+  Idea      A market opens before sunrise. The lamps go on one after the other, and the title comes up like the light, from behind the
+            stalls.
+  Reason    What moves first (the lamps) tells the place and the hour; the title then has the whole picture for itself. It does not
+            leave: a film cuts away from a picture that rests.
+  Look at   the title rises in two phrases, "မနက်ခင်း" and "ဈေး", never letter by letter: Burmese letters join and stack. It needs no
+            mask, it simply stands behind the stalls. While it is read only the sky goes on, very slowly.
+  Font      Taken from the machine (macOS and Windows have one). Elsewhere put a font file next to the scene and load it:
+            @font-face { font-family: 'Noto Sans Myanmar'; font-weight: 700; src: url(NotoSansMyanmar-Bold.ttf); }
+-->
+<link rel="stylesheet" href="../stage/stage.css">
+<style>
+  #stage { background: linear-gradient(#0d1230 10%, #1d1f4d 55%, #2c2450 80%); color: #fff6e2; }
+  #dawn { position: absolute; inset: 0; background: linear-gradient(#17255f, #4a3a80 34%, #9c4468 56%, #d8653f 72%); }
+  #ground { position: absolute; inset: auto 0 0; height: var(--floor); background: #10122b; }
+  #stage { --floor: 7cqh; --count: 5; }
+
+  .stall { position: absolute; bottom: calc(var(--floor) - 0.2cqh); left: calc(var(--n) * 100cqw / var(--count)); width: calc(100cqw / var(--count) + 1px); aspect-ratio: 36 / 40; }
+  .stall svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .dark { --stripe: #262d5a; --other: #1d2349; --back: #0b0e26; --table: #161a3a; --edge: #20264d; --one: #20264d; --two: #1c2145; --three: #232a55; --bulb: #343c70; }
+  .lit { --other: #fff1d6; --back: url(#light); --table: #6d3524; --edge: #d98b4a; --bulb: #fffbe8; }
+  .pool { position: absolute; left: -10%; right: -10%; bottom: -10%; height: 20%; background: radial-gradient(closest-side, #ffb454aa, transparent); }
+
+  #title { position: absolute; left: 0; right: 0; bottom: calc(var(--floor) + 100cqw / var(--count) * 40 / 36 + 1.5cqmin); text-align: center; }
+  h1 { margin: 0; font-size: 19cqmin; font-weight: 700; }
+  h1 span { display: inline-block; }
+  p { margin: 0; font: 500 5.4cqmin/1.3 'Avenir Next', 'Segoe UI', system-ui, sans-serif; }
+
+  @container (aspect-ratio < 1.3) {
+    #ground, .stall, #title { --floor: 6cqh; --count: 3; }
+    h1 { font-size: 14.5cqmin; }
+  }
+  /* Upright films keep their lowest quarter free: there the apps put names and buttons. */
+  @container (aspect-ratio < 0.7) { #ground, .stall, #title { --floor: 26cqh; } }
+</style>
+
+<svg width="0" height="0" style="position: absolute">
+  <radialGradient id="light" cx=".5" cy=".2" r=".9"><stop offset="0" stop-color="#ffe9ad"/><stop offset=".45" stop-color="#f2a64b"/><stop offset="1" stop-color="#8f3f2b"/></radialGradient>
+  <symbol id="drawing" viewBox="0 0 360 400">
+    <path d="M0 80h360v320H0z" fill="var(--back)"/><path d="M0 80h9v320H0zM351 80h9v320h-9z" fill="var(--table)"/>
+    <path d="M180 100v44" stroke="var(--table)" stroke-width="4"/><circle cx="180" cy="156" r="14" fill="var(--bulb)"/>
+    <g fill="var(--one)"><circle cx="58" cy="262" r="19"/><circle cx="94" cy="262" r="19"/><circle cx="76" cy="234" r="19"/></g>
+    <g fill="var(--two)"><circle cx="146" cy="264" r="17"/><circle cx="180" cy="264" r="17"/><circle cx="214" cy="264" r="17"/><circle cx="163" cy="238" r="17"/><circle cx="197" cy="238" r="17"/></g>
+    <g fill="var(--three)"><rect x="250" y="220" width="26" height="62" rx="9"/><rect x="280" y="206" width="26" height="76" rx="9"/><rect x="310" y="226" width="26" height="56" rx="9"/></g>
+    <path d="M0 280h360v120H0z" fill="var(--table)"/><path d="M0 280h360v9H0z" fill="var(--edge)"/>
+    <g fill="var(--stripe)"><path d="M30 0h50L60 92a30 30 0 0 1-60 0z"/><path d="M130 0h50v92a30 30 0 0 1-60 0z"/><path d="M230 0h50l20 92a30 30 0 0 1-60 0z"/></g>
+    <g fill="var(--other)"><path d="M80 0h50l-10 92a30 30 0 0 1-60 0z"/><path d="M180 0h50l10 92a30 30 0 0 1-60 0z"/><path d="M280 0h50l30 92a30 30 0 0 1-60 0z"/></g>
+  </symbol>
+</svg>
+
+<div id="stage">
+  <div id="dawn"></div>
+  <div id="title">
+    <h1 data-text><span>မနက်ခင်း</span><span>ဈေး</span></h1>
+    <p lang="en">The morning market</p>
+  </div>
+  <div id="ground"></div>
+</div>
+
+<script>
+  // Five stalls, each once in the dark and once in its own light. Upright pictures show the first three.
+  const goods = [['#c8322f', '#4f8f3a', '#f0a21f', '#e9d9a6'], ['#1f7a6d', '#e07a1f', '#b9362e', '#f3e2a9'], ['#e0a112', '#c23b2c', '#5d9440', '#7a4a8c'], ['#2f5fae', '#f2b632', '#6a9b3b', '#d9502e'], ['#b23a6b', '#7fa63c', '#e58b22', '#f1e0b0']];
+  document.querySelector('#ground').insertAdjacentHTML('afterend', goods.map(([stripe, one, two, three], n) => `
+    <div class="stall" style="--n: ${n}">
+      <svg class="dark"><use href="#drawing"/></svg>
+      <div class="light"><div class="pool"></div><svg class="lit" style="--stripe: ${stripe}; --one: ${one}; --two: ${two}; --three: ${three}"><use href="#drawing"/></svg></div>
+    </div>`).join(''));
+</script>
+<script src="../stage/stage.js"></script>
+<script>
+  const film = stage({
+    seconds: 6, fps: 30,
+    shapes: { wide: [1920, 1080], square: [1080, 1080], story: [1080, 1920] },
+    beats: {
+      night: [0, 'The stalls stand in the dark'],
+      lamps: [0.4, 'The lamps go on, one after the other'],
+      title: [1.5, 'The title rises behind the stalls, and the sky gets lighter'],
+      read: [2.8, 'Time to read. Only the sky goes on'],
+    },
+    still: 5,
+  });
+
+  film.move('.light', { at: 'lamps', for: 0.14, each: 0.17, opacity: [0, 1], ease: 'out' });
+  for (const n of [0, 1, 2, 3, 4]) film.cue(`lamp ${n + 1}`, { at: `lamps+${n * 0.17}` });
+
+  film.move('h1 span', { at: 'title', for: 1.1, each: 0.16, y: ['52cqh', 0], ease: 'out' });
+  film.move('#title p', { at: 'title+0.4', for: 0.9, y: ['40cqh', 0], ease: 'out' });
+  film.move('#dawn', { at: 'title', for: 4.5, opacity: [0, 1], ease: 'linear' });
+</script>
+</html>

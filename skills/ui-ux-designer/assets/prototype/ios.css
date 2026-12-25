@@ -1,0 +1,230 @@
+/*
+ * The iPhone's own parts, drawn for the prototype: the look since iOS 26 (Liquid Glass) on a screen of 402 × 874, 1 px = 1 pt.
+ * The product takes them from the system and never copies this file: references/native-ios.md names the part behind each class.
+ * Apple publishes few of these numbers. They were measured on iOS 26.5 and in Apple's guideline pictures in December 2026.
+ * It needs base.css before it. Load Inter with fonts.mjs, so that it looks right on machines without Apple's font.
+ */
+:root[data-platform="ios"] {
+  --bar-button: 44px;    /* a button in the bar at the top; the bar is that and 10 below */
+  --tool: 48px;          /* a button in the bar at the bottom */
+  --tab-height: 62px; --tab-edge: 21px;
+  --row: 52px; --group-radius: 26px;
+  --sheet-edge: 8px; --sheet-radius: 38px; --sheet-top: 67px;
+  --card-radius: 33px;   /* menu, choices */
+  --layout-screen-x: 16px; --layout-control-height: 52px; --radius-sheet: var(--sheet-radius);
+  --font-system: -apple-system, BlinkMacSystemFont, "Inter", system-ui;
+
+  /* The system's own neutrals. Delete this block to keep the product's own on iPhone too. */
+  --color-bg: light-dark(#fff, #000); --color-surface: light-dark(#f2f2f7, #1c1c1e); --color-surface-raised: light-dark(#fff, #1c1c1e);
+  --color-text: light-dark(#000, #fff); --color-border: light-dark(rgb(60 60 67 / 0.29), rgb(84 84 88 / 0.6)); --color-control-border: light-dark(rgb(60 60 67 / 0.29), rgb(84 84 88 / 0.6));
+  /* The grey of small text only has 3.4 : 1 on white there. This is the system's grey for people who ask for more contrast. */
+  --color-text-muted: light-dark(#6c6c70, #aeaeb2); --color-text-faint: light-dark(#6c6c70, #aeaeb2);
+  --color-scrim: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.48));
+
+  --fill: light-dark(rgb(118 118 128 / 0.12), rgb(118 118 128 / 0.24)); /* fields, quiet buttons, the off side of a control */
+  --fill-strong: light-dark(rgb(120 120 128 / 0.2), rgb(120 120 128 / 0.36));
+  --cell: var(--color-surface);
+  /* Glass takes its colour from what lies behind it. Bars and controls that float, never cards, rows or the page. */
+  --glass: blur(15px) contrast(0.314) brightness(1.511) saturate(2);
+  --glass-large: blur(15px) contrast(0.307) brightness(1.554) saturate(2.08);
+  --glass-edge: inset 0 0 0 0.5px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.18)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.05), transparent), 0 4px 14px rgb(0 0 0 / 0.08);
+}
+@media (prefers-color-scheme: dark) { :root[data-platform="ios"]:not([data-theme="light"]) { --glass: blur(15px) contrast(0.68) brightness(0.98) saturate(1.6); --glass-large: blur(15px) contrast(0.66) brightness(0.83) saturate(1.7); } }
+:root[data-platform="ios"][data-theme="dark"] { --glass: blur(15px) contrast(0.68) brightness(0.98) saturate(1.6); --glass-large: blur(15px) contrast(0.66) brightness(0.83) saturate(1.7); }
+
+[data-platform="ios"] {
+  &, & body { font-family: var(--font-system), var(--font-body); }
+  & body { font-size: 1.0625rem; line-height: max(1.294 * var(--script-leading, 1), var(--script-floor, 1)); }
+  & [data-screen] { background: var(--color-bg); }
+  & [data-screen]:has(.list.grouped, form .field) { background: light-dark(#f2f2f7, #000); --color-bg: light-dark(#f2f2f7, #000); --cell: light-dark(#fff, #1c1c1e); }
+  & main { padding-top: var(--space-sm); padding-bottom: calc(var(--space-xxl) + var(--safe-bottom)); }
+
+  /* Type: the system's sizes at the default setting. The brand's own font stays in display text and titles of the content. */
+  & :is(.text-large-title, .text-title, .text-headline, .text-body, .text-reading, .text-callout, .text-footnote, .text-caption) { --lead: calc(var(--line) * var(--script-leading, 1)); line-height: max(var(--lead), var(--script-floor, 1)); }
+  & :is(.text-headline, .text-body, .text-reading, .text-callout, .text-footnote, .text-caption) { font-family: var(--font-system), var(--font-body); }
+  & .text-large-title { font-size: 2.125rem; font-weight: 700; --line: 1.206; }
+  & .text-title { font-size: 1.375rem; font-weight: 700; --line: 1.273; }
+  & .text-headline { font-size: 1.0625rem; font-weight: 600; --line: 1.294; }
+  & .text-body, & .text-reading { font-size: 1.0625rem; --line: 1.294; }
+  & .text-callout { font-size: 1rem; font-weight: 400; --line: 1.313; }
+  & .text-footnote { font-size: 0.8125rem; --line: 1.385; }
+  & .text-caption { font-size: 0.75rem; --line: 1.333; }
+  & [data-icon] svg[viewBox="0 0 56 56"] { scale: 1.25; } /* these drawings have air around them */
+
+  /* Glass lies on a layer of its own: a bar that filters what is behind it would hide the page from the buttons in it. */
+  & :is(.top, .bar) :is(.icon-button, .button, .group, .search), & .tabs .alone { position: relative; isolation: isolate; }
+  & :is(.top, .bar) :is(.icon-button, .button.quiet, .button.second, .group, .search):not(.main, .group *)::after, & .tabs::after, & .tabs .alone::after, & .toast::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 999px; pointer-events: none;
+    -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); box-shadow: var(--glass-edge);
+  }
+
+  /* The bar at the top: no ground and no line. Its buttons float, the content fades out under them. */
+  & .top { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); gap: 0 var(--space-sm); min-height: 0; padding-top: max(var(--safe-top), 10px); padding-bottom: 10px; border: 0; background: none; pointer-events: none; }
+  & .top > * { pointer-events: auto; }
+  & .top::before { content: ""; position: absolute; inset: 0 0 -10px; z-index: -1; pointer-events: none; background: linear-gradient(var(--color-bg) 30%, transparent); animation: edge linear both; animation-timeline: scroll(); animation-range: 0 32px; }
+  & .top > :is(.icon-button, .end):is(:first-child, :last-child):not(#x) { margin-inline: 0; }
+  & .top > :first-child:not(h1) { grid-column: 1; justify-self: start; }
+  & .top > :last-child:not(:first-child, h1) { grid-column: 3; justify-self: end; }
+  & .top > h1 { grid-column: 2; grid-row: 1; justify-self: center; max-width: 100%; min-height: var(--bar-button); align-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 1.0625rem / max(1.294 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & .top .end { gap: var(--space-sm); }
+  & .top :is(.icon-button, .button, .group) { height: var(--bar-button); min-height: 0; }
+  & .top .icon-button { width: var(--bar-button); }
+  & .group .icon-button { width: 50px; }
+  & :is(.top, .bar) .button { padding: 0 var(--space-lg); border: 0; border-radius: 999px; font-weight: 500; white-space: nowrap; }
+  & :is(.top, .bar) .button:is(.quiet, .second) { background: none; color: var(--color-text); }
+  /* A page of the first level: the title stands large in the content and leaves with it, then a small one comes into the bar. */
+  & .top.large { grid-template-rows: var(--bar-button) auto; row-gap: 17px; }
+  & .top.large > h1 { grid-area: 2 / 1 / 3 / -1; justify-self: start; width: 0; min-width: 100%; min-height: 0; overflow: visible; white-space: normal; font: 700 2.125rem / max(1.206 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); animation: leave linear both; animation-timeline: scroll(); animation-range: 0 120px; }
+  & .top.large::after { content: attr(data-title); grid-area: 1 / 2; align-self: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; animation: arrive linear both; animation-timeline: scroll(); animation-range: 34px 52px; }
+  & .top.large::before { bottom: auto; height: calc(max(var(--safe-top), 10px) + 64px); }
+  @supports not (animation-timeline: scroll()) { & .top.large { position: relative; } }
+
+  /* Tabs: a floating capsule over the content. One of them may stand apart at the end: search, or the main thing (class alone). */
+  & .tabs { padding: 0 calc(var(--tab-edge) + 8px) var(--tab-edge); border: 0; background: none; pointer-events: none; }
+  & .tabs::after { inset: 0 var(--tab-edge) var(--tab-edge); }
+  & .tabs:has(> .alone)::after { inset-inline-end: calc(var(--tab-edge) + var(--tab-height) + 8px); }
+  & .tabs a { min-height: var(--tab-height); gap: 1px; color: var(--color-text); font-size: 0.625rem; font-weight: 500; line-height: max(1.2 * var(--script-leading, 1), var(--script-floor, 1)); pointer-events: auto; }
+  & .tabs a [data-icon] { width: 1.625rem; height: 1.625rem; }
+  & .tabs a[aria-current] { color: light-dark(oklch(from var(--color-accent-text) calc(l - 0.05) c h), oklch(from var(--color-accent-text) calc(l + 0.13) calc(c - 0.05) h)); font-weight: 600; }
+  & .tabs a[aria-current]:not(.alone)::before { content: ""; position: absolute; inset: 4px -4px; z-index: -1; border-radius: 999px; background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.12)); }
+  & .tabs .alone { flex: 0 0 var(--tab-height); margin-inline: 16px -8px; }
+  & .tabs .alone span:not(.badge) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  & .tabs .fill { display: block; } & .tabs .line { display: none; }
+  & .badge { background: #e9152d; color: #fff; }
+
+  /* The bar at the bottom: tools of a page without tabs, or its one main button. */
+  & .bar { padding: var(--space-sm) 24px max(var(--safe-bottom) - 6px, var(--space-lg)); border: 0; background: none; pointer-events: none; }
+  & .bar > * { pointer-events: auto; }
+  & .bar::before { content: ""; position: absolute; inset: -16px 0 0; z-index: -1; pointer-events: none; background: linear-gradient(transparent, var(--color-bg) 70%); }
+  & .bar :is(.icon-button, .group, .button, .search) { height: var(--tool); min-height: 0; }
+  & .bar .icon-button { width: var(--tool); }
+  & .bar .search { flex: 1; }
+  & .bar > .button:only-child { height: auto; min-height: 50px; font-weight: 600; }
+
+  /* Buttons are capsules: 34 high to look at with 44 for the finger, the main one 50. A destructive one is red text on a quiet ground, never the filled one. */
+  & .button { min-height: 44px; padding: 5px 14px; border: 0 solid transparent; border-block-width: 5px; border-radius: 22px; background-clip: padding-box; }
+  & .button.wide, & :is(.top, .bar, dialog) .button { border-width: 0; border-radius: 999px; }
+  & .button.wide, & dialog .button { padding: var(--space-sm) var(--space-xl); }
+  & .button.wide { min-height: 50px; }
+  & .button.second { background-color: var(--fill); color: var(--color-text); }
+  & .button.danger { background-color: var(--fill); color: var(--color-danger-text); }
+  & .button:disabled, & .button[aria-disabled="true"] { background-color: var(--fill); }
+  & .icon-button:not(.main):hover { background: none; }
+  & .fab { position: fixed; min-width: 50px; min-height: 50px; padding: 0; border-width: 0; border-radius: 999px; bottom: calc(var(--safe-bottom) + 28px); }
+  & [data-screen]:has(> .tabs) .fab { bottom: calc(var(--tab-height) + var(--tab-edge) + var(--space-md)); }
+
+  /* On or off, one of several, choices, search */
+  & .switch { min-height: var(--row); }
+  & .switch input { width: 63px; height: 28px; padding: 2px; background: light-dark(rgb(59 59 66 / 0.3), rgb(235 235 245 / 0.3)); }
+  & .switch input::before { width: 37px; height: 24px; border-radius: 12px; }
+  & .switch input:checked { background: light-dark(#34c759, #30d158); }
+  & .switch input:checked::before { translate: 22px; background: #fff; }
+  &[dir="rtl"] .switch input:checked::before { translate: -22px; }
+  & .segments { position: relative; isolation: isolate; margin-block: -6px; padding: 0 2px; border-radius: 0; background: none; } /* 32 high, with 44 for the finger */
+  & .segments::before { content: ""; position: absolute; inset: 6px 0; z-index: -2; border-radius: 999px; background: var(--fill); }
+  & .segments label { position: relative; min-height: 44px; border-radius: 999px; font-size: 0.875rem; font-weight: 500; }
+  & .segments label:has(:checked) { background: none; box-shadow: none; }
+  & .segments label:has(:checked)::before { content: ""; position: absolute; inset: 8px 0; z-index: -1; border-radius: 999px; background: light-dark(#fff, rgb(255 255 255 / 0.25)); }
+  & .chip { min-height: 44px; border: 0; background: var(--fill); }
+  & .chip:is([aria-pressed="true"], :has(:checked)) { background: var(--color-accent); color: var(--color-on-accent); }
+  & .search { min-height: 44px; padding-inline: var(--space-lg); border: 0; background: var(--fill); }
+  & :is(.top, .bar) .search { background: none; }
+
+  /* Lists and forms: rows on one ground with a large corner. Lines keep off both sides and start where the text starts. */
+  & .list > li { position: relative; border: 0; anchor-scope: --words; }
+  & .list > li:not(:last-child)::after { content: ""; position: absolute; inset: auto 0 0; inset-inline-start: anchor(--words start, 0px); height: 0.5px; background: var(--color-border); }
+  & .list .grow { anchor-name: --words; }
+  & .list > li > :is(a, button) { min-height: var(--row); padding-block: 11px; }
+  & .list.grouped { border: 0; border-radius: var(--group-radius); background: var(--cell); }
+  & .list.grouped > li:not(:last-child)::after { inset-inline-end: 16px; inset-inline-start: anchor(--words start, 16px); }
+  & .list.grouped > li > :is(a, button, .switch, .line) { min-height: var(--row); padding: 11px 16px; }
+  & .list [data-icon="chevron-right"] { width: 0.875rem; height: 0.875rem; margin-inline-end: -2px; color: light-dark(rgb(60 60 67 / 0.3), rgb(235 235 245 / 0.3)); }
+  & .list-title { padding-inline: 16px; font: 600 0.9375rem / max(1.333 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & .list-note { padding-inline: 16px; font-size: 0.8125rem; line-height: max(1.385 * var(--script-leading, 1), var(--script-floor, 1)); }
+  & .card { border: 0; border-radius: var(--group-radius); background: var(--cell); }
+  & .field > :is(label:not(.choice), legend, .label) { padding-inline: 16px; color: var(--color-text-muted); font-size: 0.9375rem; }
+  & .field .hint, & .field .error { padding-inline: 16px; font-size: 0.8125rem; }
+  & .field :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { min-height: var(--row); padding: 11px 16px; border: 0; border-radius: var(--group-radius); background-color: var(--cell); }
+  & .field select:not([multiple]) { appearance: none; padding-inline-end: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 6.500 4-4 4 4M2 11.500l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; background-size: 11px 17px; }
+  & .field select:not([multiple]):dir(rtl) { background-position-x: 16px; }
+  & .field [aria-invalid="true"] { box-shadow: 0 0 0 1px var(--color-danger-text); }
+  & .list.grouped .field { grid-template-columns: minmax(6rem, auto) 1fr; align-items: center; column-gap: var(--space-md); padding-inline-start: 16px; }
+  & .list.grouped .field > label:not(.choice) { padding: 0; color: inherit; font-size: inherit; font-weight: 400; }
+  & .list.grouped .field :is(input:not([type="radio"], [type="checkbox"]), select) { padding-inline-start: 0; border-radius: 0; background-color: transparent; box-shadow: none; }
+  & .list.grouped .field :is(.hint, .error) { grid-column: 1 / -1; padding: 0 16px 11px 0; }
+
+  /* A message that goes by itself is no part of the system: prefer a change on the page. It floats where the thumb does not rest. */
+  & .toast { isolation: isolate; bottom: calc(var(--safe-bottom) + var(--space-lg)); border-radius: 999px; background: none; color: var(--color-text); }
+  & [data-screen]:has(> .tabs) .toast { bottom: calc(var(--tab-height) + var(--tab-edge) + var(--space-md)); }
+
+  /* Half height: a glass card that floats off the edges. Class full: opaque, from edge to edge, the page looks out above it. */
+  & dialog:not(.full) { --color-text-muted: light-dark(#55555a, #b8b8be); --color-danger-text: light-dark(oklch(from var(--color-danger) 0.48 c h), oklch(from var(--color-danger) 0.76 c h)); } /* glass lets the page shine through: more contrast */
+  & dialog:is(.alert, .menu, .actions) { background: light-dark(transparent, rgb(28 28 30 / 0.45)); }
+  & dialog { width: calc(100% - 2 * var(--sheet-edge)); margin: auto var(--sheet-edge) var(--sheet-edge); padding: 16px 16px 28px; border-radius: var(--sheet-radius) var(--sheet-radius) 54px 54px; background: none; --cell: var(--fill); --color-surface-raised: light-dark(#fff, #2c2c2e); -webkit-backdrop-filter: var(--glass-large); backdrop-filter: var(--glass-large); box-shadow: var(--glass-edge); }
+  & dialog.resizable::before { content: ""; position: absolute; top: 6px; left: 50%; translate: -50%; width: 57px; height: 4px; border-radius: 2px; background: light-dark(rgb(0 0 0 / 0.33), rgb(255 255 255 / 0.3)); }
+  & dialog.full { width: 100%; height: calc(100dvh - var(--sheet-top)); max-height: none; margin: var(--sheet-top) 0 0; padding-top: 0; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; background: light-dark(#fff, #1c1c1e); --color-bg: light-dark(#fff, #1c1c1e); --cell: light-dark(#f2f2f7, #2c2c2e); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  & dialog.full:has(.list.grouped, .field) { background: light-dark(#f2f2f7, #1c1c1e); --color-bg: light-dark(#f2f2f7, #1c1c1e); --cell: light-dark(#fff, #2c2c2e); }
+  & dialog .top { top: -16px; margin: -16px -16px 6px; padding: 16px 16px 10px; } /* it sticks to the inside of the padding */
+  & dialog.full .top { top: 0; margin-top: 0; }
+  & dialog:not(.full) .top::before { display: none; }
+  & dialog:not(.full) .top :is(.icon-button, .group, .button):not(.main)::after { background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; } /* no glass on glass */
+
+  /* A question that must be answered now: text at the start, the answers side by side, one above the other if the words are long. */
+  & dialog.alert { width: min(320px, 100vw - 48px); margin: auto; translate: 0 14px; padding: 22px 30px 16px; border-radius: 34px; font-size: 0.9375rem; line-height: max(1.333 * var(--script-leading, 1), var(--script-floor, 1)); }
+  & dialog.alert :is(h1, h2) { margin-bottom: 7px; font: 600 1.0625rem / max(1.294 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & dialog.alert .stack { gap: 0; }
+  & dialog.alert .answers { flex-wrap: wrap-reverse; margin: 22px -14px 0; }
+  & dialog.alert .answers > .button { flex: 1 0 calc(50% - 4px); min-height: 48px; padding-inline: var(--space-md); font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
+  & dialog:not(.full) .button:is(.second, .danger) { background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); }
+  & dialog:not(.full) ::placeholder { color: var(--color-text-muted); }
+
+  /* Menus and choices grow out of the button that opens them and cover it. A tap beside them closes them, so there is no Cancel. */
+  & dialog:is(.menu, .actions) { width: max-content; min-width: 250px; margin: 0; padding: 12px 0; border: 0; border-radius: var(--card-radius); }
+  &:has(dialog:is(.menu, .actions)[open]) [style*="--opener"] > [data-icon] { visibility: hidden; }
+  & dialog.menu :is(a, button) { min-height: 44px; padding: 0 24px 0 16px; border-radius: 0; }
+  & dialog.menu:has([data-icon="check"]) :is(a, button):not(:has([data-icon="check"])) { padding-inline-start: calc(16px + 1.375rem + var(--space-md)); }
+  & dialog.menu:not(:has([data-icon])) :is(a, button) { padding-inline-start: 24px; }
+  & dialog.menu hr { height: 0.5px; margin: 10px 24px; }
+  & dialog.actions { min-width: 240px; padding: 16px; }
+  & dialog.actions :is(h1, h2, p) { padding: 4px 8px 10px; color: var(--color-text-muted); font: 400 0.8125rem / max(1.385 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & dialog.actions :is(a, button) { justify-content: center; min-height: 48px; border-radius: 999px; background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); font-weight: 500; }
+  & dialog.actions :is(a, button) + :is(a, button) { margin-top: var(--space-sm); }
+  @supports (anchor-name: --a) { & dialog:is(.menu, .actions) { inset: auto; position-area: none; margin: 0; top: anchor(top); right: anchor(right); position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; } }
+
+  /* iPad: the tabs stand at the top in words, and a sheet is a card in the middle. */
+  @media (min-width: 700px) {
+    & [data-screen]:has(> .tabs) { padding-inline-start: 0; }
+    & .tabs { position: fixed; inset: max(var(--safe-top), 10px) 0 auto; flex-direction: row; gap: 0; width: fit-content; height: var(--bar-button); margin-inline: auto; padding: 0 var(--space-sm); }
+    & .tabs::after, & .tabs:has(> .alone)::after { inset: 0; }
+    & .tabs a, & .tabs .alone { flex: none; min-height: var(--bar-button); margin: 0; padding-inline: var(--space-lg); font-size: 0.9375rem; }
+    & .tabs a[aria-current]:not(.alone)::before { inset: 4px 0; }
+    & .tabs a:not(.alone) [data-icon], & .tabs .alone::after { display: none; }
+    & [data-screen]:has(> .tabs) .top:not(.large) > h1 { grid-column: 1; justify-self: start; }
+    & [data-screen]:has(> .tabs) .top:not(.large) > .icon-button:first-child + h1 { margin-inline-start: calc(var(--bar-button) + var(--space-md)); }
+    & [data-screen]:has(> .tabs) :is(.toast, .fab) { bottom: var(--space-xxl); }
+    & .tabs .badge { position: static; }
+    & .tabs a { flex-direction: row; gap: 6px; }
+    & dialog:not(.alert, .menu, .actions) { width: min(560px, 92vw); height: fit-content; max-height: 86dvh; margin: auto; padding-bottom: var(--space-xxl); border-radius: var(--sheet-radius); background: light-dark(#f2f2f7, #1c1c1e); --cell: light-dark(#fff, #2c2c2e); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    & dialog.full { height: 86dvh; }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    & { --glass: none; --glass-large: none; }
+    & :is(.top, .bar) :is(.icon-button, .button.quiet, .button.second, .group, .search):not(.main, .group *)::after, & .tabs::after, & .tabs .alone::after, & .toast::before, & dialog:not(.full) { background: light-dark(#f7f7f8, #1c1c1e); }
+  }
+}
+@keyframes edge { from { opacity: 0; } }
+@keyframes leave { 30%, to { opacity: 0; } to { translate: 0 -120px; } }
+@keyframes arrive { to { opacity: 1; } }
+
+/* The phone's own bars in a picture: time, island and signs at the top, the line at the bottom edge. */
+[data-frame][data-platform="ios"] { --safe-top: 62px; --safe-bottom: 34px; }
+[data-frame][data-platform="ios"]::before {
+  content: "9:41"; position: fixed; inset: 0 0 auto; z-index: 9; height: 54px; padding: 22px 0 0 33px; pointer-events: none; color: var(--color-text); font: 600 1.0625rem / 22px var(--font-system); text-indent: 23px; text-align: start; direction: ltr;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 126 37'%3E%3Crect width='126' height='37' rx='18.5'/%3E%3C/svg%3E") 50% 14px / 126px 37px no-repeat;
+}
+[data-frame][data-platform="ios"] body::before {
+  content: ""; position: fixed; top: 27px; right: 33px; z-index: 9; width: 78px; height: 13px; pointer-events: none; background: var(--color-text);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 78 13'%3E%3Cpath d='M1 8.5h2a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V9.500a1 1 0 0 1 1-1zm5-2.300h2a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7.200a1 1 0 0 1 1-1zm5-3h2a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V4.200a1 1 0 0 1 1-1zM16 0h2a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V1a1 1 0 0 1 1-1z'/%3E%3Cpath d='M34 2.700c2.400 0 4.600.9 6.300 2.500l1.200-1.200A10.800 10.800 0 0 0 34 1a10.800 10.800 0 0 0-7.500 3l1.200 1.200A9.100 9.100 0 0 1 34 2.700zm0 3.900c1.400 0 2.600.5 3.600 1.400l1.200-1.200a7 7 0 0 0-9.600 0L30.400 8c1-.9 2.200-1.400 3.600-1.400zm2.200 2.800a3.400 3.400 0 0 0-4.400 0L34 11.700z'/%3E%3Crect x='49.500' y='.5' width='24' height='12' rx='3.800' fill='none' stroke='%23000' stroke-opacity='.4'/%3E%3Crect x='51' y='2' width='21' height='9' rx='2.500'/%3E%3Cpath d='M75 4.500v4c.8-.3 1.400-1.100 1.400-2s-.6-1.700-1.400-2z' opacity='.5'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+[data-frame][data-platform="ios"]::after, [data-frame][data-platform="ios"] dialog:not(.alert, .menu, .actions)::after { content: ""; position: fixed; left: 50%; bottom: 8px; z-index: 9; width: 144px; height: 5px; translate: -50%; border-radius: 3px; background: var(--color-text); pointer-events: none; }

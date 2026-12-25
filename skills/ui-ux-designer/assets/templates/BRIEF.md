@@ -9,6 +9,7 @@
 | Other tasks | <second, third> |
 | The business needs | <sale, booking, fewer calls; how it will be noticed> |
 | Platforms, languages | <web phone + desktop / iPhone / Android; en, my> |
+| For an app: how native | <native / native frame with own parts / own look; which part is the one that is really ours; why, see `native-or-custom.md`> |
 | Exists already | <brand, components, API, texts, pictures: where> |
 | Fixed | <date, technology, rules> |
 | Not in this job | <what people might expect and will not get now> |

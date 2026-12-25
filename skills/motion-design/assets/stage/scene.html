@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Scene</title>
+<!--
+  A starter that runs. Replace everything, in this order:
+  1  Idea     One sentence: what should people understand or feel, and what moves because of it?
+              Here: a dot sets off, leaves the words behind it, and becomes the full stop.
+  2  Beats    Names, times and notes in stage({ beats }). Then look at the stills:  node render-motion.mjs scene.html --board
+  3  Picture  HTML and CSS of the moment when everything has arrived, in every shape.
+  4  Moves    film.move(), one line for each. One thing leads, the others support it or stand still.
+  5  Look     node render-motion.mjs scene.html  and  node motion-check.mjs scene.html, then the pictures they name.
+-->
+<link rel="stylesheet" href="stage.css">
+<style>
+  #stage { background: #eceff3; color: #14181f; font-family: system-ui, sans-serif; }
+  #words { position: absolute; left: 9cqw; top: 50%; translate: 0 -60%; }
+  h1 { position: relative; width: max-content; margin: 0; font-size: 15cqmin; line-height: 1.1; font-weight: 750; letter-spacing: -0.03em; }
+  p { margin: 3cqmin 0 0; font-size: 5cqmin; line-height: 1.4; }
+  /* One number drives both: how far the dot is, and how much of the words it has left behind. */
+  h1 span { display: block; padding-right: 0.24em; clip-path: inset(-20% calc(100% - var(--far) * 100%) -20% -5%); }
+  #dot { position: absolute; left: calc(var(--far) * (100% - 0.19em)); bottom: 0.235em; width: 0.19em; height: 0.19em; border-radius: 50%; background: #2f5bff; transform-origin: 50% 100%; }
+  @container (aspect-ratio < 1.3) { h1 { font-size: 12.5cqmin; } }
+</style>
+
+<div id="stage">
+  <div id="words">
+    <h1><span>Say one thing</span><i id="dot"></i></h1>
+    <p>Then give people time to read it.</p>
+  </div>
+</div>
+
+<script src="stage.js"></script>
+<script>
+  const film = stage({
+    seconds: 5, fps: 30,
+    shapes: { wide: [1920, 1080], square: [1080, 1080], story: [1080, 1920] },
+    beats: {
+      wait: [0, 'A large dot, alone'],
+      go: [0.6, 'It sets off and leaves the words behind it'],
+      stop: [1.5, 'It is the full stop now. The second line follows'],
+      read: [2, 'Nothing moves. Time to read'],
+    },
+    still: 'read+1',
+  });
+
+  // A small step back first: that is how one sees that something is going to start.
+  film.move('#dot', { at: 'go-0.3', for: 0.3, x: [0, '-2.4cqmin'], ease: 'inOut' });
+  film.move('#dot', { at: 'go', for: 0.2, x: ['-2.4cqmin', 0], ease: 'in' });
+
+  film.move('h1', { at: 'go', for: 0.9, '--far': [0, 1], ease: 'inOut' });
+  film.move('#dot', { at: 'go+0.2', for: 0.7, scale: [6, 1], ease: 'inOut' });
+  film.cue('stop', { at: 'stop' });
+
+  film.move('p', { at: 'stop', for: 0.35, opacity: [0, 1] });
+</script>
+</html>

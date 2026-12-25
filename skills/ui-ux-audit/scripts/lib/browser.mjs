@@ -99,13 +99,34 @@ export function findBrowser(explicit) {
   );
 }
 
+// ------------------------------------------------------------------------------------------------ cleaning up
+
+const TEMP = 'skill-browser-';
+const remove = (folder) => { try { fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* temp folder */ } };
+/** Browsers that still run, each with the folder that has to go with it. */
+const running = new Map();
+let watching = false;
+/** A script that is stopped half-way leaves neither a browser nor its folder behind. */
+function cleanUpAtTheEnd() {
+  if (watching) return;
+  watching = true;
+  process.on('exit', () => { for (const [child, folder] of running) { child.kill('SIGKILL'); if (folder) remove(folder); } });
+  for (const [signal, number] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) process.on(signal, () => process.exit(128 + number));
+  // What a power cut or a kill -9 left, a day later.
+  for (const name of fs.readdirSync(os.tmpdir())) {
+    const folder = path.join(os.tmpdir(), name);
+    if (name.startsWith(TEMP) && (fs.statSync(folder, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) < Date.now() - 86_400_000) remove(folder);
+  }
+}
+
 // ------------------------------------------------------------------------------------------------ connection
 
 export async function launch({ browser: explicit, headed = false, profile, args = [], timeout = 30_000 } = {}) {
   const program = findBrowser(explicit);
   const ownProfile = !profile;
+  cleanUpAtTheEnd();
   // Chrome ignores the debugging pipe on the person's everyday profile, so a separate one is always used.
-  const userDataDir = profile ? path.resolve(profile) : fs.mkdtempSync(path.join(os.tmpdir(), 'skill-browser-'));
+  const userDataDir = profile ? path.resolve(profile) : fs.mkdtempSync(path.join(os.tmpdir(), TEMP));
   if (ownProfile) {
     // Without this, the first focused text field downloads a spelling dictionary.
     fs.mkdirSync(path.join(userDataDir, 'Default'));
@@ -121,12 +142,14 @@ export async function launch({ browser: explicit, headed = false, profile, args 
     // Pages that are not in front keep their full speed, so several can work side by side.
     '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
     '--force-color-profile=srgb', '--mute-audio',
-    ...(headed ? [] : ['--headless=new', '--hide-scrollbars']),
+    // The dense screen is for pictures at scale 2: with a made-up density alone, blurred glass is see-through at two of its edges.
+    ...(headed ? [] : ['--headless=new', '--hide-scrollbars', '--force-device-scale-factor=2']),
     // Chrome refuses to start its sandbox as root, which is how most containers and CI images run.
     ...(process.getuid?.() === 0 ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
     ...args, 'about:blank',
   ];
   const child = spawn(program, flags, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  running.set(child, ownProfile ? userDataDir : null);
   let stderr = '';
   child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000); });
   const [, , , toBrowser, fromBrowser] = child.stdio;
@@ -177,7 +200,7 @@ export async function launch({ browser: explicit, headed = false, profile, args 
     toBrowser.write(`${JSON.stringify({ id, method, params, sessionId })}\0`);
   });
 
-  const { product } = await send('Browser.getVersion');
+  const { product, userAgent } = await send('Browser.getVersion');
   // A browser forgets session cookies when it closes. A profile is given so that somebody stays signed in: keep them too.
   const sessionFile = profile && path.join(userDataDir, 'session-cookies.json');
   if (profile && fs.existsSync(sessionFile)) await send('Storage.setCookies', { cookies: JSON.parse(fs.readFileSync(sessionFile, 'utf8')) });
@@ -197,11 +220,15 @@ export async function launch({ browser: explicit, headed = false, profile, args 
     call: (method, params) => send(method, params),
     /** Writes the session cookies into the profile. Returns whether a window is still open. */
     keepSession,
-    async newPage(view = {}) {
+    /** Cookies and storage of its own, like a private window: pass the result to newPage as `context`. */
+    newContext: async () => (await send('Target.createBrowserContext')).browserContextId,
+    closeContext: (context) => send('Target.disposeBrowserContext', { browserContextId: context }).catch(() => {}),
+    /** view: see setView, and `lang` ('my' or 'my,en'), `cookies` ([{ name, value, url }]), `context` (from newContext). */
+    async newPage({ context, ...view } = {}) {
       // A window of its own: tabs behind another tab get no frames, and two of them asked for a picture at once wait forever.
-      const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true });
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true, ...(context ? { browserContextId: context } : {}) });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-      const page = createPage({ send, listeners, sessionId, targetId, timeout });
+      const page = createPage({ send, listeners, sessionId, targetId, timeout, userAgent });
       await page.init(view);
       return page;
     },
@@ -213,8 +240,9 @@ export async function launch({ browser: explicit, headed = false, profile, args 
         await Promise.race([gone, new Promise((resolve) => { setTimeout(resolve, 5000).unref(); })]);
         if (child.exitCode === null) child.kill('SIGKILL');
       }
+      running.delete(child);
       // Windows holds the profile's files for a moment after the browser exits.
-      if (ownProfile) try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* temp folder */ }
+      if (ownProfile) remove(userDataDir);
     },
   };
 }
@@ -230,22 +258,50 @@ export function toUrl(target) {
   return pathToFileURL(full).href + rest;
 }
 
+/** ['lang=my', …] as cookies of this address. */
+export function cookiesFor(pairs = [], target) {
+  if (pairs.length && !/^https?:/i.test(target)) throw new UserError('A cookie belongs to a website: --cookie needs an address that begins with http.');
+  return pairs.map((pair) => {
+    const [, name, value] = pair.match(/^([^=\s]+)=(.*)$/s) ?? [];
+    if (!name) throw new UserError(`--cookie takes name=value, not "${pair}".`);
+    return { name, value, url: target };
+  });
+}
+
+/** What the browser answers when a page goes away while something is still asked of it. */
+const GONE = /navigated or closed|context was destroyed|Cannot find (default )?(execution )?context|context with specified id/i;
+
 const KEYS = {
   Tab: { code: 'Tab', keyCode: 9 }, Enter: { code: 'Enter', keyCode: 13, text: '\r' }, Escape: { code: 'Escape', keyCode: 27 },
   Space: { key: ' ', code: 'Space', keyCode: 32, text: ' ' }, ArrowDown: { code: 'ArrowDown', keyCode: 40 }, ArrowUp: { code: 'ArrowUp', keyCode: 38 },
   ArrowLeft: { code: 'ArrowLeft', keyCode: 37 }, ArrowRight: { code: 'ArrowRight', keyCode: 39 },
 };
 
-function createPage({ send, listeners, sessionId, targetId, timeout }) {
+function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }) {
   const call = (method, params, limit) => send(method, params, sessionId, limit);
   let view = {};
+  /** Requests that have no answer yet, and when the last one began or ended. */
+  const open = new Set();
+  let lastActivity = 0;
   const page = {
     call,
     /** Problems the page itself reported, in order: { kind: 'exception' | 'console' | 'request', text }. */
     problems: [],
+    /** The words of every alert(), confirm() and prompt(). Each is answered with OK, because the page stands still until then. */
+    dialogs: [],
 
-    async init(options) {
+    async init({ lang, cookies, ...options }) {
       const requests = new Map();
+      page.on('Page.javascriptDialogOpening', ({ type, message, defaultPrompt }) => {
+        if (type !== 'beforeunload') page.dialogs.push(message);
+        call('Page.handleJavaScriptDialog', { accept: true, promptText: defaultPrompt }).catch(() => {});
+      });
+      page.on('Network.requestWillBeSent', ({ requestId, type, request }) => {
+        // Some never end: a stream, and the page of Chrome's own that shows a PDF.
+        if (type !== 'EventSource' && type !== 'WebSocket' && !request.url.startsWith('chrome-extension:')) open.add(requestId);
+        lastActivity = Date.now();
+      });
+      for (const event of ['Network.loadingFinished', 'Network.loadingFailed']) page.on(event, ({ requestId }) => { open.delete(requestId); lastActivity = Date.now(); });
       page.on('Runtime.exceptionThrown', ({ exceptionDetails: d }) => page.problems.push({ kind: 'exception', text: d.exception?.description?.split('\n')[0] ?? d.text }));
       page.on('Runtime.consoleAPICalled', ({ type, args }) => {
         if (type === 'error') page.problems.push({ kind: 'console', text: args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300) });
@@ -255,10 +311,16 @@ function createPage({ send, listeners, sessionId, targetId, timeout }) {
         if (response.status >= 400) page.problems.push({ kind: 'request', text: `${response.status} ${response.url}` });
       });
       page.on('Network.loadingFailed', ({ requestId, errorText, canceled }) => {
-        if (!canceled) page.problems.push({ kind: 'request', text: `${errorText} ${requests.get(requestId) ?? ''}` });
+        // ERR_CACHE_MISS comes from the way the tools of the browser load a page. No visitor meets it.
+        if (!canceled && !/ERR_CACHE_MISS/.test(errorText)) page.problems.push({ kind: 'request', text: `${errorText} ${requests.get(requestId) ?? ''}` });
       });
       await Promise.all(['Page.enable', 'Runtime.enable', 'Network.enable', 'DOM.enable'].map((method) => call(method)));
       await call('Emulation.setFocusEmulationEnabled', { enabled: true });
+      if (cookies?.length) await call('Network.setCookies', { cookies });
+      if (lang) {
+        await call('Emulation.setUserAgentOverride', { userAgent, acceptLanguage: lang });
+        await call('Emulation.setLocaleOverride', { locale: lang.split(',')[0] }).catch(() => {}); // set already by another page
+      }
       await page.setView(options);
     },
 
@@ -300,29 +362,57 @@ function createPage({ send, listeners, sessionId, targetId, timeout }) {
       return call('Page.addScriptToEvaluateOnNewDocument', { source: typeof source === 'function' ? `(${source})()` : source });
     },
 
+    /** Waits until the page has asked for nothing for `quiet` ms, or `limit` is over. Returns whether it became quiet. */
+    async settle(quiet = 400, limit = 10_000) {
+      const deadline = Date.now() + limit;
+      while (open.size > 0 || Date.now() - lastActivity < quiet) {
+        if (Date.now() > deadline) return false;
+        await sleep(Math.min(50, quiet || 50));
+      }
+      return true;
+    },
+
     /** Loads the address and waits for the load event, web fonts and a quiet moment on the network. */
     async goto(target, { settle = 400, limit = timeout } = {}) {
       const url = toUrl(target);
-      const open = new Set();
-      let lastActivity = Date.now();
+      open.clear();
+      lastActivity = Date.now();
+      const loaded = page.waitFor('Page.loadEventFired', undefined, limit).then(() => null, (error) => error);
+      const result = await call('Page.navigate', { url }, limit);
+      if (result.errorText) throw new UserError(`Could not open ${url}: ${result.errorText}`);
+      // A change of #hash alone is a same-document navigation: no loader, no load event.
+      const late = result.loaderId ? await loaded : null;
+      if (late && !(await page.evaluate(() => document.readyState !== 'loading'))) throw late;
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      await page.settle(settle, Math.min(limit, 10_000));
+      return url;
+    },
+
+    /**
+     * Does something that may open another page (a press, a form that is sent), and waits until what follows stands:
+     * the new page or the new words, web fonts, and a quiet moment on the network.
+     */
+    async act(what, { quiet = 400, limit = 10_000 } = {}) {
+      let moving = null;
+      const main = (await call('Page.getFrameTree')).frameTree.frame.id;
       const offs = [
-        page.on('Network.requestWillBeSent', ({ requestId, type }) => { if (type !== 'EventSource' && type !== 'WebSocket') open.add(requestId); lastActivity = Date.now(); }),
-        ...['Network.loadingFinished', 'Network.loadingFailed'].map((event) => page.on(event, ({ requestId }) => { open.delete(requestId); lastActivity = Date.now(); })),
+        page.on('Page.frameStartedLoading', ({ frameId }) => { if (frameId === main) moving = true; }),
+        page.on('Page.frameStoppedLoading', ({ frameId }) => { if (frameId === main) moving = false; }),
       ];
+      const deadline = Date.now() + limit;
       try {
-        const loaded = page.waitFor('Page.loadEventFired', undefined, limit).then(() => null, (error) => error);
-        const result = await call('Page.navigate', { url }, limit);
-        if (result.errorText) throw new UserError(`Could not open ${url}: ${result.errorText}`);
-        // A change of #hash alone is a same-document navigation: no loader, no load event.
-        const late = result.loaderId ? await loaded : null;
-        if (late && !(await page.evaluate(() => document.readyState !== 'loading'))) throw late;
-        await page.evaluate(() => document.fonts.ready.then(() => true));
-        const deadline = Date.now() + Math.min(limit, 10_000);
-        while (Date.now() < deadline && (open.size > 0 || Date.now() - lastActivity < settle)) await sleep(50);
+        lastActivity = Date.now();
+        // The page may go away while its own script still runs. That is what the press was for.
+        const result = await what().catch((error) => { if (!GONE.test(error.message)) throw error; });
+        do {
+          while (moving && Date.now() < deadline) await sleep(25);
+          await page.evaluate(() => document.fonts.ready.then(() => true)).catch((error) => { if (!GONE.test(error.message)) throw error; });
+          await page.settle(quiet, Math.max(0, deadline - Date.now()));
+        } while (moving && Date.now() < deadline);
+        return result;
       } finally {
         offs.forEach((off) => off());
       }
-      return url;
     },
 
     async evaluate(fn, ...args) {
@@ -350,9 +440,18 @@ function createPage({ send, listeners, sessionId, targetId, timeout }) {
       await call('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     },
 
-    async click(x, y) {
-      for (const type of ['mousePressed', 'mouseReleased']) await call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    /** Presses with the mouse, or with a finger where the view is a phone. */
+    async click(x, y, { touch = false } = {}) {
+      if (touch) {
+        await call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        return;
+      }
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await call('Input.dispatchMouseEvent', { type, x, y, ...(type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 }) });
     },
+
+    /** Puts text where the cursor is, like the keyboard of a phone or a paste. */
+    type: (text) => call('Input.insertText', { text }),
 
     /**
      * clip is in CSS px from the top left of the page. transparent keeps the page's own transparency.
@@ -388,10 +487,10 @@ function createPage({ send, listeners, sessionId, targetId, timeout }) {
       }
     },
 
-    /** Page size in millimetres. The page's own @page size wins when it has one. */
-    async pdf({ path: file, width, height } = {}) {
+    /** Page size in millimetres. The page's own @page size wins when it has one. scale: 0.1 to 2. */
+    async pdf({ path: file, width, height, scale } = {}) {
       const { data } = await call('Page.printToPDF', {
-        printBackground: true, preferCSSPageSize: true, ...(width ? { paperWidth: width / 25.4, paperHeight: height / 25.4 } : {}),
+        printBackground: true, preferCSSPageSize: true, ...(width ? { paperWidth: width / 25.4, paperHeight: height / 25.4 } : {}), ...(scale ? { scale } : {}),
         marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
       }, 120_000);
       const pdf = Buffer.from(data, 'base64');
@@ -408,6 +507,9 @@ function createPage({ send, listeners, sessionId, targetId, timeout }) {
 }
 
 export const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/** Runs what somebody wrote behind --eval, and waits for what it sets off: a new page, a dialog, data. */
+export const runCode = (page, code) => page.act(() => page.evaluate(`(async()=>{${code}\n})()`)).catch((error) => { throw new UserError(`The code of --eval stopped: ${error.message.replace(/^In the page: /, '').split('\n')[0]}`); });
 
 /** Runs a script's main function: expected problems print one line and exit 2, everything else keeps its stack. */
 export async function runMain(main) {

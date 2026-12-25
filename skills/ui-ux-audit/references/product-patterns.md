@@ -11,7 +11,7 @@ all day (admin, dashboards, front desk, editors).
   down.
 
 Contents: 1 Getting in · 2 The frame · 3 Finding · 4 Words and signs are promises · 5 Forms and files · 6 Feedback and
-safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and export
+safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and export · 10 Booking, time and price
 
 ## 1. Getting in: guest and account
 
@@ -218,8 +218,27 @@ safety of work · 7 Emphasis and looks · 8 Direct manipulation · 9 Sharing and
   hidden.
 - **P70 · People know who will see it before they write, answer or upload,** and whether their name stands beside it.
 
+## 10. Booking, time and price
+
+- **P71 · One price, one length.** If price or duration depends on something the person knows (hair length, size, number
+  of guests), ask for it in the flow, with a drawing where words are vague. From then on there is one price and one
+  length, also in the confirmation and in the calendar. "From 60,000" may stand in a list, a range never in a
+  confirmation.
+- **P72 · The day and its times belong together.** The month can always be read, the open day is marked, and paging to
+  other dates opens a day there or takes the old times away. A day without room says when the next free time is and who
+  else is free. When something is moved, its present time carries "your time now".
+- **P73 · Everything that is booked can be seen and changed in one place.** If two open bookings are allowed, both stand
+  there. Moving may change the day, the time and the person, and the old booking stays until the new one is safe: nobody
+  has to cancel in order to change.
+- **P74 · A confirmation answers everything somebody will ask it later:** what, which day, from when to when, where,
+  with whom, how much, how to change it. It still says so as a screenshot without the page around it.
+- **P75 · The last button repeats the decision:** "Book Saturday 16 May, 1:30 pm, with Thida". A step that only holds
+  "Next" after a single choice is taken out: the choice leads on by itself.
+  *Check:* count the presses from the first screen to the confirmation and give a reason for each.
+
 ## Short checklist
 
 Sign out and click everything · filter to zero · refresh with filters set · Back from every page · press every icon and
 preset · fill lists with 200 long-named items · break the network · save, reload, compare · open it in the longest
-language · print or export and read the result as the receiver.
+language · print or export and read the result as the receiver · book twice, move one, and look for both on the other
+side.

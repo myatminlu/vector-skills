@@ -1,46 +1,96 @@
 {
-  "title": "Course shop – guest walkthrough",
+  "title": "Course shop: what stops a guest",
   "language": "en",
-  "summary": "A guest can look around, and loses the whole screen at the first tap on anything personal. Fix the sign-in wall and the free previews first.",
+  "summary": [
+    "On a slow line a second tap on `Pay` buys the course twice (1). A guest who opens anything personal loses the whole screen and finds no way back (2).",
+    "These two come first. After them the grey prices, which many people cannot read.",
+    "Search, the free lesson and the form for the address work well."
+  ],
   "about": [
-    ["Product", "https://demo.example.com, web, 1280 px and 390 px"],
-    ["Source", "review.mov (20:24), checked again on the live site"],
-    ["Date", "2026-12-25"],
-    ["For", "Design, front-end and back-end teams"]
+    ["Product", "https://demo.example.com, as a guest and as a student"],
+    ["Checked", "390 and 1280 px, keyboard, slow line, no connection, on 25 December 2026"],
+    ["From", "review.mov (20:24), every point tried again on the site"]
   ],
-  "teams": ["UI/UX", "Front-end", "Back-end"],
+  "teams": ["Design", "Front-end", "Back-end"],
+  "order": [
+    { "name": "One tap is one order", "goal": "Nobody pays twice, whatever the line does.", "findings": ["1"], "teams": { "Back-end": "Begins: the button needs the order number." } },
+    { "name": "Nobody gets stuck", "goal": "A guest can look at everything and always knows the way on.", "findings": ["2", "3"] }
+  ],
+  "decisions": [
+    { "id": "D1", "question": "May a guest save courses before signing up?", "options": ["Yes: kept on this device and moved over after sign-up (advice)", "No: a dialog asks for the account first"], "findings": ["2"] }
+  ],
   "rules": [
-    { "title": "Personal pages", "text": "A guest who opens a personal page keeps the navigation. The content area says what the page will hold and offers to sign in." },
-    { "title": "Actions inside content", "text": "Save, follow or subscribe opens a sign-in dialog that can be closed. After signing in, the action is done and the person is where they were." }
+    { "title": "Personal pages", "text": "The navigation stays. The page says what it will hold and offers to sign in." }
   ],
-  "works": ["Search shows results while typing and keeps the words when you come back."],
+  "works": [
+    { "title": "Search", "text": "Shows results while typing, and keeps the words when you come back." }
+  ],
   "findings": [
     {
       "id": "1",
-      "title": "A personal tab replaces the whole app with the log-in page",
-      "where": "`/my-items`, `/notifications`",
+      "title": "A second tap on `Pay` buys the course twice",
+      "where": "`/checkout`",
+      "priority": "critical",
+      "confidence": "seen",
+      "source": "added",
+      "size": "M",
+      "now": [
+        "With a slow line (4 s for each answer) tap `Pay`. Nothing changes on the screen.",
+        "Tap again. `/orders` then lists the same course twice, and two receipts arrive."
+      ],
+      "why": "People tap again when nothing happens. They pay double and have to ask for their money back.",
+      "fix": {
+        "Design": ["The button while it works: `Paying…`, not pressable. After 8 s below it: `Still working. Please keep this page open.`"],
+        "Front-end": ["Lock the button with the first tap. Send the same order number with every repeat."],
+        "Back-end": ["One order number makes one order: a repeat gets the answer of the first."]
+      },
+      "risks": ["Two different courses bought one after the other are two orders."],
+      "accept": ["On a slow line tap `Pay` three times: one order, one receipt.", "Cut the line after the tap, connect again, tap once more: still one order."],
+      "evidence": [
+        { "image": "shots/checkout-390.png", "caption": "Two seconds after the tap: the button looks as before", "mark": "Pay" }
+      ]
+    },
+    {
+      "id": "2",
+      "title": "`My courses` replaces the whole app with the log-in page",
+      "where": "`/my-courses`, `/notifications`",
       "time": "01:45–04:25",
       "priority": "high",
       "confidence": "seen",
+      "source": "said",
+      "quote": { "text": "Now everything is gone, how do I get back?", "time": "02:02" },
       "size": "M",
       "now": [
-        "A guest taps `My items`. The sidebar disappears and the full log-in page opens.",
-        "The log-in page has no way back. The browser's back button returns to it once more."
+        "A guest taps `My courses`. The menu disappears and the log-in page fills the screen.",
+        "It has no way back. The browser's back button leads to it once more."
       ],
-      "why": "People who only wanted to look around think they have left the product, and leave it.",
+      "why": "People who only wanted to look around think they have left the shop, and leave it.",
       "fix": {
-        "UI/UX": ["Design a sign-in card for the content area: what this page will show, one button `Log in to continue`. The sidebar stays, with the tab highlighted."],
-        "Front-end": ["Render the card inside the app layout instead of redirecting.", "Send the current address along as `?next=` and accept only paths of this site."]
+        "Design": ["In place of the log-in page a short text in the content area: `Your courses appear here after you log in.`, below it the button `Log in`. The menu stays, `My courses` is marked."],
+        "Front-end": ["Show it inside the layout, without a redirect. Send the address along as `?next=`, and accept only paths of this site."]
       },
-      "risks": ["`next` must never lead to another site."],
-      "accept": ["A guest opens each personal tab: the sidebar stays and the card explains the page.", "After log-in the same tab opens with its content."],
+      "accept": ["As a guest open each personal page: the menu stays, the text says what will be there.", "Log in there: the same page opens with its content."],
       "evidence": [
-        { "image": "walkthrough/stills/02-02.png", "caption": "02:02 – `My items` as a guest: no sidebar, no way back", "crop": [0.1, 0.1, 0.8, 0.8], "mark": [[0.4, 0.3, 0.2, 0.4]], "hide": [] }
+        { "image": "walkthrough/stills/02-02.png", "caption": "`My courses` as a guest: no menu, no way back", "crop": [0.1, 0.1, 0.8, 0.8], "mark": [[0.4, 0.3, 0.2, 0.4]], "hide": [[0.75, 0.02, 0.2, 0.05]] }
       ]
+    },
+    {
+      "id": "3",
+      "title": "The price is too pale to read in daylight",
+      "where": "`/courses`, every course",
+      "priority": "medium",
+      "confidence": "measured",
+      "size": "S",
+      "now": ["`$12` is #a3a3a3 on white at 14 px: 2.5 : 1. WCAG 1.4.3 asks for 4.5 : 1."],
+      "why": "The price is the first thing people compare, and the one thing here they cannot read outside.",
+      "fix": { "Design": ["Text colour #595959 (7 : 1) at 16 px for every price."] },
+      "accept": ["The price reads at least 4.5 : 1 in both themes."],
+      "evidence": [{ "image": "shots/courses-390.png", "caption": "The price under each title", "mark": "$12" }]
     }
   ],
-  "order": [{ "name": "First", "goal": "A guest never gets stuck.", "findings": ["1"] }],
-  "decisions": [{ "id": "D1", "question": "May guests save items before they have an account?", "options": ["Yes, kept on this device and moved over after sign-up (recommended)", "No, the dialog asks first"], "findings": ["1"] }],
-  "later": ["Sign in with a passkey."],
-  "notChecked": ["Payment: no test card was available."]
+  "small": [{ "where": "`/about`", "text": "`Sing up` in the last line", "fix": "`Sign up`" }],
+  "ideas": [{ "quote": "a list of favourites would be nice", "time": "12:40", "text": "The heart on a course already saves it. What is missing is a page that shows them." }],
+  "leftOut": [{ "quote": "the green is ugly", "time": "15:02", "text": "Taste. Nothing people want to do depends on it." }],
+  "later": ["Signing in with a passkey."],
+  "notChecked": ["Paying with a real card: only the test card was used.", "A screen reader on a real phone."]
 }

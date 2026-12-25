@@ -8,7 +8,7 @@ eyes · 6 Testing with people · 7 When to stop
 
 ## 1. The loop
 
-1. `prototype.mjs check`, and fix what must be fixed.
+1. `prototype.mjs check`, and fix what must be fixed. While you draw, `--fast` is enough.
 2. **Open the pictures and look.** Not the code: the pictures. Zoom into anything small.
 3. Write down what you see in plain words, worst first: "On *Pay* I see the picture first, the amount last."
 4. Change causes, not symptoms: if four screens feel crowded, the spacing scale or the content is wrong.
@@ -22,6 +22,8 @@ Change one thing at a time when you compare looks. Keep the previous version unt
 |---|---|
 | `flow-1.jpg` … | Does the story hold? Does every step lead to the next, does the end feel like an end? |
 | `states.jpg` | Do empty, error and loading belong to the same product? Do things jump between loading and ready? |
+| `long.jpg` | Does the order still make sense further down? Is the main action where people arrive? |
+| The table of flows in `check.md` | Which step costs most? Could it be filled in, guessed or left out? |
 | `wide.jpg` | Is the room used, or is it a phone in the middle of a field? |
 | `dark.jpg` | Glare, vanished borders, pictures with white boxes |
 | `my.jpg` and other languages | Cut marks, breaks inside words, buttons in two lines, mixed fonts |
@@ -30,22 +32,39 @@ Change one thing at a time when you compare looks. Keep the previous version unt
 
 ## 3. Questions for each sheet
 
-**Task** – Can I say in five seconds what this screen is for and what to press? Is anything on it that does not help? Do
+**Task.** Can I say in five seconds what this screen is for and what to press? Is anything on it that does not help? Do
 I have to remember something? What if I am in a hurry, wrong, or back after a week?
 
-**Order** – What do I see first, second, third at a quarter of the size? Is that the right order? Do equal things look
+**Order.** What do I see first, second, third at a quarter of the size? Is that the right order? Do equal things look
 equal, and different things different?
 
-**Words** – Read only the headings and buttons. Is it a conversation? Does each button say what happens? Is one thing
+**Words.** Read only the headings and buttons. Is it a conversation? Does each button say what happens? Is one thing
 called one name?
 
-**Craft** – Edges in line? Distances from the scale? Text never touching a border? Icons of one weight? One accent, one
+**Craft.** Edges in line? Distances from the scale? Text never touching a border? Icons of one weight? One accent, one
 main button?
 
-**Character** – Does it belong to this trade and this brief? Would the logo of another company fit as well?
+**Character.** Does it belong to this trade and this brief, on the fourth screen as much as on the first? Would the logo
+of another company fit as well?
 
 Then the numbered rules for the groups your flow touches: `references/product-patterns.md`, for tools
 `references/work-tools.md`.
+
+**What the script cannot see.** After the first green check read every screen once more for these; they were the faults
+that stayed longest in our own trials:
+
+- what one role does and the other never sees: book as a customer, then open the owner's day and look for it. Write such
+  a flow with `"sees"`, then the script looks as well;
+- a promise that only holds for the easy example: "no mouse needed" with ten strips and three loose tablets, "the stock
+  is right" when somebody pays for more than there is;
+- a label of one or two words that means something else when it is read alone: "From?" can ask for a place;
+- one tap that destroys or sends something, without a question or an undo;
+- an action offered before it makes sense ("Print" before anything is saved), or still offered after it is done;
+- a screen that loads something and has no loading state, or an action without busy, done and failed;
+- two screens that say different things about the same fact: a price, a time, a count;
+- the day on which everything is different: closed, holiday, ill, sold out, moved;
+- who gets the message, and what they see when they open it;
+- words that are correct and that nobody says.
 
 ## 4. Faults that generated screens have
 
@@ -60,7 +79,7 @@ Then the numbered rules for the groups your flow touches: `references/product-pa
 | A bar at the bottom covers the last row or the button | Space under the content; test with the keyboard open |
 | Labels that sound good: "Explore", "Manage", "Insights" | The thing that is there: "Courses", "Staff", "Sales" |
 | Icons without words, or a different icon for the same thing | Words; one icon for one meaning |
-| Decoration in the place of a missing thought: blobs, badges, gradients | Take it away; if the page is empty then, the content is missing |
+| Decoration in the place of a missing thought: blobs, badges, stripes, gradients, tinted boxes. `check` lists them under "machine-made" | Take it away (`visual-direction.md`, 8); if the page is empty then, the content is missing |
 | The wide version is the phone stretched | Another arrangement: list beside detail, summary beside form |
 | Second language only in the switch | Every screen in it, looked at closely |
 | Screens that forget: the chosen date is gone one step later | Carry it along and show it |

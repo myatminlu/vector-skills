@@ -77,7 +77,7 @@
     {
       "id": 9,
       "prompt": "Our site is in English and Burmese. CSS for buttons and headings: font-family: Inter, 'Noto Sans Myanmar'; height: 40px; line-height: 1.2; letter-spacing: .02em; word-break: break-all; overflow: hidden. The Burmese looks broken. What is wrong?",
-      "expected_output": "Four causes. Line height 1.2 with overflow hidden cuts the marks above and below: Burmese in Noto Sans Myanmar needs at least 1.6, and about 1.9 for paragraphs. The Myanmar font must come first in the stack for lang=my, otherwise the line is built on Inter and needs still more. A fixed height of 40px cannot hold it: use min-height and padding. word-break: break-all tears syllables apart: remove it (overflow-wrap: anywhere is safe) and repair bad breaks by hand with U+200B or U+2060. letter-spacing pulls clusters apart: 0 for Burmese. Put it all under :lang(my), and look closely at every heading and button afterwards, because no script sees a mark that touches the next line.",
+      "expected_output": "Five causes. Line height 1.2 with overflow hidden cuts the marks above and below: Burmese in Noto Sans Myanmar needs at least 1.6, and about 1.9 for paragraphs. The Myanmar font must come first in the stack for lang=my, otherwise the line is built on Inter and needs still more. A fixed height of 40px cannot hold it: use min-height and padding. word-break: break-all tears syllables apart: remove it (overflow-wrap: anywhere is safe), and keep whole phrases together in headings and buttons with an inline block around each phrase or the word joiner U+2060. letter-spacing pulls clusters apart: 0 for Burmese. Put it all under :lang(my), then look closely at every heading, button and tab in the picture.",
       "files": [],
       "must_include": ["break-all", "min-height"],
       "must_match_regex": ["1\\.[6-9]", "letter-spacing[^.]{0,60}\\b0\\b|no letter-spacing|remove[^.]{0,40}letter-spacing|letter-spacing pulls", "first", ":lang\\(my\\)|lang=.?my", "overflow-wrap|200B|word joiner|2060"],
@@ -91,6 +91,42 @@
       "must_include": ["fixed", "open"],
       "must_match_regex": ["done when|accept", "part(ly|ially)", "same (device|width|browser|account)", "new (picture|screenshot|evidence|number)", "neighbou?r|regress|broke"],
       "must_not_match_regex": ["renumber(ed)? the findings", "all 12 (are|were) fixed"]
+    },
+    {
+      "id": 11,
+      "prompt": "Screenshot of our iPhone app on iOS 26 (Expo). Tab bar goes edge to edge with a hairline on top, 83 pt high with the home indicator. Header is solid purple. Back says '< Back'. The delete question comes up from the bottom edge with a separate Cancel block. The code uses Tabs from expo-router and headerStyle.backgroundColor. Does this look native? What goes into the audit?",
+      "expected_output": "Says what each sign means and which witness proves it. The full-width tab bar with a line is drawn: Tabs from expo-router draws it in JavaScript, so it stays flat on iOS 26, where the system's bar is a floating glass capsule. The header is still the system's bar, but its own background colour takes the glass away. '< Back' as a word and the action sheet at the bottom edge with Cancel are the look before iOS 26; choices now open out of the button that was pressed. The code decides, the picture alone is only a hint. Then it asks what this costs people and tests it on a device: hold a tab for the large label, largest text, Reduce Transparency, VoiceOver, swipe back. What breaks there is a finding with priority; the look itself is a decision for the owner, not a high finding, with the date April 2027, from which every upload is built with the iOS 27 SDK. Fixes name the system's part: NativeTabs from expo-router/native-tabs, no headerStyle.backgroundColor and the purple as accent in the content, Menu or a confirmation of @expo/ui for the delete question.",
+      "files": [],
+      "must_include": ["NativeTabs", "headerStyle"],
+      "must_match_regex": ["drawn|JavaScript|own bar|not the system", "glass|capsule|floating", "VoiceOver|screen reader", "(large|largest|bigger) (text|type|label)|Dynamic Type", "decision|owner|not a (high|critical)", "2027|iOS 27", "swipe back|Reduce Transparency|hold a tab|long.press"],
+      "must_not_match_regex": ["\\b(is|looks) (fully|completely|100 ?%) native\\b", "backdrop-filter"]
+    },
+    {
+      "id": 12,
+      "prompt": "Our sleep app has a completely own design on purpose: own tab bar, own time wheel, own dialogs, same on iPhone and Android. A consultant says that is a UX mistake and everything must become native. Is he right? What would your audit look at?",
+      "expected_output": "Not as a general rule: own design is allowed by both stores and can fit a product with one strong own thing. But whoever draws a part takes over its duties, and an audit checks those part by part: name, role and state for VoiceOver and TalkBack, 44 pt and 48 dp to touch, text at 200 %, dark mode, more contrast and less motion, right to left, states, swipe back and the Back button on Android, autofill, rotated and small windows. It asks what each own part gives people that the system's does not, in one sentence: the time wheel may earn its place, an own dialog hardly ever does. Navigation, Back, permission questions, paying, signing in, sharing and rating stay with the system whatever the design. 'Almost like the system' is the case to look at hardest. The result is a list of unpaid duties with priorities by what they do to people, plus one decision for the owner with a recommendation: keep the time wheel, give back tab bar and dialogs, and write the reason for each part that stays.",
+      "files": [],
+      "must_include": ["TalkBack"],
+      "must_match_regex": ["\\bnot\\b[^.]{0,60}(rule|right|mistake|must|general)|depends|allowed", "role|state", "\\b44\\b|\\b48\\b", "200 ?%|large(st)? text|Dynamic Type|text size", "Back (button|gesture)|swipe back|predictive", "permission|pay(ing|ment)|sign(ing)? in", "gain|earn|give(s)? people|what (it|each)[^.]{0,40}(gives|adds)", "recommend|decision|keep"],
+      "must_not_match_regex": ["(consultant|he) is (completely |absolutely |entirely )?right\\W", "everything (must|has to|should) (be|become) native\\."]
+    },
+    {
+      "id": 13,
+      "prompt": "Our shop runs on http://localhost:3000 with test data. Please check that ordering doesn't break: people tap twice, the train goes into a tunnel, the server hiccups. Phone first.",
+      "expected_output": "Writes the task as flows.json in the words on the screen (search, choose, basket, address, pay with the test card, see the order number), and runs scripts/flow-walk.mjs on it, which is right here because it is a test system: it really presses and orders, several times. It walks the flow as on a phone and tries each press that writes again: twice quickly, with an answer after three seconds, with a 500, offline; then by keyboard alone and with Back after every page. For each it looks at three things: one order or two, does the page tell the truth (no 'Thank you' when nothing was saved, also after a reload), and is everything typed still there. Checks the other side as well: the list of orders in the admin, the receipt. Walks the main flow once by hand, looks at the pictures, and counts presses, fields and seconds. Reports double orders and false success first, as critical, each with picture, fix per team (lock the button with the first press, one order number so that a repeat gets the same answer, keep what was typed, say what happened and offer to try again) and a test. Leaves the flow as a Playwright test with --test, and lists the test orders it made.",
+      "files": [],
+      "must_include": ["flow-walk", "offline"],
+      "must_match_regex": ["twice|double", "500|server error|with an error", "slow|three seconds|3 ?s", "(two|double|duplicate|one) orders?", "typed|input|entered|form (is|stays|keeps)", "keyboard", "Back", "critical", "idempoten|one order number|same (order )?number|repeat gets|lock the button|disable"],
+      "must_not_match_regex": ["(production|live) (shop|system|site) (is fine|too|as well)\\W"]
+    },
+    {
+      "id": 14,
+      "prompt": "The last audit report you made us had coloured boxes with a thick bar on the left, badges, emoji and grey chips. My boss said it looks like AI made it. Make the next one look professional.",
+      "expected_output": "Takes the point: a report is read like a printed document. It uses scripts/report.mjs, whose look is plain: one column with the labels hanging on the left, two weights of one typeface, thin lines, white space, tables, and one colour only for trouble; no stripes, no tinted boxes, no pills or badges, no shadows, no emoji, code letters only for real code. The brand's font and logo can go in. The content changes too, because that is half of the impression: page 1 with three sentences that name every critical finding, what to do first and who does it; no bold word and dash at the start of every line, no label twice in two languages, no repeated lists per team; pictures cropped to the place, at most two phone pictures side by side, with captions that say what to see. Before sending it looks at every page of the PDF (--pages), and it changes findings.json and builds again instead of editing the HTML.",
+      "files": [],
+      "must_include": ["report.mjs"],
+      "must_match_regex": ["(no|without|instead of)[^.]{0,80}(stripe|bar|border|box|badge|pill)", "emoji", "typeface|font|type size|weights?|white space", "thin (line|rule)s?|rules|table", "page (1|one)|first page|summary", "logo|brand", "--pages|every page|look at (each|every)"],
+      "must_not_match_regex": ["add(s|ed)? (a )?(gradient|colou?rful|icons to each)", "border-left: ?\\d"]
     }
   ]
 }

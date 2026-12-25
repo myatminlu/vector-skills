@@ -3,7 +3,7 @@
   "name": "vector-skills",
   "displayName": "Vector Skills",
   "version": "1.2.0",
-  "description": "Production-grade agent skills for designing, building and shipping products: UI/UX design and audits, Expo/React Native apps, App Store and Google Play submission, NestJS backends, and senior engineering workflows.",
+  "description": "Production-grade agent skills for designing, building and shipping products: UI/UX design and audits, graphic, motion and video work, Expo/React Native apps, App Store and Google Play submission, NestJS backends, and senior engineering workflows.",
   "author": {
     "name": "Myat Min Lu",
     "email": "myatminlu@myvectorai.com",
@@ -25,7 +25,10 @@
     "decision-making",
     "ui-design",
     "ux-audit",
-    "accessibility"
+    "accessibility",
+    "graphic-design",
+    "motion-design",
+    "video-editing"
   ],
   "skills": [
     "./skills/app-store-play-store-submission",
@@ -34,10 +37,13 @@
     "./skills/code-quality-check",
     "./skills/codebase-audit",
     "./skills/decision-making",
+    "./skills/graphic-design",
+    "./skills/motion-design",
     "./skills/nestjs-dev-guidelines",
     "./skills/project-structure-refactoring",
     "./skills/react-native-expo-app-builder",
     "./skills/ui-ux-audit",
-    "./skills/ui-ux-designer"
+    "./skills/ui-ux-designer",
+    "./skills/video-editing"
   ]
 }

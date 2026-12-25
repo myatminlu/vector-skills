@@ -2,7 +2,7 @@
   "name": "vector-skills",
   "displayName": "Vector Skills",
   "version": "1.2.0",
-  "description": "Production-grade agent skills for designing, building and shipping products: UI/UX design and audits, Expo/React Native apps, App Store and Google Play submission, NestJS backends, and senior engineering workflows.",
+  "description": "Production-grade agent skills for designing, building and shipping products: UI/UX design and audits, graphic, motion and video work, Expo/React Native apps, App Store and Google Play submission, NestJS backends, and senior engineering workflows.",
   "category": "Developer Tools",
   "author": {
     "name": "Myat Min Lu",
@@ -25,7 +25,10 @@
     "decision-making",
     "ui-design",
     "ux-audit",
-    "accessibility"
+    "accessibility",
+    "graphic-design",
+    "motion-design",
+    "video-editing"
   ],
   "suggestedPrompts": [
     "Build a new Expo app from this design export and OpenAPI spec.",

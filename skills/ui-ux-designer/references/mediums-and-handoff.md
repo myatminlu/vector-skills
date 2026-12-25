@@ -21,18 +21,31 @@ A picture from an image generator is not a design: it has no states, no real tex
 ## 2. The HTML prototype
 
 ```bash
-node <this skill>/scripts/prototype.mjs new design/prototype
+node <this skill>/scripts/prototype.mjs new design/prototype --lang my
+node <this skill>/scripts/prototype.mjs check design/prototype --fast
 node <this skill>/scripts/prototype.mjs check design/prototype
 node <this skill>/scripts/tokens.mjs new --accent "#0f766e" --script my --out design/tokens.json --force
 node <this skill>/scripts/tokens.mjs build design/tokens.json --css design/prototype/tokens.css
+node <this skill>/scripts/fonts.mjs design/prototype "Noto Sans Myanmar" Inter
 node <this skill>/scripts/prototype.mjs bundle design/prototype
 ```
 
 **One file, `index.html`, holds all screens.** Opened in a browser it shows a board: every flow as a row of live
-screens, then every state. A click opens one.
+screens, then every state. A click opens one. `--lang` makes the example start in the language of your users.
 
-- **Flows first:** the JSON block `id="prototype"` names the device (`phone` or `desktop`) and each flow as steps
-  `["cart?state=empty", "taps Continue"]`. The first word is the screen, the second says what the person does there.
+- **Flows first:** the JSON block `id="prototype"` names the device (`phone`, `tablet` or `desktop`) and each flow as
+  steps `["cart?state=empty", "taps Continue"]`. The first word is the screen, the second says what the person does
+  there.
+- **A flow is really walked** by `check`: it presses, fills in and waits, step by step, then does it again with the
+  keyboard alone, then goes back. It finds the control that leads to the next step by itself. Only where your own script
+  leads on, a third part says how: `{"press": "Pay"}` (the words on it, or a CSS selector; a list for several),
+  `{"type": {"Phone": "09 123 456"}}`, `{"outside": true}` for what nobody presses (the courier arrives). A row that
+  only shows states side by side gets `"walk": false`.
+- **What must be there afterwards** says `"sees"`: `["pay", "books", {"sees": "Saturday 16 May, 1:30 pm"}]`. Use it for
+  every promise of the flow, above all where one side acts and the other has to notice: the next step is the owner's
+  day, and `{"outside": true, "sees": "Su Su, 1:30 pm"}` proves that the booking has arrived.
+- **What a flow may cost** stands beside its name: `"budget": {"presses": 6, "seconds": 25}`. Take the numbers from
+  today's product or from the brief (`brief-and-flow.md` 4). `check` counts and says when it is more.
 - **A screen** is `<section data-screen="cart" data-title="Cart" data-states="ready, loading, empty, error">`. Parts
   that belong to some states only carry `data-when="empty error"`.
 - **Links:** `href="#/pay"`, `data-go="#/cart?state=empty"` on a button or form, `data-go="back"`,
@@ -42,21 +55,63 @@ screens, then every state. A click opens one.
 - **Icons:** `<i data-icon="search"></i>`, names in `icons.js`.
 - **Languages:** `data-t="cart.title"` on the text, translations in the JSON block `id="strings"`. The first language
   stays in the page.
+- **An app** starts with `new --platform ios,android`: the same screens are drawn with the parts of each system, in its
+  size, with its icons and its place for Back; `?platform=android` behind a route or the switch on the board changes
+  over. You write one page: `.top.large`, `.tabs`, `.list.grouped`, `.segments`, `dialog.menu`, and what differs carries
+  `data-only="ios"` or `data-only="android"`. Which class is which part of the system stands in `native-parts.md`. A
+  part you draw yourself carries `data-own="bed plan"`. What a class already does is not styled again in `design.css`,
+  or the look of the system is gone. `--platform ios` alone is right if the other system comes later.
 - **Styles:** `base.css` holds behaviour and plain shapes
-  (`.top .tabs .stack .row .button .field .list .card .tag .notice .empty .skeleton .toast .choice`). Restyle them in
-  your own file `design.css`, linked after it, with the variables from `tokens.css` only. Do not edit `shell.js`.
-- **Something the shell cannot do** (a map, a slider, a calculation): your own script listening to the `screen` event.
-- **Fonts:** put the files beside the page, load them with `@font-face`, and set the family in `tokens.json`. Without a
-  file the check reports `no-font`, and what you see is not what others see.
+  (`.top .tabs .stack .row .button .field .list .table .card .tag .notice .empty .skeleton .toast .choice`). Restyle
+  them in your own file `design.css`, linked after it, with the variables from `tokens.css` only. Do not edit
+  `shell.js`.
+- **A tool for a whole working day:** `data-density="compact"` on the screen makes controls and rows lower for a mouse
+  and leaves them alone for fingers. A wide table stands in `<div class="sideways">`, so that it scrolls and not the
+  page.
+- **Something the shell cannot do** (a map, a filter, a calculation): your own script before `shell.js`, listening to
+  the `screen` event; the comment at the top of `shell.js` shows the form. If the design depends on rules (which times
+  are free, what a price is made of, when stock is low), write them as one small file without any page code, with a
+  handful of tests. The prototype then shows true cases, and the builders get the rules for nothing.
+- **Fonts:** `fonts.mjs` fetches open fonts from Fontsource, with only the letters that are needed, and links them; then
+  name the family in `tokens.json`. Any other font: put the file beside the page and load it with `@font-face`. Without
+  a file the check reports `no-font`, and what you see is not what others see.
+- **Lines in Burmese** do not end inside a phrase: the shell keeps every phrase whole in texts of up to about three
+  lines. In your own script call `window.prototype.dress(element)` for what you add.
 - **Pictures:** real ones where you have them, otherwise a plain box with the size and what belongs there.
+- **Sample data:** a normal busy day, not three neat rows. Forty rows show what three hide.
 - **Wide windows:** the same screens with other CSS from 900 px, or `"device": "desktop"` for a tool. Both are
-  photographed.
+  photographed. `"widths": {"desktop": [1366, 620]}` sets the window of the real machine.
 
-`check` writes `design/review/`: one row for each flow, `states.jpg`, `wide.jpg`, `dark.jpg`, one sheet for each
-language, `style.jpg`, and `check.md`. Use `--screens cart,pay` while you work on two screens. What it calls "must be
-fixed" is wrong; what is "to decide" may be right. It cannot see whether the design is good: `references/critique.md`.
+`check` writes `design/review/`: one row for each flow, `states.jpg`, `long.jpg`, `wide.jpg`, `dark.jpg`, one sheet for
+each language, `style.jpg`, and `check.md` with a table of what each flow costs. While you draw, use `--fast` (first
+view and the flows) or `--screens cart,pay`; the whole check comes at the end of a round. What it calls "must be fixed"
+is wrong. What is "to decide" may be right: then its key goes into the first JSON block with the reason,
+`"decided": {"3fa1c": "the map is wider on purpose"}`, and it is not asked again. It cannot see whether the design is
+good: `references/critique.md`.
 
-`bundle` makes one HTML file to send. People open it by a double click.
+`bundle` makes one HTML file to send. People open it by a double click, and it is the product: on a phone just that, on
+a computer an app stands there as one phone for each system. It starts with the first step of the first flow, or with
+`--start home`. The board with all screens, themes and languages is for the team: the same file with `?board` behind its
+address.
+
+- **More than one side** (customer and owner): draw a start page of your own in the reader's language, with one large
+  button for each side, and start there. The first thing somebody sees must not be a tool with switches.
+- **One set of data for all sides.** The opened product is one page, so a list in your own script is enough: what the
+  customer books is pushed to it, and the owner's day reads from it. In a picture (`still` in the `screen` event) show
+  the sample day as it is.
+- **Look at it once as the receiver:** open the file at 390 px and ask whether this person would know what to press.
+
+`texts` writes every text in every language into `design/TEXTS.csv`, longest first: for the owner to correct, for the
+translator, and for the builders.
+
+`tests` turns each flow into a test for the finished product, with the words of the prototype: Maestro files for an app
+(`--app com.example.shop`), a Playwright file for a website (`--url http://localhost:3000`). The flow that was agreed is
+then the flow that is built, and stays it.
+
+`parts` writes for an app what every screen consists of, with the name of each part in the framework it will be built
+with (`--framework swiftui,compose`, `expo`, `flutter`), and for each own part the twelve things a system part would
+have done by itself. The builders then take a switch from the system instead of drawing one from a picture. What is
+listed as "no name for these" got neither: use a class of the shell or mark it as your own.
 
 ## 3. Figma
 
@@ -88,14 +143,21 @@ design/
   BRIEF.md          who, what for, assumptions
   FLOWS.md          steps and bad days of each task
   SCREENS.md        every screen with states and gate
+  DIRECTION.md      the look in five lines, and why
   tokens.json       colours, type, space, corners; the other formats are made from it
   prototype/        the source
   prototype.html    one file to open
   review/           pictures of the last check
+  TEXTS.csv         every text in every language, with its key
+  tests/            the flows as tests for the finished product
+  parts.md          an app: each part of each screen, as the system calls it
   HANDOFF.md        order of work, tickets, open decisions
 ```
 
 `assets/templates/` has BRIEF, FLOWS, SCREENS and HANDOFF. A small job needs only the prototype and half a page.
+
+- **Language:** what the owner reads (brief, decisions, texts) is written in the owner's language; tickets in the
+  language the builders work in. If you do not know it, ask, or write them in the language of the request.
 
 - **What builds on what:** steps with a goal each, and tickets that depend only on the same or an earlier step.
 - **A ticket** names the screens by number, says what changes, what data and rights it needs, what can go wrong, and has
@@ -104,8 +166,18 @@ design/
 - **What must keep working.** And what is not in it.
 - **Decisions** still open: the question, two options, your recommendation, who decides, what happens until then.
 - **Risk is not priority:** money, rights and moving data get a warning even when the ticket is small.
-- Texts of every language as a table with keys, longest first.
+- Texts of every language as a table with keys, longest first: `prototype.mjs texts`.
+- **What is not drawn is said:** the main device in all states; the other one in its ready states and in what people
+  really do there (nobody sets up a new branch on a phone). The owner gets the same short list as the builders: "not in
+  the model: sign-in, prices and opening hours, printing".
+- **Both halves:** the flows as pictures, each of which opens its screen (`prototype.html?board`), with the rules, the
+  data and the tests that run; and an order of work with priority, dependencies and "done when" for each piece. Rules
+  that only the database can keep (no two bookings at the same time) are written down as such.
 - If the picture and the words differ, the words win. Say it in the document.
+- **How the document looks:** if somebody has to read it as a page or a PDF, it looks printed. One column with the
+  labels hanging at the left, order by size and space, thin lines between parts, tables for what is compared, one colour
+  for what needs a decision. Screens with a number and a caption, cropped to the place. No tinted boxes, stripes, pills
+  or emoji (`visual-direction.md`, 8): they make the work under them look like a template.
 
 ## 6. For an Expo app
 
@@ -115,8 +187,8 @@ design/
 - `tokens.mjs build design/tokens.json --rn src/constants/theme.ts`: palette, spacing, radius and type sizes in the
   shape the starter expects. React Native cannot read `oklch()`; the script writes hex;
 - for each tab: a one-word label, an SF Symbol (normal and filled) and a Material Symbol;
-- the system's own parts named where they are meant: large title, sheet with half and full height, date picker, share
-  sheet, action sheet. A drawn copy of them is a decision, not a default;
+- the system's own parts by name: `prototype.mjs parts design/prototype --framework expo`. A drawn copy of one is a
+  decision, not a default; where the framework itself breaks the flow stands in `native-or-custom.md` 7;
 - line height of Burmese text: say that the prototype uses the web value (1.6 and up) and the app needs its own (2.2 in
   the starter);
 - app icon, splash and store pictures: `graphic-design`.

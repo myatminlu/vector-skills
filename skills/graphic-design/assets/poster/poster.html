@@ -1,0 +1,68 @@
+<!doctype html>
+<!--
+  Starter: a poster for every upright paper size (A1 to A6, Letter, Tabloid) from one drawing. The event is invented.
+
+  The idea: the word is broken, and the tape that repairs it carries the date. Another job needs another idea.
+  Worth keeping: --u, one unit for everything, so that the composition is the same on every paper; a stage that is smaller
+  than the sheet, while colour and tape run on into the bleed; one thing at the size of the poster and the rest small.
+
+  Copy this folder into the work folder, then:
+    node <this skill>/scripts/type-sheet.mjs --words "broken / Bring it." --get "Bricolage Grotesque:800, Bricolage Grotesque:500"
+    node <this skill>/scripts/render.mjs poster.html --for a3 --copy brief.md --review
+         --ink "#111214=C60 M40 Y40 K100" --ink "#17191b=K100" --ink "#a3c2ae=C38 M10 Y36" --ink "#ffd23f=C0 M16 Y82" --ink "#e9b41f=C6 M30 Y95"
+    node <this skill>/scripts/preflight.mjs artwork/poster-a3.pdf --print
+  Two blacks: the giant word may take four inks and looks deep, small type gets black alone and stays sharp.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Poster: broken? Bring it.</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  :root { --ground: #a3c2ae; --deep: #111214; --ink: #17191b; --tape: #ffd23f; --u: min(var(--w) / 100, var(--h) / 141.4); }
+  body { margin: 0; }
+  main { position: relative; width: calc(var(--w) + 2 * var(--bleed)); height: calc(var(--h) + 2 * var(--bleed)); overflow: hidden; background: var(--ground); }
+  .stage { position: absolute; inset: 0; margin: auto; width: calc(var(--u) * 100); height: calc(var(--u) * 141.4); color: var(--ink); font: 500 calc(var(--u) * 2.5)/1.35 "Bricolage Grotesque"; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .word { font: 800 37.6px "Bricolage Grotesque"; letter-spacing: -.5px; fill: var(--deep); }
+  .date { font: 800 8px "Bricolage Grotesque"; letter-spacing: -.15px; fill: var(--ink); }
+  .date tspan { font-size: 4.9px; letter-spacing: 0; }
+  .what { position: absolute; top: 3.6%; right: 5%; font-size: calc(var(--u) * 5.4); font-weight: 800; line-height: 1; }
+  h1 { position: absolute; margin: 0; left: 51%; top: 42.4%; font-size: calc(var(--u) * 12.6); line-height: 1; font-weight: 800; letter-spacing: -.03em; }
+  .words { position: absolute; left: 51%; right: 5%; top: 68.6%; }
+  ul { list-style: none; margin: 0 0 calc(var(--u) * 3.6); padding: 0; font-size: calc(var(--u) * 2.86); line-height: 1.36; }
+  b, .place { font-weight: 800; }
+  p { margin: 0 0 calc(var(--u) * 2.4); text-wrap: pretty; }
+  .place { margin: 0; }
+</style>
+</head>
+<body>
+<main><div class="stage">
+  <svg viewBox="0 0 100 141.4" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <clipPath id="lower"><path d="M-20 170V99l27-2 3.5 2.5 2.5-6 4.5 1 1-6.5 5 .5.5-6 5 .5 1-5.5 4 .5L70 74V170Z"/></clipPath>
+      <clipPath id="upper"><path d="M-20-40V99l27-2 3.5 2.5 2.5-6 4.5 1 1-6.5 5 .5.5-6 5 .5 1-5.5 4 .5L70 74V-40Z"/></clipPath>
+    </defs>
+    <g clip-path="url(#lower)"><text class="word" data-decor transform="translate(34 136.4) rotate(-90)">broken</text></g>
+    <g transform="translate(6.4 -3.4) rotate(9 24 86)"><g clip-path="url(#upper)"><text class="word" data-decor transform="translate(34 136.4) rotate(-90)">broken</text></g></g>
+    <g transform="rotate(-2.4 24 84)">
+      <path d="M-40 78.4 43 83.4V92.6L-40 88Z" fill="#e9b41f"/>
+      <path d="M-40 79.4H94l-1.2 1.4 1.4 1.7-1.3 1.6 1.2 1.8-1.4 1.5 1.3 1.4-.9 1H-40Z" fill="var(--tape)"/>
+      <text class="date" x="5.4" y="87.3">Sat 13 March <tspan>10 am to 4 pm</tspan></text>
+    </g>
+  </svg>
+  <div class="what">Repair café</div>
+  <h1>Bring it.</h1>
+  <div class="words">
+    <ul>
+      <li><b>Toaster.</b> Burns one side only.</li>
+      <li><b>Radio.</b> Hums, but not the songs.</li>
+      <li><b>Jeans.</b> You know where.</li>
+      <li><b>Lamp.</b> If you hold it like this.</li>
+    </ul>
+    <p>You bring the thing. We bring tools, spare parts and people who have done it before.</p>
+    <p class="place">Example Hall, 12 Example Street<br>example.org/repair</p>
+  </div>
+</div></main>
+</body>
+</html>

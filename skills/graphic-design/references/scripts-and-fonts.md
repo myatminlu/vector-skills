@@ -1,0 +1,108 @@
+# Burmese and other scripts, and fonts
+
+This file decides how words that are not Latin are set so that a native reader finds nothing wrong, which fonts can do it, what
+their licences allow, and how text leaves the house. Latin habits (capitals, italics, letter spacing, tight lines) destroy most
+other scripts, and nothing on the screen warns you.
+
+## Before the first line
+
+- **The words come from somebody who writes the language.** You may set them, shorten them together with that person, or draft
+  them. A draft is marked as one until a native speaker has read it on the finished picture, not in a table.
+- **One language leads.** It is larger and comes first; the other follows complete, in its own block. Do not alternate line by line.
+  The same number of points does not look equally large: `type-sheet.mjs` says at how many percent the second font looks the same.
+- **Every language gets its own line breaks**, and often its own layout. Burmese and Thai lines are longer and need more height
+  than the English one that the layout was drawn for. Draw with the longest and tallest language first.
+- Ask which figures are wanted: ၆, 6, ๖, ٦. In prices and telephone numbers habits differ from place to place.
+
+## The rules by script
+
+**No letter spacing, no slant, no capitals** on any of them. Spacing opens gaps inside a Burmese syllable, tears joined Arabic letters
+and breaks the line that holds a Hindi word together. Emphasis comes from weight, size or colour. Add `font-synthesis: none`, so
+that the browser does not smear a bold or lean an italic that the font does not have.
+
+The line heights for headlines were measured with `type-sheet.mjs` on two lines in weight 700; your words can need more, so measure
+them. Those for reading are our working values.
+
+| | Headline | Reading | Where lines break | Fonts to put on the sheet |
+| --- | --- | --- | --- | --- |
+| **Burmese** | 1.4 Padauk, 1.6 Noto Sans, 1.7 Noto Serif | 1.7 to 1.9 | Between phrases, by hand | Noto Sans Myanmar, Noto Serif Myanmar, Padauk |
+| **Thai** | 1.3 Kanit, Noto Sans Thai; 1.65 Sarabun | 1.6 | No spaces between words: look at every break | Kanit, Mitr loud; Sarabun, Noto Sans Thai Looped to read |
+| **Khmer** | 1.2 Noto Sans, 1.4 Noto Serif, 1.5 Moul | 1.6 to 1.8 | No spaces between words: U+200B where a line may end | Noto Sans Khmer, Battambang to read; Moul loud, at about 75% of the size |
+| **Lao** | 1.5 Noto Sans | 1.6 | As Thai | Noto Sans Lao |
+| **Arabic** | 1.0 to 1.2, Amiri 1.4 | 1.6 to 1.8 | At spaces, never inside a word | Cairo, Tajawal, Noto Kufi Arabic, Lalezar loud; Noto Naskh Arabic, Amiri to read |
+| **Hindi** | 1.2 to 1.45 | 1.6 | At spaces | Baloo 2, Mukta, Hind, Rozha One, Noto Sans Devanagari |
+
+**Right to left** turns the whole layout, not only the text: `<html lang="ar" dir="rtl">`, `text-align: start`, the eye begins at
+the upper right, a carousel is swiped the other way, arrows turn round. Logos, clocks and numbers do not turn. Wrap a telephone
+number in `<bdi dir="ltr">`, otherwise its groups change places.
+
+## Burmese in detail
+
+- **Is it Unicode?** Old files and some phones still carry Zawgyi. `render.mjs` recognises it in the page. Ask for the text again in
+  Unicode. If you must convert it, never do it blindly: a word or two can be read both ways, and a correct text is destroyed by the
+  conversion. Send the result back and let a reader confirm it. The test does not cover Shan, Mon and Karen.
+- **Line breaks.** Spaces stand between phrases, not between words. Chrome and Typst both break inside compounds and names (even
+  inside the name of Yangon). In a headline put a `<span>` with `white-space: nowrap` around each phrase; in longer text at least
+  around names, dates and prices. Then read every line end.
+- **Nothing trims the line.** No `overflow: hidden` on it and no `text-box`: the upper and lower marks would go first.
+- **Noto Serif Myanmar has no Latin letters, no digits, no comma and no brackets.** A price in it is drawn by any other font. Name a
+  partner on purpose (`font-family: "Noto Serif Myanmar", Vollkorn`) or take Noto Sans Myanmar, which has them.
+- Letter spacing stays 0 also when a Burmese word stands in a spaced English line.
+- Beside Latin of the same size Padauk looks small: set it at about 120%.
+- Weight: the round letters fill up quickly. 900 is for a few large words; under 14 px as seen use 500 or 600, light on dark 600.
+- Pyidaungsu is widely used in offices. Take it from the official source; its licence (OFL) stands only inside the font file, so keep
+  that text with the job.
+- A PDF from the browser looks right, but words copied out of it contain stray spaces. Do not promise a searchable Burmese PDF.
+
+```bash
+node <this skill>/scripts/type-sheet.mjs --words "မနက် ၆ နာရီကတည်းက / Since 6 am" --get "Noto Sans Myanmar:900, Padauk:700, Noto Serif Myanmar:900"
+```
+
+## Fonts into the work
+
+`type-sheet.mjs --get` puts static `.ttf` files with their licence and a `fonts.css` into `fonts/`. Link that file, not one single
+font: Fontsource cuts a family into parts (latin, latin-ext, myanmar …), and one part alone lacks the digits.
+
+```html
+<link rel="stylesheet" href="fonts/fonts.css">      <!-- then: font-family: "Noto Sans Myanmar" -->
+```
+
+- Fonts from the client: put them into the same folder with an `@font-face` for each weight, and ask where they come from.
+- **Watch the line "fonts" in every report.** "(stand-in)" means that the computer replaced a letter silently: another width,
+  another face, or boxes. It is a fault even when it looks nice, because the next computer replaces it differently.
+- Static files for PDF. Letters of variable fonts and OpenType fonts with CFF outlines become small drawings there (Type 3), and
+  some printers refuse them. `preflight.mjs` names them.
+- An SVG that is used as a picture loads nothing from outside, no fonts either. Give it outlines.
+
+## Text to outlines
+
+```bash
+node <this skill>/scripts/render.mjs logo.svg --type svg          # logo-outlined.svg, compared with the original pixel by pixel
+```
+
+Outline what leaves the house and must never change: logos, icon layers, SVG for other programs, a line for a cutter. Do **not**
+outline what somebody still has to read, copy or correct, and never throw the version with live text away. For printers a PDF with
+embedded fonts is better than outlines: small type stays sharper.
+
+## Licences in five lines
+
+Read the licence that belongs to the file. This table says what usually stands there (looked up in December 2026):
+
+| Font from | In logo, print, picture | Hand the file to the client |
+| --- | --- | --- |
+| SIL Open Font License (Google Fonts, Fontsource) | Yes | Yes, with the licence text. Not sold alone. A changed or cut-down font may not keep a reserved name |
+| Adobe Fonts | Yes, while you subscribe, also in logos | No. The client needs a subscription to edit; finished PDFs and outlines stay valid |
+| Bought from a foundry or MyFonts | With the desktop licence; read the clause about logos | No, they buy their own. Web, app and e-book are separate licences |
+| "Free for personal use" | No | No |
+| Came with the computer | Usually in documents and pictures; check for logos | No |
+
+Write down for each font: name, version, where from, licence, what the client must buy. It goes into the hand-over.
+
+## Before you go on
+
+- [ ] The words were read by a person who speaks the language, on the picture.
+- [ ] No "(stand-in)" in the report, no faked bold or italic.
+- [ ] Line height measured with these words; no mark touches the line above or below.
+- [ ] Every line break in every format was made or approved by hand; names and numbers stay whole.
+- [ ] Letter spacing is 0 on every script except Latin, Greek and Cyrillic.
+- [ ] The licence of each font is in the list.

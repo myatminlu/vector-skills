@@ -47,10 +47,15 @@ SHARED_SAME_PATH = [
     "scripts/contrast.mjs",
     "scripts/lib/browser.mjs",
     "scripts/lib/color.mjs",
+    "scripts/lib/fontsource.mjs",
     "scripts/lib/measure.mjs",
     "scripts/lib/media.mjs",
     "scripts/lib/sheet.mjs",
     "references/languages.md",
+    "references/native-android.md",
+    "references/native-ios.md",
+    "references/native-or-custom.md",
+    "references/native-parts.md",
     "references/platform-rules.md",
     "references/product-patterns.md",
     "references/work-tools.md",
@@ -276,7 +281,8 @@ def validate_scripts(errors: list[str]) -> int:
                 found.append(f"{rel}: {next((line for line in run.stderr.splitlines() if 'Error' in line), run.stderr[:200])}")
         folder = next(parent for parent in path.parents if parent.parent == SKILLS_DIR)
         if path.suffix == ".mjs":
-            for target in re.findall(r"""(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}/[^'"$]+)['"]""", path.read_text(encoding="utf-8")):
+            code = re.sub(r"(?m)^\s*(?://|/?\*).*$", "", path.read_text(encoding="utf-8"))  # without lines of comment, which may show an import
+            for target in re.findall(r"""(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}/[^'"$]+)['"]""", code):
                 resolved = (path.parent / target).resolve()
                 if folder not in resolved.parents:
                     found.append(f"{rel}: imports {target} from outside the skill, which is missing when the skill is installed alone")

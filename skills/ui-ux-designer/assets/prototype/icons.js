@@ -8,6 +8,11 @@
  * appear in all copies. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
  */
 window.ICONS = {
+  // these four look different on iPhone and Android
+  'back': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  'more': '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  'share': '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
+  'close': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   'search': '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
   'menu': '<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/>',
   'x': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
