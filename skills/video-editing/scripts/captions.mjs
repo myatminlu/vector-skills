@@ -4,21 +4,23 @@
  *
  *   node captions.mjs edit/edit.json                          the words of the recordings, cut and moved along with the film
  *   node captions.mjs edit/captions/my.srt --edit edit/edit.json     a translation or a corrected file that has the times of
- *                                                             the film already: its entries stay, the line breaks
- *                                                             inside them are set again
- *   node captions.mjs talk.srt                                any transcript: better line breaks and times, files only
+ *                                                             the film already: its entries stay, and its own line
+ *                                                             breaks wherever the lines fit
+ *   node captions.mjs talk.srt                                any transcript: lines that are too long are broken, files only
  *
  * Options
  *   --out edit/captions        folder; the files are named after the language or the transcript: en.srt, for clip-1.json clip-1-en.srt
  *   --transcript host=es.srt   other words for the source "host": its transcript, translated line by line with the same times
  *   --with edit/captions/my.srt     a second language in the same picture, smaller and below the first, which then has one line
  *   --language es              the language, when its letters do not tell: names the files and sets the reading speed
- *   --look box                 box, outline or card (assets/captions.css); --css my.css replaces that file
+ *   --look card                card, box or outline (assets/captions.css); --css my.css replaces that file
  *   --font "Padauk"            a font that is installed, or the path of a font file; --type 64 its size in pixels. With two
  *                              languages it goes to the one that is not written in Latin letters, or name two fonts
  *   --mark                     colours the word that is being spoken (needs word times)
  *   --lines 2 --words 5        at most so many lines, and words at a time (for fast vertical films)
  *   --for short                keeps clear of what this platform covers (default: output.for in edit.json)
+ *   --place top                top or bottom of what the app leaves free. Without it: below, and in an upright film where they
+ *                              hide less of what has to be seen ("keep" in edit.json)
  *   --bottom 0.2               share of the height that stays free below the captions
  *   --size 1080x1920           when the film is rendered in another shape than edit.json says
  *   --no-layer                 only the files for upload
@@ -33,11 +35,13 @@ import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
 import { coveredZone } from './lib/draw.mjs';
-import { boxOf, digest, numbers, openMedia, pieceAt, planEdit, readText, resultOf, run, show, toRate, windowOf, workFolder } from './lib/edit.mjs';
+import { boxOf, captionPlace, digest, numbers, openMedia, planEdit, readText, resultOf, run, show, toRate, visibleAt, windowOf, workFolder } from './lib/edit.mjs';
+import { continued } from './lib/extend.mjs';
+import { bandOf, coveredBy, isTall, isWide, lettersOf, linesHigh } from './lib/frame.mjs';
 import { levelsOf, speechIn } from './lib/hear.mjs';
 import { LAST_RESORT, fontsUsed } from './lib/measure.mjs';
-import { clock, inTurns } from './lib/media.mjs';
-import { snapshot } from './lib/picture.mjs';
+import { clock, ffmpeg, inTurns } from './lib/media.mjs';
+import { snapshot, tablesIn } from './lib/picture.mjs';
 import { drawSheets, escapeHtml } from './lib/sheet.mjs';
 import { allWords, filmWords, languageOf, lengthOf, readWords, settle, tapeOf, textOf } from './lib/words.mjs';
 
@@ -45,13 +49,15 @@ const TALL = /[\u0900-\u0fff\u1000-\u109f\u1780-\u17ff]/;
 /** What it costs to stop after a word, by the strength of the place: 3 sentence, 2 clause, 1 good, 0.5 fair, 0 possible, below that poor to bad. */
 const LINE_COST = { 3: 0, 2: 1, 1: 2, 0.5: 4, 0: 6, '-0.5': 9, '-0.75': 14, '-1': 26 };
 const CUE_COST = { 3: 0, 2: 3, 1: 6, 0.5: 10, 0: 15, '-0.5': 22, '-0.75': 30, '-1': 40 };
+const SOON = 0.4; // seconds: words that begin so soon after a change of the picture come together with it
+const FEW = 0.2; // seconds that a caption may come late, or go early, to meet a change of the picture
 
 await run(async () => {
   let options;
   try {
     options = parseArgs({ allowPositionals: true, options: {
       edit: { type: 'string' }, out: { type: 'string' }, transcript: { type: 'string', multiple: true }, with: { type: 'string' }, look: { type: 'string' }, css: { type: 'string' }, font: { type: 'string', multiple: true }, type: { type: 'string' }, mark: { type: 'boolean' }, lines: { type: 'string' }, words: { type: 'string' },
-      for: { type: 'string' }, bottom: { type: 'string' }, size: { type: 'string' }, 'no-layer': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' },
+      for: { type: 'string' }, place: { type: 'string' }, bottom: { type: 'string' }, size: { type: 'string' }, 'no-layer': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' },
     } });
   } catch (error) { throw new UserError(`${error.message}. See --help.`); }
   const { values, positionals } = options;
@@ -61,6 +67,7 @@ await run(async () => {
   }
   if (positionals.length > 1) throw new UserError('One transcript at a time. For several recordings name them in edit.json and use --edit.');
   if (values.size && !/^\d{2,4}x\d{2,4}$/.test(values.size)) throw new UserError(`--size ${values.size}: write it like 1080x1920.`);
+  if (values.place && !['top', 'bottom'].includes(values.place)) throw new UserError(`--place ${values.place}: top or bottom.`);
   numbers(values, { type: [8, 400, 64], lines: [1, 3, 2], words: [1, 30, 5], bottom: [0, 0.9, 0.2] });
   const { targets, reading } = JSON.parse(fs.readFileSync(new URL('../assets/targets.json', import.meta.url), 'utf8'));
 
@@ -93,29 +100,40 @@ await run(async () => {
   if (values.mark && !exact) throw new UserError('--mark needs a transcript with word times (Whisper .json with word_timestamps, or whisper.cpp -ojf).');
 
   // ---- the place on the picture
-  const tall = height > width * 1.2;
-  const wide = width > height * 1.2;
-  const covered = (tall ? targets[purpose]?.covered ?? targets.vertical.covered : null) ?? { left: wide ? 0.13 : 0.07, right: wide ? 0.13 : 0.07, bottom: 0.07 };
+  const tall = isTall(width, height);
+  const wide = isWide(width, height);
+  const app = coveredBy(width, height, purpose);
+  const covered = app ?? { left: wide ? 0.13 : 0.07, right: wide ? 0.13 : 0.07 };
   // Burmese and Khmer letters are wide: a little smaller, or every line holds one word.
-  const largest = values.type ?? Math.round(wide ? height * 0.056 : width * 0.056);
+  const largest = values.type ?? lettersOf(width, height);
   const tongue = (list, spoken, shrink, most) => {
     const text = textOf(list);
-    const size = Math.round(largest * shrink * (values.type === undefined && /[\u1000-\u109f\u1780-\u17ff]/.test(text) ? 0.88 : 1));
-    return { words: list, language: spoken, text, size, most, high: (lines) => Math.ceil(((lines * (TALL.test(text) ? 1.62 : 1.32) + 0.5) * size) / 2) * 2 };
+    const own = { words: list, language: spoken, text, most, size: Math.round(largest * shrink * (values.type === undefined && /[\u1000-\u109f\u1780-\u17ff]/.test(text) ? 0.88 : 1)) };
+    return Object.assign(own, { high: (lines) => linesHigh(lines, own.size, TALL.test(text) ? 1.62 : 1.32) });
   };
   const lines = Math.round(values.lines ?? (second ? 1 : 2));
   const tongues = [tongue(words, language, 1, lines), ...(second ? [tongue(second, languageOf(textOf(second.slice(0, 400))) === 'en' ? second.language ?? 'en' : languageOf(textOf(second.slice(0, 400))), 0.8, 2)] : [])];
-  const bottom = Math.round((1 - (values.bottom ?? covered.bottom + (tall ? 0.008 : 0))) * height);
-  let high = tongues.reduce((sum, own) => sum + own.high(own.most), 0);
-  let top = Math.max(0, Math.round((bottom - high) / 2) * 2);
+  const together = () => tongues.reduce((sum, own) => sum + own.high(own.most), 0);
+  let high = together();
+  const free = app && film && values.bottom === undefined ? captionPlace(film, high, app) : null;
+  const place = values.place ?? free?.place ?? 'bottom';
+  const upper = () => (values.bottom === undefined ? bandOf(place, high, height, app).top : Math.max(0, Math.round(((1 - values.bottom) * height - high) / 2) * 2));
+  let top = upper();
   // Always in the middle of the picture, and as wide as the narrower side allows.
-  const beside = covered.buttons && bottom / height > covered.buttons[1] && top / height < covered.buttons[3];
+  const beside = covered.buttons && (top + high) / height > covered.buttons[1] && top / height < covered.buttons[3];
   const left = Math.max(covered.left, covered.right, tall ? 0.1 : 0.05, beside ? 1 - covered.buttons[0] : 0);
+  // Beside the buttons of the app a line is a fifth shorter: with smaller letters it still holds a phrase.
+  if (beside && values.type === undefined) { for (const own of tongues) own.size = Math.round(own.size * 0.9); high = together(); top = upper(); }
   const right = 1 - left;
+  if (app && film && !values['no-layer']) {
+    const hidden = free?.hides[place] ?? [];
+    if (free && !free.known) notes.push(`nobody said what has to be seen in this film, so the captions stand at the ${place} of what the app leaves free. Write it into the sources as "keep" (references/picture.md) and make them again: a face or a tool is not to lie under them`);
+    else if (hidden.length) notes.push(`the captions lie over a part of "keep" at ${spans(hidden, film).join(', ')}. Look at these places in sheet.jpg: a smaller "zoom" or a tighter "keep" for that piece, --lines 1${values.place ? '' : `, or --place ${place === 'top' ? 'bottom' : 'top'}`}`);
+  }
 
   const browser = await launch();
   try {
-    const look = values.look ?? (tall ? 'outline' : 'box');
+    const look = values.look ?? (tall ? 'card' : 'box');
     const css = values.css ? readText(values.css) : fs.readFileSync(new URL('../assets/captions.css', import.meta.url), 'utf8');
     if (!css.includes(`.${look}`)) throw new UserError(`There is no look "${look}" in ${values.css ?? 'assets/captions.css'}. It has: ${[...new Set([...css.matchAll(/^\.([a-z][\w-]*)/gm)].map((match) => match[1]))].filter((name) => name !== 'cap').join(', ')}`);
     const fonts = tongues.map((own, k) => {
@@ -126,17 +144,17 @@ await run(async () => {
       const name = given.length > 1 ? given[k] : mixed && latin[k] ? undefined : given[0];
       return name && { name, file: fs.existsSync(name) ? pathToFileURL(path.resolve(name)).href : null };
     });
+    const edge = Math.min(left * width, largest); // room for the ground of a card, which may reach beyond its letters
     const style = `${fonts.map((font, k) => (font?.file ? `@font-face{font-family:"Own Font ${k}";src:url("${font.file}");font-weight:100 900}` : '')).join('')}${css}
       ${tongues.map(({ size }, k) => `.cap.t${k}{--size:${size}px${fonts[k] ? `;--font:"${fonts[k].file ? `Own Font ${k}` : fonts[k].name.replace(/["\\]/g, '')}","Inter","Segoe UI","Helvetica Neue",Arial,sans-serif !important` : ''}}`).join('')}
-      body{margin:0;width:${width}px}.state{position:absolute;left:${(left * width).toFixed(1)}px;width:${((right - left) * width).toFixed(1)}px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}`;
+      body{margin:0;width:${width}px}.state{position:absolute;left:${(left * width - edge).toFixed(1)}px;width:${((right - left) * width + 2 * edge).toFixed(1)}px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:${place === 'top' && values.bottom === undefined ? 'flex-start' : 'flex-end'}}`;
     const kinds = tongues.map(({ text }, k) => `cap ${look} t${k}${TALL.test(text) ? ' tall' : ''}`);
 
     const page = await browser.newPage({ width, height: 600 });
     const html = path.join(workFolder(path.dirname(film?.file ?? path.resolve(given)), '.captions-'), 'page.html');
     try {
       const open = async (body) => { fs.writeFileSync(html, `<!doctype html><html lang="${language}"><meta charset="utf-8"><style>${style}</style>${body}`); await page.goto(html, { settle: 0 }); await page.evaluate(() => document.fonts.ready.then(() => true)); };
-      // Where another recording, a card or a picture begins. A jump inside one recording is no new scene.
-      const scenes = (film?.pieces ?? []).filter((piece, i, all) => i && (piece.kind !== all[i - 1].kind || piece.media?.file !== all[i - 1].media?.file)).map((piece) => piece.start);
+      const scenes = film?.changes ?? [];
       for (const [k, own] of tongues.entries()) {
         // ---- how wide every word is in this font
         await open(`<div class="${kinds[k]}"><p id="ruler" style="position:absolute;visibility:hidden"></p><p><span>${escapeHtml(own.text.slice(0, 1500))}</span></p></div>`);
@@ -148,14 +166,14 @@ await run(async () => {
         if (font && !used.some((one) => (font.file ? one.own : one.family.toLowerCase() === font.name.toLowerCase()))) throw new UserError(`The font ${font.name} was not used: ${font.file ? 'the file is no font, or does not have these letters' : `it is not installed here (used instead: ${used[0].family}). Pass the path of its file`}.`);
         const lengths = (texts) => page.evaluate((list) => { const ruler = document.getElementById('ruler'); return list.map((text) => { ruler.textContent = text; return ruler.getBoundingClientRect().width; }); }, texts);
         const [solo, glued] = [await lengths(own.words.map((word) => word.text)), await lengths(own.words.map((word) => `x${word.glue}${word.text}`))];
-        const [x] = await lengths(['x']);
+        const [x, bare] = await lengths(['x', '']);
         own.words.forEach((word, i) => Object.assign(word, { wide: solo[i], more: glued[i] - x, count: lengthOf(word.text) }));
 
         // ---- captions
         const written = k > 0 || (given && !exact); // entries that a person has divided stay as they are
-        const room = (right - left) * width - 0.3 * own.size; // the edge of the letters; the padding of a box is measured with the words
+        const room = (right - left) * width + bare; // the letters stay in the free part, the ground of a card may reach a little beyond it
         own.limits = { room, lines: own.most, speed: reading['characters a second'][own.language] ?? reading['characters a second'].others, most: reading['characters a line'][own.language] ?? reading['characters a line'].others, words: k ? Infinity : values.words ?? Infinity, shortest: values.words && !k ? 0.35 : reading.shortest, longest: reading.longest + (written ? 0.5 : 0), keep: !!written };
-        own.cues = timing(divide(own.words, own.limits), { fps, limits: own.limits, gap: reading['gap in frames'], last: film?.frames ?? Infinity, scenes });
+        own.cues = timing(divide(own.words, own.limits, scenes.map((frame) => (frame * fps.den) / fps.num)), { fps, limits: own.limits, gap: reading['gap in frames'], last: film?.frames ?? Infinity, scenes });
       }
       const [{ cues, limits }, below] = tongues;
       if (below) {
@@ -164,8 +182,8 @@ await run(async () => {
         for (const cue of below.cues) { [cue.from, cue.to] = [near(cue.from, 'from'), near(cue.to, 'to')]; cue.seconds = ((cue.to - cue.from) * fps.den) / fps.num; }
         // Room only for the lines that there are.
         for (const own of tongues) own.most = Math.max(...own.cues.map((cue) => cue.lines.length));
-        high = tongues.reduce((sum, own) => sum + own.high(own.most), 0);
-        top = Math.max(0, Math.round((bottom - high) / 2) * 2);
+        high = together();
+        top = upper();
       }
 
       // ---- files
@@ -219,7 +237,7 @@ await run(async () => {
         const command = `node captions.mjs ${process.argv.slice(2).map((part) => (/^[\w./:=-]+$/.test(part) ? part : `"${part}"`)).join(' ')}`;
         fs.writeFileSync(layer, `${JSON.stringify({ print: film.print, command, width, height, high, top, lines: [`../${name}.srt`, ...(values.with ? [path.relative(home, path.resolve(values.with)).split(path.sep).join('/')] : [])], blank: 'blank.png', images })}\n`);
         written.push(show(layer));
-        await sheet(browser, { film, cues, images, home, width, height, top, high, covered: tall ? covered : null, fps, purpose });
+        await sheet(browser, { film, cues, images, home, width, height, top, high, covered: app, fps, purpose });
         written.push(show(path.join(home, 'sheet.jpg')));
       }
 
@@ -269,8 +287,8 @@ async function wordsOfFilm(film, values, notes) {
   return Object.assign(words, { language });
 }
 
-/** Best way to break the words into captions and lines: the cheapest of all ways, not the first that fits. */
-function divide(words, { room, lines, speed, most, words: many, shortest, longest, keep }) {
+/** Best way to break the words into captions and lines: the cheapest of all ways, not the first that fits. turns = seconds at which the picture changes. */
+function divide(words, { room, lines, speed, most, words: many, shortest, longest, keep }, turns) {
   const n = words.length;
   const gapAfter = (i) => (i + 1 < n ? words[i + 1].start - words[i].end : 9);
   // A pause is a good place to stop, also where the transcript has no full stops. After "and" or "the" somebody only takes a breath.
@@ -280,6 +298,15 @@ function divide(words, { room, lines, speed, most, words: many, shortest, longes
   const widthOf = (i, j) => wide[j] - wide[i] - words[i].more + words[i].wide;
   const countOf = (i, j) => count[j] - count[i] - words[i].glue.length;
   const fits = (i, j) => (widthOf(i, j) <= room && countOf(i, j) <= most) || j === i + 1;
+  // Does the picture change between this word and the next one?
+  const turn = words.map((word, i) => i + 1 < n && turns.some((time) => time >= word.end - FEW && time <= words[i + 1].start + FEW));
+  /** The lines as the file breaks them itself, when all of them fit. */
+  const given = (i, j) => {
+    if (words[i].line !== 0 || (j < n && words[j].cue === words[i].cue) || words[j - 1].cue !== words[i].cue) return null;
+    const breaks = [];
+    for (let k = i + 1; k < j; k += 1) if (words[k].line !== words[k - 1].line) breaks.push(k);
+    return breaks.length < lines && [i, ...breaks].every((from, k) => widthOf(from, breaks[k] ?? j) <= room) ? { cost: 0, breaks } : null;
+  };
   /** Lines for the words i to j: { cost, breaks }, or null when they do not fit. */
   const wrap = (i, j, left) => {
     if (fits(i, j)) return { cost: widthOf(i, j) > room ? 200 : 0, breaks: [] };
@@ -288,15 +315,15 @@ function divide(words, { room, lines, speed, most, words: many, shortest, longes
     for (let k = i + 1; k < j && fits(i, k); k += 1) {
       const rest = wrap(k, j, left - 1);
       if (!rest) continue;
-      // Two lines of like length read best; a short upper line is better than a short lower one.
+      // Two lines of like length read best; a short upper line is better than a short lower one, and a single word is the worst.
       const [a, b] = [widthOf(i, k), rest.breaks.length ? room : widthOf(k, j)];
-      const cost = LINE_COST[words[k - 1].after] + (Math.abs(a - b) / room) * 7 + (a > b * 1.2 ? 1 : 0) + rest.cost + 1;
+      const cost = LINE_COST[words[k - 1].after] + (Math.abs(a - b) / room) * 7 + (a > b * 1.2 ? 1 : 0) + (k === j - 1 && words[k].glue ? 12 : k === i + 1 && words[k].glue ? 6 : 0) + rest.cost + 1;
       if (!best || cost < best.cost) best = { cost, breaks: [k, ...rest.breaks] };
     }
     return best;
   };
   const large = new Set(); // lines of a given file that cannot stay whole
-  if (keep) for (let i = 0; i < n;) { let j = i; while (j < n && words[j].cue === words[i].cue) j += 1; if (!wrap(i, j, lines) || words[j - 1].end - words[i].start > longest || j - i > many) large.add(words[i].cue); i = j; }
+  if (keep) for (let i = 0; i < n;) { let j = i; while (j < n && words[j].cue === words[i].cue) j += 1; if (!(given(i, j) ?? wrap(i, j, lines)) || words[j - 1].end - words[i].start > longest || j - i > many) large.add(words[i].cue); i = j; }
 
   const best = Array.from({ length: n + 1 }, () => ({ cost: Infinity }));
   best[0] = { cost: 0 };
@@ -309,11 +336,12 @@ function divide(words, { room, lines, speed, most, words: many, shortest, longes
         if (words[k].source !== words[j - 1].source || (keep && words[k].cue !== words[j - 1].cue)) break;
         const gap = gapAfter(k);
         ended ||= words[k].after === 3;
-        inner += (gap > 0.6 ? (gap - 0.6) * 25 : 0) + (words[k].after === 3 ? (lines > 1 ? 10 : 16) : 0) + (!words[k].exact && words[k].cue !== words[j - 1].cue && place[k] > 0 ? 5 : 0);
+        // A sentence that ends inside a caption: rather two captions, above all when the picture changes there.
+        inner += (gap > 0.6 ? (gap - 0.6) * 25 : 0) + (words[k].after === 3 ? (lines > 1 ? 16 : 24) : 0) + (turn[k] && place[k] > 0 ? place[k] * 12 : 0) + (!words[k].exact && words[k].cue !== words[j - 1].cue && place[k] > 0 ? 5 : 0);
       }
       const spoken = words[j - 1].end - words[i].start;
       if (j > i + 1 && spoken > longest) break;
-      const form = wrap(i, j, lines);
+      const form = (keep && given(i, j)) || wrap(i, j, lines);
       if (!form) { if (widthOf(i, j) > room * (lines + 1)) break; continue; }
       if (keep && !large.has(words[j - 1].cue) && j < n && words[j].cue === words[j - 1].cue) continue;
       const time = Math.min(spoken + 1, (j < n ? words[j].start : Infinity) - words[i].start);
@@ -334,15 +362,22 @@ function divide(words, { room, lines, speed, most, words: many, shortest, longes
   return cues;
 }
 
-/** From words to frames: in with the first word, out a little after the last, and no flicker between two captions. */
+/**
+ * From words to frames: in with the first word, out a little after the last, no flicker between two captions, and none
+ * beside a change of the picture: the eye would see two changes, and start to read again.
+ */
 function timing(cues, { fps, limits: { shortest, longest, speed }, gap, last, scenes }) {
   const rate = fps.num / fps.den;
+  const [soon, few] = [SOON, FEW].map((time) => Math.round(time * rate));
   const spoken = (cue) => Math.ceil(cue.words.at(-1).end * rate - 0.001);
+  const read = (cue, to) => (to - cue.from) / rate >= Math.max(shortest, cue.count / speed);
   for (const [i, cue] of cues.entries()) {
-    cue.from = Math.max(i ? cues[i - 1].from + 1 : 0, Math.floor(cue.words[0].start * rate + 0.001));
-    // Words that begin just after a new scene come together with it.
-    const scene = scenes.findLast((frame) => frame < cue.from);
-    if (cue.from - scene < 0.4 * rate && (!i || spoken(cues[i - 1]) <= scene)) cue.from = scene;
+    const before = cues[i - 1];
+    cue.from = Math.max(before ? before.from + 1 : 0, Math.floor(cue.words[0].start * rate + 0.001));
+    // Words that begin soon after a change, or a few frames before it, come together with it. The caption before goes two
+    // frames earlier, also when its last word hangs over a little, if there was time to read it.
+    const near = scenes.filter((frame) => frame >= cue.from - soon && frame <= cue.from + few && (!before || (frame - gap > before.from && (spoken(before) <= frame || (spoken(before) <= frame + few && read(before, frame - gap))))));
+    if (near.length) cue.from = near.reduce((best, frame) => (Math.abs(frame - cue.from) < Math.abs(best - cue.from) ? frame : best));
   }
   for (const [i, cue] of cues.entries()) {
     const next = cues[i + 1]?.from ?? last + gap;
@@ -350,13 +385,20 @@ function timing(cues, { fps, limits: { shortest, longest, speed }, gap, last, sc
     cue.to = Math.min(Math.ceil(wanted * rate), next - gap);
     // A gap of a few frames looks like a mistake: close it, unless the caption would stay too long.
     if (next - cue.to < 0.5 * rate && (next - gap - cue.from) / rate <= longest) cue.to = next - gap;
-    // When everything is said and read, a caption goes with its scene and does not hang over into the next one.
-    const scene = scenes.find((frame) => frame >= spoken(cue) - 1 && frame < cue.to);
-    if ((scene - cue.from) / rate >= Math.max(shortest, cue.count / speed)) cue.to = scene;
+    // When everything is said and read, a caption goes with its picture and does not hang over into the next one.
+    const scene = scenes.find((frame) => frame >= spoken(cue) - few && frame < cue.to && read(cue, frame));
+    if (scene) cue.to = scene;
     cue.to = Math.max(cue.from + 1, Math.min(cue.to, last));
     cue.seconds = (cue.to - cue.from) / rate;
   }
   return cues;
+}
+
+/** Frames as times that people can look up: ["00:04.0 to 00:07.5", "00:31.2"]. */
+function spans(frames, film) {
+  const parts = [];
+  for (const frame of frames) if (parts.length && frame - parts.at(-1)[1] <= film.count(0.6)) parts.at(-1)[1] = frame; else parts.push([frame, frame]);
+  return [...parts.slice(0, 6).map((part) => [...new Set(part)].map((frame) => clock(film.time(frame), true).slice(0, -2)).join(' to ')), ...(parts.length > 6 ? [`${parts.length - 6} more`] : [])];
 }
 
 /** What the rules could not reach, with time and words, so that somebody can shorten or correct it. */
@@ -394,18 +436,20 @@ async function sheet(browser, { film, cues, images, home, width, height, top, hi
 
 /** The recordings under a caption, placed and cropped as in the film but without its colours and titles, as an SVG fragment. */
 async function behind(film, frame, { width, height, target }) {
-  const layers = film.over.filter((layer) => layer.kind !== 'html' && layer.start <= frame && layer.start + layer.frames > frame);
-  const full = layers.findLastIndex((layer) => !layer.box); // hides everything below it
   const parts = [];
-  for (const [i, item] of [layers[full] ?? pieceAt(film, frame), ...layers.slice(full + 1)].entries()) {
+  for (const [i, item] of visibleAt(film, frame).entries()) {
     const [w, h, left, top] = boxOf(item, width, height);
     const picture = `${target}-${i}.jpg`;
+    const placed = (file, x, y, wide, high) => `<image href="data:image/${path.extname(file) === '.png' ? 'png' : 'jpeg'};base64,${fs.readFileSync(file).toString('base64')}" x="${x}" y="${y}" width="${wide}" height="${high}" preserveAspectRatio="none"/>`;
     parts.push(`<svg x="${left}" y="${top}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${item.kind === 'card' ? item.card : '#3a3f46'}"/>`);
     if (item.media?.video) await snapshot(item.media, item.kind === 'still' ? 0 : Math.min(item.from + (item.kind === 'film' ? film.time(frame - item.start) * item.speed : 0), item.media.duration - 0.1), picture, { width: 900, folder: path.dirname(target) });
     if (fs.existsSync(picture)) {
       const view = windowOf(item, w, h, (frame - item.start) / item.frames);
       const [across, down] = [(view.across * w) / view.width, (view.down * h) / view.height];
-      parts.push(`<image href="data:image/jpeg;base64,${fs.readFileSync(picture).toString('base64')}" x="${((1 - view.across) * w) / 2 - view.x * across}" y="${((1 - view.down) * h) / 2 - view.y * down}" width="${across}" height="${down}" preserveAspectRatio="none"/>`);
+      parts.push(placed(picture, view.left * w - view.x * across, view.top * h - view.y * down, across, down));
+      const wall = `${target}-${i}.png`;
+      const plate = item.kind === 'still' ? null : await continued(film, item, { folder: path.join(film.folder, '.cache'), table: tablesIn(path.join(film.folder, '.cache')) });
+      if (plate) { await ffmpeg(['-v', 'error', '-y', '-i', plate.file, '-vf', 'scale=360:-2:in_color_matrix=bt709,format=rgba', '-frames:v', '1', '-update', '1', wall]); parts.push(placed(wall, 0, 0, w, h)); }
     }
     parts.push('</svg>');
   }

@@ -9,12 +9,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { RATE, digest, workFolder, writeHalf } from './edit.mjs';
-import { STEP, joined, listen, loudnessMeter, measure, percentile, speechIn } from './hear.mjs';
+import { STEP, joined, listen, loudnessMeter, measure, oneSide, percentile, speechIn, withoutHum } from './hear.mjs';
 import { clock, ffmpeg, inTurns } from './media.mjs';
 
 const BLOCK = 5 * RATE; // samples mixed at a time: memory stays small however long the film is
 const CUT = 192; // 4 ms on both sides of a cut: a hard cut clicks, this does not, and nobody hears a fade
 const SEAM = 1440; // 30 ms where a loop starts again
+const HISS = 36; // the room may be heard so far below the loudness of the film: -50 at -14 LUFS, -52 at -16. Louder than that it hisses
 const gainOf = (decibels) => 10 ** (decibels / 20);
 const level = (power) => (power > 1e-10 ? 10 * Math.log10(power) : -100);
 
@@ -68,9 +69,11 @@ async function decode(clip, folder, name, { workable, floors }) {
   const channels = heard.media.audio[heard.track - 1].channels;
   const take = { left: 'pan=stereo|c0=c0|c1=c0', right: 'pan=stereo|c0=c1|c1=c1', mix: 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1' }[channels > 1 ? heard.side : 'left'];
   chain.push(take ?? 'aformat=channel_layouts=stereo');
+  if (heard.hum) chain.push(...withoutHum(heard.hum));
   if (heard.clean) {
     const [amount, above] = heard.clean === 'strong' ? [20, 15] : [12, 11]; // above the quietest tenth; measured with a known voice
-    chain.push('highpass=f=80', `afftdn=nr=${amount}:nf=${Math.min(-20, Math.max(-80, await floors(heard) + above)).toFixed(0)}`);
+    if (!heard.hum) chain.push('highpass=f=80');
+    chain.push(`afftdn=nr=${amount}:nf=${Math.min(-20, Math.max(-80, await floors(heard) + above)).toFixed(0)}`);
   }
   for (let left = speed; Math.abs(left - 1) > 1e-6;) { const step = Math.min(2, Math.max(0.5, left)); chain.push(`atempo=${step}`); left /= step; }
   const seconds = ((clip.length / RATE) * speed * ratio) + (from - start) + 0.3;
@@ -148,7 +151,7 @@ export async function mixSound(film, { cache, jobs = 3, workable = (media) => me
   const clips = voices(film);
   const total = Math.round((film.frames * film.fps.den * RATE) / film.fps.num);
   const plain = (clip) => ({ ...clip, piece: clip.piece?.id, heard: { ...clip.heard, media: clip.heard.media.file, stamp: clip.heard.media.stamp } });
-  const key = digest('sound 4', clips.map(plain), film.sounds.map(({ media, ...rest }) => [media.file, plain(rest)]), film.fade, total, loudness, peak);
+  const key = digest('sound 5', clips.map(plain), film.sounds.map(({ media, ...rest }) => [media.file, plain(rest)]), film.fade, total, loudness, peak);
   const [file, note] = [path.join(cache, `sound-${key}.f32`), path.join(cache, `sound-${key}.json`)];
   if (fs.existsSync(file) && fs.existsSync(note) && fs.statSync(file).size === total * 8) return JSON.parse(fs.readFileSync(note, 'utf8'));
 
@@ -157,9 +160,10 @@ export async function mixSound(film, { cache, jobs = 3, workable = (media) => me
   const unfinished = `${file}.${process.pid}.part`;
   try {
     const known = new Map();
-    const floors = (heard) => { // room noise of a recording, measured once: the noise reduction has to know it
-      const name = `${heard.media.file}#${heard.track}`;
-      if (!known.has(name)) known.set(name, listen(heard.media.file, { track: heard.track, channels: 1, length: 600 }).then(({ levels }) => Math.max(-86, percentile(levels.filter((value) => value > -90), 0.1))));
+    const floors = (heard) => { // room noise of a recording as the noise reduction gets it, measured once
+      const name = [heard.media.file, heard.track, heard.side, heard.hum].join('#');
+      const filters = [oneSide(heard.side, heard.media.audio[heard.track - 1].channels), ...(heard.hum ? withoutHum(heard.hum) : [])];
+      if (!known.has(name)) known.set(name, listen(heard.media.file, { track: heard.track, channels: 1, length: 600, filters }).then(({ levels }) => Math.max(-86, percentile(levels.filter((value) => value > -90), 0.1))));
       return known.get(name);
     };
     await inTurns(clips.map((clip, i) => async () => { Object.assign(clip, await decode(clip, folder, `v${i}`, { workable, floors }), { meter: loudnessMeter() }); }), jobs);
@@ -256,17 +260,19 @@ export async function mixSound(film, { cache, jobs = 3, workable = (media) => me
     const bySource = new Map();
     for (const clip of clips) if (clip.piece && clip.length > RATE) (bySource.get(clip.name) ?? bySource.set(clip.name, []).get(clip.name)).push({ id: clip.piece.id, loudness: clip.meter.loudness(), length: clip.length / RATE });
     const middle = (list) => { const sorted = list.toSorted((a, b) => a.loudness - b.loudness); let rest = sorted.reduce((sum, item) => sum + item.length, 0) / 2; return sorted.find((item) => (rest -= item.length) <= 0)?.loudness ?? -100; };
-    const sum = spoken.map((value, i) => level(10 ** (value / 10) + 10 ** ((background.levels?.[i] ?? -100) / 10)));
+    const lift = silent ? 0 : gain;
+    const sum = spoken.map((value, i) => level(10 ** (value / 10) + 10 ** ((background.levels?.[i] ?? -100) / 10)) + lift);
     const holes = [];
     for (let i = 0, start = -1; i <= sum.length; i += 1) { const dead = i < sum.length && sum[i] < -75; if (dead && start < 0) start = i; if (!dead && start >= 0) { if ((i - start) * STEP > 0.25) holes.push([start * STEP, i * STEP]); start = -1; } }
     const talk = speechIn(spoken).stretches;
+    const hiss = silent ? [] : hissIn(spoken, background.levels, talk, clips).map((item) => ({ ...item, level: item.level + lift })).filter((item) => item.level > loudness - HISS && item.level > -75);
     const [opening, closing] = film.fade.map((frames) => film.time(frames));
     const faded = [opening && talk[0]?.[0] < opening * 0.7 && 'opening', closing && talk.at(-1)?.[1] > total / RATE - closing * 0.7 && 'closing'].filter(Boolean);
     const coarse = (list) => list && Array.from({ length: Math.ceil(list.length / 5) }, (_, i) => Math.round(Math.max(...list.slice(i * 5, i * 5 + 5)) + (silent ? 0 : gain)));
     const result = {
       file, samples: total, silent, limited, target: loudness, ceiling: peak, before, after, gain: Number(gain.toFixed(2)), voice, background: background.map((item) => ({ ...item })),
       sources: [...bySource].map(([name, list]) => ({ name, loudness: middle(list), odd: list.filter((item) => item.length > 2 && Math.abs(item.loudness - middle(list)) > 6) })),
-      holes, faded, levels: { every: STEP * 5, voices: coarse(spoken), music: coarse(background.levels) },
+      holes, hiss, joins: joinsOf(film.sounds), faded, levels: { every: STEP * 5, voices: coarse(spoken), music: coarse(background.levels) },
     };
     fs.renameSync(unfinished, file);
     fs.writeFileSync(note, JSON.stringify(result));
@@ -274,6 +280,32 @@ export async function mixSound(film, { cache, jobs = 3, workable = (media) => me
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
+}
+
+const places = (times, most = 8) => `${times.slice(0, most).map((time) => clock(time, true).slice(0, -2)).join(', ')}${times.length > most ? ` and ${times.length - most} more` : ''}`;
+
+/** Pauses of a third of a second and more in which only the room is heard, no music: [{ from, to, level, name, clean, hum }]. */
+function hissIn(spoken, music, talk, clips) {
+  const pauses = [...talk, [spoken.length * STEP, 0]].map(([to], i) => [talk[i - 1]?.[1] ?? 0, to]);
+  return pauses.flatMap(([from, to]) => {
+    const [a, b] = [Math.round(from / STEP) + 5, Math.round(to / STEP) - 5];
+    const clip = clips.find((item) => item.start <= a * STEP * RATE && item.start + item.length >= b * STEP * RATE);
+    if (b - a < 23 || !clip) return [];
+    const room = percentile(spoken.slice(a, b), 0.5);
+    if (music && percentile(music.slice(a, b), 0.5) > room - 3) return [];
+    return [{ from, to, level: room, name: clip.name, clean: clip.heard.clean, hum: !!clip.heard.hum }];
+  });
+}
+
+/** Where music starts again, as [{ name, time }]: at every turn of a loop, and where a second line of the same recording takes over. */
+export function joinsOf(sounds) {
+  return sounds.flatMap((item) => {
+    const range = Math.min(item.media.duration, item.to ?? Infinity) - item.from;
+    const turns = item.loop ? Array.from({ length: Math.ceil(item.length / range - 1e-6) - 1 }, (_, i) => item.start + range * (i + 1)) : [];
+    const before = sounds.find((other) => other !== item && other.media.file === item.media.file && other.start < item.start && other.start + other.length > item.start - 1);
+    const goesOn = before && Math.abs(before.from + item.start - before.start - item.from) < 0.02;
+    return [...(before && !goesOn ? [item.start] : []), ...turns].map((time) => ({ name: item.media.name, time }));
+  });
 }
 
 /** The findings of the mix as sentences, each with what to do. */
@@ -284,6 +316,13 @@ export function soundNotes(mix) {
   for (const source of others) if (loudest.loudness - source.loudness > 2) notes.push(`${source.name} is ${(loudest.loudness - source.loudness).toFixed(1)} LU quieter than ${loudest.name}: set sources.${source.name}.sound.gain about ${Math.round(loudest.loudness - source.loudness)} dB higher, unless the difference is wanted`);
   for (const source of mix.sources) if (source.odd.length) notes.push(`${source.name}: ${source.odd.slice(0, 8).map((item) => `piece ${item.id} is ${Math.abs(item.loudness - source.loudness).toFixed(0)} LU ${item.loudness < source.loudness ? 'quieter' : 'louder'}`).join(', ')} than the rest; gain in that piece corrects it`);
   if (mix.holes.length) notes.push(`complete silence at ${mix.holes.slice(0, 6).map(([from, to]) => `${clock(from, true)}–${clock(to, true)}`).join(', ')}${mix.holes.length > 6 ? ` and ${mix.holes.length - 6} more` : ''}: the room seems to switch off there; put room tone or music under it`);
+  if (mix.hiss.length) {
+    const worst = Math.max(...mix.hiss.map((item) => item.level));
+    const [first] = mix.hiss;
+    const cure = first.clean === 'strong' ? 'it is cleaned already, so put steady room tone or quiet music under it' : first.clean ? '"clean": "strong" takes more, and somebody should listen to the voice then; or put quiet music under it' : `sources.${first.name}.sound gets ${first.hum ? '' : 'the "hum" that media-report.mjs names, if there is one, and '}"clean": "light"`;
+    notes.push(`the room is heard between the sentences, ${worst.toFixed(0)} dB at ${places(mix.hiss.map((item) => item.from))} (${(mix.target - HISS).toFixed(0)} is the limit): ${cure}. Leave it when the place is meant to be heard`);
+  }
+  if (mix.joins.length) notes.push(`music starts again at ${places(mix.joins.map((item) => item.time))} (${[...new Set(mix.joins.map((item) => item.name))].join(', ')}). It must do that on a full bar. Ask a person to listen there, and name every one of these times to the client`);
   for (const name of mix.faded) notes.push(`the ${name} fade lies on ${name === 'closing' ? 'the last words: let the last piece run on a little ("to")' : 'the first words: begin the first piece a little earlier ("from")'}, or shorten the fade`);
   if (mix.limited && mix.before.peak + mix.gain - mix.ceiling > 7) notes.push(`the peaks were ${(mix.before.peak + mix.gain - mix.ceiling).toFixed(0)} dB too high for ${mix.target} LUFS and the limiter works hard: turn down single loud moments with gain`);
   return notes;

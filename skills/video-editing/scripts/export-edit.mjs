@@ -96,7 +96,7 @@ await run(async () => {
     }
     const work = workFolder(own, '.draw-');
     try {
-      const { count, notes } = await drawPage(browser ??= await launch(), { html: item.html, words: item.words, width: w, height: h, frames: item.frames, rate: fps.value, folder: work });
+      const { count, notes } = await drawPage(browser ??= await launch(), { html: item.html, words: item.words, width: w, height: h, frames: item.frames, rate: fps.value, folder: work, onTop: film.over.includes(item) });
       for (const note of notes) console.log(`  ${name}: ${note}`);
       const input = ['-v', 'error', '-y', '-framerate', `${fps.num}/${fps.den}`, '-i', path.join(work, '%05d.png').replaceAll('%', '%%').replace('%%05d', '%05d')];
       const ground = item.id === undefined ? '[0:v]' : `color=c=0x${film.background.slice(1)}:s=${size.join('x')}:r=${fps.num}/${fps.den},format=rgba[g];[g][0:v]overlay=shortest=1:format=rgb,`;
@@ -125,19 +125,21 @@ await run(async () => {
     const filmed = item.kind === 'film';
     const asset = filmed ? assetOf(item.media) : await drawn(item, name, lead, tail);
     const clip = { asset, label: named(item), at: item.start, frames: item.frames, from: filmed ? second(item.from) : exact(asset.kind === 'film' ? lead * fps.den : 0, fps.num), speed: filmed ? item.speed : 1, opacity: item.opacity ?? 1,
-      view: item.media ? { fit: item.fit === 'fill' ? 'fill' : 'whole', focus: item.focus, zoom: item.zoom, box: item.box ?? null } : null };
+      view: item.media ? { fit: item.fit === 'blur' ? 'whole' : item.fit, focus: item.focus, zoom: item.zoom, box: item.box ?? null } : null };
     if (item.media) {
       const { lut, ...colour } = item.color;
       if (Object.values(colour).some(Boolean) || lut) changed.push(`${named(item)}${lut ? ` (${path.basename(lut)})` : ''}`);
       const moves = [item.zoom[0] !== item.zoom[1] && `zoom ${item.zoom.join(' → ')}`, item.focus[0].join() !== item.focus[1].join() && `focus ${item.focus.map((point) => point.join('/')).join(' → ')}`].filter(Boolean);
       if (moves.length) project.lost.add(`the move inside the picture of ${named(item)} (${moves.join(', ')}): it stands at its first position`);
       if (item.fit === 'blur') blurred.push(named(item));
+      if (item.fit === 'extend') project.lost.add(`the wall or table that is continued beyond the edge of ${item.media.name}: black there. Lay an enlarged, blurred copy under it, or a still picture of the wall`);
     }
     if (item.fade?.some(Boolean) && item.kind !== 'html') faded(named(item), item.fade.map(film.time));
     return clip;
   };
   const voice = (heard, from, speed) => {
-    const { media, track, side, gain, offset, drift, clean } = heard;
+    const { media, track, side, gain, offset, drift, clean, hum } = heard;
+    if (hum) project.lost.add(`the filter against the hum of ${media.name} (${[hum].flat().join(', ')} Hz)`);
     if (clean) project.lost.add(`the noise reduction of ${media.name}`);
     return { asset: assetOf(media), from: second((from - offset) * (1 + drift / 1e6)), speed, side: side === 'both' ? null : side, gain, skip: media.audio.slice(0, track - 1).reduce((sum, item) => sum + item.channels, 0) };
   };

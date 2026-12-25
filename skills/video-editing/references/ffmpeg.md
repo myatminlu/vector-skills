@@ -151,6 +151,14 @@ ffmpeg -i film.mov -filter_complex "[0:v]setpts=N/25/TB,fps=25[v];[0:a]atempo=25
 ffmpeg -i in.mov -map 0:v:0 -map 0:a:0 -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv" -c:v libx264 -crf 18 -c:a aac -b:a 384k -ar 48000 -movflags +faststart out.mp4
 ```
 
+**A finished film without its title and the names of the programs.** Players show the title, and `-c copy` alone adds an
+edit list again. This copies picture and sound as they are, from a film of `render-edit.mjs` (H.264; for other pictures
+leave out `-bsf:v` and its value). Further sound tracks lose the name of their language as well.
+
+```bash
+ffmpeg -i final.mp4 -map 0 -c copy -map_metadata -1 -fflags +bitexact -bsf:v filter_units=remove_types=6 -use_editlist 0 -movflags +faststart+negative_cts_offsets out.mp4
+```
+
 ## After every command, count
 
 ```bash

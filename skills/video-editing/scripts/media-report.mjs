@@ -3,7 +3,8 @@
  *
  *   node media-report.mjs footage/                     a folder with everything in it
  *   node media-report.mjs camA.mov rode.wav logo.png   or single files
- *   node media-report.mjs walk.mov --from 1:20 --to 1:28     a closer look: one sheet of this stretch, no report
+ *   node media-report.mjs walk.mov --from 1:20 --to 1:28     a closer look: one sheet of this stretch, and where it stands
+ *                                                            still; no report
  *
  * Options
  *   --out edit/report         where the report goes
@@ -23,12 +24,13 @@ import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
 import { ROWS, paint, soundRows } from './lib/draw.mjs';
-import { crashed, numbers, oneLine, openMedia, run, show, writeJson, workFolder } from './lib/edit.mjs';
+import { crashed, madeFor, numbers, oneLine, openMedia, run, show, writeJson, workFolder } from './lib/edit.mjs';
 import { STEP } from './lib/hear.mjs';
 import { clock, inTurns, seconds } from './lib/media.mjs';
 import { snapshot } from './lib/picture.mjs';
+import { stillsOf } from './lib/see.mjs';
 import { drawSheets, escapeHtml } from './lib/sheet.mjs';
-import { facts, loudnessOf, mainRate, survey } from './lib/survey.mjs';
+import { facts, loudnessOf, mainRate, stillText, survey } from './lib/survey.mjs';
 import { wordsBeside } from './lib/words.mjs';
 
 const MEDIA = /\.(mp4|mov|m4v|mkv|webm|avi|mts|m2ts|ts|mxf|mpg|mpeg|3gp|wmv|flv|wav|mp3|m4a|aac|flac|ogg|opus|aif|aiff|wma|png|jpe?g|webp|heic|avif|tiff?|bmp|gif)$/i;
@@ -152,6 +154,8 @@ async function closer(files, many, out, values) {
     const tall = media.video.height > media.video.width;
     const [sheet] = await drawSheets(browser, { folder: out, name: `${media.name.replace(/\.\w+$/, '').replace(/[<>:"/\\|?*%#\s]+/g, '-')}-${Number(from.toFixed(2))}-${Number(to.toFixed(2))}`, title: `${media.name}: a picture every ${((to - from) / count).toFixed(2)} s`, cells, columns: tall ? 10 : 6, rows: 10, width: 1960 });
     console.log(`Look at ${show(path.join(out, sheet))}. The times are those of the recording, as edit.json wants them.`);
+    const still = await stillsOf(media.file, { video: media.video, from, to });
+    if (still.length) console.log(`From ${from.toFixed(1)} to ${to.toFixed(1)} s ${stillText(still, to)}.`);
     return 0;
   } finally {
     await browser.close();
@@ -172,8 +176,9 @@ function suggestions(clips, films, home) {
   const fps = rates[0]?.rate ?? null;
   if (rates.length > 1) {
     notes.push({ ask: false, text: `mixed frame rates: ${rates.map(({ rate, seconds }) => `${Number(rate.value.toFixed(2))} (${clock(seconds)})`).join(', ')}. The film gets ${Number(fps.value.toFixed(2))}, because most of the footage has it. The renderer takes the nearest picture and never blends two` });
-    const rough = rates.slice(1).filter(({ rate }) => { const ratio = rate.value / fps.value; return ratio > 0.55 && ratio < 1.8 && Math.abs(ratio - 1) > 0.02; });
-    if (rough.length) notes.push({ ask: false, text: `${rough.map(({ rate }) => Number(rate.value.toFixed(2))).join(' and ')} in a film with ${Number(fps.value.toFixed(2))}: single pictures are left out or doubled, which shows as a small stutter in pans and fast movement. Look at those clips in the preview` });
+    // 25 pictures a second in a film with 30: played a fifth faster every picture is shown once. Speech cannot be played faster.
+    const rough = films.map(({ name, media }) => ({ name, long: media.duration, rate: madeFor(media.video).value })).filter(({ rate }) => { const ratio = rate / fps.value; return ratio > 0.55 && ratio < 1.8 && Math.abs(ratio - 1) > 0.02; });
+    if (rough.length) notes.push({ ask: false, text: `single pictures are left out or doubled in clips of another rate, which shows as a small stutter in pans and fast movement. Where nobody speaks "speed" shows every picture once: ${rough.slice(0, 12).map(({ name, long, rate }) => `${name} "speed": ${Number((fps.value / rate).toFixed(4))}, ${long.toFixed(1)} s become ${((long * rate) / fps.value).toFixed(1)}`).join('; ')}${rough.length > 12 ? ` and ${rough.length - 12} more` : ''}. Compare that length with the sentence before you lay a clip over it` });
   }
   const seconds = (test) => films.filter(({ media: { video } }) => test(video)).reduce((sum, { media }) => sum + media.duration, 0);
   const [lying, standing] = [seconds((video) => video.width >= video.height), seconds((video) => video.width < video.height)];
@@ -185,11 +190,11 @@ function suggestions(clips, films, home) {
   const voices = clips.filter(({ used, loud, media }) => used && used.clear > 15 && media.kind !== 'still' && Number.isFinite(loud.loudness));
   const loudest = Math.max(...voices.map(({ loud }) => loud.loudness));
   const sources = {};
-  for (const { file, sound, loud, media, words } of clips) {
+  for (const { file, sound, zoom, loud, media, words } of clips) {
     const gain = voices.some((clip) => clip.file === file) && voices.length > 1 && loudest - loud.loudness > 2 ? Math.round(loudest - loud.loudness) : 0;
     let name = path.basename(file).replace(/\.\w+$/, '').replace(/\s+/g, '-');
     while (sources[name]) name += '-2';
-    sources[name] = { file: place(file), ...(words.length ? { transcript: place(words[0]) } : {}), ...(sound || gain ? { sound: { ...sound, ...(gain ? { gain } : {}) } } : {}) };
+    sources[name] = { file: place(file), ...(words.length ? { transcript: place(words[0]) } : {}), ...(sound || gain ? { sound: { ...sound, ...(gain ? { gain } : {}) } } : {}), ...(zoom ? { zoom } : {}) };
   }
   if (voices.length > 1 && voices.some(({ loud }) => loudest - loud.loudness > 2)) notes.push({ ask: false, text: `voices at different levels: ${voices.map(({ name, loud }) => `${name} ${loud.loudness.toFixed(1)}`).join(', ')} LUFS; "gain" in the block below brings them together` });
   return { fps: fps && Number(fps.value.toFixed(3)), size, notes, sources };

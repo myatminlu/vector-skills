@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { UserError, runMain } from './browser.mjs';
+import { LARGEST, bandOf, coveredBy, framed, isTall } from './frame.mjs';
 import { clock, ffmpeg, fraction, probe, tools } from './media.mjs';
 
 export const RATE = 48_000; // samples per second of everything the scripts mix
@@ -80,14 +81,15 @@ const fades = either(number(0, 30), { ok: (v) => Array.isArray(v) && v.length ==
 const group = (fields) => ({ fields, means: `{ ${Object.keys(fields).join(', ')} }` });
 
 const view = {
-  fit: one('fill', 'whole', 'blur'), focus: twice(point, '[[0.3, 0.4], [0.6, 0.4]]'), zoom: twice(number(1, 8), '[1, 1.1]'),
+  fit: one('fill', 'whole', 'blur', 'extend'), focus: twice(point, '[[0.3, 0.4], [0.6, 0.4]]'), zoom: twice(number(0.3, 8), '[1, 1.1]'),
+  keep: { ok: (v) => Array.isArray(v) && v.length === 4 && v.every((x) => typeof x === 'number' && x >= 0 && x <= 1) && v[0] < v[2] && v[1] < v[3], means: '[left, top, right, bottom] with numbers from 0 to 1, for example [0.2, 0.1, 0.5, 0.7]' },
   color: group({ exposure: number(-4, 4), contrast: number(-100, 100), saturation: number(-100, 100), warmth: number(-100, 100), tint: number(-100, 100), lut: words }),
 };
 const FIELDS = {
   title: words, note: any, captions: words, fixes: { ok: (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string'), means: '{ "wrong words": "right words" }' },
-  output: group({ size: { ok: (v) => typeof v === 'string' && /^\d{2,4}x\d{2,4}$/.test(v), means: 'a size like "1920x1080"' }, fps: { ok: (v) => toRate(v) !== null, means: 'a frame rate like 25, 29.97 or "30000/1001"' }, for: words, loudness: number(-40, -5), peak: number(-9, 0), background: colour, fade: fades }),
+  output: group({ size: { ok: (v) => typeof v === 'string' && /^\d{2,4}x\d{2,4}$/.test(v), means: 'a size like "1920x1080"' }, fps: { ok: (v) => toRate(v) !== null, means: 'a frame rate like 25, 29.97 or "30000/1001"' }, for: words, max: { ok: (v) => toSeconds(v) > 0, means: 'the longest that the film may last: seconds (45) or "1:30"' }, loudness: number(-40, -5), peak: number(-9, 0), background: colour, fade: fades }),
   sources: { map: { file: words, transcript: words, ...view, note: any,
-    sound: { ...group({ file: words, transcript: words, offset: number(-36_000, 36_000), drift: number(-2000, 2000), track: number(1, 32), side: one('left', 'right', 'mix', 'both'), clean: one('light', 'strong'), gain: number(-60, 60) }), or: one(false) } } },
+    sound: { ...group({ file: words, transcript: words, offset: number(-36_000, 36_000), drift: number(-2000, 2000), track: number(1, 32), side: one('left', 'right', 'mix', 'both'), hum: { ok: (v) => [v].flat().length > 0 && [v].flat().every((tone) => typeof tone === 'number' && tone >= 40 && tone <= 1000), means: '50 or 60 (the mains), or a list of tones like [50, 100, 150]' }, clean: one('light', 'strong'), gain: number(-60, 60) }), or: one(false) } } },
   pieces: { list: { id, source: words, html: words, card: colour, words: any, from: time, to: time, for: time, freeze: one(true, false), speed: number(0.1, 100), gain: number(-60, 60), sound: one(true, false), ...view, says: any, note: any,
     join: group({ crossfade: number(0.04, 10), black: number(0.04, 10), jcut: number(0.02, 10), lcut: number(0.02, 10) }) } },
   over: { list: { source: words, html: words, card: colour, words: any, piece: id, at: shift, from: time, to: time, for: time, freeze: one(true, false), speed: number(0.1, 100), gain: number(-60, 60), ...view, opacity: number(0, 1), fade: fades,
@@ -290,18 +292,37 @@ const inOut = (value) => (value === undefined ? [0, 0] : Array.isArray(value) ? 
 
 /**
  * How a picture stands in a frame of `width` x `height` pixels, at `progress` 0 to 1 of a move. "fill" covers the frame;
- * "whole" and "blur" show everything, and zoom enlarges them until the sides are cut off.
- * { x, y, width, height } = the part of the source that is seen, { across, down } = the part of the frame it takes, in the
- * middle, all as fractions; size = pixels of the film for one pixel of the source.
+ * "whole" and "blur" show everything, and zoom enlarges them until the sides are cut off; "extend" is measured like "fill",
+ * but the recording may end inside the frame.
+ * { x, y, width, height } = the part of the source that is seen, { left, top, across, down } = the part of the frame it
+ * takes, all as fractions; pixels = the same place in even pixels; size = pixels of the film for one pixel of the source.
  */
 export function windowOf(item, width, height, progress = 0) {
   const { video } = item.media;
   const between = (pair) => pair[0] + (pair[1] - pair[0]) * progress;
   const shares = [width / video.width, height / video.height];
-  const size = (item.fit === 'fill' ? Math.max(...shares) : Math.min(...shares)) * between(item.zoom);
-  const seen = shares.map((share) => Math.min(1, share / size));
-  const [x, y] = [0, 1].map((axis) => Math.min(1 - seen[axis], Math.max(0, between([item.focus[0][axis], item.focus[1][axis]]) - seen[axis] / 2)));
-  return { x, y, width: seen[0], height: seen[1], across: Math.min(1, size / shares[0]), down: Math.min(1, size / shares[1]), size };
+  const size = (['whole', 'blur'].includes(item.fit) ? Math.min(...shares) : Math.max(...shares)) * between(item.zoom);
+  // Only on the side on which the recording is smaller than the frame it may end inside it.
+  const free = item.fit === 'extend' ? Number(shares[1] >= shares[0]) : -1;
+  const [x, y] = [0, 1].map((axis) => {
+    const part = shares[axis] / size;
+    const aim = between([item.focus[0][axis], item.focus[1][axis]]) - part / 2;
+    const start = axis === free ? aim : part < 1 ? Math.min(1 - part, Math.max(0, aim)) : (1 - part) / 2;
+    const [from, to] = [Math.max(0, start), Math.min(1, start + part)];
+    return { from, seen: to - from, place: (from - start) / part, share: (to - from) / part };
+  });
+  const even = (value) => Math.round(value / 2) * 2;
+  const [left, top] = [even(x.place * width), even(y.place * height)];
+  return { x: x.from, y: y.from, width: x.seen, height: y.seen, left: x.place, top: y.place, across: x.share, down: y.share, size,
+    pixels: [left, top, Math.min(width - left, Math.max(2, even(x.share * width))), Math.min(height - top, Math.max(2, even(y.share * height)))] };
+}
+
+/** Where the part that has to be seen whole lies in the frame: [left, top, right, bottom] in shares of it. */
+export function keptIn(item, width, height, progress = 0) {
+  if (!item.keep) return null;
+  const view = windowOf(item, width, height, progress);
+  const at = (axis, value) => (axis ? view.top + ((value - view.y) / view.height) * view.down : view.left + ((value - view.x) / view.width) * view.across);
+  return item.keep.map((value, i) => at(i % 2, value));
 }
 
 /** Where a layer stands in a film of this size, in even pixels: [width, height, left, top]. A box without a height takes the shape of its picture. */
@@ -337,7 +358,7 @@ export async function planEdit(file, override = {}) {
     if (lost.length) { problems.push(`${known ? `sources.${item.source}` : place}: no such file ${lost.map((name) => show(locate(name))).join(', ')}`); return null; }
     const recorder = sound.file ? await openMedia(locate(sound.file)) : media;
     if ((sound.track ?? 1) > recorder.audio.length && (sound.track || sound.file)) problems.push(`sources.${item.source}.sound: ${recorder.name} has ${recorder.audio.length || 'no'} sound track${recorder.audio.length === 1 ? '' : 's'}`);
-    const heard = settings.sound === false || !recorder.audio.length ? null : { media: recorder, track: sound.track ?? 1, side: sound.side ?? 'both', clean: sound.clean ?? null, gain: sound.gain ?? 0, offset: sound.file ? sound.offset ?? 0 : 0, drift: sound.file ? sound.drift ?? 0 : 0 };
+    const heard = settings.sound === false || !recorder.audio.length ? null : { media: recorder, track: sound.track ?? 1, side: sound.side ?? 'both', hum: sound.hum ?? null, clean: sound.clean ?? null, gain: sound.gain ?? 0, offset: sound.file ? sound.offset ?? 0 : 0, drift: sound.file ? sound.drift ?? 0 : 0 };
     return { ...media, name: known ? item.source : path.basename(target), settings, heard };
   };
 
@@ -359,7 +380,16 @@ export async function planEdit(file, override = {}) {
     const settings = from?.settings ?? {};
     const pick = (key) => item[key] ?? settings[key];
     const color = { ...settings.color, ...item.color };
-    return { fit: pick('fit') ?? 'fill', focus: two(pick('focus'), [[0.5, 0.5], [0.5, 0.5]]), zoom: two(pick('zoom'), [1, 1]), color: { ...color, ...(color.lut ? { lut: locate(color.lut) } : {}) }, aimed: pick('focus') !== undefined || pick('fit') !== undefined };
+    const view = { fit: pick('fit') ?? 'fill', focus: two(pick('focus'), [[0.5, 0.5], [0.5, 0.5]]), zoom: two(pick('zoom'), [1, 1]), keep: pick('keep') ?? null };
+    // What has to be seen decides size and place, unless somebody set the place by hand.
+    const byHand = item.focus !== undefined || (!item.keep && settings.focus !== undefined) || ['whole', 'blur'].includes(view.fit);
+    if (view.keep && from?.video && !byHand) {
+      const [w, h] = boxOf({ box: item.box, media: from }, width, height);
+      const [first, last] = view.zoom.map((zoom) => framed(from.video, view.keep, w, h, { purpose: output.for, zoom, boxed: !!item.box }));
+      if (pick('fit') === 'fill') view.focus = [first.focus, last.focus];
+      else Object.assign(view, { fit: [first.fit, last.fit].includes('extend') ? 'extend' : 'fill', zoom: [first.zoom, last.zoom], focus: [first.focus, last.focus] });
+    }
+    return { ...view, byHand, color: { ...color, ...(color.lut ? { lut: locate(color.lut) } : {}) }, aimed: ['focus', 'fit', 'keep'].some((key) => pick(key) !== undefined) };
   };
   /** The time of a real picture of the source: cutting between two pictures would shift sound against picture. */
   const snap = (item, at) => {
@@ -373,6 +403,7 @@ export async function planEdit(file, override = {}) {
     const from = source && kind !== 'still' ? snap(source, toSeconds(item.from ?? 0)) : 0;
     const base = { kind, media: source ?? null, speed, from, html: item.html ? locate(item.html) : null, card: item.card ?? null, words: item.words ?? {}, ...(source || item.html ? look(item, source) : { fit: 'fill', color: {} }) };
     if (source && ['film', 'freeze', 'sound'].includes(kind) && from >= source.duration) problems.push(`${place}.from: ${clock(from, true)} is after the end of ${source.name} (${clock(source.duration, true)})`);
+    if (base.zoom && base.fit !== 'extend' && Math.min(...base.zoom) < 1) problems.push(`${place}: "zoom" below 1 leaves a part of the frame empty. Name what has to be seen as "keep", or write "fit": "extend" (references/picture.md)`);
     if (source?.kind === 'sound' && !place.startsWith('sounds')) problems.push(`${place}.source: ${source.name} has no picture; ${place.startsWith('over') ? 'put it in sounds' : 'show a card, a still or a html page, and put this file in sounds'}`);
     return base;
   };
@@ -440,13 +471,16 @@ export async function planEdit(file, override = {}) {
     const place = `over[${i}]`;
     const source = media.get(item) ?? null;
     const layer = { place, index: i, ...sized(item, source, place), gain: item.gain ?? 0, heard: item.gain === undefined ? null : source?.heard ?? null, box: item.box ?? null, opacity: item.opacity ?? 1, fade: inOut(item.fade).map(frames), licence: item.licence ?? item.license ?? null };
-    layer.start = anchor(item) + frames(toSeconds(item.at ?? 0));
+    const at = toSeconds(item.at ?? 0);
+    layer.start = anchor(item) + frames(at);
     const home = item.piece === undefined ? null : pieces.find((piece) => piece.id === String(item.piece));
     const rest = layer.kind === 'film' ? frames((source.duration - layer.from) / layer.speed) : (home ? home.start + home.frames : total) - layer.start;
     if (item.to !== undefined && item.for !== undefined) problems.push(`${place} has both to and for: use one`);
     if (item.to !== undefined && toSeconds(item.to) <= layer.from) { problems.push(`${place}.to is not after from`); return []; }
-    layer.frames = item.for !== undefined ? frames(toSeconds(item.for)) : item.to !== undefined ? frames((toSeconds(item.to) - layer.from) / layer.speed) : rest;
-    if (layer.kind === 'film' && layer.frames > rest + 1) { warnings.push(`${place} asks for ${time(layer.frames).toFixed(1)} s, but ${source.name} has only ${time(rest).toFixed(1)} s from there: the last picture stands still`); }
+    // The end is rounded, not the length: layers whose times add up follow each other without a gap, and end on the cut.
+    const lasting = (seconds) => Math.max(1, frames(at + seconds) - frames(at));
+    layer.frames = item.for !== undefined ? lasting(toSeconds(item.for)) : item.to !== undefined ? lasting((toSeconds(item.to) - layer.from) / layer.speed) : rest;
+    if (layer.kind === 'film' && layer.frames > rest + 1) warnings.push(`${place}: ${source.name} gives ${time(rest).toFixed(2)} s from there${layer.speed === 1 ? '' : ` at "speed": ${layer.speed}`}, and ${time(layer.frames).toFixed(2)} s are asked for: its last picture would stand still for ${time(layer.frames - rest).toFixed(1)} s. With "for": ${(Math.floor(time(rest) * 100) / 100).toFixed(2)} the film goes back to the speaker for the last words; or begin it ${layer.from > 0.2 ? 'earlier' : 'later'}, or lay another picture over the rest`);
     if (layer.start < 0) { layer.from += time(-layer.start) * layer.speed; layer.frames += layer.start; layer.start = 0; }
     layer.frames = Math.min(layer.frames, total - layer.start);
     if (layer.frames < 1) { warnings.push(`${place} starts after the end of the film and is not shown`); return []; }
@@ -459,7 +493,7 @@ export async function planEdit(file, override = {}) {
     const place = `sounds[${i}]`;
     const source = media.get(item);
     // A named recording is heard here as in the film: from its recorder, its one good side, cleaned. So its pauses fit as room tone.
-    const heard = source.heard ?? (source.audio.length ? { media: source, track: 1, side: 'both', clean: null, gain: 0, offset: 0, drift: 0 } : null);
+    const heard = source.heard ?? (source.audio.length ? { media: source, track: 1, side: 'both', hum: null, clean: null, gain: 0, offset: 0, drift: 0 } : null);
     if (!heard) { problems.push(`${place}.source: ${source.name} has no sound`); return []; }
     const from = toSeconds(item.from ?? 0);
     if (from >= source.duration) { problems.push(`${place}.from is after the end of ${source.name} (${clock(source.duration, true)})`); return []; }
@@ -469,25 +503,35 @@ export async function planEdit(file, override = {}) {
     const rest = item.loop ? Infinity : Math.min(source.duration, to ?? Infinity) - from;
     const length = Math.min(item.for === undefined ? rest : Math.min(rest, toSeconds(item.for)), time(total) - start);
     if (length <= 0) { warnings.push(`${place} starts after the end of the film and is not heard`); return []; }
-    if (item.for === undefined && !item.loop && item.piece === undefined && start + length < time(total) - 1) warnings.push(`${place}: ${source.name} ends at ${clock(start + length)}, the film at ${clock(time(total))}`);
     const licence = item.licence ?? item.license ?? null;
     if (!licence) warnings.push(`${place}: ${source.name} has no licence line; write down where it comes from and what it may be used for`);
     return [{ place, media: source, heard, from, to, start, length, gain: (item.gain ?? 0) + heard.gain, below: item.below ?? null, duck: item.duck ?? (item.below === undefined ? 0 : 6), fade: inOut(item.fade), loop: item.loop ?? false, licence }];
   });
+  for (const { place, media: { name }, start, length } of sounds) {
+    const [item, end] = [edit.sounds[place.match(/\d+/)[0]], start + length];
+    // Its end was not chosen by anybody, and no other line goes on from there.
+    if (item.for === undefined && item.piece === undefined && end < time(total) - 1 && !sounds.some((next) => next.place !== place && next.start < end + 0.5 && next.start + next.length > end + 1)) warnings.push(`${place}: ${name} ends at ${clock(end)}, the film at ${clock(time(total))}`);
+  }
 
   // What will look wrong although the file is right.
   const seen = new Set();
   const once = (key, text) => { if (!seen.has(key)) { seen.add(key); warnings.push(text); } };
+  const app = coveredBy(width, height, output.for);
   for (const item of [...pieces, ...over]) {
     const picture = item.media?.video;
     if (!picture || item.box || item.kind === 'sound') continue;
     const name = item.id ? `piece ${item.id}` : item.place;
     const shapes = [picture.width / picture.height, width / height];
-    if (Math.max(...shapes) / Math.min(...shapes) > 1.02 && !item.aimed) once(`aim-${item.media.file}`, `${name} (${item.media.name}): ${picture.width} × ${picture.height} is cropped to ${width} × ${height} around the middle, because it has neither focus nor fit. Look at \`render-edit.mjs … --frames\` and set one`);
+    if (Math.max(...shapes) / Math.min(...shapes) > 1.02 && !item.aimed) once(`aim-${item.media.file}`, `${name} (${item.media.name}): ${picture.width} × ${picture.height} is cropped to ${width} × ${height} around the middle, because nobody said what has to be seen. Look at \`render-edit.mjs … --frames\` and write it as "keep" (references/picture.md)`);
     const views = [0, 1].map((progress) => windowOf(item, width, height, progress));
     const near = views[0].size > views[1].size ? views[0] : views[1];
-    if (near.size > 1.4) once(`soft-${item.media.file}`, `${name} (${item.media.name}) is enlarged ${near.size.toFixed(1)} times and will look soft: only ${Math.round(near.width * picture.width)} × ${Math.round(near.height * picture.height)} source pixels are seen`);
-    if (views.some((view) => Math.min(view.across, view.down) < 0.99) && views.some((view) => Object.keys(view).some((key) => Math.abs(view[key] - views[0][key]) > 1e-6))) once(`rest-${item.place}`, `${name}: a picture with "fit": "${item.fit}" stands still; of zoom and focus only the first value counts. "fill" can move`);
+    if (near.size > (isTall(width, height) ? LARGEST + 0.05 : 1.4)) once(`soft-${item.media.file}`, `${name} (${item.media.name}) is enlarged ${near.size.toFixed(1)} times and will look soft: only ${Math.round(near.width * picture.width)} × ${Math.round(near.height * picture.height)} source pixels are seen`);
+    const kept = item.keep ? [0, 1].map((progress) => keptIn(item, width, height, progress)) : [];
+    const lost = kept.flatMap(([a, b, c, d]) => [[-a, 'left'], [-b, 'upper'], [c - 1, 'right'], [d - 1, 'lower']]).filter(([out]) => out > 0.004);
+    if (lost.length) once(`keep-${item.place}`, `${name} (${item.media.name}): the ${[...new Set(lost.map(([, side]) => side))].join(' and ')} side of "keep" is cut off by up to ${Math.ceil(Math.max(...lost.map(([out]) => out)) * 100)} % of the frame: a smaller zoom, a tighter "keep", or no "fit" and "focus" of its own`);
+    // A chin may reach a little into the part where the app writes; the thing that is shown may not.
+    else if (app && kept.some(([, , , low]) => low > 1 - app.bottom + 0.12)) once(`low-${item.place}`, `${name} (${item.media.name}): the lower part of "keep" lies where the app writes its words. A narrower "keep" makes it larger and moves it up`);
+    if (views.some((view) => Math.min(view.across, view.down) < 0.99) && ['x', 'y', 'width', 'height', 'size'].some((key) => Math.abs(views[1][key] - views[0][key]) > 1e-6)) once(`rest-${item.place}`, `${name}: a picture ${item.fit === 'extend' ? 'whose edge is continued' : `with "fit": "${item.fit}"`} stands still; of zoom and focus only the first value counts. "fill" can move`);
     if (item.kind === 'film' && item.speed < 1 && picture.fps && picture.fps.value * item.speed < fps.value * 0.9) once(`slow-${item.place}`, `${name} runs at ${item.speed} speed from ${picture.fps.value.toFixed(0)} pictures a second: movement will stutter`);
   }
   // A picture on top that ends three frames before the cut below it: the picture underneath flashes up.
@@ -503,12 +547,15 @@ export async function planEdit(file, override = {}) {
   }
   refuse(file, problems);
 
+  const max = output.max === undefined ? null : toSeconds(output.max);
+  if (max && total > frames(max)) warnings.unshift(`the film lasts ${time(total).toFixed(1)} s and may last ${max} s ("max" in output): ${(time(total) - max).toFixed(1)} s still have to go. Take out sentences that only lead from one thought to the next before you shorten the pauses`);
+  const changes = changesOf({ pieces, over, width, height, frames: total });
   return {
     file: path.resolve(file), folder, name: path.basename(file).replace(/\.json$/i, ''), edit, title: edit.title ?? path.basename(file).replace(/\.json$/i, ''),
-    width, height, fps, background: output.background ?? '#000000', fade: inOut(output.fade).map(frames), target: output.for ?? null, loudness: output.loudness ?? null, peak: output.peak ?? null,
-    frames: total, duration: time(total), time, count: frames, pieces, over, sounds, warnings, captions: edit.captions ? locate(edit.captions) : null,
-    // Changes whenever a word would move or read differently: captions made for another cut must not end up on this one.
-    print: digest(pieces.map((piece) => [piece.media?.name ?? piece.kind, Number((piece.from + time(piece.join.sound) * piece.speed).toFixed(3)), piece.start + piece.join.sound, piece.speed, piece.heard?.offset ?? 0, piece.says]), edit.fixes ?? {}, total, fps.num, fps.den),
+    width, height, fps, background: output.background ?? '#000000', fade: inOut(output.fade).map(frames), target: output.for ?? null, max, loudness: output.loudness ?? null, peak: output.peak ?? null,
+    frames: total, duration: time(total), time, count: frames, pieces, over, sounds, changes, warnings, captions: edit.captions ? locate(edit.captions) : null,
+    // Changes whenever a word or a picture under it would move: captions made for another cut must not end up on this one.
+    print: digest(changes, pieces.map((piece) => [piece.media?.name ?? piece.kind, Number((piece.from + time(piece.join.sound) * piece.speed).toFixed(3)), piece.start + piece.join.sound, piece.speed, piece.heard?.offset ?? 0, piece.says]), edit.fixes ?? {}, total, fps.num, fps.den),
   };
 }
 
@@ -520,6 +567,45 @@ export const resultOf = (film, text) => (film.name === 'edit' ? text : `${film.n
 
 /** The piece that is on screen at a frame of the film. */
 export const pieceAt = (film, frame) => film.pieces.findLast((piece) => piece.start <= frame) ?? film.pieces[0];
+
+/** Does the picture run on from one piece into the next, as if nobody had cut there? */
+export const runsOn = (before, piece) => piece.continues && before.zoom?.[1] === piece.zoom?.[0] && String(before.focus?.[1]) === String(piece.focus?.[0]) && before.fit === piece.fit;
+
+/**
+ * Frames at which the eye sees another picture: every cut, also one inside a recording that only changes the crop, and the
+ * beginning and end of a large picture laid over the speaker. What happens under a picture that hides everything is no change.
+ */
+function changesOf({ pieces, over, width, height, frames }) {
+  const large = over.filter((layer) => { const [w, h] = boxOf(layer, width, height); return layer.kind !== 'html' && layer.opacity > 0.5 && w * h >= 0.3 * width * height; });
+  const hidden = (frame, above) => large.some((layer) => layer.index > above && !layer.box && layer.opacity === 1 && layer.start < frame && layer.start + layer.frames > frame);
+  const marks = [...pieces.filter((piece, i) => i && !runsOn(pieces[i - 1], piece)).map((piece) => [piece.start, -1]), ...large.flatMap(({ start, frames: length, index }) => [[start, index], [start + length, index]])];
+  return [...new Set(marks.filter(([frame, above]) => frame > 0 && frame < frames && !hidden(frame, above)).map(([frame]) => frame))].sort((a, b) => a - b);
+}
+
+/** What is on screen at a frame, from the back to the front: the piece, or the last picture that hides everything below it, and what lies on it. */
+export function visibleAt(film, frame) {
+  const layers = film.over.filter((layer) => layer.kind !== 'html' && layer.start <= frame && layer.start + layer.frames > frame);
+  const full = layers.findLastIndex((layer) => !layer.box && layer.opacity === 1);
+  return [layers[full] ?? pieceAt(film, frame), ...layers.slice(full + 1)];
+}
+
+/**
+ * Where captions of this height hide least of what has to be seen whole: { place: 'top' or 'bottom', hides: { top, bottom } }
+ * with the frames of the film at which each place lies on a "keep". Without any "keep" nobody can tell, and they stand below.
+ */
+export function captionPlace(film, high, covered = coveredBy(film.width, film.height, film.target)) {
+  const bands = Object.fromEntries(['top', 'bottom'].map((place) => [place, bandOf(place, high, film.height, covered)]));
+  const hides = { top: [], bottom: [] };
+  let known = false;
+  for (let frame = 0; frame < film.frames; frame += film.count(0.25)) for (const item of visibleAt(film, frame)) {
+    if (!item.keep || !item.media?.video) continue;
+    known = true;
+    const [w, h, , y] = boxOf(item, film.width, film.height);
+    const [, from, , to] = keptIn(item, w, h, Math.min(1, (frame - item.start) / item.frames)).map((value) => value * h + y);
+    for (const place of ['top', 'bottom']) if (Math.min(to, bands[place].bottom) - Math.max(from, bands[place].top) > 0.012 * film.height) hides[place].push(frame);
+  }
+  return { place: known && hides.top.length <= hides.bottom.length ? 'top' : 'bottom', hides, known };
+}
 
 /** One value on one line, with spaces where a person expects them. */
 export function oneLine(value) {

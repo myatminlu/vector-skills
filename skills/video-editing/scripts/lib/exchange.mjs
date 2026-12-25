@@ -67,7 +67,8 @@ function placed(clip, { width, height }) {
   const middle = { x: left + w / 2 - width / 2, y: top + h / 2 - height / 2 };
   const seen = windowOf({ media: { video: asset }, ...view }, w, h);
   const size = [asset.width * seen.size, asset.height * seen.size];
-  return { width: size[0], height: size[1], x: middle.x + (0.5 - seen.x - seen.width / 2) * size[0], y: middle.y + (0.5 - seen.y - seen.height / 2) * size[1], cut: !!view.box && Math.min(seen.width, seen.height) < 0.98 };
+  const [x, y] = [seen.left * w - w / 2 + (0.5 - seen.x) * size[0], seen.top * h - h / 2 + (0.5 - seen.y) * size[1]];
+  return { width: size[0], height: size[1], x: middle.x + x, y: middle.y + y, cut: !!view.box && Math.min(seen.width, seen.height) < 0.98 };
 }
 
 /** Number of the picture in its own file where a clip begins. */
@@ -100,7 +101,7 @@ export function fcpxml(project) {
     const blend = clip.opacity < 1 ? tag('adjust-blend', { amount: clip.opacity }) : '';
     if (!clip.view) return blend;
     const place = placed(clip, project);
-    const cover = clip.view.fit === 'fill' && !clip.view.box;
+    const cover = clip.view.fit !== 'whole' && !clip.view.box;
     const full = (cover ? Math.max : Math.min)(width / clip.asset.width, height / clip.asset.height) * clip.asset.width;
     const [scale, x, y] = [place.width / full, (place.x / height) * 100, (-place.y / height) * 100].map((item) => Number(item.toFixed(4)));
     if (place.cut) project.lost.add(`the crop of ${clip.label} to its box`);

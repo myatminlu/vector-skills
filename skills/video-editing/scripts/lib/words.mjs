@@ -40,13 +40,15 @@ const HANGING = {
 };
 /** Words that open something new: a clause (a good place), or only a phrase. */
 const CLAUSES = { en: /^(and|or|nor|but|because|so|that|which|who|whose|what|how|why|when|while|if|then|before|after|since|until|where|although|though|unless|whether|i|he|she|we|they)$/i };
-const PHRASES = { en: /^(to|in|on|at|by|for|from|with|into|onto|about|over|under|through|between|without|during|against|around|behind|across)$/i };
+const PHRASES = { en: /^(to|in|on|at|by|for|from|with|into|onto|about|over|under|through|between|without|during|against|around|behind|across|above|below|beside|beneath|beyond|near|inside|outside|within|towards?|along)$/i };
 /** "an old | man": the word behind one of these is often an adjective, and then the noun is still to come. */
 const NOUN_TO_COME = /^(a|an|the|my|your|his|her|its|our|their|this|these|those|another|every|each|some|any|no)$/i;
 /** English verbs with a second part ("came in", "ran out of"), which stands before another small word or ends the sentence. */
 const SECOND = /^(in|on|out|up|down|off|over|away|back|through|around|along|about|by)$/i;
 /** Numbers, also written as words: they stay together, and with what they count. */
 const NUMBER = /^(\d[\d.,]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)$/i;
+/** Words that describe the noun behind them: the common ones, and endings that few other words have. "two small | leaves" tears them apart. */
+const DESCRIBES = new RegExp(`^(?:${'first second third last next previous same own other main whole entire only few many several most enough new old young big small large little tiny huge long short high low tall wide narrow deep thin thick heavy light good better best bad worse worst great nice real right wrong left early late hot cold warm cool dry wet fresh raw hard soft strong weak fast quick slow full empty clean dirty clear dark bright black white red green blue yellow brown grey gray orange pink purple plain simple easy free cheap expensive public private local common special important different single double extra final basic normal usual average daily modern ancient sharp blunt loud quiet rich poor'.replaceAll(' ', '|')}|(?!vegetable|timetable|constable)[a-z]{3,}(?:ful|ous|[stc]ive|able|ible|less|ical))$`, 'i');
 /** "about what", "in which": here the small word opens the question; in "find out what" it belongs to the verb. */
 const [BEFORE_ASKING, ASKING] = [/^(in|on|by|about|over|through|around|along)$/i, /^(what|which|who|whom|whose|how|why|when|where|whether)$/i];
 const BEING = /^(is|are|was|were|has|have|had)$/i;
@@ -69,26 +71,28 @@ export function strength(unit, next, language, later, before) {
     const opens = (other) => other && (PHRASES.en.test(word(other)) || CLAUSES.en.test(word(other)) || /^of$/i.test(word(other)));
     const second = (part, follows) => SECOND.test(word(part)) && (!follows || CLAUSE.test(part.text) || SENTENCE.test(part.text) || opens(follows));
     const number = NUMBER.test(word(unit));
-    if (/^of$/i.test(word(next))) return number || HANGING.en.test(word(unit)) || SECOND.test(word(unit)) ? -1 : 0;
+    if (/^of$/i.test(word(next))) return SECOND.test(word(unit)) ? -0.5 : number || HANGING.en.test(word(unit)) ? -1 : 0;
     if (/^there$/i.test(word(next)) && later && BEING.test(word(later)) && !HANGING.en.test(word(unit))) return 1;
     if (number) return CLAUSES.en.test(word(next)) ? 1 : -1;
     if (/^there$/i.test(word(unit)) && BEING.test(word(next))) return -1;
     if (BEING.test(word(unit)) && NOUN_TO_COME.test(word(next))) return -0.5; // "there was | no other shop" rather than "was | going"
     if (/^(do|does|did)$/i.test(word(unit)) && PHRASES.en.test(word(next))) return 0.5; // "what that does | to a company"
-    if (PHRASES.en.test(word(unit)) && NOUN_TO_COME.test(word(next))) return -0.75; // "about | the most expensive mistake" is better than "the most | expensive"
+    if (PHRASES.en.test(word(unit)) && (NOUN_TO_COME.test(word(next)) || NUMBER.test(word(next)))) return -0.75; // "about | the most expensive mistake" is better than "the most | expensive"
+    if (/^(this|these|those)$/i.test(word(unit)) && opens(next)) return CLAUSES.en.test(word(next)) ? 1 : 0.5; // "do this | on Monday": it stands for the noun
     if (second(next, later) || OBJECT.test(word(next))) return -1;
     if (/^(you|it)$/i.test(word(unit)) && opens(next)) return CLAUSES.en.test(word(next)) ? 1 : 0.5; // "thank you | for", "fix it | before"
     if (later && OBJECT.test(word(later)) && (PHRASES.en.test(word(next)) || /^(after|before)$/i.test(word(next)))) return 0; // "ran after him" is short enough to stay whole
     if (second(unit, next)) return BEFORE_ASKING.test(word(unit)) && ASKING.test(word(next)) ? -1 : 1;
     if (CARRIES.test(word(unit)) && /^(I|you|he|she|we|they|it)$/i.test(word(next)) && !(before && /^(this|that)$/i.test(word(before)))) return -0.5; // "this way | I can" is another clause
     if (CARRIES.test(word(next)) && before && NOUN_TO_COME.test(word(before))) return -1; // "the second | thing"
+    if (DESCRIBES.test(word(unit)) && !HANGING.en.test(word(next)) && !opens(next)) return -1; // "small | leaves"
   }
   if ((HANGING[language] ?? (language === 'vi' ? /^$/ : SHORT)).test(unit.text) || BEHIND[language]?.test(next.text)) return -1;
   if (CLAUSES[language]?.test(next.text) || BEHIND[language]?.test(unit.text)) return 1;
   if ((PHRASES[language] ?? SHORT).test(next.text)) return 0.5;
   // In "my doctor | tells me" the next word is a verb, so the noun was there already.
   const verb = later && (OBJECT.test(word(later)) || NOUN_TO_COME.test(word(later)));
-  if (language === 'en' && before && NOUN_TO_COME.test(word(before)) && !HANGING.en.test(word(next)) && !verb) return -0.5;
+  if (language === 'en' && before && (NOUN_TO_COME.test(word(before)) || NUMBER.test(word(before))) && !HANGING.en.test(word(next)) && !verb) return -0.5;
   // "mit einem grünen | Fahrrad": in German the noun is the one with the capital.
   return language === 'de' && /^\p{Ll}/u.test(unit.text) && /^\p{Lu}\p{Ll}/u.test(next.text) ? -0.5 : 0;
 }
@@ -103,16 +107,25 @@ function languageIn(file) {
   return code && new Intl.DisplayNames(['en'], { type: 'language' }).of(code) !== code ? code : undefined;
 }
 
-/** Transcripts that lie beside a recording under its name, the best first: talk.json, talk.srt, then others such as talk.es.srt. */
+/**
+ * Transcripts that lie beside a recording under its name, the best first: one with times for every word, then talk.json,
+ * talk.srt and talk.vtt, last the others, such as talk.es.srt. talk-words.json and talk_transcript.srt count as well.
+ */
 export function wordsBeside(file) {
   const [folder, plain] = [path.dirname(file), (name) => name.normalize('NFC').toLowerCase()];
   if (!fs.existsSync(folder)) return [];
   const base = plain(path.basename(file).replace(/\.\w+$/, ''));
-  const rank = (name) => { const at = ['json', 'srt', 'vtt'].findIndex((ending) => plain(name) === `${base}.${ending}`); return at < 0 ? 9 : at; };
-  // Phones and clouds put .json files beside a recording that hold other facts about it.
-  const spoken = (name) => !/\.json$/i.test(name) || /^\uFEFF?\s*\[|"(segments|transcription|chunks)"\s*:/.test(fs.readFileSync(path.join(folder, name), 'utf8'));
-  return fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => !entry.isDirectory()).map(({ name }) => name).filter((name) => /\.(json|srt|vtt)$/i.test(name) && plain(name).startsWith(`${base}.`) && spoken(name))
-    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map((name) => path.join(folder, name));
+  const found = fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => !entry.isDirectory()).flatMap(({ name }) => {
+    if (!plain(name).startsWith(base)) return [];
+    const [, others, ending] = plain(name).slice(base.length).match(/^((?:[-_ .](?:words|transcript))?|\.[^/]*)\.(json|srt|vtt)$/) ?? [];
+    if (!ending) return [];
+    const text = ending === 'json' ? fs.readFileSync(path.join(folder, name), 'utf8') : '';
+    // Phones and clouds put .json files beside a recording that hold other facts about it.
+    if (text && !/^\uFEFF?\s*\[|"(segments|transcription|chunks)"\s*:/.test(text)) return [];
+    const exact = /"(words|tokens)"\s*:\s*\[\s*\{/.test(text);
+    return [{ name, rank: (/^\./.test(others) && !/^\.(words|transcript)$/.test(others) ? 10 : exact ? 0 : 1) + ['json', 'srt', 'vtt'].indexOf(ending) }];
+  });
+  return found.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).map(({ name }) => path.join(folder, name));
 }
 
 /** Text → pieces that must stay together: [{ text, glue, at }]; `keep` holds names that a dictionary would tear apart. */
@@ -224,13 +237,28 @@ export function timed(cue, { language, keep = [], fixes = {}, cue: number = 0 } 
   return units.map((unit, i) => ({ ...unit, after: strength(unit, units[i + 1], languageOf(line.text) === 'en' ? spoken : languageOf(line.text), units[i + 2], units[i - 1]) }));
 }
 
-/** The whole transcript as one list of units; list.language is what the file says about itself. */
+/** How a caption file breaks its own entries: for each one the letters before the end of every line. */
+function ownLines(file) {
+  if (/\.json$/i.test(file)) return [];
+  const entries = readText(file).replace(/\r/g, '').split(/\n\s*\n/).map((entry) => entry.match(/-->[^\n]*\n([\s\S]*)/)?.[1].replace(/<[^>]+>|\{\\[^}]*\}/g, '').split('\n').map((line) => bare(line).length)).filter((lines) => lines?.some(Boolean));
+  return entries.map((lines) => lines.filter(Boolean).map((_, i, all) => all.slice(0, i + 1).reduce((sum, count) => sum + count, 0)));
+}
+
+/** The whole transcript as one list of units; list.language is what the file says about itself, word.line the line it stands in there. */
 export function readWords(file, options = {}) {
   const given = cuesOf(file);
   const language = options.language ?? languageIn(file);
   const cues = tokenWords(file) ?? gathered(given);
   for (const cue of cues) if (cue.words) cue.words = cue.words.filter((word) => word.text.trim());
-  const words = cues.flatMap((cue, number) => timed(cue, { ...options, language, cue: number }));
+  const lines = cues === given ? ownLines(file) : [];
+  const words = cues.flatMap((cue, number) => {
+    const units = timed(cue, { ...options, language, cue: number });
+    let count = 0;
+    const ends = lines.length === cues.length ? units.map((unit) => { count += bare(unit.text).length; return count; }) : [];
+    // A line that ends inside a unit is no line any more: a word was corrected on the way.
+    if (ends.length && lines[number].every((end) => ends.includes(end))) units.forEach((unit, i) => { unit.line = lines[number].findIndex((end) => ends[i] <= end); });
+    return units;
+  });
   for (let i = 1; i < words.length; i += 1) if (!words[i].glue) words[i].glue = words[i].cue === words[i - 1].cue ? '' : ' ';
   return Object.assign(words, { language });
 }

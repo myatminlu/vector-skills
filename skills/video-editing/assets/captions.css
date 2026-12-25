@@ -12,17 +12,17 @@
 /* Burmese, Thai, Khmer, Lao, Tibetan and the Indic scripts put signs above and below the letters: they need the room. */
 .cap.tall { line-height: 1.62; }
 
-/* box: the safest, readable on every picture. */
+/* box: white on dark, readable on every picture. captions.mjs takes it for wide films. */
 .box p { background: var(--ground); padding: 0 0.4em; }
 .box p:first-child { padding-top: 0.06em; }
 .box p:last-child { padding-bottom: 0.1em; }
 .box.tall p:first-child, .card.tall p:first-child { padding-top: 0.16em; }
 
-/* outline: white letters with a thin dark edge and a soft shadow, for vertical films. The edge keeps them readable on white. */
+/* outline: white letters with a thin dark edge and a soft shadow, only for a calm and even picture. */
 .outline { font-weight: 700; }
 .outline span { -webkit-text-stroke: 0.12em #0b0d10; paint-order: stroke fill; text-shadow: 0 0 0.3em rgb(0 0 0 / 0.55), 0 0.04em 0.1em rgb(0 0 0 / 0.45); }
 
-/* card: dark words on a light card, for a brand with a colour of its own. */
+/* card: dark words on a plain light card. captions.mjs takes it for upright films. A brand puts its own colour here. */
 .card { --ink: #14171c; --ground: #fff; --mark: #c4005f; }
 .card p { background: var(--ground); padding: 0 0.44em; border-radius: 0.2em; }
 .card p:first-child { padding-top: 0.06em; }

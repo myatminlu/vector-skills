@@ -99,4 +99,19 @@ describe('ffmpeg commands of the video skill', { concurrency: 3, skip: missing }
     const bytes = fs.readFileSync(path.join(folder, 'out.mp4'));
     assert.ok(bytes.indexOf('moov') < bytes.indexOf('mdat'), 'the index stands at the front');
   });
+
+  test('a film is handed over without title and program names, and nothing else changes', async () => {
+    const folder = fs.mkdtempSync(path.join(tmp, 'job '));
+    // As render-edit.mjs writes it: pictures that refer to later ones, a title, no edit list.
+    await ffmpeg(folder, '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30000/1001:d=3', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=3', '-c:v', 'libx264', '-preset', 'veryfast', '-bf', '2', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+      '-use_editlist', '0', '-movflags', '+faststart+negative_cts_offsets', '-metadata', 'title=Working title (website)', 'final.mp4');
+    await run(folder, commands('A finished film without its title')[0]);
+    await ffmpeg(folder, '-i', 'final.mp4', '-map', '0', '-c', 'copy', 'plain.mp4');
+    const [before, plain, clean] = ['final.mp4', 'plain.mp4', 'out.mp4'].map((name) => fs.readFileSync(path.join(folder, name), 'latin1'));
+    for (const name of ['Working title', 'x264 - core', 'Lavf', 'libx264']) { assert.ok(before.includes(name), `the film names ${name}`); assert.ok(!clean.includes(name), `${name} is gone`); }
+    assert.ok(plain.includes('elst') && !clean.includes('elst'), 'a plain copy adds an edit list, this one does not');
+    assert.ok(clean.indexOf('moov') < clean.indexOf('mdat'), 'the index stands at the front');
+    const content = async (name) => [await facts(folder, name), await call('ffmpeg', ['-v', 'error', '-i', name, '-map', '0', '-f', 'streamhash', '-hash', 'md5', '-'], folder)];
+    assert.deepEqual(await content('out.mp4'), await content('final.mp4'));
+  });
 });

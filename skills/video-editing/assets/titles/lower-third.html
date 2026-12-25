@@ -22,7 +22,8 @@
   [data-word="name"] { color: var(--ink); font-size: 2.85vw; font-weight: 650; line-height: 1.25; letter-spacing: -0.01em; }
   [data-word="role"] { color: var(--quiet); font-size: 1.9vw; line-height: 1.35; }
   html[data-tall] p { line-height: 1.7; letter-spacing: 0; }
-  /* Vertical video: below stand the captions, and below them the words and buttons of the app. So the name stands at the top. */
+  /* Vertical video: the name stands above the head, because the app covers the lower part. There is room for a name or for
+     captions, not for both: with captions in the picture the name comes on the closing card (title-card.html). */
   @media (orientation: portrait) {
     main { left: 11vw; bottom: auto; top: 15vh; max-width: 66vw; padding: 2vw 3.4vw 2.2vw; }
     [data-word="name"] { font-size: 5.2vw; }

@@ -35,13 +35,16 @@ export async function drawStill(browser, file, target) {
 
 /**
  * A title, card or lower third from an HTML file. `words` fills the elements with data-word="name". CSS animations are
- * stepped picture by picture until they end; the last picture then stays. Returns { count, notes }: how many pictures.
+ * stepped picture by picture until they end; the last picture then stays. onTop = it lies over a picture: html[data-over] is
+ * set. covered = what the app covers. Returns { count, notes, lines }: how many pictures, and where every line of words
+ * stands, as [left, top, right, bottom] in shares of the page.
  */
-export async function drawPage(browser, { html, words = {}, width, height, frames, rate, folder }) {
+export async function drawPage(browser, { html, words = {}, width, height, frames, rate, folder, onTop = false, covered = null }) {
   const page = await browser.newPage({ width, height });
   try {
     await page.goto(html, { settle: 100 });
-    const named = await page.evaluate(async (given) => {
+    const named = await page.evaluate(async ([given, onTop]) => {
+      if (onTop) document.documentElement.dataset.over = '';
       const places = [...document.querySelectorAll('[data-word]')];
       const names = [...new Set(places.map((el) => el.dataset.word))];
       // Thai, Lao, Burmese and Khmer put spaces between phrases, not words: a line ends there, or the browser cuts words in two.
@@ -58,7 +61,7 @@ export async function drawPage(browser, { html, words = {}, width, height, frame
       for (const move of window.moves) move.pause();
       const ends = window.moves.map((move) => move.effect.getComputedTiming().endTime / 1000);
       return { names, end: Math.max(0, ...ends) };
-    }, words);
+    }, [words, onTop]);
     const unknown = Object.keys(words).filter((name) => !named.names.includes(name));
     if (unknown.length) throw new UserError(`${show(html)} has no place for the words "${unknown.join('", "')}". It has: ${named.names.join(', ') || 'none (add data-word="name" to an element)'}`);
     const count = Math.max(1, Math.min(frames, named.end ? Math.ceil(named.end * rate) + 1 : 1));
@@ -68,16 +71,23 @@ export async function drawPage(browser, { html, words = {}, width, height, frame
       await page.screenshot({ path: path.join(folder, `${String(k).padStart(5, '0')}.png`), transparent: true });
     }
     const strange = (await fontsUsed(page)).filter((font) => LAST_RESORT.test(font.family)).map((font) => `no font for the letters of "${font.sample}": set one with @font-face in the page, from a file beside it`);
-    const notes = await page.evaluate(() => [...document.querySelectorAll('[data-word]')].filter((el) => el.checkVisibility()).flatMap((el) => {
+    const placed = await page.evaluate(() => [...document.querySelectorAll('[data-word]')].filter((el) => el.checkVisibility()).map((el) => {
       const box = el.getBoundingClientRect();
-      const out = box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1 || el.scrollWidth > el.clientWidth + 2;
-      return out ? [`the words "${el.textContent.trim().slice(0, 40)}" run out of their place: shorten them or make the type smaller`] : [];
+      const letters = document.createRange();
+      letters.selectNodeContents(el);
+      return { text: el.textContent.trim().slice(0, 40), out: box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1 || el.scrollWidth > el.clientWidth + 2,
+        lines: [...letters.getClientRects()].filter((line) => line.width > 1).map((line) => [line.left / innerWidth, line.top / innerHeight, line.right / innerWidth, line.bottom / innerHeight]) };
     }));
-    return { count, notes: [...strange, ...notes, ...page.problems.map((problem) => problem.text).slice(0, 2)] };
+    const notes = placed.flatMap(({ text, out, lines }) => (out ? [`the words "${text}" run out of their place: shorten them or make the type smaller`]
+      : covered && lines.some((line) => outside(line, covered)) ? [`the words "${text}" reach into the part where the app lays its own words and buttons: keep them between x ${Math.ceil(covered.left * width)} and ${Math.floor((1 - covered.right) * width)}, y ${Math.ceil(covered.top * height)} and ${Math.floor((1 - covered.bottom) * height)}`] : []));
+    return { count, lines: placed.flatMap(({ lines }) => lines), notes: [...strange, ...notes, ...page.problems.map((problem) => problem.text).slice(0, 2)] };
   } finally {
     await page.close();
   }
 }
+
+/** Does this line of words reach out of what the app leaves free? Both in shares of the frame; a hair's breadth does not count. */
+const outside = ([x1, y1, x2, y2], { top = 0, bottom = 0, left = 0, right = 0, buttons }) => x1 < left - 0.004 || y1 < top - 0.004 || x2 > 1 - right + 0.004 || y2 > 1 - bottom + 0.004 || (!!buttons && x2 > buttons[0] + 0.004 && y2 > buttons[1] && y1 < buttons[3]);
 
 /** The strip under the preview: film time, piece and time in the source, so that a person can say "at 0:42, piece 7". */
 export async function labelStrip(browser, film, width, height, folder) {
@@ -118,11 +128,14 @@ export async function labelStrip(browser, film, width, height, folder) {
   }
 }
 
-/** A picture (.jpg) with a grid from 0 to 1 over it, as the text of an .svg: so that a place in it can be named. marks = more SVG. */
-export function gridded(image, w, h, marks = '') {
+/**
+ * A picture (.jpg) with a grid from 0 to 1 over it, as the text of an .svg: so that a place in it can be named. marks = more
+ * SVG; room = [above, below] in pixels, for a frame that reaches beyond the picture.
+ */
+export function gridded(image, w, h, marks = '', [above, below] = [0, 0]) {
   const size = Math.round(w / 36);
   const lines = Array.from({ length: 9 }, (_, i) => (i + 1) / 10).map((x) => `<path d="M${x * w} 0V${h}M0 ${x * h}H${w}" stroke="#fff" stroke-opacity="${x === 0.5 ? 0.8 : 0.35}"/><g stroke="#000" stroke-width="4" style="paint-order:stroke"><text x="${x * w + 4}" y="${size}">${x}</text><text x="4" y="${x * h - 4}">${x}</text></g>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><image href="data:image/jpeg;base64,${fs.readFileSync(image).toString('base64')}" width="${w}" height="${h}" preserveAspectRatio="none"/>${marks}<g fill="#fff" font-size="${size}" font-family="sans-serif">${lines}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-above} ${w} ${h + above + below}" width="${w}" height="${h + above + below}"><rect y="${-above}" width="${w}" height="${h + above + below}" fill="#8b9197"/><image href="data:image/jpeg;base64,${fs.readFileSync(image).toString('base64')}" width="${w}" height="${h}" preserveAspectRatio="none"/>${marks}<g fill="#fff" font-size="${size}" font-family="sans-serif">${lines}</g></svg>`;
 }
 
 /**
@@ -142,25 +155,27 @@ export function freeArea({ top = 0, bottom = 0, left = 0, right = 0, buttons }, 
 
 /** Titles and small pictures that a caption lies on: [{ place, time }]. Compared by what is drawn, at an eighth of the size. */
 export async function collisions(film, captions) {
-  const drawn = async (files, [width, height, left, top]) => {
+  /** lines = where a page has its words; what fills the whole page behind them is ground, and a caption may lie on it. */
+  const drawn = async (files, [width, height, left, top], lines = []) => {
     const [w, h, x, y] = [width, height, left, top].map((value) => Math.round(value / 8));
     const parts = await Promise.all(files.map(async (file) => (await ffmpeg(['-v', 'error', '-i', file, '-vf', `alphaextract,scale=${w}:${h}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'])).stdout));
-    return { w, h, x, y, solid: (a, b) => a >= x && b >= y && a < x + w && b < y + h && (!parts.length || parts.some((part) => part[(b - y) * w + a - x] > 60)) };
+    const word = (a, b) => lines.some(([x1, y1, x2, y2]) => a >= x + x1 * w - 1 && a < x + x2 * w && b >= y + y1 * h - 1 && b < y + y2 * h);
+    return { w, h, x, y, solid: (a, b) => a >= x && b >= y && a < x + w && b < y + h && (!parts.length || word(a, b) || parts.some((part) => part[(b - y) * w + a - x] > 60 + (lines.length ? part[0] : 0))) };
   };
   const found = [];
   // Half a frame is a picture of its own, and a caption may lie on it.
   const small = (item) => { const [w, h] = boxOf(item, film.width, film.height); return w * h < film.width * film.height * 0.3; };
-  for (const item of film.over) if (item.kind === 'html' || (item.box && item.media && small(item))) {
+  for (const item of [...film.pieces, ...film.over]) if (item.kind === 'html' || (item.box && item.media && small(item))) {
     const near = captions.images.filter(([from, to]) => from < item.start + item.frames && to > item.start);
     if (!near.length) continue;
     // A page is fullest at its end, or in the middle when it goes away by itself.
     const pages = item.kind === 'html' ? [item.art.count - 1, item.art.count >> 1].map((k) => path.join(item.art.folder, `${String(k).padStart(5, '0')}.png`)) : [];
-    const title = await drawn(pages, boxOf(item, film.width, film.height));
+    const title = await drawn(pages, boxOf(item, film.width, film.height), item.art?.lines);
     for (const [from, , name] of near.filter((_, i) => i % Math.ceil(near.length / 40) === 0)) {
       const words = await drawn([path.join(captions.folder, name)], [captions.width, captions.high, 0, captions.top]);
       let both = 0;
       for (let b = words.y; b < words.y + words.h; b += 1) for (let a = 0; a < words.w; a += 1) if (title.solid(a, b) && words.solid(a, b)) both += 1;
-      if (both > 2) { found.push({ place: `${item.place} (${path.basename(item.html ?? item.media.file)})`, time: film.time(Math.max(from, item.start)) }); break; }
+      if (both > 2) { found.push({ place: `${item.id ? `piece ${item.id}` : item.place} (${path.basename(item.html ?? item.media.file)})`, time: film.time(Math.max(from, item.start)) }); break; }
     }
   }
   return found;

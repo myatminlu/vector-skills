@@ -3,10 +3,10 @@
   "note": "Shows every field of edit.json at least once; the recordings do not exist. references/edit-file.md explains the fields. Real files are far shorter: a piece needs only source, from and to.",
   "captions": "captions/en-1920x1080/layer.json",
   "fixes": { "sour dough": "sourdough", "Miller Street": "Millar Street" },
-  "output": { "size": "1920x1080", "fps": 25, "for": "youtube", "loudness": -14, "peak": -1, "background": "#101418", "fade": [0, 0.8] },
+  "output": { "size": "1920x1080", "fps": 25, "for": "youtube", "max": "3:00", "loudness": -14, "peak": -1, "background": "#101418", "fade": [0, 0.8] },
   "sources": {
-    "camA": { "file": "../footage/cam a/C0012.MP4", "transcript": "../footage/cam a/C0012.json", "focus": [0.42, 0.38], "color": { "exposure": 0.3, "contrast": 8, "saturation": -5, "warmth": -12, "tint": 4 }, "sound": { "file": "../footage/recorder/ZOOM0004.WAV", "offset": -12.84, "drift": 14, "track": 1, "side": "left", "clean": "light", "gain": 3 }, "note": "The baker, sitting. offset and drift come from sync.mjs" },
-    "camB": { "file": "../footage/cam b/C0031.MP4", "color": { "lut": "../luts/camera log to rec709.cube", "exposure": -0.2 }, "sound": { "file": "../footage/recorder/ZOOM0004.WAV", "transcript": "../footage/recorder/ZOOM0004.json", "offset": -9.31, "drift": 14, "side": "left", "clean": "light", "gain": 3 }, "note": "Second camera, running along, heard through the same recorder" },
+    "camA": { "file": "../footage/cam a/C0012.MP4", "transcript": "../footage/cam a/C0012.json", "focus": [0.42, 0.38], "color": { "exposure": 0.3, "contrast": 8, "saturation": -5, "warmth": -12, "tint": 4 }, "sound": { "file": "../footage/recorder/ZOOM0004.WAV", "offset": -12.84, "drift": 14, "track": 1, "side": "left", "hum": 50, "clean": "light", "gain": 3 }, "note": "The baker, sitting. offset and drift come from sync.mjs" },
+    "camB": { "file": "../footage/cam b/C0031.MP4", "keep": [0.3, 0.12, 0.62, 0.8], "color": { "lut": "../luts/camera log to rec709.cube", "exposure": -0.2 }, "sound": { "file": "../footage/recorder/ZOOM0004.WAV", "transcript": "../footage/recorder/ZOOM0004.json", "offset": -9.31, "drift": 14, "side": "left", "hum": 50, "clean": "light", "gain": 3 }, "note": "Second camera, running along, heard through the same recorder. keep: her head and hands, whole in every shape" },
     "phone": { "file": "../footage/IMG_2201.MOV", "fit": "blur", "zoom": 1.2 },
     "till": { "file": "../footage/screen recording.mov", "sound": false },
     "shopfront": { "file": "../photos/shop front.jpg" },

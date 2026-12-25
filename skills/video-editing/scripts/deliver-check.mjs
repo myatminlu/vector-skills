@@ -7,8 +7,9 @@
  * Options
  *   --for youtube        youtube, short, reel, story, tiktok, vertical (all three), facebook, linkedin, x, threads, podcast, web
  *                        or broadcast; the numbers are in assets/targets.json. Default: output.for in edit.json, or by the shape
- *   --edit edit.json     compares the length with the plan, and does not complain about planned cards, stills and fades
+ *   --edit edit.json     compares the length with the plan and with its "max", and does not complain about planned cards and fades
  *   --captions film.srt  checks that the lines fit the film and that nobody speaks without one
+ *   --max 45             the longest that the film may last, in seconds or as 1:30; default: output.max in edit.json
  *   --out folder         for the picture; default beside the file, or check/ when the file lies outside this folder
  *
  * Writes <name>-check.jpg to look at: first and last pictures, places with trouble, the whole film at a glance, zones that the
@@ -23,10 +24,11 @@ import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
 import { ROWS, coveredZone, paint, soundRows } from './lib/draw.mjs';
-import { damageIn, madeFor, openMedia, planEdit, run, show, workFolder } from './lib/edit.mjs';
+import { damageIn, madeFor, openMedia, planEdit, run, show, toSeconds, visibleAt, workFolder } from './lib/edit.mjs';
 import { STEP, joined, listen, measure, percentile, speechIn } from './lib/hear.mjs';
 import { clock, ffmpeg, inTurns } from './lib/media.mjs';
 import { snapshot } from './lib/picture.mjs';
+import { rimText, rimsIn, smallSize, stillness } from './lib/see.mjs';
 import { escapeHtml } from './lib/sheet.mjs';
 import { cuesOf } from './lib/words.mjs';
 
@@ -39,7 +41,7 @@ const some = (list, name) => `${list.slice(0, 8).join(', ')}${list.length > 8 ? 
 await run(async () => {
   let options;
   try {
-    options = parseArgs({ allowPositionals: true, options: { for: { type: 'string' }, edit: { type: 'string' }, captions: { type: 'string' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+    options = parseArgs({ allowPositionals: true, options: { for: { type: 'string' }, edit: { type: 'string' }, captions: { type: 'string' }, max: { type: 'string' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   } catch (error) { throw new UserError(`${error.message}. See --help.`); }
   const { values, positionals } = options;
   if (values.help || !positionals.length) {
@@ -50,6 +52,8 @@ await run(async () => {
   const [file] = positionals;
   const table = JSON.parse(fs.readFileSync(new URL('../assets/targets.json', import.meta.url), 'utf8'));
   const film = values.edit ? await planEdit(values.edit) : null;
+  if (values.max && !(toSeconds(values.max) > 0)) throw new UserError(`--max ${values.max}: the longest that the film may last, in seconds (45) or as 1:30.`);
+  const longest = values.max ? toSeconds(values.max) : film?.max ?? null;
   const media = await openMedia(path.resolve(file));
   const { video, audio } = media;
   const tall = video && video.height > video.width;
@@ -64,6 +68,7 @@ await run(async () => {
   const size = media.bytes / 1e9;
   if (target.gigabytes && size > target.gigabytes) must.push(`${size.toFixed(2)} GB; ${target.name} ${takes} ${target.gigabytes} GB. Render with a higher --quality number (a smaller file)`);
   if (target.seconds && (media.duration < target.seconds[0] || media.duration > target.seconds[1] + 0.05)) must.push(`${tenths(media.duration)} long; ${target.name} ${takes} ${clock(target.seconds[0])} to ${clock(target.seconds[1])}`);
+  if (longest && media.duration > longest + 0.05) must.push(`${media.duration.toFixed(1)} s long, and it may last ${longest} s: ${(media.duration - longest).toFixed(1)} s have to go`);
   if (video) {
     const shape = video.width / video.height;
     if (purpose === 'youtube' && shape < 1.01 && media.duration <= table.targets.short.seconds[1]) look.push(`${video.width} × ${video.height} and no longer than 3 minutes: YouTube shows it as a Short. If that is meant, check it again with --for short; the ordinary player wants 1920 × 1080`);
@@ -103,7 +108,7 @@ await run(async () => {
   }
 
   // ---- what a pair of eyes and ears would notice, as far as it can be measured
-  const [seen, heard, loud] = await Promise.all([video ? watch(media) : null, audio.length ? listen(media.file, { channels: audio[0].channels }) : null, audio.length ? measure(['-i', media.file]) : null]);
+  const [seen, heard, loud, edges] = await Promise.all([video ? watch(media) : null, audio.length ? listen(media.file, { channels: audio[0].channels }) : null, audio.length ? measure(['-i', media.file]) : null, video ? lines(media) : null]);
   const spots = [];
   if (seen) {
     const { rate, frames } = seen;
@@ -122,11 +127,22 @@ await run(async () => {
     if (strays.length) (strays.length > 12 ? look : must).push(`single pictures between two cuts at ${some(strays.map(({ from, to }) => `${clock(at(from), true)} (${to - from})`), 'places')}: usually a cut that is a few frames off. A camera flash looks the same, so look at the picture`);
     if (seen.flicker.length) must.push(`more than three flashes a second at ${some(seen.flicker.map(([from, to]) => `${tenths(at(from))}–${tenths(at(to))}`), 'places')}: that can trigger seizures (WCAG 2.3.1). Longer shots, or less contrast between them; a television station wants a certified test`);
     for (const [from] of seen.flicker.slice(0, 3)) spots.push({ at: at(from), text: 'flashes' });
-    const frozen = seen.frozen.filter(free).filter(([from, to]) => !seen.black.some(([a, b]) => a < to && b > from));
+    // A person who listens keeps still for a moment. A close-up in which the action stops looks like a fault after half a second.
+    const stills = seen.stills.filter(([from, to]) => !seen.black.some(([a, b]) => a < to && b > from)).flatMap(([from, to]) => {
+      const moving = film && visibleAt(film, Math.floor((from + to) / 2)).findLast(({ kind }) => kind === 'film');
+      // Cards and photographs are meant to stand still.
+      return film && !moving ? [] : [{ from: at(from), long: at(to - from), closeUp: moving && !moving.heard ? moving.media.name : null }];
+    });
+    const [actions, others] = [stills.filter(({ closeUp }) => closeUp), stills.filter(({ closeUp, long }) => !closeUp && long >= 1)];
     // A slide needs hardly any bits.
-    if (few && seen.frozen.reduce((sum, [from, to]) => sum + to - from, 0) < frames * 0.5) look.push(few);
-    if (frozen.length) look.push(`the picture stands still at ${some(frozen.map(([from, to]) => `${tenths(at(from))}–${tenths(at(to))}`), 'places')}: right for slides and screen recordings, a mistake anywhere else`);
-    for (const [from] of frozen.slice(0, 4)) spots.push({ at: at(from), text: 'stands still' });
+    if (few && others.reduce((sum, { long }) => sum + long, 0) < at(frames) * 0.5) look.push(few);
+    if (actions.length) look.push(`a close-up stands still at ${some(actions.map(({ from, long, closeUp }) => `${clock(from, true).slice(0, -1)} for ${long.toFixed(1)} s (${closeUp})`), 'places')}: begin where something happens, show it shorter and go back to the speaker, or take another picture. Where it has to stay, the note to the client names it`);
+    if (others.length) look.push(`the picture stands still at ${some(others.map(({ from, long }) => `${tenths(from)}–${tenths(from + long)}`), 'places')}: right for slides and screen recordings, a mistake anywhere else`);
+    for (const { from } of [...actions, ...others].slice(0, 4)) spots.push({ at: from, text: 'stands still' });
+    if (edges) {
+      look.push(`${edges.text}, seen at ${some(edges.times.map(tenths), 'places')}: the edge of a recording, in a film it looks like a scratch. "zoom": ${edges.zoom} in its source leaves it outside`);
+      spots.push({ at: edges.times[0], text: 'a line at the edge' });
+    }
     if (seen.bars) look.push(`black bars in the picture (${seen.bars}): players add their own, so they cost size. Crop, or use "fit": "blur"`);
     if (seen.doubled) look.push(`every ${seen.doubled}th picture is shown twice: footage with another frame rate. Movement stutters a little; a film in the rate of the recordings would not`);
   }
@@ -158,7 +174,7 @@ await run(async () => {
 
   // ---- captions
   const speech = heard ? speechIn(heard.levels) : null;
-  if (values.captions) readable(values.captions, { media, purpose, speech, must, look });
+  if (values.captions) readable(values.captions, { media, purpose, speech, spoken: film && spokenIn(film), must, look });
   else if (video && speech && speech.speech - speech.floor > 15 && !media.subtitles.length && !film?.captions) look.push('no captions given: many people watch without sound, and some cannot hear it. Pass --captions, or say that they are burned in');
 
   // ---- the answer
@@ -193,9 +209,25 @@ function runs(list, test, shortest = 1) {
   return found;
 }
 
-/** Looks at every picture of the film, made small and grey: black, frozen, doubled and stray pictures, black bars. */
+/** Lines at the edge that come back through the film: { text: 'a lighter line at …', times: [2.3, …], zoom }, or null. */
+async function lines({ file, video, duration }) {
+  const many = Math.max(6, Math.min(14, Math.round(duration / 4)));
+  const found = await rimsIn(file, { width: video.width, height: video.height, moments: Array.from({ length: many }, (_, i) => ((i + 0.5) * duration) / many) });
+  const kinds = new Map();
+  for (const { at, zoom, edges } of found) for (const edge of edges) {
+    const key = `${edge.name} ${Math.sign(edge.levels)}`;
+    kinds.set(key, [...(kinds.get(key) ?? []), { at, zoom, edge }]);
+  }
+  // Once or twice it is a thing that happens to touch the edge.
+  const often = [...kinds.values()].filter((list) => list.length >= 3);
+  if (!often.length) return null;
+  return { text: rimText({ edges: often.map(([{ edge }]) => edge) }), times: [...new Set(often.flat().map(({ at }) => at))].sort((a, b) => a - b), zoom: Math.max(...often.flat().map(({ zoom }) => zoom)) };
+}
+
+/** Looks at every picture of the film, made small and grey: black, still, doubled and stray pictures, black bars. */
 async function watch({ file, video }) {
-  const [w, h] = video.height > video.width ? [54, 96] : [96, 54];
+  const [wide, high] = smallSize(video);
+  const [w, h] = [wide / 3, high / 3];
   const size = w * h;
   const rate = video.uneven ? video.average.value : video.fps.value;
   const [mean, top, steps] = [[], [], []]; // brightness, brightest place, difference from the picture before
@@ -208,7 +240,20 @@ async function watch({ file, video }) {
   let together = 0;
   let [rest, before, edge] = [Buffer.alloc(0), null, null];
   const unlike = (a, b) => { let sum = 0; for (let i = 0; i < size; i += 1) sum += Math.abs(a[i] - b[i]); return sum / size; };
-  const onPicture = (picture) => {
+  const meter = stillness(rate);
+  // Stands still or not is seen in the larger picture; for everything else three times three points become one.
+  const smaller = (picture) => {
+    const small = Buffer.alloc(size);
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      let sum = 0;
+      for (let row = y * 3 * wide; row < (y * 3 + 3) * wide; row += wide) sum += picture[row + x * 3] + picture[row + x * 3 + 1] + picture[row + x * 3 + 2];
+      small[y * w + x] = Math.round(sum / 9);
+    }
+    return small;
+  };
+  const onPicture = (large) => {
+    meter.feed(large);
+    const picture = smaller(large);
     const n = mean.length;
     let [sum, most] = [0, 0];
     for (let i = 0; i < size; i += 1) { const value = picture[i]; sum += value; if (value > most) most = value; if (value > bright[i]) bright[i] = value; }
@@ -229,17 +274,16 @@ async function watch({ file, video }) {
       if (edge && n - edge.at <= 3) { strays.push({ from: edge.at, to: n, back: unlike(edge.before, picture) < Math.min(step, edge.step) * 0.4 }); edge = null; } else edge = { at: n, step, before: Buffer.from(before) };
     }
     steps.push(step);
-    before = Buffer.from(picture);
+    before = picture;
   };
-  const { stderr } = await ffmpeg(['-v', 'error', '-i', file, '-map', '0:V:0', '-vf', `scale=${w}:${h}:flags=area,format=gray`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { onData: (chunk) => {
+  const { stderr } = await ffmpeg(['-v', 'error', '-i', file, '-map', '0:V:0', '-vf', `scale=${wide}:${high}:flags=area,format=gray`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { onData: (chunk) => {
     let data = rest.length ? Buffer.concat([rest, chunk]) : chunk;
-    for (; data.length >= size; data = data.subarray(size)) onPicture(data.subarray(0, size));
+    for (; data.length >= wide * high; data = data.subarray(wide * high)) onPicture(data.subarray(0, wide * high));
     rest = data;
   } });
   const frames = mean.length;
   if (!frames) throw new UserError(`${show(file)}: no picture could be decoded. The file is damaged; render or copy it again.`);
   const black = runs(mean, (value, i) => value < 24 && top[i] < 48);
-  const frozen = runs(steps, (step, i) => i > 0 && step < 0.012, Math.round(rate)).map(([from, to]) => [from - 1, to]);
   const moving = steps.filter((step) => step > 0.5).length;
   const twins = steps.filter((step, i) => step < 0.03 && steps[i - 1] > 0.5 && steps[i + 1] > 0.5).length;
   // Rows and columns that stay black through the whole film, equally many on both sides: a title on a dark ground has no bars.
@@ -253,7 +297,7 @@ async function watch({ file, video }) {
   const lonely = strays.filter(({ from, to }) => Math.max(...steps.slice(Math.max(1, from - 6), to + 7).filter((_, i) => ![from, to].includes(i + Math.max(1, from - 6)))) < 0.45 * Math.min(steps[from], steps[to]));
   // More than three flashes, up and down, within one second.
   const flicker = joined(flashes.flatMap(({ at }, i) => (flashes[i + 7] && flashes[i + 7].at - at <= rate ? [[at, flashes[i + 7].at]] : [])), rate / 2);
-  return { frames, rate, damage: damageIn(stderr), black, frozen, flicker, strays: lonely, bars: Math.max(...bright) > 60 ? pairs.join(', ') : '', doubled: twins > 5 && twins / (moving + twins) > 0.03 && twins / (moving + twins) < 0.4 ? Math.round((moving + twins) / twins) : 0 };
+  return { frames, rate, damage: damageIn(stderr), black, stills: meter.runs, flicker, strays: lonely, bars: Math.max(...bright) > 60 ? pairs.join(', ') : '', doubled: twins > 5 && twins / (moving + twins) > 0.03 && twins / (moving + twins) < 0.4 ? Math.round((moving + twins) / twins) : 0 };
 }
 
 /** The order of the parts inside an MP4: index before pictures, moved beginnings (edit list), the name of HEVC. */
@@ -285,8 +329,14 @@ function boxes(file) {
   }
 }
 
-/** Do the lines of a caption file fit this film? */
-function readable(file, { media, purpose, speech, must, look }) {
+/** The parts of the film in which a recording is heard, as [[from, to], …] in seconds. Music alone can sound like speech. */
+function spokenIn(film) {
+  const talking = film.sounds.filter(({ media }) => media.settings.transcript || media.settings.sound?.transcript).map(({ start, length }) => [start, start + length]);
+  return joined([...[...film.pieces, ...film.over].filter(({ heard }) => heard).map(({ start, frames }) => [film.time(start), film.time(start + frames)]), ...talking].sort((a, b) => a[0] - b[0]), 0.5);
+}
+
+/** Do the lines of a caption file fit this film? spoken = the parts in which somebody can speak, null when nobody knows. */
+function readable(file, { media, purpose, speech, spoken, must, look }) {
   const cues = cuesOf(file);
   const name = path.basename(file);
   try { new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(file)); } catch { must.push(`${name} is not UTF-8: Burmese, Thai or Arabic letters turn into signs. Save it again as UTF-8`); }
@@ -295,10 +345,17 @@ function readable(file, { media, purpose, speech, must, look }) {
   const crossed = cues.filter((cue, i) => i && cue.start < cues[i - 1].end - 0.001);
   if (crossed.length) must.push(`lines of ${name} overlap at ${some(crossed.map((cue) => tenths(cue.start)), 'places')}`);
   if (purpose === 'facebook' && !/\.[a-z]{2}_[A-Z]{2}\.srt$/.test(name)) must.push(`Facebook takes subtitles only with the language in the name: ${name.replace(/(\.[a-z]{2})?\.\w+$/, '')}.en_US.srt, for Burmese .my_MM.srt`);
-  if (purpose === 'web' && !/\.vtt$/i.test(name)) must.push(`browsers read WebVTT, not ${path.extname(name)}: captions.mjs writes both`);
+  if (purpose === 'web' && !/\.vtt$/i.test(name)) {
+    // captions.mjs writes both: the .srt for editors and platforms, the .vtt beside it for the page.
+    const beside = file.replace(/\.\w+$/, '.vtt');
+    const same = fs.existsSync(beside) && cuesOf(beside).map(({ start, end, text }) => `${start.toFixed(1)} ${end.toFixed(1)} ${text}`).join() === cues.map(({ start, end, text }) => `${start.toFixed(1)} ${end.toFixed(1)} ${text}`).join();
+    if (!fs.existsSync(beside)) must.push(`browsers read WebVTT, not ${path.extname(name)}: captions.mjs writes both`);
+    else if (!same) must.push(`browsers read ${path.basename(beside)}, and its lines are not those of ${name}: make both again with captions.mjs`);
+  }
   if (!speech || speech.speech - speech.floor < 15) return;
   const written = joined(cues.map((cue) => [cue.start, cue.end]).sort((a, b) => a[0] - b[0]), 0.6);
-  const open = joined(speech.stretches, 0.6).flatMap(([from, to]) => {
+  const sounding = !spoken ? speech.stretches : speech.stretches.flatMap(([from, to]) => spoken.map(([a, b]) => [Math.max(a, from), Math.min(b, to)]).filter(([a, b]) => b > a));
+  const open = joined(sounding, 0.6).flatMap(([from, to]) => {
     const inside = written.filter(([a, b]) => b > from && a < to);
     return [[from, inside[0]?.[0] ?? to], ...inside.map(([, end], i) => [end, inside[i + 1]?.[0] ?? to])];
   }).filter(([from, to]) => to - from > 1.5);

@@ -42,6 +42,12 @@ const read = (name) => fs.readFileSync(path.join(tmp, name), 'utf8');
 const exists = (name) => fs.existsSync(path.join(tmp, name));
 const make = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { cwd: tmp });
 const frames = (name) => Number(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', name], { cwd: tmp, encoding: 'utf8' }).replace(/\D/g, ''));
+/** How much of a picture has a plain colour: share('red') = 0.25. */
+function coloured(name) {
+  const data = execFileSync('ffmpeg', ['-v', 'error', '-i', name, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { cwd: tmp, maxBuffer: 2 ** 28 });
+  const wanted = { red: [1, 0, 0], lime: [0, 1, 0], blue: [0, 0, 1] };
+  return (colour) => { let found = 0; for (let i = 0; i < data.length; i += 3) if (wanted[colour].every((on, k) => (on ? data[i + k] > 180 : data[i + k] < 70))) found += 1; return found / (data.length / 3); };
+}
 const pngSize = (name) => { const bytes = fs.readFileSync(path.join(tmp, name)); return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]; };
 
 const card = (street, style = '') => `<!doctype html><html lang="en"><meta charset="utf-8"><title>Card</title>
@@ -506,6 +512,7 @@ ${pair(100, 0.03)}${pair(500, 0.08)}${pair(900, 0.15)}
     write('talk/talk.srt', '1\n00:00:01,000 --> 00:00:03,000\nWe open the door at six.\n\n2\n00:00:04,500 --> 00:00:06,500\nBread comes out of the oven at seven.\n\n3\n00:00:08,000 --> 00:00:10,500\nAt noon most of it is gone, so come early.\n');
     await run(video('media-report.mjs'), ['talk/talk.mp4', '--out', 'talk/report']);
     assert.ok(exists('talk/report/report.md') && exists('talk/report/overview.jpg'));
+    assert.doesNotMatch(read('talk/report/report.md'), /hum/);
 
     await run(video('rough-cut.mjs'), ['talk/talk.mp4', '--out', 'talk/edit/edit.json']);
     const { pieces } = JSON.parse(read('talk/edit/edit.json'));
@@ -532,6 +539,149 @@ ${pair(100, 0.03)}${pair(500, 0.08)}${pair(900, 0.15)}
     assert.equal(read(`talk/edit/handover/${project}`).match(/<(?:asset-)?clip\b/g).length, 2);
 
     assert.match(await run(video('deliver-check.mjs'), ['talk/edit/preview.mp4', '--for', 'reel', '--out', 'talk/check'], 1), /wrong shape for Instagram Reels/);
+  });
+
+  test('the sheet of the cuts shows the last picture before and the first picture after a cut', { skip: both }, async () => {
+    // Red until the cut; the second film is green for the one picture on which it comes in, and blue from then on.
+    fs.mkdirSync(path.join(tmp, 'pair'), { recursive: true });
+    const film = (name, look) => make('-f', 'lavfi', '-i', `${look},format=yuv420p`, '-c:v', 'libx264', '-preset', 'ultrafast', `pair/${name}.mp4`);
+    film('one', 'color=red:s=320x180:r=30000/1001:d=2');
+    film('two', "color=blue:s=320x180:r=30000/1001:d=2,drawbox=c=lime:t=fill:enable='eq(n,30)'");
+    write('pair/edit.json', JSON.stringify({ sources: { one: { file: 'one.mp4' }, two: { file: 'two.mp4' } }, pieces: [{ source: 'one', from: 0, to: 0.5005 }, { source: 'two', from: 1.001, to: 1.5015 }] }));
+    await run(video('render-edit.mjs'), ['pair/edit.json', '--preview']);
+    const share = coloured('pair/preview-cuts.jpg');
+    assert.ok(share('red') > 0.02 && share('lime') > 0.02, `red ${share('red')}, green ${share('lime')}`);
+    assert.equal(share('blue'), 0, 'the second picture after the cut is on the sheet');
+  });
+
+  test('the hum of the mains is found, named and taken out, and loud pauses of the film are named', { skip: ffmpeg }, async () => {
+    const said = '0.25*sin(2*PI*180*t)*(0.6+0.4*sin(2*PI*4*t))*(between(t,1,3)+between(t,4.5,6.5)+between(t,8,10.5))+0.0006*(random(0)-0.5)';
+    fs.mkdirSync(path.join(tmp, 'hum'), { recursive: true });
+    make('-f', 'lavfi', '-i', 'color=gray:s=320x180:r=25:d=12', '-f', 'lavfi', '-i', `aevalsrc='${said}+0.01*sin(2*PI*50*t)+0.004*sin(2*PI*150*t)':s=48000:d=12`, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', '-shortest', 'hum/hum.mov');
+    make('-f', 'lavfi', '-i', `aevalsrc='${said}+0.004*sin(2*PI*55*t)':s=48000:d=12`, 'hum/bass.wav'); // a steady tone, not of the mains
+    await run(video('media-report.mjs'), ['hum/hum.mov', 'hum/bass.wav', '--out', 'hum/report']);
+    const report = read('hum/report/report.md');
+    assert.match(report, /a steady hum from the mains \(50, 150 Hz, -4\d dB\)/);
+    assert.match(report, /"hum": \{ "file": "hum\.mov", "sound": \{ "hum": \[50, 150\] \} \}/);
+    assert.equal(report.match(/hum from the mains/g).length, 1, 'a tone of 55 Hz is not the mains');
+
+    const film = (name, sound) => { write(`hum/${name}.json`, JSON.stringify({ output: { size: '320x180', fps: 25 }, sources: { talk: { file: 'hum.mov', sound } }, pieces: [{ source: 'talk' }] })); return run(video('render-edit.mjs'), [`hum/${name}.json`, '--sound', '--out', `hum/${name}.wav`]); };
+    const quiet = (name) => Number(spawnSync('ffmpeg', ['-hide_banner', '-ss', '3.4', '-t', '0.8', '-i', `hum/${name}.wav`, '-af', 'volumedetect', '-f', 'null', '-'], { cwd: tmp, encoding: 'utf8' }).stderr.match(/mean_volume: (-?[\d.]+)/)[1]);
+    assert.match(await film('as-it-is', undefined), /the room is heard between the sentences, -\d\d dB at [\s\S]*"hum"/);
+    assert.doesNotMatch(await film('without', { hum: [50, 150] }), /the room is heard/);
+    assert.ok(quiet('as-it-is') > -48 && quiet('without') < -70, `pauses at ${quiet('as-it-is')} dB, without the hum ${quiet('without')} dB`);
+  });
+
+  test('the example for another shape works as it stands: the hair stays, and the wall goes on without a seam', { skip: both }, async () => {
+    const page = fs.readFileSync(path.join(skill('video-editing'), 'references', 'picture.md'), 'utf8');
+    const example = page.match(/```json\n(\{[\s\S]*?"keep"[\s\S]*?)```/)[1];
+    fs.mkdirSync(path.join(tmp, 'tall/footage'), { recursive: true });
+    const film = (name, look, seconds) => make('-f', 'lavfi', '-i', `color=gray:s=1920x1080:r=10:d=${seconds}`, '-vf', `format=yuv420p,${look},noise=alls=6:allf=t`, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '14', `tall/footage/${name}.mp4`);
+    // A lit wall, a table, somebody in a blue shirt; the head is red, and as high as "keep" says.
+    film('talk', "geq=lum='190+25*X/W-20*Y/H':cb=124:cr=130,drawbox=x=0:y=880:w=1920:h=200:c=0x8a6a4c:t=fill,drawbox=x=780:y=600:w=360:h=480:c=0x3f5f7f:t=fill,drawbox=x=800:y=150:w=320:h=440:c=red:t=fill", 10);
+    film('hands', "geq=lum='120+20*Y/H':cb=112:cr=142,drawbox=x=700:y=300:w=240:h=400:c=0x3c8c3c:t=fill,drawbox=x=1000:y=420:w=230:h=140:c=red:t=fill", 6);
+    write('tall/edit/edit.json', example);
+    const said = await run(video('render-edit.mjs'), ['tall/edit/edit.json', '--preview']);
+    assert.doesNotMatch(said, /"keep" is cut off|nobody said what/);
+    make('-ss', '0.5', '-i', 'tall/edit/preview.mp4', '-frames:v', '1', '-vf', 'crop=iw:iw*16/9:0:0,scale=108:192', 'tall/first.png');
+    const pixels = execFileSync('ffmpeg', ['-v', 'error', '-i', 'tall/first.png', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { cwd: tmp });
+    const at = (x, y) => [0, 1, 2].map((k) => pixels[(y * 108 + x) * 3 + k]);
+    const red = Array.from({ length: 192 }, (_, y) => y).filter((y) => { const [r, g] = at(54, y); return r > 150 && g < 90; });
+    // The captions stand between 28 and 53 of 192; the whole head lies below them and is not cut off.
+    assert.ok(red[0] > 53 && red.at(-1) < 150 && red.length > 60, `the head goes from ${red[0]} to ${red.at(-1)}`);
+    const steps = Array.from({ length: red[0] - 3 }, (_, y) => Math.abs(at(20, y + 1)[1] - at(20, y)[1]));
+    assert.ok(Math.max(...steps) <= 4, `the wall above the head has a step of ${Math.max(...steps)}`);
+    assert.ok(at(20, 2)[1] > 150, 'the place above the recording is not black');
+  });
+
+  test('captions change with the picture, end lines where the sense ends, and leave the lines of a person alone', { skip: both }, async () => {
+    fs.mkdirSync(path.join(tmp, 'beside'), { recursive: true });
+    make('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=16', '-f', 'lavfi', '-i', 'anoisesrc=a=0.02:d=16:r=48000', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', 'beside/talk.mp4');
+    const words = (text, from, each) => text.split(' ').map((word, i) => ({ word: ` ${word}`, start: from + i * each, end: from + (i + 0.8) * each }));
+    const said = [words('We bake the bread at night.', 0.3, 0.4), words('It needs eight hours of rest.', 3.2, 0.4), words('Then it goes into the oven.', 6.3, 0.4)];
+    write('beside/talk.json', JSON.stringify({ segments: said.map((list) => ({ text: list.map((item) => item.word).join(''), start: list[0].start, end: list.at(-1).end, words: list })) }));
+    // The size changes at 3.0 s inside one take, and a picture lies on top from 6.12 s.
+    write('beside/edit.json', JSON.stringify({ output: { size: '640x360', fps: 25 }, sources: { talk: { file: 'talk.mp4', transcript: 'talk.json' } },
+      pieces: [{ id: 1, source: 'talk', from: 0, to: 3 }, { id: 2, source: 'talk', from: 3, to: 9, zoom: 1.2 }], over: [{ card: '#224466', piece: 2, at: 3.12, for: 2 }] }));
+    await run(video('captions.mjs'), ['beside/edit.json', '--no-layer']);
+    const cues = readTranscript(path.join(tmp, 'beside/captions/en.srt'));
+    const near = (time, value) => Math.abs(time - value) < 0.011;
+    for (const change of [3, 6.12]) {
+      const next = cues.findIndex((cue) => near(cue.start, change));
+      assert.ok(next > 0, `no caption begins on the change at ${change} s: ${JSON.stringify(cues)}`);
+      assert.ok(near(cues[next - 1].end, change - 0.08), `the one before ends at ${cues[next - 1].end}, two frames before ${change} are ${change - 0.08}`);
+    }
+    // In narrow lines a number stays with its noun, and no word stands alone at the end.
+    await run(video('captions.mjs'), ['beside/edit.json', '--no-layer', '--size', '360x640']);
+    const lines = readTranscript(path.join(tmp, 'beside/captions/en.srt')).flatMap((cue) => cue.text.split('\n'));
+    assert.ok(!lines.some((line) => /\beight$/.test(line)), JSON.stringify(lines));
+    assert.ok(lines.every((line) => line.includes(' ')), JSON.stringify(lines));
+    // Somebody set the lines by hand: they come out as they went in.
+    write('beside/captions/by-hand.srt', '1\n00:00:00,300 --> 00:00:02,900\nWe bake\nthe bread at night.\n');
+    await run(video('captions.mjs'), ['beside/captions/by-hand.srt', '--edit', 'beside/edit.json', '--out', 'beside/hand']);
+    const drawn = fs.readdirSync(path.join(tmp, 'beside/hand')).filter((name) => name.endsWith('.srt'))[0] ?? null;
+    assert.match(read(drawn ? `beside/hand/${drawn}` : 'beside/captions/by-hand.srt'), /We bake\r?\nthe bread at night\./);
+  });
+
+  test('at "speed" 1.1988 a clip with 25 pictures a second shows each of them once, and layers in a row leave no gap', { skip: ffmpeg }, async () => {
+    // Every picture of the clip is four levels lighter than the one before it, the ground is black.
+    fs.mkdirSync(path.join(tmp, 'once'), { recursive: true });
+    make('-f', 'lavfi', '-i', 'color=gray:s=320x180:r=25:d=2.2', '-vf', "format=yuv420p,geq=lum='20+4*N':cb=128:cr=128", '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '8', 'once/steps.mp4');
+    make('-f', 'lavfi', '-i', 'color=black:s=320x180:r=30000/1001:d=3', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', 'once/ground.mp4');
+    const over = [[0, 0.1, 0.85], [0.85, 0, 1.15], [2, 1, 0.9]].map(([at, from, long]) => ({ source: 'steps.mp4', piece: 1, at, from, for: long, speed: 1.1988 }));
+    write('once/edit.json', JSON.stringify({ output: { size: '320x180', fps: 29.97 }, pieces: [{ id: 1, source: 'ground.mp4', from: 0, to: 2.9 }], over }));
+    await run(video('render-edit.mjs'), ['once/edit.json', '--out', 'once/film.mp4']);
+    const planes = execFileSync('ffmpeg', ['-v', 'error', '-i', 'once/film.mp4', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-'], { cwd: tmp, maxBuffer: 2 ** 26 });
+    const numbers = Array.from({ length: planes.length / 86_400 }, (_, i) => Math.round((planes[i * 86_400 + 28_960] - 20) / 4)); // one point in the middle
+    assert.ok(numbers.length === 87 && numbers.every((number) => number >= 0), `the ground is seen between two layers: ${numbers}`);
+    const places = [0, 25, 60]; // where the three layers begin
+    numbers.forEach((number, i) => { if (!places.includes(i)) assert.equal(number - numbers[i - 1], 1, `picture ${i}: ${numbers}`); });
+  });
+
+  test('a second film in another shape starts without the old crops and says how long it is over the limit', { skip: ffmpeg }, async () => {
+    fs.mkdirSync(path.join(tmp, 'second'), { recursive: true });
+    make('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=12', '-f', 'lavfi', '-i', 'anoisesrc=a=0.02:d=12:r=48000', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', 'second/talk.mp4');
+    write('second/edit.json', JSON.stringify({ title: 'For the website', output: { size: '640x360', fps: 25 }, sources: { talk: { file: 'talk.mp4', zoom: 1.02 } },
+      pieces: [{ id: 1, source: 'talk', from: 0, to: 5, zoom: 1.3, focus: [0.3, 0.4], says: 'One.' }, { id: 2, source: 'talk', from: 6, to: 11, says: 'Two.' }],
+      over: [{ source: 'talk', piece: 1, at: 1, from: 6, for: 2, box: { x: 0.5, y: 0.1, width: 0.4 } }] }));
+    const said = await run(video('rough-cut.mjs'), ['second/edit.json', '--size', '360x640', '--for', 'vertical', '--max', '8', '--out', 'second/short.json']);
+    assert.match(said, /lasts 10\.0 s and may last 8 s .*2\.0 s still have to go/);
+    const short = JSON.parse(read('second/short.json'));
+    assert.deepEqual([short.output.size, short.output.max], ['360x640', 8]);
+    assert.ok(![...short.pieces, ...short.over].some((item) => item.zoom || item.focus || item.box), JSON.stringify(short));
+    assert.equal(short.sources.talk.zoom, 1.02, 'what hides a line at the edge stays');
+    assert.ok(JSON.parse(read('second/edit.json')).pieces[0].focus, 'the first film is left alone');
+  });
+
+  test('the report names a line at the edge, still pictures and the bars of music; the check names still close-ups', { skip: both }, async () => {
+    fs.mkdirSync(path.join(tmp, 'marks'), { recursive: true });
+    // A light box goes across a dark ground, in the one with a light line at the right edge, in the other only after 1.4 s.
+    const film = (name, look, seconds, more = []) => make('-f', 'lavfi', '-i', `color=gray:s=640x360:r=25:d=${seconds}`, ...more, '-vf', `format=yuv420p,geq=lum='${look}':cb=128:cr=128`, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '14', '-shortest', `marks/${name}.mp4`);
+    const box = (from) => `if(gt(X,633)*${from},190,if(between(X,100+80*max(0,T-1.4*${1 - from}),190+80*max(0,T-1.4*${1 - from}))*between(Y,120,210),150,60))`;
+    film('edge', box(1), 4, ['-f', 'lavfi', '-i', 'anoisesrc=a=0.05:d=4:r=48000', '-c:a', 'aac']);
+    film('close', box(0), 4);
+    // Four chords of 1.5 s, then the same again: a round takes 6 s.
+    const chord = (tone, k) => [1, 1.26, 1.5].map((step) => `sin(2*PI*${(tone * step).toFixed(2)}*t)`).join('+').replace(/^(.*)$/, `($1)*exp(-1.2*mod(t,1.5))*eq(floor(mod(t,6)/1.5),${k})`);
+    make('-f', 'lavfi', '-i', `aevalsrc='0.1*(${[220, 174.61, 261.63, 196].map(chord).join('+')})':s=44100:d=27`, 'marks/music.wav');
+    await run(video('media-report.mjs'), ['marks/edge.mp4', 'marks/close.mp4', 'marks/music.wav', '--out', 'marks/edit/report']);
+    const report = read('marks/edit/report/report.md');
+    assert.match(report, /"edge": \{[^\n]*"zoom": 1\.0[1-4] \}/);
+    assert.doesNotMatch(report, /"close": \{[^\n]*"zoom"/);
+    assert.match(report, /### 2 close\.mp4[\s\S]*?stands still from 0\.0 to 1\.[34] s/);
+    const [, from, to] = report.match(/comes round every (?:5\.99|6\.0[01]) s\..*"from": ([\d.]+), "to": ([\d.]+), "loop": true/) ?? assert.fail(report);
+    const rounds = (to - from) / 6;
+    assert.ok(rounds > 2.5 && Math.abs(rounds - Math.round(rounds)) < 0.002, `${rounds} rounds`);
+
+    write('marks/edit/edit.json', JSON.stringify({ output: { size: '640x360', fps: 25, max: 3 }, sources: { talk: { file: '../edge.mp4', zoom: 1.03 }, close: { file: '../close.mp4' } },
+      pieces: [{ id: 1, source: 'talk', from: 0, to: 4 }], over: [{ source: 'close', piece: 1, at: 1, from: 0, for: 2.4 }] }));
+    await run(video('render-edit.mjs'), ['marks/edit/edit.json', '--sound', '--out', 'marks/edit/sound.wav']);
+    await run(video('render-edit.mjs'), ['marks/edit/edit.json', '--out', 'marks/edit/final.mp4']);
+    write('marks/edit/en.srt', '1\n00:00:00,100 --> 00:00:03,900\nGood morning.\n');
+    write('marks/edit/en.vtt', 'WEBVTT\n\n00:00:00.100 --> 00:00:03.900\nGood morning.\n');
+    const said = await run(video('deliver-check.mjs'), ['marks/edit/final.mp4', '--edit', 'marks/edit/edit.json', '--for', 'web', '--captions', 'marks/edit/en.srt'], 1);
+    assert.match(said, /4\.0 s long, and it may last 3 s: 1\.0 s have to go/);
+    assert.match(said, /a close-up stands still at 00:01\.\d\d for 1\.\d s \(close/);
+    assert.doesNotMatch(said, /needs? .*\.vtt|do not read \.srt/, 'the .vtt lies beside the .srt');
   });
 
   test('a finished Burmese film gets captions without a single cut: a person writes the words behind the lines', { skip: both }, async () => {

@@ -40,6 +40,9 @@ export async function snapshot(media, at, target, { width, folder }) {
   for (let back = 0.5; !fs.existsSync(target) && back <= 2; back *= 2) await from(at - back);
 }
 
+/** Keeps colour tables and lists of files in a folder, each under the print of what is in it: (text, ending) → path. */
+export const tablesIn = (folder) => (text, ending) => { const file = path.join(folder, `${digest(text)}.${ending}`); if (!fs.existsSync(file)) fs.writeFileSync(file, text); return file; };
+
 /** The film between two frames as [{ from, to }]: divided at the pieces, at crossfades, and where a take is very long. */
 export function stretches(film, from = 0, to = film.frames) {
   const marks = new Set([from, to]);
@@ -130,6 +133,18 @@ export function stretchGraph(film, { from, to }, { width, height, draw, workable
     const [a, b] = [Math.min(w, even(w * first.across)), Math.min(h, even(h * first.down))];
     const [cw, ch, cx, cy] = [['iw', first.width], ['ih', first.height], ['iw', first.x], ['ih', first.y]].map(([size, share]) => `2*round(${size}*${(share / 2).toFixed(6)})`);
     const crop = first.width > 0.999 && first.height > 0.999 ? '' : `crop=${cw}:${ch}:${cx}:${cy},`;
+    if (item.fit === 'extend' && (first.across < 0.999 || first.down < 0.999)) {
+      // The recording at its place, and over it one still picture that continues its edges (extend.mjs).
+      const [left, top, wide, high] = first.pixels;
+      const placed = step(stream, `${crop}${scaled(item, wide, high, format)}${hold},pad=${w}:${h}:${left}:${top},${clocked()}`);
+      if (!item.plate) return placed;
+      stamps.push(item.plate.key);
+      // The noise of the camera goes on moving, as coarse as the enlargement made it, or that part would look dead in the dark.
+      const coarse = 0.42 * Math.max(1, first.size);
+      const moving = item.plate.grain ? `loop=loop=${Math.max(0, need - 1)}:size=1:start=0,format=yuva444p,noise=c0s=${Math.min(60, Math.round((item.plate.grain / 0.577) * Math.max(1, 2 * Math.sqrt(Math.PI) * coarse)))}:c0f=t,gblur=sigma=${coarse.toFixed(2)}:planes=1,` : '';
+      const plate = step(input('v', '-i', item.plate.file), `scale=${w}:${h}:${SCALE},${moving}format=${clear},setsar=1,${clocked()}`);
+      return step(`${placed}${plate}`, `overlay=x=0:y=0:eof_action=repeat:format=${blend}`);
+    }
     if (a < w - 2 || b < h - 2) {
       const place = `overlay=x=${centred(w - a)}:y=${centred(h - b)}:format=${blend}`;
       if (item.fit === 'whole') return step(`${step(shot(GROUND, 0, need, w, h, format), clocked())}${step(stream, `${crop}${scaled(item, a, b, format)}${hold},${clocked()}`)}`, place);

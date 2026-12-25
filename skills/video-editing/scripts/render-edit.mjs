@@ -30,12 +30,14 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { UserError, launch } from './lib/browser.mjs';
-import { RATE, boxOf, cutsOf, damageIn, digest, numbers, pieceAt, planEdit, readJson, resultOf, run, show, windowOf, workFolder, writeHalf } from './lib/edit.mjs';
+import { RATE, boxOf, captionPlace, cutsOf, damageIn, digest, numbers, pieceAt, planEdit, readJson, resultOf, run, runsOn, show, windowOf, workFolder, writeHalf } from './lib/edit.mjs';
 import { collisions, drawPage, drawSound, drawStill, freeArea, gridded, labelStrip } from './lib/draw.mjs';
 import { measure } from './lib/hear.mjs';
+import { continued } from './lib/extend.mjs';
+import { bandOf, coveredBy, lettersOf, linesHigh } from './lib/frame.mjs';
 import { clock, ffmpeg, hasEncoder, inTurns, probe, seconds } from './lib/media.mjs';
 import { mixSound, soundNotes } from './lib/mix.mjs';
-import { snapshot, stretchGraph, stretches } from './lib/picture.mjs';
+import { snapshot, stretchGraph, stretches, tablesIn } from './lib/picture.mjs';
 import { drawSheets } from './lib/sheet.mjs';
 
 const read = () => {
@@ -79,8 +81,9 @@ await run(async () => {
   // Without a browser a film of recordings alone can still be made; only the sheets are missing then.
   const browser = await launch().catch((error) => { if (drawn || preview || values.frames) throw error; console.log(`No sheets: ${error.message}`); return null; });
   const notes = [...film.warnings];
+  const app = coveredBy(film.width, film.height, film.target);
   try {
-    if (values.frames) return void (await focusSheets(film, browser, path.dirname(out), film.height > film.width * 1.2 ? target.covered ?? targets.vertical.covered : null));
+    if (values.frames) return void (await focusSheets(film, browser, path.dirname(out), app));
     console.log(`${film.title}: ${cutsOf(film)} cuts, ${clock(film.duration, true)}, ${film.width} × ${film.height}, ${film.fps.value.toFixed(3).replace(/\.?0+$/, '')} frames a second`);
 
     // Transport streams cannot be entered at an exact picture; the same data in another box can.
@@ -97,24 +100,30 @@ await run(async () => {
     // Drawn once at the size of the film, so that preview and film show the same title.
     await inTurns([...film.pieces, ...film.over].filter((item) => ['still', 'html'].includes(item.kind)).map((item) => async () => {
       const [w, h] = boxOf(item, film.width, film.height);
-      const key = item.kind === 'still' ? digest('still 1', item.media.file, item.media.stamp) : digest('page 1', item.html, neighbours(item.html), item.words, w, h, item.frames, film.fps.num, film.fps.den);
+      const key = item.kind === 'still' ? digest('still 1', item.media.file, item.media.stamp) : digest('page 2', item.html, neighbours(item.html), item.words, w, h, item.frames, film.fps.num, film.fps.den, film.over.includes(item), item.box ? null : app);
       const target2 = path.join(cache, `${item.kind}-${key}`);
       const note = `${target2}.json`;
       if (!fs.existsSync(note)) {
-        const done = item.kind === 'still' ? await drawStill(browser, item.media.file, `${target2}.png`) : await drawPage(browser, { html: item.html, words: item.words, width: w, height: h, frames: item.frames, rate: film.fps.value, folder: target2 });
+        const done = item.kind === 'still' ? await drawStill(browser, item.media.file, `${target2}.png`) : await drawPage(browser, { html: item.html, words: item.words, width: w, height: h, frames: item.frames, rate: film.fps.value, folder: target2, onTop: film.over.includes(item), covered: item.box ? null : app });
         fs.writeFileSync(note, JSON.stringify(done));
       }
       item.art = { ...JSON.parse(fs.readFileSync(note, 'utf8')), key, file: `${target2}.png`, folder: target2 };
       for (const text of item.art.notes ?? []) notes.push(`${item.id ? `piece ${item.id}` : item.place}: ${text}`);
     }), 2);
 
+    const table = tablesIn(cache);
+    await inTurns([...film.pieces, ...film.over].map((item) => async () => {
+      item.plate = await continued(film, item, { folder: cache, workable, table });
+      for (const text of item.plate?.notes ?? []) notes.push(`${item.id ? `piece ${item.id}` : item.place}: ${text}`);
+    }), 2);
+
     const captions = values['no-captions'] ? null : readCaptions(film, values.captions ? path.resolve(values.captions) : film.captions, preview, notes);
-    if (captions) for (const { place, time } of await collisions(film, captions)) notes.push(`${place} and the captions lie on top of each other at ${clock(time, true).slice(0, -2)}: move the title up, or the captions (captions.mjs --bottom)`);
+    const apart = app ? 'above one head there is room for only one of them. Show the title where nobody speaks (on the closing card), or make the captions with --place bottom' : 'move the title up, or the captions (captions.mjs --bottom, or --place top)';
+    if (captions) for (const { place, time } of await collisions(film, captions)) notes.push(`${place} and the captions lie on top of each other at ${clock(time, true).slice(0, -2)}: ${apart}`);
     const small = preview ? Math.min(1, 640 / Math.max(film.width, film.height)) : 1;
     const [width, height] = [even(film.width * small), even(film.height * small)];
     const strip = preview ? 26 : 0;
     const label = strip ? await labelStrip(browser, film, width, strip, path.join(cache, 'strip')) : null;
-    const table = (text, ending) => { const file = path.join(cache, `${digest(text)}.${ending}`); if (!fs.existsSync(file)) fs.writeFileSync(file, text); return file; };
     const codec = master ? ['-c:v', 'prores_ks', '-profile:v', '3', '-vendor', 'apl0', '-pix_fmt', 'yuv422p10le']
       : ['-c:v', 'libx264', '-preset', preview ? 'veryfast' : 'medium', '-crf', preview ? '26' : String(values.quality ?? 18), '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-bf', '2', '-g', String(Math.max(1, Math.round(film.fps.value / 2))), '-flags', '+cgop', '-x264-params', 'stitchable=1'];
     const ending = master ? 'mov' : 'mp4';
@@ -267,11 +276,10 @@ async function sheets(film, browser, file, { from, to, strip, captions }) {
   const base = file.replace(/\.\w+$/, '');
   const folder = workFolder(path.join(film.folder, '.cache'), 'sheet-');
   const tall = film.height > film.width;
-  const at = (frame) => (film.time(frame - from) + film.time(1) / 4).toFixed(6);
+  // A little early: ffmpeg gives the first picture that does not lie before the moment. Any later, and it is the next one.
+  const at = (frame) => Math.max(0, film.time(frame - from) - 0.001).toFixed(6);
   const crop = `crop=iw:ih-${strip}:0:0,`;
-  // A piece that only runs on, with the same crop, is no cut.
-  const same = (a, b) => b.continues && a.zoom?.[1] === b.zoom?.[0] && String(a.focus?.[1]) === String(b.focus?.[0]) && a.fit === b.fit;
-  const cuts = film.pieces.filter((piece) => piece.start > from && piece.start < to && !same(film.pieces[piece.index - 1], piece));
+  const cuts = film.pieces.filter((piece) => piece.start > from && piece.start < to && !runsOn(film.pieces[piece.index - 1], piece));
   const written = [];
   try {
     const pairs = await inTurns(cuts.slice(0, 240).map((piece, i) => async () => {
@@ -304,18 +312,19 @@ async function sheets(film, browser, file, { from, to, strip, captions }) {
 /** Every cropped piece as it was recorded, at its beginning and its end: what goes is dark, a grid of tenths tells the places. */
 async function focusSheets(film, browser, target, covered) {
   const seen = (item, share) => { const [w, h] = boxOf(item, film.width, film.height); return windowOf(item, w, h, share); };
-  const cropped = film.pieces.concat(film.over).filter((item) => item.media?.video && [0, 1].some((share) => { const { width, height } = seen(item, share); return Math.min(width, height) < 0.98; }));
+  const cropped = film.pieces.concat(film.over).filter((item) => item.media?.video && [0, 1].some((share) => { const { width, height, across, down } = seen(item, share); return Math.min(width, height, ...(item.fit === 'extend' ? [across, down] : [])) < 0.98; }));
   if (!cropped.length) { console.log('No piece is cropped: every picture is shown whole.'); return; }
   const folder = workFolder(path.join(film.folder, '.cache'), 'focus-');
-  // Where the captions begin: those of this film, else the two lines that captions.mjs sets above what the app covers.
   const [high, wide] = [film.height, film.width];
   const whole = covered && cropped.some((item) => !item.box); // a layer in a box has no lines of the app in it
+  // Where the captions stand: those of this film, else the two lines that captions.mjs will set.
   const layer = film.captions && fs.existsSync(film.captions) ? readJson(film.captions) : null;
-  const begin = layer?.height === high ? layer.top / high : covered && 1 - covered.bottom - 0.095;
-  const inside = covered ? `<g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${wide / 160}"><path d="${freeArea(covered, wide, high)}"/><path stroke-dasharray="18 14" d="M${covered.left * wide} ${begin * high}H${(covered.buttons?.[0] ?? 1 - covered.right) * wide}"/></g>` : '';
+  const lines = linesHigh(2, lettersOf(wide, high));
+  const band = layer?.height === high ? { top: layer.top, bottom: layer.top + layer.high } : covered && bandOf(captionPlace(film, lines).place, lines, high, covered);
+  const inside = covered ? `<g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${wide / 160}"><path d="${freeArea(covered, wide, high)}"/><path stroke-dasharray="18 14" d="M${covered.left * wide} ${band.top}H${(1 - covered.right) * wide}V${band.bottom}H${covered.left * wide}Z"/></g>` : '';
   try {
     const cells = (await inTurns(cropped.slice(0, 80).map((item, n) => async () => {
-      const moves = (item.focus[0].join() !== item.focus[1].join() || item.zoom[0] !== item.zoom[1]) && Math.min(seen(item, 1).across, seen(item, 1).down) > 0.99;
+      const moves = (item.focus[0].join() !== item.focus[1].join() || item.zoom[0] !== item.zoom[1]) && item.fit !== 'extend' && Math.min(seen(item, 1).across, seen(item, 1).down) > 0.99;
       const shares = item.kind === 'film' && (moves || film.time(item.frames) > 2.5) ? [0.04, 0.96] : [0.5];
       return Promise.all(shares.map(async (share, k) => {
         const picture = path.join(folder, `${n}-${k}.jpg`);
@@ -324,14 +333,19 @@ async function focusSheets(film, browser, target, covered) {
         const { width, height } = item.media.video;
         const [w, h] = [900, Math.round((900 * height) / width)];
         const view = seen(item, moves ? share : 0);
-        const [x, y, across, down] = [view.x * w, view.y * h, view.width * w, view.height * h];
+        // The frame of the film on the recording. Where it reaches beyond it, the edge is continued.
+        const [across, down] = [(view.width / view.across) * w, (view.height / view.down) * h];
+        const [x, y] = [view.x * w - view.left * across, view.y * h - view.top * down];
+        const room = [Math.max(0, -y), Math.max(0, y + down - h)];
+        const kept = item.keep ? `<rect x="${item.keep[0] * w}" y="${item.keep[1] * h}" width="${(item.keep[2] - item.keep[0]) * w}" height="${(item.keep[3] - item.keep[1]) * h}" fill="none" stroke="#ff9500" stroke-width="5"/>` : '';
         const image = path.join(folder, `${n}-${k}.svg`);
-        fs.writeFileSync(image, gridded(picture, w, h, `<path fill="#000" fill-opacity=".5" fill-rule="evenodd" d="M0 0H${w}V${h}H0ZM${x} ${y}h${across}v${down}h${-across}Z"/><rect x="${x}" y="${y}" width="${across}" height="${down}" fill="none" stroke="#fff" stroke-width="4"/>${item.box ? '' : `<svg x="${x}" y="${y}" width="${across}" height="${down}" viewBox="0 0 ${wide} ${high}" preserveAspectRatio="none">${inside}</svg>`}`));
-        return { image, badge: item.id ? `piece ${item.id}` : item.place, text: `${item.media.name} ${item.kind === 'still' ? '' : clock(at, true).slice(0, -2)}`, note: `focus ${JSON.stringify(moves ? item.focus : item.focus[0])}${moves || item.zoom[0] !== 1 ? ` zoom ${JSON.stringify(moves ? item.zoom : item.zoom[0])}` : ''}${item.aimed ? '' : ' (not set)'}` };
+        fs.writeFileSync(image, gridded(picture, w, h, `<path fill="#000" fill-opacity=".5" fill-rule="evenodd" d="M0 ${-room[0]}H${w}V${h + room[1]}H0ZM${x} ${y}h${across}v${down}h${-across}Z"/><rect x="${x}" y="${y}" width="${across}" height="${down}" fill="none" stroke="#fff" stroke-width="4"/>${item.box ? '' : `<svg x="${x}" y="${y}" width="${across}" height="${down}" viewBox="0 0 ${wide} ${high}" preserveAspectRatio="none">${inside}</svg>`}${kept}`, room));
+        const place = item.keep && !item.byHand ? `keep ${JSON.stringify(item.keep)}, enlarged ${view.size.toFixed(2)} times${item.fit === 'extend' ? `, ${Math.round((1 - view.across * view.down) * 100)} % continued` : ''}` : `focus ${JSON.stringify(moves ? item.focus : item.focus[0])}${moves || item.zoom[0] !== 1 ? ` zoom ${JSON.stringify(moves ? item.zoom : item.zoom[0])}` : ''}${item.aimed ? '' : ' (not set)'}`;
+        return { image, badge: item.id ? `piece ${item.id}` : item.place, text: `${item.media.name} ${item.kind === 'still' ? '' : clock(at, true).slice(0, -2)}`, note: place };
       }));
     }), 4)).flat();
-    const names = await drawSheets(browser, { folder: target, name: resultOf(film, 'focus'), title: `What stays of every picture at ${film.width} × ${film.height}. Focus is [across, down], 0 to 1${whole ? '. Inside: what the app leaves free; captions stand below the dashed line' : ''}`, cells, columns: 4, rows: 6, width: 1960 });
-    console.log(`Look at ${names.map((name) => show(path.join(target, name))).join(', ')}\nThe bright part stays, at the beginning and at the end of a piece. Write the place that must be in it as "focus": [across, down] into the piece, or into its source for all of its pieces.${whole ? ' A mouth belongs above the dashed line.' : ''}`);
+    const names = await drawSheets(browser, { folder: target, name: resultOf(film, 'focus'), title: `What stays of every picture at ${film.width} × ${film.height}. Places are [across, down], 0 to 1. Orange: "keep". Grey: the edge is continued${whole ? '. White lines: what the app leaves free; dashed: the captions' : ''}`, cells, columns: 4, rows: 6, width: 1960 });
+    console.log(`Look at ${names.map((name) => show(path.join(target, name))).join(', ')}\nThe bright part stays, at the beginning and at the end of a piece. Read off what has to be seen whole (a head with its hair, a tool and what it works on) and write it as "keep": [left, top, right, bottom] into the source, for all of its pieces, or into one piece. Size and place follow from it.`);
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }

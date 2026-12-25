@@ -9,18 +9,22 @@
  *   node rough-cut.mjs --apply edit/paper.md                 takes the decisions made in paper.md into edit.json; without a
  *                                                            transcript also the words that a person wrote behind the lines
  *   node rough-cut.mjs edit/edit.json --drop 3,7-9           or decide by number; also --order 12,1-6,10
- *   node rough-cut.mjs edit/edit.json --order 8,12-15 --out edit/clip-1.json --pause 0.25 --before 0.05 --after 0.1
- *                                                            a short clip out of a long film, cut closer than the film
+ *   node rough-cut.mjs edit/edit.json --order 8,12-15 --size 1080x1920 --for vertical --max 45 --out edit/clip-1.json
+ *                                                            a second film out of the same cut, in another shape; with
+ *                                                            --before 0.1 --after 0.2 less air between the sentences
  *   node rough-cut.mjs edit/edit.json --camera camB=5,9-11   shows these lines from another camera that runs along
  *   node rough-cut.mjs edit/edit.json --paper                writes paper.md again from the cut as it is now
  *
  * Options
  *   --out edit/edit.json      where the cut goes; with --order a new file, for example edit/clip-1.json
- *   --size 1080x1920 --for short     output of that new file
+ *   --size 1080x1920 --for short     shape and destination of the film. In another shape it starts without the crops, sizes
+ *                             and boxes of the old one; what has to be seen ("keep") stays
+ *   --max 45                  the longest that the film may last, in seconds or as 1:30: says how much still has to go
  *   --transcript talk.json    transcript of the recording (repeat it in the order of the recordings)
- *   --pause 0.45              a pause longer than this is cut out, when that saves at least 0.15 s; what stays is
- *   --before 0.1 --after 0.2  this much before the first and after the last sound of a sentence. Together with an edit.json that
- *                             has pieces these three cut its sentences anew; everything else in the pieces stays
+ *   --before 0.15 --after 0.4     so much stays before the first and after the last sound of a sentence, together the pause
+ *                             between two of them; an upright film gets 0.1 and 0.2. With an edit.json that has pieces they cut
+ *                             its sentences anew; everything else in the pieces stays
+ *   --pause 0.7               a pause longer than this is cut out. Default: when that saves at least 0.15 s
  *   --fillers "um,uh,er"      takes these words out where the transcript has word times and the word stands free; also out of
  *                             a cut that has pieces
  *   --language my             language of the speech, when its letters do not tell
@@ -35,7 +39,8 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { UserError } from './lib/browser.mjs';
-import { checkFields, cutsOf, madeFor, numbers, openMedia, planEdit, readEdit, readJson, readText, run, show, writeJson } from './lib/edit.mjs';
+import { checkFields, cutsOf, madeFor, numbers, openMedia, planEdit, readEdit, readJson, readText, run, show, toSeconds, writeJson } from './lib/edit.mjs';
+import { isTall } from './lib/frame.mjs';
 import { STEP, joined, levelsOf, speechIn } from './lib/hear.mjs';
 import { clock, seconds } from './lib/media.mjs';
 import { survey } from './lib/survey.mjs';
@@ -53,7 +58,7 @@ await run(async () => {
   let options;
   try {
     options = parseArgs({ allowPositionals: true, options: {
-      apply: { type: 'string' }, paper: { type: 'boolean' }, drop: { type: 'string' }, order: { type: 'string' }, camera: { type: 'string', multiple: true }, out: { type: 'string' }, size: { type: 'string' }, for: { type: 'string' },
+      apply: { type: 'string' }, paper: { type: 'boolean' }, drop: { type: 'string' }, order: { type: 'string' }, camera: { type: 'string', multiple: true }, out: { type: 'string' }, size: { type: 'string' }, for: { type: 'string' }, max: { type: 'string' },
       transcript: { type: 'string', multiple: true }, pause: { type: 'string' }, before: { type: 'string' }, after: { type: 'string' }, fillers: { type: 'string' }, language: { type: 'string' }, whole: { type: 'boolean' }, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     } });
   } catch (error) { throw new UserError(`${error.message}. See --help.`); }
@@ -63,8 +68,10 @@ await run(async () => {
     return values.help ? 0 : 2;
   }
   numbers(values, { pause: [0, 10, 0.4], before: [0, 10, 0.1], after: [0, 10, 0.2] });
-  const { pause = 0.45, before = 0.1, after = 0.2, language } = values;
-  const settings = { pause, before, after, language };
+  if (values.size && !/^\d{2,4}x\d{2,4}$/.test(values.size)) throw new UserError(`--size ${values.size}: write it like 1080x1920.`);
+  if (values.max && !(toSeconds(values.max) > 0)) throw new UserError(`--max ${values.max}: the longest that the film may last, in seconds (45) or as 1:30.`);
+  const { pause, before, after, language, size } = values;
+  const settings = { pause, before, after, language, size };
   const closer = ['pause', 'before', 'after'].some((key) => values[key] !== undefined);
   const again = closer || values.fillers !== undefined;
   if (values.whole && ['fillers', 'apply', 'drop', 'order', 'camera', 'paper'].some((key) => values[key] !== undefined)) throw new UserError('--whole makes a first cut from which nothing is missing. Take words or lines out of it afterwards.');
@@ -72,9 +79,10 @@ await run(async () => {
   if (values.apply) return applyPaper(path.resolve(values.apply), settings, values);
   const [first] = positionals;
   if (/\.json$/i.test(first) && !values.transcript && fs.existsSync(first) && readJson(first).pieces?.length) {
-    if (values.drop || values.order || values.camera || (again && !values.force)) return change(path.resolve(first), values, again && { ...settings, closer });
+    const other = values.size || values.for || values.max;
+    if (values.drop || values.order || values.camera || (other && (values.out || !values.force)) || (again && !values.force)) return change(path.resolve(first), values, again && { ...settings, closer });
     if (values.paper) { const edit = readEdit(first); const target = paperBeside(path.resolve(first)); fs.writeFileSync(target, paper(edit, await speech(edit, path.dirname(path.resolve(first)), settings), target)); console.log(`Wrote ${show(target)}: the film as it is now, line by line.`); return 0; }
-    if (!values.force) throw new UserError(`${first} has pieces already. --drop, --order, --camera, --pause, --fillers and --paper work on them; --force makes the first cut anew.`);
+    if (!values.force) throw new UserError(`${first} has pieces already. --drop, --order, --camera, --pause, --fillers, --size, --max and --paper work on them; --force makes the first cut anew.`);
   }
   return create(positionals, settings, values);
 });
@@ -106,20 +114,21 @@ async function create(inputs, settings, values) {
     if (fs.existsSync(out) && !values.force) throw new UserError(`${show(out)} exists. Choose another --out, or --force to start again (the old one is kept as ${path.basename(out, '.json')}.old.json).`);
     edit = { title: path.basename(inputs[0]).replace(/\.\w+$/, ''), sources: {} };
     for (const [i, file] of inputs.entries()) {
-      const { media, sound, damage } = await survey(path.resolve(file));
+      const { media, sound, zoom, damage } = await survey(path.resolve(file));
       if (damage) console.log(`${path.basename(file)}: ${damage}.`);
       if (media.kind === 'sound' && inputs.length > 1) throw new UserError(`${file} has no picture. If it ran beside a camera: node sync.mjs ${inputs.find((name) => name !== file)} ${file} --edit ${show(out)}, and then node rough-cut.mjs ${show(out)}.`);
       const words = values.transcript?.[i] ?? wordsBeside(path.resolve(file))[0];
       let name = path.basename(file).replace(/\.\w+$/, '').replace(/\s+/g, '-');
       while (edit.sources[name]) name += '-2';
-      edit.sources[name] = { file: place(file), ...(words ? { transcript: place(words) } : {}), ...(sound ? { sound } : {}) };
+      edit.sources[name] = { file: place(file), ...(words ? { transcript: place(words) } : {}), ...(sound ? { sound } : {}), ...(zoom ? { zoom } : {}) };
+      if (zoom) console.log(`${path.basename(file)} has a line at its edge, so it is shown a little larger: "zoom": ${zoom}`);
     }
   }
   const sources = await speech(edit, folder, settings);
   const [picture] = sources.values();
   const video = picture.media.video;
   const scale = Math.min(1, 1920 / Math.max(video.width, video.height), 1080 / Math.min(video.width, video.height));
-  edit.output = { size: `${Math.round((video.width * scale) / 2) * 2}x${Math.round((video.height * scale) / 2) * 2}`, fps: Number(madeFor(video).value.toFixed(3)), ...edit.output };
+  edit.output = { size: `${Math.round((video.width * scale) / 2) * 2}x${Math.round((video.height * scale) / 2) * 2}`, fps: Number(madeFor(video).value.toFixed(3)), ...edit.output, ...wantedOutput(values) };
 
   const fillers = fillersOf(values);
   const pieces = [];
@@ -175,6 +184,11 @@ async function create(inputs, settings, values) {
   return 0;
 }
 
+/** --size, --for and --max as fields of "output". */
+function wantedOutput({ size, for: purpose, max }) {
+  return { ...(size ? { size } : {}), ...(purpose ? { for: purpose } : {}), ...(max ? { max: toSeconds(max) } : {}) };
+}
+
 /** The words of --fillers. They go only where they stand free: a word cut off in the middle is worse than an "um". */
 function fillersOf({ fillers }) {
   const list = new Set((fillers ?? '').split(',').map(bare).filter(Boolean));
@@ -213,13 +227,17 @@ function report(film, sources) {
 // ------------------------------------------------------------------------------------------------ what was said, and where it may be cut
 
 /** For every source of speech: words, sentences, and the moments between words. */
-async function speech(edit, folder, { pause, before, after, language }) {
+async function speech(edit, folder, settings) {
   const [sources, recordings] = [new Map(), new Map()];
   for (const [name, own] of Object.entries(edit.sources ?? {})) {
     const file = path.resolve(folder, own.file ?? '');
     if (!own.file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) throw new UserError(`sources.${name}.file: no such file ${show(file)}`);
     recordings.set(name, await openMedia(file));
   }
+  // An upright film gets less air: nobody has sat down to watch it.
+  const size = (settings.size ?? edit.output?.size)?.split('x').map(Number) ?? (({ width, height } = {}) => [width, height])([...recordings.values()].find(({ video }) => video)?.video);
+  const { language, before = isTall(...size) ? 0.1 : 0.15, after = isTall(...size) ? 0.2 : 0.4 } = settings;
+  const pause = settings.pause ?? before + after + 0.15;
   const said = allWords(edit, folder, language ? { language } : {});
   let n = 0;
   for (const [name, own] of Object.entries(edit.sources ?? {})) {
@@ -232,8 +250,13 @@ async function speech(edit, folder, { pause, before, after, language }) {
     const { levels, left, right } = await levelsOf(heard, own.sound ?? {}, media.duration, path.join(folder, '.cache'));
     const { floor, speech: loud, threshold, stretches } = speechIn(levels);
     if (words) settle(words, stretches);
-    // A quiet word that the threshold missed still counts as speech, or it would be cut off.
-    const known = (words ?? []).filter((word) => word.exact).map((word) => [word.start + 0.03, Math.min(word.end - 0.03, word.start + 0.35 + 0.08 * word.text.length)]).filter(([a, b]) => b > a);
+    // A quiet word that the threshold missed still counts as speech, or it would be cut off. But the times of a recogniser run
+    // into the pauses: where the sound of a word begins clearly later, or ends clearly earlier, the sound counts.
+    const known = (words ?? []).filter((word) => word.exact).map((word) => {
+      const [from, to] = [word.start + 0.03, Math.min(word.end - 0.03, word.start + 0.35 + 0.08 * word.text.length)];
+      const heard = stretches.filter(([a, b]) => b > from && a < to);
+      return [heard.length && heard[0][0] - from > 0.15 ? heard[0][0] - 0.1 : from, heard.length && to - heard.at(-1)[1] > 0.15 ? heard.at(-1)[1] + 0.1 : to];
+    }).filter(([a, b]) => b > a);
     // A cut that saves less than 0.15 s is a jump for nothing.
     const groups = joined([...stretches, ...known].sort((a, b) => a[0] - b[0]), Math.max(pause, before + after + 0.15));
     const groupAt = (time) => { let best = 0; for (let i = 0; i < groups.length; i += 1) { if (time >= groups[i][0] && time <= groups[i][1]) return i; if (Math.abs(time - groups[i][0]) < Math.abs(time - groups[best][0])) best = i; } return best; };
@@ -334,7 +357,7 @@ function speakers(source, all) {
 /** The same moment shown and heard by another source that hears the same recording: { ...piece, source, from, to }. */
 function seenBy(piece, own, other, name) {
   const move = (time) => round((((typeof time === 'string' ? seconds(time) : time) - own.offset) * own.ratio) / other.ratio + other.offset);
-  const { focus, zoom, fit, ...rest } = piece;
+  const { focus, zoom, fit, keep, ...rest } = piece;
   return { ...rest, source: name, from: move(piece.from ?? 0), ...(piece.to === undefined ? {} : { to: move(piece.to) }) };
 }
 
@@ -487,7 +510,7 @@ async function applyPaper(file, settings, values) {
 }
 
 /** Pieces that the paper does not know (titles, photos) stay behind the piece they followed. */
-async function finish(home, edit, pieces, mentioned, notes, values, sources) {
+async function finish(home, edit, pieces, mentioned, notes, values, sources, divided = new Map()) {
   edit.pieces.forEach((piece, i) => {
     if (mentioned.has(lineOf(piece.id)) || mentioned.has(String(piece.id)) || pieces.includes(piece)) return;
     let at = -1;
@@ -505,24 +528,72 @@ async function finish(home, edit, pieces, mentioned, notes, values, sources) {
   const moved = path.relative(path.dirname(out), path.dirname(home));
   if (moved) throw new UserError(`--out has to be in ${show(path.dirname(home))}: the paths in the file count from there.`);
   if (out !== home && fs.existsSync(out) && !values.force) throw new UserError(`${show(out)} exists. Choose another --out or --force.`);
-  const output = { ...edit.output, ...(values.size ? { size: values.size } : {}), ...(values.for ? { for: values.for } : {}) };
+  const output = { ...edit.output, ...wantedOutput(values) };
   const had = await planEdit(home);
-  save(out, { ...edit, ...(out === home ? {} : { captions: undefined }), output: Object.keys(output).length ? output : undefined, pieces, over: attached('over'), sounds: attached('sounds') });
-  const film = await planEdit(out);
+  let next = { ...edit, ...(out === home ? {} : { captions: undefined }), output: Object.keys(output).length ? output : undefined, pieces, over: attached('over'), sounds: attached('sounds') };
+  const [wide, high] = (output.size ?? `${had.width}x${had.height}`).split('x').map(Number);
+  if (Math.abs(Math.log((wide / high) / (had.width / had.height))) > 0.02) next = reshaped(next, notes);
+  if (out !== home && edit.title) notes.push(`the title is still "${edit.title}": players show it, so give this film its own`);
+  save(out, next);
+  let film = await planEdit(out);
+  // Which layer of the old film each layer of the new one was.
+  const from = (edit.over ?? []).flatMap((item, i) => (next.over && (item.piece === undefined || alive.has(String(item.piece))) ? [i] : []));
+  if (onCuts(had, film, next.over, from, divided)) { writeJson(out, next); film = await planEdit(out); }
   console.log(`${clock(had.duration, true).slice(0, -2)} → ${clock(film.duration, true).slice(0, -2)}, ${film.pieces.length} pieces, ${cutsOf(film)} cuts`);
   if (notes.length) console.log(notes.map((note) => `  - ${note}`).join('\n'));
   if (sources) report(film, new Map());
   if (film.warnings.length) console.log(film.warnings.map((note) => `  - ${note}`).join('\n'));
+  const over = film.max ? film.duration - film.max : 0;
+  if (over > 0.02 && over < film.duration / 3) console.log(`What every piece takes:\n${film.pieces.slice(0, 60).map((piece) => `  ${piece.id.padStart(4)} ${film.time(piece.frames).toFixed(1).padStart(5)} s  ${piece.says.slice(0, 80)}`).join('\n')}`);
   console.log(`\nWrote ${show(out)}. Next: node render-edit.mjs ${show(out)} --preview`);
   return 0;
 }
 
-/** The same sentences with less air, or without their fillers. What was set in a piece stays in all of its parts. */
-function tighten(edit, pieces, sources, notes, { closer, fillers }) {
+/** The same film in another shape: crops, sizes and boxes were made for the old one. What has to be seen ("keep") stays true. */
+function reshaped(edit, notes) {
+  const changed = [];
+  const free = (item, name) => {
+    const { fit, focus, zoom, box, ...rest } = item;
+    if ([fit, focus, zoom, box].some((value) => value !== undefined)) changed.push(name);
+    return rest;
+  };
+  // A source that is shown a little larger hides a line at its edge. That is true in every shape.
+  const source = (item, name) => (item.zoom <= 1.05 ? { ...free({ ...item, zoom: undefined }, name), zoom: item.zoom } : free(item, name));
+  const next = { ...edit, sources: edit.sources && Object.fromEntries(Object.entries(edit.sources).map(([name, item]) => [name, source(item, name)])), pieces: edit.pieces.map((item) => free(item, `piece ${item.id}`)), over: edit.over?.map((item, i) => free(item, `over[${i}]`)) };
+  if (changed.length) notes.push(`another shape, so "fit", "focus", "zoom" and "box" are gone from ${changed.slice(0, 16).join(', ')}${changed.length > 16 ? ` and ${changed.length - 16} more` : ''}. Say what has to be seen with "keep", then look at render-edit.mjs … --frames`);
+  return next;
+}
+
+/**
+ * A picture on top that ended on a cut ends on the same cut of the new film, also when its sentence got shorter: the speaker
+ * would flash up behind it for three frames. from[i] = number that layer i had in the old film. true when one was changed.
+ */
+function onCuts(had, film, over, from, divided) {
+  let moved = false;
+  for (const layer of film.over) {
+    const item = over[layer.index];
+    const old = had.over.find((other) => other.index === from[layer.index]);
+    if (!old || (item.for === undefined && item.to === undefined)) continue;
+    const under = had.pieces.find((piece) => Math.abs(piece.start + piece.frames - old.start - old.frames) <= 5 && piece.start < old.start + old.frames);
+    const last = under && (divided.get(under.id)?.all.at(-1).id ?? under.id);
+    const piece = film.pieces.find(({ id }) => id === String(last));
+    const wanted = piece ? piece.start + piece.frames - layer.start : 0;
+    const enough = layer.kind !== 'film' || film.time(wanted) * layer.speed <= layer.media.duration - layer.from;
+    // On the end of another piece only when that piece still follows as it did.
+    const far = under?.id !== String(item.piece) && Math.abs(wanted - layer.frames) > film.count(1);
+    if (wanted === layer.frames || wanted < film.count(0.3) || !enough || far) continue;
+    if (item.to === undefined) item.for = round(film.time(wanted)); else item.to = round(layer.from + film.time(wanted) * layer.speed);
+    moved = true;
+  }
+  return moved;
+}
+
+/** The same sentences with less air, or without their fillers. What was set in a piece stays in all of its parts; `divided` learns which they are. */
+function tighten(edit, pieces, sources, notes, { closer, fillers, divided }) {
   const time = (value) => (typeof value === 'string' ? seconds(value) : value);
   const taken = new Set(edit.pieces.map((piece) => String(piece.id)));
   const next = (id) => { const name = Array.from({ length: 25 }, (_, k) => `${lineOf(id) ?? id}${String.fromCharCode(98 + k)}`).find((other) => !taken.has(other)); taken.add(name); return name; };
-  const [silent, divided] = [[], new Map()];
+  const silent = [];
   const cut = pieces.flatMap((piece) => {
     const source = sources.get(piece.source);
     if (!source || piece.freeze || piece.html || piece.card) return [piece];
@@ -559,7 +630,7 @@ function tighten(edit, pieces, sources, notes, { closer, fillers }) {
   return cut;
 }
 
-/** Decisions by number: --drop, --order, --camera; and less air between the words: --pause, --before, --after, --fillers. */
+/** Decisions by number: --drop, --order, --camera; less air between the words: --pause, --before, --after, --fillers; another shape: --size, --for, --max. */
 async function change(home, values, settings) {
   const edit = readEdit(home);
   const names = edit.pieces.map((piece) => String(piece.id));
@@ -595,6 +666,7 @@ async function change(home, values, settings) {
   }
   if (!pieces.length) throw new UserError('Nothing would be left of the film.');
   const sources = settings ? await speech(edit, path.dirname(home), settings) : null;
-  if (sources) pieces = tighten(edit, pieces, sources, notes, { closer: settings.closer, fillers: fillersOf(values) });
-  return finish(home, edit, pieces, new Set(edit.pieces.flatMap((piece) => [String(piece.id), lineOf(piece.id)]).filter(Boolean)), notes, values, sources);
+  const divided = new Map(); // for every piece that was cut anew: the pieces it became
+  if (sources) pieces = tighten(edit, pieces, sources, notes, { closer: settings.closer, fillers: fillersOf(values), divided });
+  return finish(home, edit, pieces, new Set(edit.pieces.flatMap((piece) => [String(piece.id), lineOf(piece.id)]).filter(Boolean)), notes, values, sources, divided);
 }
