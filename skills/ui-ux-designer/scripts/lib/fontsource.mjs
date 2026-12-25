@@ -64,10 +64,11 @@ const EXTRA = /^(latin-ext|cyrillic|cyrillic-ext|greek|greek-ext|vietnamese|symb
 
 /**
  * The files of a font for some scripts (default: Latin and the script it is made for) and weights, and its CSS rules:
- * { family, license, parts, weights, faces: [{ file, bytes, css(url) }] }. Variable fonts where they exist.
+ * { family, license, parts, weights, faces: [{ file, bytes, css(url) }] }. Variable fonts where they exist, unless one
+ * file for each weight is asked for with "single": Chrome puts a variable font into a PDF as drawings, not as letters.
  */
-export async function fontFaces(name, { scripts, weights, italic = false } = {}) {
-  const font = await fontPackage(name, { variable: true }) ?? await fontPackage(name);
+export async function fontFaces(name, { scripts, weights, italic = false, single = false } = {}) {
+  const font = (single ? null : await fontPackage(name, { variable: true })) ?? await fontPackage(name) ?? await fontPackage(name, { variable: true });
   if (!font) throw new UserError(`Fontsource has no font called "${name}". Look the name up on fontsource.org.`);
   const { id, files, meta, ranges, variable } = font;
   const parts = scripts ?? Object.keys(ranges).filter((part) => part === 'latin' || !EXTRA.test(part));

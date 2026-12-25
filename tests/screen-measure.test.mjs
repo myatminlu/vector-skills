@@ -74,6 +74,22 @@ const android = (below, bar = below === 'keys' ? 688 : 712) => [
   below === 'keys' ? at([0, 752, 360, 48], 'background:#000') + [0, 1, 2].map((n) => at([68 + n * 104, 768, 16, 16], fill('#FFF', n * 4))).join('') : '',
 ].join('');
 
+/** Two parts from before iOS 26 that are still copied by hand: the alert, and the choices with Cancel in a block of its own. */
+const hair = 'background:#C6C6C8';
+const alert = (width, top) => {
+  const left = (width - 270) / 2;
+  return [
+    at([left, top, 270, 146], fill('#FFF', 14)), at([left, top + 102, 270, 1 / 3], hair), at([width / 2, top + 102, 1 / 3, 44], hair),
+    words(left + 60, top + 20, 17, 'Give back this hour?', 'font-weight:600'), words(left + 52, top + 50, 13, 'The visit goes back on your card.'),
+    words(left + 45, top + 113, 17, 'Keep it'), words(left + 172, top + 113, 17, 'Give back'),
+  ].join('');
+};
+const choices = (width, end) => [
+  at([8, end - 236, width - 16, 171], fill('#FFF', 14)), ...[1, 2].map((n) => at([8, end - 236 + n * 57, width - 16, 1 / 3], hair)),
+  ...['Change the time', 'Invite a friend', 'Give back'].map((name, n) => words(width / 2 - 60, end - 218 + n * 57, 20, name)),
+  at([8, end - 57, width - 16, 57], fill('#FFF', 14)), words(width / 2 - 30, end - 40, 20, 'Cancel', 'font-weight:600'),
+].join('');
+
 const web = [
   at([0, 0, 1200, 64], 'background:#FFF;border-bottom:1px solid #DDD'), words(40, 20, 20, 'Tickets'),
   ...['One way', 'Return', 'Group'].flatMap((name, n) => [at([40 + n * 380, 120, 360, 220], 'background:#FFF;border:1px solid #D0D0D7;border-radius:12px'), words(64 + n * 380, 148, 18, name)]),
@@ -95,6 +111,10 @@ const screens = {
   keys: [360, 800, 3, '#FEF7FF', android('keys')],
   'no handle': [360, 800, 3, '#FEF7FF', android()],
   guess: [360, 800, 3, '#FEF7FF', words(16, 44, 22, 'Stops')],
+  alert: [402, 874, 3, '#999', words(16, 120, 34, 'Bookings') + alert(402, 364)],
+  choices: [402, 874, 3, '#999', words(16, 120, 34, 'Bookings') + choices(402, 840)],
+  floating: [402, 874, 3, '#F2F2F7', iphone() + at([330, 719, 56, 56], fill('#EADDFF', 16)) + at([346, 735, 24, 24], fill('#21005D', 4))],
+  'android copy': [360, 800, 3, '#999', words(16, 44, 22, 'Stops') + alert(360, 260) + choices(360, 776) + at([126, 786, 108, 4], fill('#1D1B20'))],
   web: [1200, 700, 1, '#F6F6F8', web],
   'it\'s ပုံ': [402, 874, 3, '#FFF', colors],
   photo: [402, 874, 3, '#FFF', photo],
@@ -152,6 +172,14 @@ describe('screen-measure.mjs', { concurrency: 4, skip }, () => {
     const [result] = await json('before.png');
     same('before', result);
     assert.deepEqual(result.signs, { now: 0, before: 7, own: 0 }, JSON.stringify(result.compared, null, 1));
+  });
+
+  test('parts from before iOS 26 and from the other system are named, on both systems', async () => {
+    const [asked, chosen, button, android] = await json('alert.png', 'choices.png', 'floating.png', 'android copy.png');
+    assert.deepEqual([asked.signs, signs(asked)], [{ now: 0, before: 1, own: 0 }, { 'box in the middle': 'before' }]);
+    assert.deepEqual([chosen.signs, signs(chosen)], [{ now: 0, before: 1, own: 0 }, { 'choices at the lower edge': 'before' }]);
+    assert.deepEqual([button.signs, signs(button)['floating button']], [{ now: 8, before: 0, own: 1 }, 'own']);
+    assert.deepEqual([android.screen.width, signs(android)], [360, { 'box in the middle': 'own', 'choices at the lower edge': 'own' }]);
   });
 
   test('Android: handle, buttons or a part of the system give the scale, and without them the script says what it assumes', async () => {

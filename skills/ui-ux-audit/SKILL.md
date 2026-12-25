@@ -75,7 +75,7 @@ downloaded. `--help` explains each one.
 | "Is this accessible?" | the order of work there | `references/accessibility.md` |
 | "What do you think of this screen?" | "An answer in the chat" below: the one thing that matters most, three to seven points with reasons, one thing to keep. No report file | |
 | A question: "can we say we are compliant", "is he right", "write this up for the team" | the answer is the work: "An answer in the chat" below | |
-| Earlier findings and a new version | the retest | `references/report.md` 12 |
+| Earlier findings and a new version | the retest | `references/report.md` 14 |
 
 **An answer in the chat** has to be usable the same hour:
 

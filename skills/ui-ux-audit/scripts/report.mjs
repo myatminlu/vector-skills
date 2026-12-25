@@ -8,7 +8,7 @@
  *   node report.mjs ux-audit/findings.json --pages         also report-pages.jpg: every page of the PDF at a glance
  *   node report.mjs --labels my                            prints the built-in words of a language, to change them
  *
- * Options: --out <dir> · --no-pdf · --browser <path>
+ * Options: --out <dir> · --no-pdf · --browser <path> · --paper letter (the PDF for readers in North America; else A4)
  *          --font <name or file>   the letters of the report, from Fontsource or a file. Without it Source Sans 3, or the
  *                                  Noto font of the script (Burmese, Thai, Khmer, Hindi, Arabic …); "none" embeds nothing
  *
@@ -25,10 +25,10 @@ import { parseArgs } from 'node:util';
 import { launch, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
 import { fontFaces } from './lib/fontsource.mjs';
 import { fontsUsed, LAST_RESORT } from './lib/measure.mjs';
-import { LABELS, list, markdown, page as html, PRIORITIES } from './lib/report-page.mjs';
+import { LABELS, list, markdown, page as html, PAPER, picturesBelow, PRIORITIES, turnPages } from './lib/report-page.mjs';
 import { drawSheets } from './lib/sheet.mjs';
 
-const CONFIDENCE = ['seen', 'measured', 'inferred'];
+const CONFIDENCE = ['seen', 'tried', 'measured', 'read', 'inferred'];
 const FONT_OF = { my: 'Myanmar', km: 'Khmer', th: 'Thai', lo: 'Lao', hi: 'Devanagari', mr: 'Devanagari', ne: 'Devanagari', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', si: 'Sinhala', ar: 'Arabic', fa: 'Arabic', ur: 'Arabic', he: 'Hebrew' };
 
 /** Width and height of a PNG or JPEG in pixels, else null. */
@@ -88,6 +88,10 @@ function places(e, file, say) {
 }
 
 const BLUR = /\b(works?|behaves?|functions?) (correctly|properly|fine|as expected|well)\b|\buser[- ]friendly\b|\b(improve|enhance|optimi[sz]e)d? (the )?(UX|UI|user experience|design|usability)\b/i;
+/** A title that only says what kind of paper this is. */
+const PLAIN_TITLE = /^(?:[\w&/' -]{0,40} )?(?:audit|review|report|findings|analysis|assessment)(?: report)?(?: (?:of|for) .{1,40})?$/i;
+/** The numbers of this skill's own rules. */
+const OWN_RULE = /(?<![\w`#-])(?:P(?:[4-9]|[1-7]\d)|W(?:[1-9]|[1-4]\d|50))(?![\w`-])/;
 const everyText = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(everyText) : []);
 
 /** Everything that makes a finding hard to act on is caught here, before anyone else reads it. */
@@ -101,6 +105,12 @@ function check(data, folder) {
   if (!findings.length) errors.push('findings is empty');
   if (data.logo && !fs.existsSync(path.resolve(folder, data.logo))) errors.push(`logo not found: ${data.logo}`);
   if (!data.summary) warnings.push('no "summary": three sentences that name every critical finding. Many people read only them.');
+  if (PLAIN_TITLE.test(String(data.title ?? '').trim())) warnings.push(`the title "${data.title}" says what kind of paper this is. Say what you found: "Not ready for the stores yet. The end of January can still be reached."`);
+  const isDay = (value) => /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value));
+  for (const [i, a] of list(data.answers).entries()) if (!a.question || !a.answer) errors.push(`answer ${i + 1}: needs "question" (what they asked, in their words) and "answer"`);
+  for (const [i, source] of list(data.sources).entries()) if (typeof source !== 'string' && !(source.title && /^https?:/.test(source.url ?? ''))) errors.push(`source ${i + 1}: needs "title" and a "url" that begins with http`);
+  const strange = everyText({ ...data, findings: null, labels: null }).join(' ').match(OWN_RULE)?.[0];
+  if (strange) warnings.push(`the reader does not know "${strange}". Write the rule as a sentence.`);
   const ids = new Set();
   const lookAt = (e, name, shape) => {
     const file = path.resolve(folder, e.image ?? '');
@@ -118,17 +128,19 @@ function check(data, folder) {
     if (!f.id) errors.push(`${name}: no id`);
     if (ids.has(String(f.id))) errors.push(`${name}: the id is used twice`);
     ids.add(String(f.id));
-    for (const key of ['title', 'where', 'now', 'fix', 'accept']) if (!f[key] || !Object.keys(f[key]).length) errors.push(`${name}: "${key}" is missing`);
+    for (const key of ['title', 'where', 'now', 'fix', 'accept']) if ((!f[key] || !Object.keys(f[key]).length) && !(key === 'now' && f.places)) errors.push(`${name}: "${key}" is missing`);
+    if (f.places && !(Array.isArray(f.places) && f.places.every((item) => item.where && (item.now || item.fix)))) errors.push(`${name}: each of "places" needs "where", and "now" or "fix"`);
     if (!PRIORITIES.includes(f.priority)) errors.push(`${name}: priority must be ${PRIORITIES.join(', ')}`);
-    if (f.confidence && !CONFIDENCE.includes(f.confidence)) errors.push(`${name}: confidence must be ${CONFIDENCE.join(', ')}`);
+    const sure = list(f.confidence);
+    if (sure.some((word) => !CONFIDENCE.includes(word))) errors.push(`${name}: confidence must be ${CONFIDENCE.join(', ')}, or a list of them`);
     if (f.source && !['said', 'added'].includes(f.source)) errors.push(`${name}: source must be "said" (in the recording) or "added" (found while checking)`);
     for (const team of Object.keys(f.fix ?? {})) if (!teams.includes(team)) errors.push(`${name}: "${team}" is not in teams`);
     if (!f.why) warnings.push(`${name}: no "why". Who loses what?`);
-    if (!list(f.evidence).length && f.confidence !== 'inferred') warnings.push(`${name}: no evidence. Add a picture or mark it "inferred".`);
-    if (f.confidence === 'inferred' && ['critical', 'high'].includes(f.priority)) warnings.push(`${name}: ${f.priority} but only inferred. Reproduce it first.`);
+    if (!list(f.evidence).length && !f.proof && !sure.includes('inferred')) warnings.push(`${name}: no evidence. Add a picture, or in "proof" what you did and what came out ("Two taps on a slow line: two orders", "No line of the source deletes an account").`);
+    if (sure.length && sure.every((word) => word === 'inferred') && ['critical', 'high'].includes(f.priority)) warnings.push(`${name}: ${f.priority} but only inferred. Reproduce it first.`);
     const vague = [...list(f.accept), ...everyText(f.fix)].map((text) => String(text).match(BLUR)?.[0]).find(Boolean);
     if (vague) warnings.push(`${name}: "${vague}" says nothing that somebody could check. Say what a person does and then sees.`);
-    const code = everyText({ ...f, evidence: null }).join(' ').match(/(?<![\w`#-])(?:P(?:[4-9]|[1-7]\d)|W(?:[1-9]|[1-4]\d))(?![\w`-])/)?.[0];
+    const code = everyText({ ...f, evidence: null }).join(' ').match(OWN_RULE)?.[0];
     if (code) warnings.push(`${name}: the reader does not know "${code}". Write the rule as a sentence.`);
     const shape = [];
     for (const e of list(f.evidence)) lookAt(e, name, shape);
@@ -137,6 +149,24 @@ function check(data, folder) {
   for (const d of list(data.decisions)) {
     if (!d.id || !d.question || list(d.options).length < 2) errors.push(`decision ${d.id ?? '?'}: needs id, question and at least two options, your advice first`);
     for (const e of list(d.evidence)) lookAt(e, `decision ${d.id}`, []);
+  }
+  if (data.plan) {
+    const { steps, to } = data.plan;
+    if (!Array.isArray(steps) || !steps.length) errors.push('plan: "steps" is empty');
+    if (to && !isDay(to)) errors.push(`plan: "to" is the date to meet, written as 2027-01-31, not "${to}"`);
+    const known = new Map(list(steps).map((step) => [step.what, step]));
+    for (const step of list(steps)) {
+      const name = `plan, "${step.what ?? '?'}"`;
+      const [from, until] = [step.from ?? step.to, step.to ?? step.from];
+      if (!step.what || !isDay(from) || !isDay(until)) { errors.push(`${name}: needs "what", and "from" and "to" written as 2027-01-31`); continue; }
+      if (from > until) errors.push(`${name}: ends before it begins`);
+      if (to && until > to) warnings.push(`${name}: ends after the date to meet. Then the first sentence of the report has to say so.`);
+      for (const other of list(step.after)) {
+        if (!known.has(other)) errors.push(`${name}: "after" names "${other}", which is no step of the plan`);
+        else if ((known.get(other).to ?? known.get(other).from) >= from) warnings.push(`${name}: begins before "${other}" is finished, and needs it`);
+      }
+    }
+    for (const d of list(data.decisions)) if (!d.by) warnings.push(`decision ${d.id}: there is a plan, so say until when it is needed ("by": "2026-12-29")`);
   }
   const rank = (id) => PRIORITIES.indexOf(findings.find((f) => String(f.id) === String(id))?.priority);
   const late = findings.find((f, i) => findings.slice(i + 1).some((next) => PRIORITIES.indexOf(next.priority) < Math.min(2, PRIORITIES.indexOf(f.priority))));
@@ -228,7 +258,7 @@ async function lettersFor(data, asked) {
   const name = asked ?? (FONT_OF[language] ? `Noto Sans ${FONT_OF[language]}` : /^(zh|ja|ko)$/.test(language) ? null : 'Source Sans 3');
   if (!name) return {};
   try {
-    const { family, faces } = await fontFaces(name);
+    const { family, faces } = await fontFaces(name, { weights: [400, 600], single: true });
     return { family, fonts: faces.map(({ bytes, css }) => css(`data:font/woff2;base64,${bytes.toString('base64')}`)).join('') };
   } catch (error) {
     if (asked || !(error instanceof UserError)) throw error;
@@ -258,10 +288,16 @@ async function pagePictures(browser, pdf, folder) {
   return files;
 }
 
+/** Chrome writes its own name and version into the PDF, where the client reads it as the author's program. The length stays, so nothing else moves. */
+function withoutTraces(file) {
+  const text = fs.readFileSync(file, 'latin1').replace(/\/(Creator|Producer) \(((?:\\.|[^\\)])*)\)/g, (_, key, words) => `/${key} (${' '.repeat(words.length)})`);
+  fs.writeFileSync(file, text, 'latin1');
+}
+
 await runMain(async () => {
   let parsed;
   try {
-    parsed = parseArgs({ allowPositionals: true, allowNegative: true, options: { out: { type: 'string' }, check: { type: 'boolean' }, pdf: { type: 'boolean', default: true }, pages: { type: 'boolean' }, font: { type: 'string' }, labels: { type: 'string' }, browser: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+    parsed = parseArgs({ allowPositionals: true, allowNegative: true, options: { out: { type: 'string' }, check: { type: 'boolean' }, pdf: { type: 'boolean', default: true }, pages: { type: 'boolean' }, font: { type: 'string' }, paper: { type: 'string', default: 'a4' }, labels: { type: 'string' }, browser: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   } catch (error) {
     throw new UserError(error.message);
   }
@@ -275,6 +311,8 @@ await runMain(async () => {
     console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, '').trim());
     return values.help ? 0 : 2;
   }
+  const paper = PAPER[values.paper.toLowerCase()];
+  if (!paper) throw new UserError(`--paper takes ${Object.keys(PAPER).join(' or ')}.`);
   let data;
   try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { throw new UserError(`Cannot read ${file}: ${error.message}`); }
   const folder = path.dirname(path.resolve(file));
@@ -296,20 +334,23 @@ await runMain(async () => {
     await prepareEvidence(browser, data, out);
     const kind = data.logo && { '.svg': 'svg+xml', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.webp': 'webp' }[path.extname(data.logo).toLowerCase()];
     const logo = data.logo && `data:image/${kind ?? 'png'};base64,${fs.readFileSync(path.resolve(folder, data.logo)).toString('base64')}`;
-    fs.writeFileSync(path.join(out, 'report.html'), html(data, t, { ...letters, logo }));
-    fs.writeFileSync(path.join(out, 'report.md'), markdown(data, t));
     const page = await browser.newPage({ width: 794, height: 1123 });
-    await page.goto(path.join(out, 'report.html'));
+    const build = async (below) => {
+      fs.writeFileSync(path.join(out, 'report.html'), html(data, t, { ...letters, logo, below, paper }));
+      await page.goto(path.join(out, 'report.html'));
+      await page.setView({ media: 'print', width: paper.view[0] });
+    };
+    await build([]);
+    const below = await page.evaluate(picturesBelow);
+    if (below.length) await build(below);
+    fs.writeFileSync(path.join(out, 'report.md'), markdown(data, t));
     const poor = (await fontsUsed(page)).filter(({ family }) => LAST_RESORT.test(family));
     if (poor.length) console.error(`! Some letters are drawn with ${poor.map(({ family }) => family).join(', ')}, a font for emergencies. Give the report a real one: --font "Noto Sans …" (fontsource.org has the names).`);
     if (values.pdf) {
-      await page.setView({ media: 'print', width: 658 }); // what is left of A4 between the margins
-      // Short findings stay in one piece. Longer ones break between their parts, so that no page stays half empty.
-      await page.evaluate(() => {
-        for (const finding of document.querySelectorAll('article')) if (finding.offsetHeight < 440) finding.classList.add('whole');
-        for (const part of document.querySelectorAll('.start,.row,.by,.beside')) if (part.offsetHeight > 480) part.classList.add('long');
-      });
+      const { small } = await page.evaluate(turnPages, paper.view[1]);
+      if (small.length) console.error(`! Too small to read: ${small.join('; ')}. Crop closer, or show two pictures in place of three.`);
       await page.pdf({ path: path.join(out, 'report.pdf') });
+      withoutTraces(path.join(out, 'report.pdf'));
       made.splice(1, 0, 'report.pdf');
       if (values.pages) {
         for (const name of fs.readdirSync(out)) if (/^report-pages(-\d+)?\.jpg$/.test(name)) fs.rmSync(path.join(out, name));

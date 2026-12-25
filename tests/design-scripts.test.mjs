@@ -76,7 +76,17 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       assert.match(await run(path.join(audit, 'scripts/report.mjs'), [`check/${name}.json`, '--check'], expected), says);
     };
     await Promise.all([
-      check('example', () => {}, 0, /finding 1: no evidence/),
+      check('example', () => {}, 0, /finding 2: no evidence/),
+      check('proof', () => {}, 0, /^(?![\s\S]*finding 1: no evidence)/),
+      check('title', (data) => { data.title = 'Course shop UX audit report'; }, 0, /says what kind of paper this is/),
+      check('answer', (data) => { delete data.answers[0].answer; }, 1, /answer 1: needs "question"/),
+      check('sure', (data) => { data.findings[0].confidence = ['tried', 'certain']; }, 1, /confidence must be seen, tried/),
+      check('kind', (data) => { data.findings[2].places[1] = { now: 'too pale' }; }, 1, /each of "places" needs "where"/),
+      check('source', (data) => { data.sources[0].url = 'w3.org'; }, 1, /source 1: needs "title" and a "url"/),
+      check('day', (data) => { data.plan.steps[0].from = 'Monday'; }, 1, /written as 2027-01-31/),
+      check('early', (data) => { data.plan.steps[1].from = '2027-02-04'; }, 0, /begins before "Order number for each payment \(1\)" is finished/),
+      check('overdue', (data) => { data.plan.to = '2027-02-15'; }, 0, /ends after the date to meet/),
+      check('until', (data) => { delete data.decisions[0].by; }, 0, /decision D1: there is a plan/),
       check('lacks', (data) => { delete data.findings[0].accept; }, 1, /"accept" is missing/),
       check('late', (data) => { data.order.reverse(); }, 0, /1 is critical and does not stand in the first step/),
       check('vague', (data) => { data.findings[1].accept = ['Signing in works correctly.']; }, 0, /"works correctly" says nothing/),
@@ -93,10 +103,14 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.example.json'), 'utf8'));
     const image = 'shots/pay-390-first-screen.png';
     example.findings.forEach((finding, i) => { finding.evidence = [{ image, caption: 'The page before paying', crop: [0, 0, 1, 1], ...(i ? {} : { mark: 'Pay now', hide: 'Su Su Hlaing' }) }]; });
+    // A long address among the sources must not push the page sideways on a small screen.
+    example.sources.push('Help pages, read through the search only: support.example.com/an-android-developer/with/a-long/address');
     write('shop/findings.json', JSON.stringify({ ...example, logo: 'logo.svg', checklists: true }));
     await run(path.join(audit, 'scripts/report.mjs'), ['shop/findings.json', '--out', 'shop/out', '--font', 'none']);
     const html = read('shop/out/report.html');
-    for (const words of ['data:image/svg', 'data:image/jpeg', 'Fig. 1', 'Done when', 'What first, and who does it', 'Said, but not a finding', '“Pay”']) assert.ok(html.includes(words), `${words} is not in the report`);
+    for (const words of ['data:image/svg', 'data:image/jpeg', 'Fig. 1', 'Done when', 'What first, and who does it', 'Said, but not a finding', '“Pay”', 'You asked', 'by 5 Feb', '8 Feb – 17 Feb', 'class="wait"', 'Tried: Three walks', '#a3a3a3 at 14 px', 'www.w3.org/TR/WCAG22/#contrast-minimum">w3.org/TR']) assert.ok(html.includes(words), `${words} is not in the report`);
+    assert.match(read('shop/out/report.md'), /\| The bank tries the new payment \| 8 Feb – 17 Feb \|/);
+    assert.match(read('shop/out/report.md'), /\*\*Can we send people from the campaign to it on 1 March\?\*\* Yes/);
     assert.match(read('shop/out/report.md'), /- \[ \] On a slow line tap `Pay` three times/);
     assert.match(read('shop/out/report.md'), /Fig\. 1: /);
     assert.equal(fs.readFileSync(path.join(tmp, 'shop/out/report.pdf')).subarray(0, 5).toString(), '%PDF-');
@@ -119,6 +133,40 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
         return spots.map(([x, y]) => [...pen.getImageData(Math.round(x * canvas.width), Math.round(y * canvas.height), 1, 1).data].slice(0, 3));
       }, [0.1, 0.3, 0.5, 0.7, 0.9].map((part) => [place.x + place.width * part, place.y + place.height / 2]));
       for (const [r, g, b] of pixels) assert.ok(Math.abs(r - 0x8a) < 9 && Math.abs(g - 0x8f) < 9 && Math.abs(b - 0x98) < 9, `the name shines through: ${JSON.stringify(pixels)}`);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('report.mjs turns the pages where a reader would, on both kinds of paper', { skip: needs.browser }, async () => {
+    const { PAPER, turnPages } = await import(pathToFileURL(path.join(audit, 'scripts/lib/report-page.mjs')));
+    write('pages/phone.html', '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pay</title><style>body{margin:16px;font:16px/1.5 sans-serif}</style><h1>Check and pay</h1><p>One course, $12.</p><button style="min-height:48px">Pay</button>');
+    await run(path.join(audit, 'scripts/page-audit.mjs'), ['pages/phone.html', '--name', 'phone', '--out', 'pages', '--widths', '390', '--no-focus']);
+    const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.example.json'), 'utf8'));
+    const image = 'shots/phone-390-first-screen.png';
+    const [heavy, , light] = example.findings;
+    // Twelve findings of different length, two thirds of them with one or two pictures of a phone.
+    const findings = Array.from({ length: 12 }, (_, i) => ({ ...(i % 2 ? light : heavy), id: String(i + 1), priority: i < 3 ? 'critical' : 'medium', places: undefined, now: Array(1 + (i % 4)).fill('A guest taps the button on a slow line, sees nothing happen, and taps it once more because the page gives no answer.'), evidence: Array.from({ length: i % 3 }, () => ({ image, caption: 'The page before paying', crop: [0, 0, 1, i % 2 ? 1 : 0.5] })) }));
+    write('pages/findings.json', JSON.stringify({ ...example, order: [{ name: 'First', findings: findings.map((f) => f.id) }], findings }));
+    const browser = await launch();
+    try {
+      for (const [name, box] of [['a4', [595, 842]], ['letter', [612, 792]]]) {
+        await run(path.join(audit, 'scripts/report.mjs'), ['pages/findings.json', '--out', `pages/${name}`, '--font', 'none', '--paper', name]);
+        const pdf = fs.readFileSync(path.join(tmp, `pages/${name}/report.pdf`), 'latin1');
+        assert.deepEqual(pdf.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/)?.slice(1).map((points) => Math.round(points)), box, name);
+        assert.doesNotMatch(pdf, /Skia|Chrom/, 'the PDF does not name the program that printed it');
+        const page = await browser.newPage({ width: 794, height: 1123 });
+        await page.goto(path.join(tmp, `pages/${name}/report.html`));
+        await page.setView({ media: 'print', width: PAPER[name].view[0] });
+        const { pages } = await page.evaluate(turnPages, PAPER[name].view[1]);
+        assert.equal(pdf.match(/\/Type\s*\/Page\b(?!s)/g).length, pages, `${name}: the browser turned other pages than planned`);
+        const torn = await page.evaluate(() => [...document.querySelectorAll('.turn')].filter((el) => {
+          const article = el.closest('article');
+          return article && article !== el && article.offsetHeight < 330;
+        }).map((el) => el.textContent.slice(0, 40)));
+        assert.deepEqual(torn, [], 'a short finding stays on one page');
+        await page.close();
+      }
     } finally {
       await browser.close();
     }

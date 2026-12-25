@@ -1808,12 +1808,35 @@ function compare(screen, found) {
     if (sign && !rows.some((r) => r.part === part && r.sign === sign)) signs[sign]++; // two switches are one sign
     rows.push({ part, measured, now, before, verdict, sign: sign ?? null });
   };
-  const groups = found.rows.filter((r) => r.what === 'group' || r.what === 'list');
+  /** A box parted by its own lines comes out as several. This puts the ones below back to the upper one. */
+  const joined = (b) => {
+    const below = found.boxes.filter((o) => near(o.y, b.y + b.height, 1.5) && o.x >= b.x - 1 && o.x + o.width <= b.x + b.width + 1);
+    return below.length ? joined({ ...b, height: Math.max(...below.map((o) => o.y + o.height)) - b.y, parted: true }) : b;
+  };
+  const middle = (b) => near(b.x, b.right, 1.5) && b.x > 20;
+  // Two parts that iOS drew before 26 and that are still copied by hand, on both systems.
+  const oldAlert = found.boxes
+    .filter((b) => middle(b) && is(b.width, 270) && [0, 1].every((n) => is(b.corners[n], 14, 2)))
+    .map(joined)
+    .find((b) => b.parted || is(b.corner, 14, 2));
+  const stacks = [...found.rows.filter((r) => r.what === 'group'), ...found.boxes];
+  const cancel = found.boxes.find((b) => is(b.x, 8, 1.5) && is(b.right, 8, 1.5) && is(b.height, 57, 5) && is(b.corner, 14, 2) && b.bottom < 60);
+  const oldChoices = cancel && stacks.find((r) => near(r.x, cancel.x, 1) && near(r.width, cancel.width, 1.5) && is(cancel.y - r.y - r.height, 8, 2));
+  const choices = oldChoices && `${oldChoices.n ? `${oldChoices.n} rows` : 'a block'} ${t(cancel.x)} from the sides, and one more block ${t(cancel.y - oldChoices.y - oldChoices.height)} below`;
+
+  const pageRows = found.rows.filter((r) => r !== oldChoices);
+  const groups = pageRows.filter((r) => r.what === 'group' || r.what === 'list');
   const even = distinct(
-    found.rows.filter((r) => ['group', 'list', 'lines', 'marks'].includes(r.what)).flatMap((r) => r.heights.filter((v, i, all) => all.length === 1 || v > 43).map(t)), // a low one among others is cut
+    pageRows.filter((r) => ['group', 'list', 'lines', 'marks'].includes(r.what)).flatMap((r) => r.heights.filter((v, i, all) => all.length === 1 || v > 43).map(t)), // a low one among others is cut
     by,
   );
-  const blocks = found.rows.filter((r) => r.what === 'blocks');
+  const blocks = pageRows.filter((r) => r.what === 'blocks');
+  const FAB = [
+    [56, 16],
+    [80, 20],
+    [96, 28],
+  ];
+  const isFab = (b) => FAB.some(([w, c]) => is(b.width, w) && is(b.height, w) && is(b.corner, c, by + 1));
   const known = () => {
     for (const c of found.known) say('colour', `${c.hex}, ${share(c.share)} of the picture`, c.now, c.before, c.verdict, c.sign);
   };
@@ -2035,13 +2058,24 @@ function compare(screen, found) {
         );
       }
     }
-    for (const b of found.boxes) {
-      // only exact fits: a card in the middle of a page looks the same
-      const middle = is(b.x, b.right, 1.5) && b.x > 20;
-      if (phone && middle && is(b.width, 320) && is(b.corner, 34, 2.5))
-        say('box in the middle', size(b, t), 'alert 320 wide, corner about 34', 'alert 270 wide, corner 14', 'like an alert', 'now');
-      if (phone && middle && is(b.width, 270) && is(b.corner, 14, 2))
-        say('box in the middle', size(b, t), 'alert 320 wide, corner about 34', 'alert 270 wide, corner 14', `alert ${OLD}`, 'before');
+    if (phone) {
+      const [alertNow, alertOld] = ['alert 320 wide, corner about 34', 'alert 270 wide, corner 14, lines between the answers'];
+      const alert = found.boxes.find((b) => middle(b) && is(b.width, 320) && is(b.corner, 34, 2.5)); // only an exact fit: a card in the middle of a page looks the same
+      if (alert) say('box in the middle', size(alert, t), alertNow, alertOld, 'like an alert', 'now');
+      if (oldAlert) say('box in the middle', size(oldAlert, t), alertNow, alertOld, `alert ${OLD}`, 'before');
+      if (choices)
+        say('choices at the lower edge', choices, 'they open out of the button that was pressed, without Cancel', 'rows of 57, corner 14, and Cancel in a block 8 below', OLD, 'before');
+      const low = bottom.y ?? screen.height - (screen.safe.bottom ?? 0);
+      const free = found.boxes.filter((b) => isFab(b) && b.right >= 12 && b.right <= 28 && b.y + b.height <= low + 1 && b.y + b.height >= low - 40);
+      if (free.length === 1)
+        say(
+          'floating button',
+          `${size(free[0], t)}, ${corner(free[0])}, ${t(free[0].right)} from the right`,
+          'none of this form: a round button of glass in the bar at the top or at the bottom',
+          'none: a symbol in the bar at the top',
+          'like the floating button of Android',
+          'own',
+        );
     }
     if (phone && found.sheet) compareSheet();
     if ((screen.pad || (!screen.landscape && !phone)) && (bottom.items || top.kind === 'edge' || top.buttons.length))
@@ -2158,11 +2192,7 @@ function compare(screen, found) {
         !(bottom.items === 0 && !is(bottom.height, 64) && bottom.beside?.some((o) => near(o.x, b.x, 1) && near(o.y, b.y, 1))), // the button that sends a message
     );
     if (fab) {
-      const now = [
-        [56, 16],
-        [80, 20],
-        [96, 28],
-      ].some(([w, c]) => is(fab.width, w) && is(fab.corner, c, by + 1));
+      const now = isFab(fab);
       const old = is(fab.width, 56) && fab.shape === 'circle';
       say(
         'floating button',
@@ -2190,6 +2220,15 @@ function compare(screen, found) {
         fits ? 'now' : 'own',
       );
     }
+    const lined = groups.find((g) => g.what === 'group' && g.corner !== null);
+    if (lined && !blocks.length)
+      say(
+        'rows in one box with lines',
+        `${lined.n} rows, corner ${Math.round(lined.corner)}`,
+        'segmented list: rows of 56, 72 or 88, 2 apart, outer corners 16, inner 4',
+        'rows without blocks, or one card with lines',
+        'like the grouped list of an iPhone, or a card of older Material: look for arrows at the end of the rows',
+      );
     for (const h of even.filter((v) => v >= 40).slice(0, 3)) {
       const fits = [56, 72, 88].some((v) => is(h, v));
       say(
@@ -2225,18 +2264,19 @@ function compare(screen, found) {
         kind === 'android' ? 'now' : 'own',
       );
     }
-    for (const b of found.boxes)
-      if (near(b.x, b.right, 1.5) && b.x > 20 && b.width >= 279 && b.bottom > 60 && is(b.corner, 28, 1.5)) {
-        say(
-          'box in the middle',
-          `${size(b, t)}, corner ${Math.round(b.corner)}`,
-          'dialog 280 to 560 wide, corner 28',
-          'dialog with corner 4 (Material 2)',
-          `like a dialog (${NOW})`,
-          'now',
-        );
-        break;
-      }
+    const [dialogNow, dialogOld] = ['dialog 280 to 560 wide, corner 28', 'dialog with corner 4 (Material 2)'];
+    const dialog = found.boxes.find((b) => middle(b) && b.width >= 279 && b.bottom > 60 && is(b.corner, 28, 1.5));
+    if (dialog) say('box in the middle', `${size(dialog, t)}, corner ${Math.round(dialog.corner)}`, dialogNow, dialogOld, `like a dialog (${NOW})`, 'now');
+    if (oldAlert) say('box in the middle', `${size(oldAlert, t)}, corner 14`, dialogNow, dialogOld, 'like the alert of an iPhone before iOS 26', 'own');
+    if (choices)
+      say(
+        'choices at the lower edge',
+        choices,
+        'a menu at the button, or a sheet from edge to edge with corners of 28',
+        'the same sheet without a handle',
+        'like the choices of an iPhone before iOS 26',
+        'own',
+      );
     known();
   }
   return { rows, signs };
