@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * Builds the audit report from findings.json: one self-contained HTML page, a PDF to read, and Markdown to copy from.
- * Evidence pictures are cropped to the problem, marked, and cleaned of personal data before they go in.
+ * If the file has a "worklist", it builds two papers from the same findings: the report for those who decide, and
+ * worklist.html, .pdf and .md for those who build. Evidence pictures are cropped to the problem, marked, and cleaned of
+ * personal data before they go in.
  *
  *   node report.mjs ux-audit/findings.json                 → report.html, report.pdf, report.md and evidence/ beside it
  *   node report.mjs ux-audit/findings.json --check         only checks the file, in a moment
@@ -12,7 +14,7 @@
  *          --font <name or file>   the letters of the report, from Fontsource or a file. Without it Source Sans 3, or the
  *                                  Noto font of the script (Burmese, Thai, Khmer, Hindi, Arabic …); "none" embeds nothing
  *
- * assets/findings.example.json shows the fields. A place in a picture is [x, y, width, height], as parts of the picture
+ * assets/findings.example.json shows the fields, assets/findings.two-papers.json those for two papers. A place in a picture is [x, y, width, height], as parts of the picture
  * (0 to 1) or in its pixels, or simply the words that stand there, when page-audit.mjs took the picture: "crop" cuts,
  * "mark" draws a numbered frame, "hide" paints over for good.
  */
@@ -25,7 +27,10 @@ import { parseArgs } from 'node:util';
 import { launch, resultPath, runMain, sleep, toUrl, UserError } from './lib/browser.mjs';
 import { fontFaces } from './lib/fontsource.mjs';
 import { fontsUsed, LAST_RESORT } from './lib/measure.mjs';
-import { LABELS, list, markdown, page as html, PAPER, picturesBelow, PRIORITIES, turnPages } from './lib/report-page.mjs';
+import { markdown } from './lib/report-markdown.mjs';
+import { page as html } from './lib/report-page.mjs';
+import { PAPER, picturesBelow, turnPages } from './lib/report-turn.mjs';
+import { forDevelopers, LABELS, laterOnes, list, PRIORITIES } from './lib/report-words.mjs';
 import { drawSheets } from './lib/sheet.mjs';
 
 const CONFIDENCE = ['seen', 'tried', 'measured', 'read', 'inferred'];
@@ -51,7 +56,10 @@ function places(e, file, say) {
   const find = (words, every) => {
     const wanted = words.trim().toLowerCase();
     const tests = [(box) => box.selector === words, (box) => box.text.toLowerCase() === wanted, (box) => box.text.toLowerCase().startsWith(wanted), (box) => box.text.toLowerCase().includes(wanted)];
-    const hits = every ? (known ?? []).filter((box) => tests.some((test) => test(box))) : tests.map((test) => known?.find(test)).filter(Boolean).slice(0, 1);
+    const inOther = (box, other) => other !== box && other.width * other.height < box.width * box.height && other.x >= box.x - 0.004 && other.y >= box.y - 0.004 && other.x + other.width <= box.x + box.width + 0.004 && other.y + other.height <= box.y + box.height + 0.004;
+    // To cover a name means the name, not the whole card or line in which it stands.
+    const all = (known ?? []).filter((box) => tests.some((test) => test(box)));
+    const hits = every ? all.filter((box) => !all.some((other) => inOther(box, other))) : tests.map((test) => known?.find(test)).filter(Boolean).slice(0, 1);
     if (!hits.length) say(known ? `"${words}" does not stand in ${path.basename(file)}. There is ${known.slice(0, 12).map((box) => `"${box.text.slice(0, 30)}"`).join(', ')}` : `${path.basename(file)} has no .boxes.json beside it, so give [x, y, width, height] in place of "${words}"`);
     return hits.map((box) => [box.x - 0.006, box.y - (0.006 * w) / h, box.width + 0.012, box.height + (0.012 * w) / h]);
   };
@@ -129,6 +137,7 @@ function check(data, folder) {
     if (ids.has(String(f.id))) errors.push(`${name}: the id is used twice`);
     ids.add(String(f.id));
     for (const key of ['title', 'where', 'now', 'fix', 'accept']) if ((!f[key] || !Object.keys(f[key]).length) && !(key === 'now' && f.places)) errors.push(`${name}: "${key}" is missing`);
+    if (f.table && !(Array.isArray(f.table) && f.table.length > 1 && f.table.every((line) => Array.isArray(line) && line.length === f.table[0].length))) errors.push(`${name}: "table" is a list of lines with the same number of cells, the head first`);
     if (f.places && !(Array.isArray(f.places) && f.places.every((item) => item.where && (item.now || item.fix)))) errors.push(`${name}: each of "places" needs "where", and "now" or "fix"`);
     if (!PRIORITIES.includes(f.priority)) errors.push(`${name}: priority must be ${PRIORITIES.join(', ')}`);
     const sure = list(f.confidence);
@@ -136,7 +145,7 @@ function check(data, folder) {
     if (f.source && !['said', 'added'].includes(f.source)) errors.push(`${name}: source must be "said" (in the recording) or "added" (found while checking)`);
     for (const team of Object.keys(f.fix ?? {})) if (!teams.includes(team)) errors.push(`${name}: "${team}" is not in teams`);
     if (!f.why) warnings.push(`${name}: no "why". Who loses what?`);
-    if (!list(f.evidence).length && !f.proof && !sure.includes('inferred')) warnings.push(`${name}: no evidence. Add a picture, or in "proof" what you did and what came out ("Two taps on a slow line: two orders", "No line of the source deletes an account").`);
+    if (!list(f.evidence).length && !f.proof && !f.table && !sure.includes('inferred')) warnings.push(`${name}: no evidence. Add a picture, or in "proof" what you did and what came out ("Two taps on a slow line: two orders", "No line of the source deletes an account").`);
     if (sure.length && sure.every((word) => word === 'inferred') && ['critical', 'high'].includes(f.priority)) warnings.push(`${name}: ${f.priority} but only inferred. Reproduce it first.`);
     const vague = [...list(f.accept), ...everyText(f.fix)].map((text) => String(text).match(BLUR)?.[0]).find(Boolean);
     if (vague) warnings.push(`${name}: "${vague}" says nothing that somebody could check. Say what a person does and then sees.`);
@@ -147,8 +156,20 @@ function check(data, folder) {
     if (shape.filter((ratio) => ratio > 1.1).length > 2) warnings.push(`${name}: more than two upright pictures. Two say it better.`);
   }
   for (const d of list(data.decisions)) {
-    if (!d.id || !d.question || list(d.options).length < 2) errors.push(`decision ${d.id ?? '?'}: needs id, question and at least two options, your advice first`);
+    if (!d.id || !d.question || !(list(d.options).length > 1 || (list(d.options).length && d.advice))) errors.push(`decision ${d.id ?? '?'}: needs id, question and at least two options`);
+    else if (!d.advice) warnings.push(`decision ${d.id}: no "advice". Say which one you would take, and why.`);
     for (const e of list(d.evidence)) lookAt(e, `decision ${d.id}`, []);
+  }
+  if (data.worklist) checkTwoPapers(data, { errors, warnings });
+  for (const [i, item] of list(data.worst).entries()) if (!(typeof item === 'string' ? item : item.text)) errors.push(`worst ${i + 1}: needs "text", and "finding"`);
+  if (list(data.worst).length > 6) warnings.push('"worst" has more than six lines. Nobody remembers more: join them, or leave the lighter ones to the list.');
+  if (data.rehearsal) {
+    const { steps, stop } = data.rehearsal;
+    if (!list(steps).length || !steps.every((step) => step.do && step.expect)) errors.push('rehearsal: each of "steps" needs "do" and "expect"');
+    if (!stop) warnings.push('rehearsal: no "stop". Say which steps must not fail, and what happens if one does: "If 1, 2 or 8 fails, open without payment."');
+    const tried = list(steps).flatMap((step) => list(step.findings ?? step.finding).map(String));
+    const missing = findings.filter((f) => f.priority === 'critical' && !tried.includes(String(f.id))).map((f) => f.id);
+    if (tried.length && missing.length) warnings.push(`rehearsal: no step tries ${missing.join(', ')}, and ${missing.length > 1 ? 'they are' : 'it is'} critical`);
   }
   if (data.plan) {
     const { steps, to } = data.plan;
@@ -169,10 +190,11 @@ function check(data, folder) {
     for (const d of list(data.decisions)) if (!d.by) warnings.push(`decision ${d.id}: there is a plan, so say until when it is needed ("by": "2026-12-29")`);
   }
   const rank = (id) => PRIORITIES.indexOf(findings.find((f) => String(f.id) === String(id))?.priority);
-  const late = findings.find((f, i) => findings.slice(i + 1).some((next) => PRIORITIES.indexOf(next.priority) < Math.min(2, PRIORITIES.indexOf(f.priority))));
+  // Within a theme the heavy ones come first; the themes themselves stand in the order of the harm they do.
+  const late = findings.find((f, i) => findings.slice(i + 1).some((next) => (next.theme ?? '') === (f.theme ?? '') && PRIORITIES.indexOf(next.priority) < Math.min(2, PRIORITIES.indexOf(f.priority))));
   if (late) warnings.push(`finding ${late.id} (${late.priority}) stands before heavier ones. Sort them: critical, high, medium, low.`);
   const order = list(data.order);
-  const refs = [...order.flatMap((step) => list(step.findings)), ...list(data.decisions).flatMap((d) => list(d.findings))].map(String);
+  const refs = [...order.flatMap((step) => list(step.findings)), ...list(data.decisions).flatMap((d) => list(d.findings)), ...list(data.worst).flatMap((item) => list(item.finding ?? item.findings)), ...list(data.rehearsal?.steps).flatMap((step) => list(step.finding ?? step.findings)), ...list(data.texts).flatMap((item) => list(item.finding))].map(String);
   for (const id of refs) if (!ids.has(id)) errors.push(`"${id}" is referred to and does not exist`);
   if (order.length) {
     const placed = order.flatMap((step) => list(step.findings).map(String));
@@ -186,6 +208,24 @@ function check(data, folder) {
   return { errors, warnings };
 }
 
+/** Two papers: those who decide get plain words and see how it will be; those who build get what the other answer would mean. */
+function checkTwoPapers(data, { errors, warnings }) {
+  if (!data.worklist.title) errors.push('worklist: needs a "title" of its own, and a "summary" for those who build');
+  const late = laterOnes(data);
+  const owned = data.findings.filter((f) => !late.has(String(f.id)));
+  for (const f of owned) if (!f.after) errors.push(`finding ${f.id}: the report for those who decide needs "after": what people will meet once it is changed`);
+  for (const d of list(data.decisions)) if (!d.otherwise) warnings.push(`decision ${d.id}: no "otherwise". Those who build have to know what to change if the answer is another one than your advice.`);
+  const texts = {
+    title: data.title, summary: data.summary, answers: data.answers, worst: data.worst, works: data.works, rehearsal: data.rehearsal, plan: data.plan, about: data.about, notChecked: data.notChecked,
+    ...Object.fromEntries(owned.flatMap((f) => [[`finding ${f.id}, "title"`, f.title], [`finding ${f.id}, "${f.today ? 'today' : 'now'}"`, f.today ?? f.now], [`finding ${f.id}, "after"`, f.after], [`finding ${f.id}, a caption`, list(f.evidence).map((e) => e.caption)], [`finding ${f.id}, "table"`, f.table]])),
+    ...Object.fromEntries(data.findings.filter((f) => late.has(String(f.id))).flatMap((f) => [[`finding ${f.id}, "title"`, f.title], [`finding ${f.id}, "meanwhile"`, f.meanwhile]])),
+    ...Object.fromEntries(list(data.decisions).map((d) => [`decision ${d.id}`, [d.question, d.today, d.options, d.advice]])),
+  };
+  const strange = Object.entries(texts).map(([name, value]) => [name, everyText(value).map(forDevelopers).find(Boolean)]).filter(([, words]) => words);
+  for (const [name, words] of strange.slice(0, 8)) warnings.push(`${name}: those who decide read "${words}" there. Say it in the words of their business${/"now"$/.test(name) ? ', in a "today" of its own' : ''}.`);
+  if (strange.length > 8) warnings.push(`… and ${strange.length - 8} more places with words that only developers know`);
+}
+
 /** Crop, cover and mark inside the browser, so that what is hidden is really gone from the file. */
 async function prepareEvidence(browser, data, out) {
   const target = path.join(out, 'evidence');
@@ -193,14 +233,14 @@ async function prepareEvidence(browser, data, out) {
   const sources = new Set(named.map((e) => e.source));
   for (const e of named) if (sources.has(path.join(out, e.file))) throw new UserError(`${e.file} would be written over, and it is the source of a picture. Keep your own pictures in another folder.`);
   // Pictures of an earlier report that no longer belong to it.
-  const before = fs.existsSync(path.join(out, 'report.md')) ? [...fs.readFileSync(path.join(out, 'report.md'), 'utf8').matchAll(/\]\((evidence\/[\w-]+-\d+\.jpg)\)/g)].map(([, file]) => path.join(out, file)) : [];
+  const before = ['report.md', 'worklist.md'].map((name) => path.join(out, name)).filter((file) => fs.existsSync(file)).flatMap((file) => [...fs.readFileSync(file, 'utf8').matchAll(/\]\((evidence\/[\w-]+-\d+\.jpg)\)/g)].map(([, name]) => path.join(out, name)));
   for (const file of before) if (!sources.has(file)) fs.rmSync(file, { force: true });
   if (!named.length) return;
   fs.mkdirSync(target, { recursive: true });
   const page = await browser.newPage({ width: 800, height: 600 });
   for (const e of named) {
     const type = { '.jpg': 'jpeg', '.jpeg': 'jpeg', '.webp': 'webp' }[path.extname(e.source).toLowerCase()] ?? 'png';
-    const image = await page.evaluate(async (address, { crop, mark, hide }, own) => {
+    const image = await page.evaluate(async (address, { crop, mark, hide }, own, ink) => {
       const picture = new Image();
       picture.src = address;
       await picture.decode();
@@ -221,7 +261,7 @@ async function prepareEvidence(browser, data, out) {
       const unit = cw / Math.max(200, shownAt);
       mark.forEach(([x, y, bw, bh], i) => {
         const frame = [x * w - 2 * unit, y * h - 2 * unit, bw * w + 4 * unit, bh * h + 4 * unit];
-        for (const [color, width] of [['#fff', 5], ['#c1002f', 2.5]]) { context.strokeStyle = color; context.lineWidth = width * unit; context.strokeRect(...frame); }
+        for (const [color, width] of [['#fff', 5], [ink, 2.5]]) { context.strokeStyle = color; context.lineWidth = width * unit; context.strokeRect(...frame); }
         if (mark.length < 2) return;
         // The number stands on the corner and mostly outside, so that it covers nothing that is meant.
         const r = 9 * unit;
@@ -229,7 +269,7 @@ async function prepareEvidence(browser, data, out) {
         const py = Math.min(Math.max(frame[1] - r * 0.6, cy + r), cy + ch - r);
         context.beginPath();
         context.arc(px, py, r, 0, 7);
-        context.fillStyle = '#c1002f';
+        context.fillStyle = ink;
         context.fill();
         context.fillStyle = '#fff';
         context.font = `700 ${12 * unit}px system-ui, sans-serif`;
@@ -237,8 +277,8 @@ async function prepareEvidence(browser, data, out) {
         context.textBaseline = 'middle';
         context.fillText(i + 1, px, py + 0.5 * unit);
       });
-      return { data: canvas.toDataURL('image/jpeg', 0.88), width: canvas.width, height: canvas.height, tall: shape > 1.1, wide: shape < 0.4 };
-    }, `data:image/${type};base64,${fs.readFileSync(e.source).toString('base64')}`, e.areas, e.own);
+      return { data: canvas.toDataURL('image/jpeg', 0.88), width: canvas.width, height: canvas.height, tall: shape > 1.1, wide: shape < 0.4 && own > 460 };
+    }, `data:image/${type};base64,${fs.readFileSync(e.source).toString('base64')}`, e.areas, e.own, e.after ? '#1a1a1a' : '#c1002f');
     fs.writeFileSync(path.join(out, e.file), Buffer.from(image.data.split(',')[1], 'base64'));
     Object.assign(e, image);
   }
@@ -294,6 +334,46 @@ function withoutTraces(file) {
   fs.writeFileSync(file, text, 'latin1');
 }
 
+/** One paper: the page, its Markdown, the PDF with its pages turned where a reader would turn them. Returns the names of the files. */
+async function buildPaper(browser, { data, t, name, kind, look, out, pdf, pages: overview }) {
+  const file = (end) => path.join(out, `${name}.${end}`);
+  const page = await browser.newPage({ width: 794, height: 1123 });
+  const build = async (below) => {
+    fs.writeFileSync(file('html'), html(data, t, { ...look, kind, below }));
+    await page.goto(file('html'));
+    await page.setView({ media: 'print', width: look.paper.view[0] });
+  };
+  await build([]);
+  const below = await page.evaluate(picturesBelow);
+  if (below.length) await build(below);
+  fs.writeFileSync(file('md'), markdown(data, t, kind));
+  const poor = (await fontsUsed(page)).filter(({ family }) => LAST_RESORT.test(family));
+  if (poor.length) console.error(`! Some letters are drawn with ${poor.map(({ family }) => family).join(', ')}, a font for emergencies. Give the report a real one: --font "Noto Sans …" (fontsource.org has the names).`);
+  const made = [`${name}.html`];
+  if (pdf) {
+    const { pages, small } = await page.evaluate(turnPages, look.paper.view[1]);
+    if (small.length) console.error(`! ${name}: too small to read: ${small.join('; ')}. Crop closer, or show two pictures in place of three.`);
+    await page.pdf({ path: file('pdf') });
+    const printed = fs.readFileSync(file('pdf'), 'latin1').match(/\/Type\s*\/Page\b(?!s)/g)?.length;
+    // A page number that is wrong is worse than none.
+    if (printed !== pages && await page.evaluate(() => { const cells = document.querySelectorAll('.paper'); for (const cell of cells) cell.remove(); return cells.length > 0; })) await page.pdf({ path: file('pdf') });
+    withoutTraces(file('pdf'));
+    made.push(`${name}.pdf`);
+    if (overview) {
+      for (const old of fs.readdirSync(out)) if (new RegExp(`^${name}-pages(-\\d+)?\\.jpg$`).test(old)) fs.rmSync(path.join(out, old));
+      const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-pages-'));
+      try {
+        const pictures = await pagePictures(browser, file('pdf'), folder);
+        made.push(...await drawSheets(browser, { folder: out, name: `${name}-pages`, columns: 4, rows: 2, width: 1900, quality: 80, cells: pictures.map((image, i) => ({ image, badge: i + 1 })) }));
+      } finally {
+        fs.rmSync(folder, { recursive: true, force: true });
+      }
+    }
+  }
+  await page.close();
+  return [...made, `${name}.md`];
+}
+
 await runMain(async () => {
   let parsed;
   try {
@@ -316,7 +396,7 @@ await runMain(async () => {
   let data;
   try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { throw new UserError(`Cannot read ${file}: ${error.message}`); }
   const folder = path.dirname(path.resolve(file));
-  const out = resultPath(values.out ?? folder);
+  const out = values.check ? folder : resultPath(values.out ?? folder);
   const { errors, warnings } = check(data, folder);
   const strange = Object.keys(data.labels ?? {}).filter((key) => !(key in LABELS.en));
   if (strange.length) warnings.push(`labels that do not exist: ${strange.join(', ')}. --labels en prints all of them.`);
@@ -329,40 +409,14 @@ await runMain(async () => {
   const t = { ...LABELS.en, ...LABELS[data.language], ...data.labels };
   fs.mkdirSync(out, { recursive: true });
   const [browser, letters] = await Promise.all([launch({ browser: values.browser }), lettersFor(data, values.font)]);
-  const made = ['report.html', 'report.md'];
+  const papers = data.worklist ? [['report', 'owners'], ['worklist', 'worklist']] : [['report', 'report']];
+  if (!data.worklist && fs.existsSync(path.join(out, 'worklist.html'))) console.error('! The worklist in this folder is from an earlier run: findings.json has none now.');
+  const made = [];
   try {
     await prepareEvidence(browser, data, out);
-    const kind = data.logo && { '.svg': 'svg+xml', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.webp': 'webp' }[path.extname(data.logo).toLowerCase()];
-    const logo = data.logo && `data:image/${kind ?? 'png'};base64,${fs.readFileSync(path.resolve(folder, data.logo)).toString('base64')}`;
-    const page = await browser.newPage({ width: 794, height: 1123 });
-    const build = async (below) => {
-      fs.writeFileSync(path.join(out, 'report.html'), html(data, t, { ...letters, logo, below, paper }));
-      await page.goto(path.join(out, 'report.html'));
-      await page.setView({ media: 'print', width: paper.view[0] });
-    };
-    await build([]);
-    const below = await page.evaluate(picturesBelow);
-    if (below.length) await build(below);
-    fs.writeFileSync(path.join(out, 'report.md'), markdown(data, t));
-    const poor = (await fontsUsed(page)).filter(({ family }) => LAST_RESORT.test(family));
-    if (poor.length) console.error(`! Some letters are drawn with ${poor.map(({ family }) => family).join(', ')}, a font for emergencies. Give the report a real one: --font "Noto Sans …" (fontsource.org has the names).`);
-    if (values.pdf) {
-      const { small } = await page.evaluate(turnPages, paper.view[1]);
-      if (small.length) console.error(`! Too small to read: ${small.join('; ')}. Crop closer, or show two pictures in place of three.`);
-      await page.pdf({ path: path.join(out, 'report.pdf') });
-      withoutTraces(path.join(out, 'report.pdf'));
-      made.splice(1, 0, 'report.pdf');
-      if (values.pages) {
-        for (const name of fs.readdirSync(out)) if (/^report-pages(-\d+)?\.jpg$/.test(name)) fs.rmSync(path.join(out, name));
-        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-pages-'));
-        try {
-          const pictures = await pagePictures(browser, path.join(out, 'report.pdf'), folder);
-          made.push(...await drawSheets(browser, { folder: out, name: 'report-pages', columns: 4, rows: 2, width: 1900, quality: 80, cells: pictures.map((image, i) => ({ image, badge: i + 1 })) }));
-        } finally {
-          fs.rmSync(folder, { recursive: true, force: true });
-        }
-      }
-    }
+    const type = data.logo && { '.svg': 'svg+xml', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.webp': 'webp' }[path.extname(data.logo).toLowerCase()];
+    const logo = data.logo && `data:image/${type ?? 'png'};base64,${fs.readFileSync(path.resolve(folder, data.logo)).toString('base64')}`;
+    for (const [name, kind] of papers) made.push(...await buildPaper(browser, { data, t, name, kind, look: { ...letters, logo, paper }, out, pdf: values.pdf, pages: values.pages }));
   } finally {
     await browser.close();
   }

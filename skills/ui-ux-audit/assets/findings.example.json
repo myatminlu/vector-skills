@@ -20,7 +20,7 @@
     { "name": "Nobody gets stuck", "goal": "A guest can look at everything and always knows the way on.", "findings": ["2", "3"] }
   ],
   "decisions": [
-    { "id": "D1", "question": "May a guest save courses before signing up?", "options": ["Yes: kept on this device and moved over after sign-up (advice: they come from an advert and do not know you yet)", "No: a dialog asks for the account first"], "by": "2027-02-05", "findings": ["2"] }
+    { "id": "D1", "question": "May a guest save courses before signing up?", "options": ["Yes: kept on this device and moved over after sign-up", "No: a dialog asks for the account first"], "advice": "Yes: they come from an advert and do not know you yet.", "by": "2027-02-05", "findings": ["2"] }
   ],
   "plan": {
     "to": "2027-03-01",

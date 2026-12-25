@@ -96,6 +96,29 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     ]);
   });
 
+  test('report.mjs --check knows who reads which of the two papers', async () => {
+    const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.two-papers.json'), 'utf8'));
+    for (const finding of example.findings) { finding.evidence = []; finding.proof = 'Tried twice.'; }
+    const check = async (name, change, expected, says) => {
+      const data = structuredClone(example);
+      change(data);
+      write(`two/${name}.json`, JSON.stringify(data));
+      assert.match(await run(path.join(audit, 'scripts/report.mjs'), [`two/${name}.json`, '--check'], expected), says, name);
+    };
+    await Promise.all([
+      check('example', () => {}, 0, /^3 findings, complete\.\s*$/),
+      check('after', (data) => { delete data.findings[0].after; }, 1, /finding 1: the report for those who decide needs "after"/),
+      check('later', (data) => { delete data.findings[2].after; }, 0, /^3 findings/), // it can wait, so it has no page there
+      check('code', (data) => { data.findings[1].today = 'A guest is sent to `/login`.'; }, 0, /finding 2, "today": those who decide read "\/login" there/),
+      check('now', (data) => { delete data.findings[1].today; }, 0, /finding 2, "now": those who decide read "requireUser\(\)" there.*in a "today" of its own/),
+      check('file', (data) => { data.summary = 'The fault is in pay.ts.'; }, 0, /summary: those who decide read "pay\.ts" there/),
+      check('otherwise', (data) => { delete data.decisions[0].otherwise; }, 0, /decision D1: no "otherwise"/),
+      check('stop', (data) => { delete data.rehearsal.stop; }, 0, /rehearsal: no "stop"/),
+      check('step', (data) => { data.rehearsal.steps.pop(); }, 0, /rehearsal: no step tries 1, and it is critical/),
+      check('worst', (data) => { data.worst[0].finding = '9'; }, 1, /"9" is referred to and does not exist/),
+    ]);
+  });
+
   test('report.mjs builds a printed page, marks a place by its words and really covers another', { skip: needs.browser }, async () => {
     write('shop/pay.html', '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pay</title><style>body{margin:16px;font:16px/1.5 sans-serif}button{min-height:48px;padding:0 24px}</style><h1>Check and pay</h1><p>Su Su Hlaing</p><p>12,000 Ks for two evenings</p><button>Pay now</button>');
     await run(path.join(audit, 'scripts/page-audit.mjs'), ['shop/pay.html', '--name', 'pay', '--out', 'shop', '--widths', '390', '--no-focus']);
@@ -107,7 +130,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     example.sources.push('Help pages, read through the search only: support.example.com/an-android-developer/with/a-long/address');
     write('shop/findings.json', JSON.stringify({ ...example, logo: 'logo.svg', checklists: true }));
     await run(path.join(audit, 'scripts/report.mjs'), ['shop/findings.json', '--out', 'shop/out', '--font', 'none']);
-    const html = read('shop/out/report.html');
+    const html = read('shop/out/report.html').replaceAll('\u00a0', ' ');
     for (const words of ['data:image/svg', 'data:image/jpeg', 'Fig. 1', 'Done when', 'What first, and who does it', 'Said, but not a finding', '“Pay”', 'You asked', 'by 5 Feb', '8 Feb – 17 Feb', 'class="wait"', 'Tried: Three walks', '#a3a3a3 at 14 px', 'www.w3.org/TR/WCAG22/#contrast-minimum">w3.org/TR']) assert.ok(html.includes(words), `${words} is not in the report`);
     assert.match(read('shop/out/report.md'), /\| The bank tries the new payment \| 8 Feb – 17 Feb \|/);
     assert.match(read('shop/out/report.md'), /\*\*Can we send people from the campaign to it on 1 March\?\*\* Yes/);
@@ -138,8 +161,29 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     }
   });
 
+  test('report.mjs builds one paper for those who decide and one for those who build', { skip: needs.browser }, async () => {
+    write('both/pay.html', '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pay</title><style>body{margin:16px;font:16px/1.5 sans-serif}button{min-height:48px;padding:0 24px}</style><h1>Check and pay</h1><p>One course, $12.</p><button>Pay</button> <button>Paying…</button>');
+    await run(path.join(audit, 'scripts/page-audit.mjs'), ['both/pay.html', '--name', 'pay', '--out', 'both', '--widths', '390', '--no-focus']);
+    const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.two-papers.json'), 'utf8'));
+    for (const finding of example.findings) for (const e of finding.evidence) Object.assign(e, { image: 'shots/pay-390-first-screen.png', mark: e.mark === '$12' ? '$12' : e.mark });
+    write('both/findings.json', JSON.stringify(example));
+    await run(path.join(audit, 'scripts/report.mjs'), ['both/findings.json', '--out', 'both/out', '--font', 'none']);
+    const [owner, builder] = ['report', 'worklist'].map((name) => read(`both/out/${name}.html`).replaceAll('\u00a0', ' '));
+    for (const words of ['Report for the owner', 'What goes wrong today', 'To decide', 'My advice', 'Your decision', 'What has to be changed', 'After the change', 'You decide', 'What can wait', 'Until it is changed', 'Rehearsal with real people', 'the campaign waits']) assert.ok(owner.includes(words), `${words} is not in the report for the owner`);
+    for (const words of ['src/checkout/pay.ts', '.patch', 'Fig.', 'WCAG', 'Done when']) assert.ok(!owner.includes(words), `${words} is of no use to the owner`);
+    for (const words of ['How to use this list', 'What first<', 'If the decision is another one', 'keepOnDevice', 'src/checkout/pay.ts', '01-one-tap-one-order.patch', 'Tried with the change', 'Done when', 'What can wait', 'Last check']) assert.ok(builder.includes(words), `${words} is not in the worklist`);
+    assert.match(owner, /class="two now">[^]*class="today">Today[^]*class="figures"[^]*After the change[^]*class="figures"/, 'today and after stand side by side, each with its picture');
+    assert.match(owner, /data-page-of="f-1"/);
+    assert.match(read('both/out/worklist.md'), /# Worklist for the developer[^]*- \[ \] On a slow line/);
+    assert.match(read('both/out/report.md'), /\*\*Today\*\*[^]*\*\*After the change\*\*/);
+    for (const name of ['report', 'worklist']) {
+      assert.equal(fs.readFileSync(path.join(tmp, `both/out/${name}.pdf`)).subarray(0, 5).toString(), '%PDF-');
+      assert.match(await run(path.join(audit, 'scripts/page-audit.mjs'), [`both/out/${name}.html`, '--out', `both/own-${name}`, '--widths', '390,1280', '--no-focus']), new RegExp(`${name}: 0 signals to check`), `the ${name} passes its own audit`);
+    }
+  });
+
   test('report.mjs turns the pages where a reader would, on both kinds of paper', { skip: needs.browser }, async () => {
-    const { PAPER, turnPages } = await import(pathToFileURL(path.join(audit, 'scripts/lib/report-page.mjs')));
+    const { PAPER, turnPages } = await import(pathToFileURL(path.join(audit, 'scripts/lib/report-turn.mjs')));
     write('pages/phone.html', '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pay</title><style>body{margin:16px;font:16px/1.5 sans-serif}</style><h1>Check and pay</h1><p>One course, $12.</p><button style="min-height:48px">Pay</button>');
     await run(path.join(audit, 'scripts/page-audit.mjs'), ['pages/phone.html', '--name', 'phone', '--out', 'pages', '--widths', '390', '--no-focus']);
     const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.example.json'), 'utf8'));

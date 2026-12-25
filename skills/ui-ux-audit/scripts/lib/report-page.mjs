@@ -1,40 +1,13 @@
-/** How the audit report looks: the words around the findings, the page, where the paper turns, and the Markdown copy. report.mjs builds it. */
-
-export const PRIORITIES = ['critical', 'high', 'medium', 'low'];
-/** The sheet, and what is left of it between the margins, in CSS pixels. */
-export const PAPER = { a4: { size: 'A4', view: [657, 968] }, letter: { size: 'letter', view: [679, 902] } };
-
-export const LABELS = {
-  en: {
-    findings: 'Findings', figure: 'Fig.', quote: 'In the recording', where: 'Where', order: 'What first, and who does it', step: 'Step', rules: 'Rules for the whole product', works: 'Works well: keep it while you fix the rest', summary: 'All findings',
-    finding: 'Finding', time: 'Time', priority: 'Priority', size: 'Size', now: 'Now', why: 'Why it matters', fix: 'Change', accept: 'Done when', risks: 'Take care',
-    details: 'One by one', checklists: 'List for each team', decisions: 'For the owner to decide', affects: 'Findings', small: 'Small things: fix them when you are there', ideas: 'New ideas, not faults', leftOut: 'Said, but not a finding', later: 'Later', notChecked: 'Not checked', sources: 'Sources',
-    asked: 'You asked', plan: 'Plan', task: 'What', when: 'When', by: 'by', waiting: 'an open bar is time that others need', goal: 'the date to meet',
-    said: 'said in the recording', added: 'found while checking', seen: 'seen', tried: 'tried', measured: 'measured', read: 'read in the source', inferred: 'inferred, not seen',
-    critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low',
-    criticalMeans: 'the main task cannot be finished, money or data is lost, people see data of others, or a store will refuse the app', highMeans: 'many people fail, give up or decide wrongly, or some cannot use it at all', mediumMeans: 'costs time or trust, and there is a way around', lowMeans: 'rare or cosmetic',
-    S: 'one place', M: 'several places, or two teams', L: 'a new part, or a change of the data',
-  },
-  my: {
-    findings: 'တွေ့ရှိချက်', figure: 'ပုံ', quote: 'ပြောခဲ့သည်', where: 'နေရာ', order: 'ဘာကို အရင် လုပ်မလဲ၊ ဘယ်သူ လုပ်မလဲ', step: 'အဆင့်', rules: 'တစ်ခုလုံး လိုက်နာရန် စည်းမျဉ်းများ', works: 'ကောင်းနေသော အပိုင်းများ (ပြင်ရင်း မပျက်စေရန်)', summary: 'တွေ့ရှိချက် အားလုံး',
-    finding: 'တွေ့ရှိချက်', time: 'အချိန်', priority: 'ဦးစားပေး', size: 'အရွယ်', now: 'ယခု', why: 'ဘာကြောင့်', fix: 'ပြင်ရန်', accept: 'ပြီးပြီလား စစ်ရန်', risks: 'သတိထားရန်',
-    details: 'တွေ့ရှိချက် တစ်ခုချင်း', checklists: 'အဖွဲ့အလိုက် စာရင်း', decisions: 'ပိုင်ရှင် ဆုံးဖြတ်ပေးရန်', affects: 'ဆိုင်သော တွေ့ရှိချက်', small: 'အသေးအဖွဲများ (အနီးရှိ အလုပ်နှင့် တွဲပြင်ရန်)', ideas: 'အကြံအသစ်များ (အမှား မဟုတ်ပါ)', leftOut: 'ပြောခဲ့သော်လည်း တွေ့ရှိချက်ထဲ မထည့်သည်များ', later: 'နောက်မှ လုပ်နိုင်သည်များ', notChecked: 'မစစ်ရသေးသည်များ', sources: 'ကိုးကားချက်များ',
-    asked: 'မေးထားသည်များ', plan: 'အချိန်ဇယား', task: 'အလုပ်', when: 'ရက်', by: 'နောက်ဆုံးရက်', waiting: 'အလယ်လွတ် အတန်းများသည် တခြားသူကို စောင့်ရမည့် အချိန်', goal: 'မီရမည့် ရက်',
-    said: 'recording ထဲတွင် ပြောခဲ့သည်', added: 'စစ်ရင်း ထပ်တွေ့သည်', seen: 'မျက်မြင်', tried: 'စမ်းကြည့်ပြီး', measured: 'တိုင်းတာပြီး', read: 'code ထဲတွင် ဖတ်၍ တွေ့သည်', inferred: 'ခန့်မှန်း',
-    critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low',
-    criticalMeans: 'အဓိက အလုပ် မပြီးနိုင်၊ ငွေ သို့မဟုတ် ဒေတာ ဆုံးရှုံး၊ သူတစ်ပါး၏ အချက်အလက် မြင်ရ၊ store က app ကို လက်မခံ', highMeans: 'လူအများ မှား သို့မဟုတ် လက်လျှော့၊ တချို့ လုံးဝ မသုံးနိုင်', mediumMeans: 'အချိန်ကုန်၊ ယုံကြည်မှု လျော့၊ သို့သော် တခြားနည်း ရှိ', lowMeans: 'အသေးအဖွဲ သို့မဟုတ် ဖြစ်ခဲ',
-    S: 'တစ်နေရာ', M: 'နေရာ အများ သို့မဟုတ် အဖွဲ့ ၂ ဖွဲ့', L: 'အပိုင်းသစ် သို့မဟုတ် ဒေတာ ပြောင်းရ',
-  },
-};
-
-export const list = (value) => (Array.isArray(value) ? value : value ? [value] : []);
-const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-
 /**
- * Words from the screen stand in quotation marks, in the font of the text. Only addresses, names in the code and values
- * look like typing. A name that could be both ("Switch") counts as a word; ``Switch`` with two backticks is always code.
+ * How the audit report looks. From one findings.json come either one paper for everybody, or two: one for those who decide
+ * (what happens today beside what will happen, and what they have to answer) and one for those who build (where, how to
+ * see it, what to change, how to check it). report.mjs builds them, report-turn.mjs turns their pages.
  */
-const isCode = (text) => /^\/[!-~…]*$/.test(text) || /^[!-~]+\.[a-z]{2,4}:\d+(?:[–-]\d+)?$/.test(text) || (!/[^\x00-\x7f]/.test(text) && /^[/.#@<{[]|^\$[a-z_]|^\?\w+=|^-+[a-z]|\w[=(]["'\w)]|[<>{};_]|\[\w|^\d{3}$|^[a-z]+(?:[A-Z]|-[a-z])|^[a-z-]+: ?[\w#"'-]|\.[a-z]{2,4}$|^[A-Z]\w+(?:\.[A-Z]\w+)+$|^(?:[A-Z]+[a-z\d]+){3,}$|^https?:|^[A-Z]{2,} \//.test(text));
+
+import { byTheme, dateWords, isCode, laterOnes, list, PARTS, PRIORITIES, quoted, waitsFor } from './report-words.mjs';
+import { PAPER } from './report-turn.mjs';
+
+const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /**
  * Burmese has spaces between phrases, not between words, and a browser may end a line inside a word. So every phrase
@@ -50,13 +23,15 @@ function phrases(text) {
   return parts.map((part) => (/[\u1000-\u109f]/.test(part) ? `<w-p>${part}</w-p>` : part)).join('');
 }
 
-const inline = (text) => escape(text)
+/** A line never ends between a number and its unit or inside a ratio: "16 px", "2.5 : 1", "08:30 – 17:15". */
+const together = (text) => text.replace(/(\d) (?=(?:px|pt|dp|sp|ms|s|h|min|mm|cm|m|km|kB|KB|MB|GB|Ks|fps|%|°C)(?![\p{L}\d-]))/gu, '$1\u00a0').replace(/(\d) ([:×–]) (?=\d)/g, '$1\u00a0$2\u00a0');
+
+const inline = (text) => together(escape(text))
   .replace(/``([^`]+)``|`([^`]+)`/g, (_, code, words) => (code || isCode(words) ? `<code>${code ?? words}</code>` : `<q-l>“${words}”</q-l>`))
   .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')
   .replace(/(<[^>]*>)|([^<]+)/g, (_, tag, words) => tag ?? (/[\u1000-\u109f]/.test(words) ? phrases(words) : words));
 const block = (value) => (Array.isArray(value) && value.length > 1 ? `<ol>${value.map((item) => `<li>${inline(item)}</li>`).join('')}</ol>` : `<p>${inline(list(value)[0] ?? '')}</p>`);
 const bullets = (items) => `<ul>${list(items).map((item) => `<li>${inline(item)}</li>`).join('')}</ul>`;
-const quoted = (quote) => (typeof quote === 'string' ? { text: quote } : quote);
 
 /**
  * The look is that of a printed report: one grid with the labels hanging on the left, thin rules, white space, type in
@@ -82,118 +57,41 @@ code{font:.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wr
 small,.soft,figcaption,th{color:var(--soft)}small,.meta,figcaption,table,.note{font-size:.9rem}th{font-size:.85rem}
 .row{display:grid;grid-template-columns:var(--label) minmax(0,1fr);column-gap:var(--gap)}.row>:last-child{max-width:44rem}.row+.row{margin-top:.9rem}.k .soft{display:block;font-weight:400;font-size:.9rem}
 .row.answers{margin-top:1.8rem}.row.answers>:last-child{max-width:none}.answers dt,.answers dd{max-width:44rem}.answers dl>div{padding:.55rem 0;border-top:1px solid var(--line)}.answers dl>div:first-child{border-top:0;padding-top:0}.answers dt{font-weight:600}
-.lead{font-size:1.18rem}.lead p+p{margin-top:.6rem}
+.subtitle{color:var(--soft);margin-top:.5rem}.lead{font-size:1.18rem}.lead p+p{margin-top:.6rem}
 .facts{margin-top:2.2rem}.facts .row{padding:.35rem 0;border-top:1px solid var(--line);margin:0}.facts .row:last-child{border-bottom:1px solid var(--line)}
 .critical{color:var(--trouble)}.critical,.high{font-weight:600}.low{color:var(--soft)}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:start;vertical-align:top;padding:.45rem 1.2rem .45rem 0;border-bottom:1px solid var(--line)}th:last-child,td:last-child{padding-inline-end:0}thead th{border-bottom-color:currentColor;color:var(--ink);white-space:nowrap}
 .no{width:1%;padding-inline-end:1rem;white-space:nowrap}.team{width:1%;white-space:nowrap;padding-inline-end:1rem}.team i{display:inline-block;width:.5em;height:.5em;border-radius:50%;background:var(--ink)}
 .group th{padding-top:1.5rem;font-weight:400;font-size:.9rem;border-bottom-color:var(--ink)}.group b{margin-inline-end:.6rem;color:var(--ink)}.group .critical{color:var(--trouble)}.group:first-child th{padding-top:.7rem}
-.note{color:var(--soft);margin-top:.8rem}
-article{border-top:1px solid var(--ink);padding-top:.9rem;margin-top:3rem;display:flow-root}article>*+*,.head+*{margin-top:.9rem}h2+article{margin-top:0}article table{margin:.1rem 0}
+.note{color:var(--soft);margin-top:.8rem}.stop{margin-top:1.1rem}.row+table{margin-top:.9rem}.box{display:inline-block;width:.8em;height:.8em;border:1px solid;vertical-align:-.05em}td.box-in{width:1%;text-align:end}th.box-in{text-align:end}
+.decide td p{margin-top:.3rem}.decide th,.decide td{padding-inline-end:1rem}.decide .yours{width:19%;border-inline-start:1px solid var(--line);padding-inline-start:.8rem;color:var(--soft)}.decide td.yours{height:4.6rem}.paper{display:none}
+article{border-top:1px solid var(--ink);padding-top:.9rem;margin-top:3rem;display:flow-root}article>*+*,.head+*{margin-top:.9rem}h2+article{margin-top:0}article table{margin:.1rem 0}ol+table{margin-top:.6rem}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.8rem;margin-inline-start:calc(var(--label) + var(--gap))}.two h4+*,.two .figures{margin-top:.25rem}.two p+.figures,.two ol+.figures{margin-top:.7rem}.two .figures{display:block;margin-inline-start:0}.two figure+figure{margin-top:.9rem}.two .today{color:var(--trouble)}.two p+p{margin-top:.4rem}
 .number{font-size:1.9rem;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums}.number+*{display:block;margin-top:.35rem;font-size:.9rem}.meta{color:var(--soft);margin-top:.3rem}.proof{margin-top:.5rem}
 .by{display:grid;grid-template-columns:6.5rem minmax(0,1fr);column-gap:1.2rem}.by+.by{margin-top:.7rem}.by>:first-child{color:var(--soft)}
 .figures{--high:24rem;display:flex;flex-wrap:wrap;gap:1.1rem 1.5rem;margin-inline-start:calc(var(--label) + var(--gap))}.figures.full{margin-inline-start:0}.figures:has(.tall){--high:32rem}
-figure{margin:0;flex:calc(1/var(--shape)) 1 0;min-width:0;max-width:min(var(--own)*1.1px,var(--high)/var(--shape))}figure.wide{flex:0 0 100%}figure img{display:block;width:100%;height:auto;border:1px solid #b5b5b5}figcaption{margin-top:.45rem}figcaption b{color:var(--ink);margin-inline-end:.6rem}
+figure{margin:0;flex:calc(1/var(--shape)) 1 0;min-width:0;max-width:calc(min(var(--own)*1.1px,var(--high)/var(--shape))*var(--fit,1))}figure.wide{flex:0 0 100%}figure img{display:block;width:100%;height:auto;border:1px solid #b5b5b5}figcaption{margin-top:.45rem}figcaption b{color:var(--ink);margin-inline-end:.6rem;white-space:nowrap}
 .side{float:inline-end;width:17rem;margin-inline-start:var(--gap);margin-bottom:.6rem}.side:has(.tall){width:14.5rem}.side figure{max-width:none}.side figure+figure{margin-top:.9rem}
-.plan td{padding-block:.38rem}.plan td:nth-child(2){white-space:nowrap}.scale{width:52%;position:relative}.scale div{display:flex}.scale span{flex:1 1 0;min-width:0;white-space:normal;font-weight:400}.scale .goal{text-align:end;color:var(--trouble);font-weight:600}.scale i,.scale b{position:absolute}.scale i{top:0;bottom:0;border-inline-start:1px solid var(--line)}i.goal{border-color:var(--trouble)}.scale b{top:.72rem;height:.7rem;background:var(--ink)}.scale .wait{background:#fff;border:1.5px solid}
-@media screen and (max-width:46rem){main{padding:2rem 1.15rem 4rem}h1{font-size:1.8rem}.row,.by{grid-template-columns:minmax(0,1fr)}.facts .row>:first-child,.answers>.k{color:var(--soft);font-size:.9rem;font-weight:400}.answers>.k{margin-bottom:.35rem}.figures{margin-inline-start:0}.figures figure{min-width:min(100%,9.5rem)}.side{float:none;margin:.9rem 0 0;max-width:100%}.k .soft{display:inline;margin-inline-start:.5rem}
- table,tbody,tr,td,.group th{display:block;width:auto}thead{display:none}tr{padding:.7rem 0;border-bottom:1px solid var(--line)}td{border:0;padding:.1rem 0}.team:has(i){display:none}.plan td{padding-block:0}.plan .scale{width:auto;height:1.2rem}.plan .scale b{top:.35rem}td[data-head]:not(:empty)::before{content:attr(data-head) ": ";color:var(--soft)}td:empty{display:none}.group{padding:0}.no{font-weight:600}tr:has(>td.no){display:grid;grid-template-columns:minmax(1.1rem,auto) minmax(0,1fr);column-gap:.5rem}tr:has(>td.no)>:not(.no){grid-column:2}}
+.plan td{padding-block:.38rem}.plan .days{white-space:nowrap}.scale{width:52%;position:relative}.scale div{display:flex}.scale span{flex:1 1 0;min-width:0;white-space:normal;font-weight:400}.scale .goal{text-align:end;color:var(--trouble);font-weight:600}.scale i,.scale b{position:absolute}.scale i{top:0;bottom:0;border-inline-start:1px solid var(--line)}i.goal{border-color:var(--trouble)}.scale b{top:.72rem;height:.7rem;background:var(--ink)}.scale .wait{background:#fff;border:1.5px solid}
+@media screen and (max-width:46rem){main{padding:2rem 1.15rem 4rem}h1{font-size:1.8rem}.row,.by,.two{grid-template-columns:minmax(0,1fr)}.two{margin-inline-start:0;row-gap:1.1rem}.facts .row>:first-child,.answers>.k{color:var(--soft);font-size:.9rem;font-weight:400}.answers>.k{margin-bottom:.35rem}.figures{margin-inline-start:0}.figures figure{min-width:min(100%,9.5rem)}.side{float:none;margin:.9rem 0 0;max-width:100%}.k .soft{display:inline;margin-inline-start:.5rem}
+ table,tbody,tr,td,.group th{display:block;width:auto}thead{display:none}tr{padding:.7rem 0;border-bottom:1px solid var(--line)}td{border:0;padding:.1rem 0}.team:has(i){display:none}.plan td{padding-block:0}.plan .scale{width:auto;height:1.2rem}.plan .scale b{top:.35rem}td[data-head]:not(:empty)::before{content:attr(data-head) ": ";color:var(--soft)}td.box-in{width:auto;text-align:start}.decide .yours{width:auto;height:auto!important;border:0;padding-inline-start:0}td:empty{display:none}.group{padding:0}.no{font-weight:600}tr:has(>td.no){display:grid;grid-template-columns:minmax(1.1rem,auto) minmax(0,1fr);column-gap:.5rem}tr:has(>td.no)>:not(.no){grid-column:2}}
 @media(pointer:coarse){td a,.refs a{min-width:2.6rem;padding:.65rem 0}.no+td a{margin:-.65rem 0}.done a{padding:.6rem 0}.done>li+li{margin-top:1.15rem}}
 @media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}:root{--label:26mm;--gap:5mm}html{font-size:10pt}body{line-height:1.42}html:is(:lang(my),:lang(km),:lang(th),:lang(lo)){font-size:9pt}html:is(:lang(my),:lang(km),:lang(th),:lang(lo)) body{line-height:1.8}
- main{max-width:none;padding:0}a{text-decoration:none}td a,.refs a{min-width:1.7em;padding:0}.no+td a{margin:0}section{margin-top:10mm}.end+.end{margin-top:4mm}article{margin-top:7mm;padding-top:.7rem}li+li{margin-top:.18rem}.by+.by{margin-top:.5rem}.row>:last-child{max-width:none}article>*+*,.head+*,.row+.row{margin-top:.62rem}
+ main{max-width:none;padding:0}a{text-decoration:none}td a{min-width:1.7em;padding:0}.refs a{min-width:0;padding:0}.refs a:not(:last-child)::after{content:","}.no+td a{margin:0}section{margin-top:10mm}.end+.end{margin-top:4mm}article{margin-top:7mm;padding-top:.7rem}li+li{margin-top:.18rem}.by+.by{margin-top:.5rem}.row>:last-child{max-width:none}article>*+*,.head+*,.row+.row{margin-top:.62rem}
+ .paper{display:table-cell;width:1%;text-align:end}.two{column-gap:7mm}.decide td.yours{height:17mm}
  .row.answers{margin-top:6mm}.facts{margin-top:7mm}.facts .row{margin:0}
  h1,h2,.head,thead,.group{break-after:avoid}h1,h2,.head,tr,figure,li,.row,.by,.side,.whole{break-inside:avoid}.row:has(.by+.by,li+li+li+li){break-inside:auto}thead{display:table-header-group}.turn{break-before:page;margin-top:0!important}.k[data-of]::before{content:attr(data-of) " · "}
  .done>li::before{top:.3em}html:is(:lang(my),:lang(km),:lang(th),:lang(lo)) .done>li::before{top:.5em}
- .by{grid-template-columns:18mm minmax(0,1fr);column-gap:4mm}.figures{--high:62mm;gap:4mm 5mm}.figures:has(.tall){--high:84mm}.figures figure:not(.tall){min-width:min(44mm,100%)}.side{width:56mm;margin-inline-start:7mm}.side:has(.tall){width:44mm}}
+ .by{grid-template-columns:18mm minmax(0,1fr);column-gap:4mm}.figures{--high:62mm;gap:4mm 5mm}.figures:has(.tall){--high:84mm}.figures figure{min-width:min(44mm*var(--fit,1),100%)}.figures figure.tall{min-width:min(36mm*var(--fit,1),100%)}.side{width:calc(56mm*var(--fit,1));margin-inline-start:7mm}.side:has(.tall){width:calc(44mm*var(--fit,1))}
+ .two .figures{--high:62mm}.two .figures:has(.tall){--high:78mm}.worklist .figures{--high:46mm}.worklist .figures:has(.tall){--high:66mm}}
 `;
-
-/** Runs in the browser: the findings whose pictures need less paper below the text than beside it. */
-export function picturesBelow() {
-  return [...document.querySelectorAll('article:has(.side)')].filter((article) => {
-    const side = article.querySelector('.side');
-    const [before, high] = [article.offsetHeight, side.offsetHeight];
-    article.querySelector('.now').after(side);
-    side.className = 'figures';
-    const after = article.offsetHeight;
-    article.firstElementChild.after(side);
-    side.className = 'side';
-    return high > 640 || after < before - 24;
-  }).map((article) => article.id.slice(2));
-}
-
-/**
- * Runs in the browser and decides where the printed pages end. Every place where one may end has a price, and the
- * cheapest way through the whole report wins: few pages, a finding torn only when much paper would stay empty, and no
- * title, picture or single line left alone.
- */
-export function turnPages(height) {
-  const box = (el) => el.getBoundingClientRect();
-  const stops = [];
-  const add = (el, price, { again = 0, of } = {}) => stops.push({ el, price, again, of, top: box(el).top, end: box(el).top - (Number.parseFloat(getComputedStyle(el).marginTop) || 0) });
-  const main = box(document.querySelector('main'));
-
-  for (const el of document.querySelectorAll('.facts, .answers dl > div + div')) add(el, 120);
-  for (const [i, section] of document.querySelectorAll('main > section').entries()) {
-    // What comes first belongs on the first page when there is room; the findings like to begin on a fresh one.
-    add(section, i === 0 ? 60 : section.matches('.details') ? -40 : 0);
-    if (section.matches('.whole') && box(section).height < height) continue;
-    for (const el of section.querySelectorAll(':scope > .row + .row, :scope > .figures + .row')) add(el, 60);
-    if (section.matches('.end')) for (const el of section.querySelectorAll('li + li')) add(el, 120);
-    for (const table of section.querySelectorAll(':scope > table')) {
-      const lines = [...table.querySelectorAll('tbody > tr')];
-      const again = table.tHead ? box(table.tHead).height : 0;
-      lines.forEach((line, i) => { if (i > 1 && i < lines.length - 1 && !lines[i - 1].matches('.group')) add(line, line.matches('.group') ? 20 : 70, { again }); });
-    }
-  }
-  for (const article of document.querySelectorAll('.details > article')) {
-    const { top, bottom, height: whole } = box(article);
-    if (article.previousElementSibling.matches('article')) add(article, 0);
-    // The title, what happens now and the pictures belong together, as long as they fit on a page.
-    const now = article.querySelector('.now');
-    const together = [article.querySelector('.now + .figures'), article.querySelector('.side'), now].filter(Boolean).map((el) => box(el).bottom);
-    const from = [Math.max(...together), box(now).bottom, box(article.firstElementChild).bottom].find((end) => end - top < height * 0.9);
-    for (const part of [...article.children].slice(1)) {
-      const lines = box(part).height > 150 ? [...part.querySelectorAll('li + li, .by + .by, tbody tr + tr')] : [];
-      for (const el of [part, ...lines]) if (box(el).top >= from) add(el, (el === part ? 45 : 110) + 100 * Math.max(0, 1 - whole / height) + (bottom - box(el).top < 100 ? 150 : 0), { of: article.id.slice(2) });
-    }
-  }
-
-  stops.sort((a, b) => a.top - b.top);
-  stops.unshift({ top: main.top, again: 0 });
-  stops.push({ end: main.bottom, price: 0 });
-  const best = [{ cost: 0 }];
-  for (let i = 1; i < stops.length; i += 1) {
-    best[i] = { cost: Infinity };
-    for (let from = i - 1; from >= 0; from -= 1) {
-      const used = (stops[i].end - stops[from].top + stops[from].again) / height;
-      if (used > 1 && from < i - 1) break;
-      const cost = best[from].cost + stops[i].price + (used > 1 ? 5000 : 100 + (i < stops.length - 1 ? 300 * (1 - used) ** 2 : 0));
-      if (cost < best[i].cost) best[i] = { cost, from };
-    }
-  }
-  let pages = 1;
-  for (let i = best.at(-1).from; i > 0; i = best[i].from) {
-    pages += 1;
-    stops[i].el.classList.add('turn');
-    if (stops[i].of) stops[i].el.querySelector(':scope > .k')?.setAttribute('data-of', stops[i].of);
-  }
-  const small = [...document.querySelectorAll('figure')].map((figure) => ({ width: box(figure).width, own: Number(figure.style.getPropertyValue('--own')), name: figure.querySelector('figcaption b').textContent }))
-    .filter(({ width, own }) => width < 150 && own > width * 1.6).map(({ name, width }) => `${name}: ${Math.round((width / 96) * 25.4)} mm wide on paper`);
-  return { pages, small };
-}
 
 const DAY = 864e5;
 const dayOf = (text) => Date.parse(`${text}T00:00:00Z`);
-/** "2026-12-29" as people of that language write it, without the year. What is no date stays as it is. */
-export const dateWords = (value, language) => {
-  const time = /^\d{4}-\d\d-\d\d$/.test(value) ? dayOf(value) : Number(value);
-  if (Number.isNaN(time)) return String(value);
-  return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(time);
-};
-
 /** The weeks until a date: who works when, what waits for others, and where the date to meet stands. The dates stand there in words too. */
 function timeline(plan, t, language, inline) {
   const steps = plan.steps.map((step) => ({ ...step, start: dayOf(step.from ?? step.to), end: dayOf(step.to ?? step.from) + DAY }));
+  const people = steps.some((step) => step.who);
   const goal = plan.to && dayOf(plan.to) + DAY;
   const first = Math.min(...steps.map((step) => step.start));
   const last = Math.max(goal || 0, ...steps.map((step) => step.end));
@@ -216,25 +114,38 @@ function timeline(plan, t, language, inline) {
   named.forEach((time, i) => until(named[i + 1] ?? (goal ? (time + goal) / 2 : last), day(time)));
   if (goal) until(goal, day(goal - DAY), ' class="goal"');
   until(last);
-  return `<table class="plan"><thead><tr><th>${escape(t.task)}</th><th>${escape(t.when)}</th><th class="scale"><div>${dates.join('')}</div></th></tr></thead><tbody>${steps.map((step) => `<tr><td>${inline(step.what)}</td><td>${step.end - step.start > DAY ? `${day(step.start)} – ${day(step.end - DAY)}` : day(step.start)}</td><td class="scale">${lines}<b${step.wait ? ' class="wait"' : ''} style="inset-inline-start:${place(step.start)};width:${(((step.end - step.start) / (last - first)) * 100).toFixed(2)}%"></b></td></tr>`).join('')}</tbody></table>
+  return `<table class="plan"><thead><tr><th>${escape(t.task)}</th>${people ? `<th>${escape(t.who)}</th>` : ''}<th>${escape(t.when)}</th><th class="scale"><div>${dates.join('')}</div></th></tr></thead><tbody>${steps.map((step) => `<tr><td>${inline(step.what)}</td>${people ? `<td>${inline(step.who ?? '')}</td>` : ''}<td class="days">${step.end - step.start > DAY ? `${day(step.start)} – ${day(step.end - DAY)}` : day(step.start)}</td><td class="scale">${lines}<b${step.wait ? ' class="wait"' : ''} style="inset-inline-start:${place(step.start)};width:${(((step.end - step.start) / (last - first)) * 100).toFixed(2)}%"></b></td></tr>`).join('')}</tbody></table>
 <p class="note">${[plan.note && inline(plan.note), goal && `${escape(day(goal - DAY))}: ${escape(t.goal)}.`, steps.some((step) => step.wait) && `${escape(t.waiting[0].toUpperCase() + t.waiting.slice(1))}.`].filter(Boolean).join(' ')}</p>`;
 }
 
 /** "**Title** – text" becomes a label and its text, so that a list of remarks can be read down its left edge. */
 const labelled = (item) => (typeof item === 'string' ? item.match(/^\*\*([^*]+)\*\*\s*(?:[—–:-]\s*)?([\s\S]+)$/)?.slice(1) : item.title ? [item.title, item.text] : null);
 
-export function page(data, t, { fonts = '', family, logo, below = [], paper = PAPER.a4 } = {}) {
+/** "kind" is report (one paper for everybody), owners or worklist. */
+export function page(data, t, { kind = 'report', fonts = '', family, logo, below = [], paper = PAPER.a4 } = {}) {
   const { teams } = data;
   const language = data.language ?? 'en';
+  const paperTitle = kind === 'worklist' ? data.worklist : data;
   const word = (f) => `<span class="${f.priority}">${escape(t[f.priority])}</span>`;
   const link = (id) => `<a href="#f-${escape(id)}">${escape(id)}</a>`;
   const links = (ids) => ids.map(link).join(' ');
   const linked = (f) => `<a href="#f-${escape(f.id)}">${inline(f.title)}</a>`;
   // "level": 4 inside a finding, 3 right under the title of a section, none for the facts under the title of the report.
   const row = (label, body, { extra = '', level = 4 } = {}) => `<div class="row${extra}"><${level ? `h${level}` : 'p'} class="k">${label}</${level ? `h${level}` : 'p'}><div>${body}</div></div>`;
-  const section = (title, body, kind) => (body ? `<section${kind ? ` class="${kind}"` : ''}><h2>${inline(title)}</h2>${body}</section>` : '');
+  const section = (title, body, look) => (body ? `<section${look ? ` class="${look}"` : ''}><h2>${inline(title)}</h2>${body}</section>` : '');
   const rows = (items) => items.map(([title, body]) => row(inline(title), body, { level: 3 })).join('');
-  const places = (items) => `<table><thead><tr><th>${escape(t.where)}</th><th>${escape(t.now)}</th><th>${escape(t.fix)}</th></tr></thead><tbody>${items.map((item) => `<tr><td>${inline(item.where)}</td><td data-head="${escape(t.now)}">${inline(item.now ?? '')}</td><td data-head="${escape(t.fix)}">${inline(item.fix ?? '')}</td></tr>`).join('')}</tbody></table>`;
+  /** heads: texts, or [text, class]; lines: rows of cells, each a text of HTML or [HTML, class or attributes]. A group is a line with one text. */
+  const table = (heads, lines, look = '') => {
+    // On a small screen a line becomes a block, and every cell but the number and the name says what it is.
+    const named = [heads[0]].flat()[0] ? 0 : 1;
+    const cell = (tag, value, i) => { const [body, more = ''] = Array.isArray(value) ? value : [value]; const name = [heads[i]].flat()[0]; return `<${tag}${tag === 'td' && i > named && name ? ` data-head="${escape(name)}"` : ''}${more && ` ${more}`}>${body}</${tag}>`; };
+    return `<table${look && ` class="${look}"`}>${heads.some((head) => [head].flat()[0]) ? `<thead><tr>${heads.map((head, i) => cell('th', Array.isArray(head) ? [escape(head[0]), head[1]] : escape(head), i)).join('')}</tr></thead>` : ''}<tbody>${lines.map((line) => (typeof line === 'string' ? `<tr class="group"><th colspan="${heads.length}">${line}</th></tr>` : `<tr>${line.map((value, i) => cell('td', value, i)).join('')}</tr>`)).join('')}</tbody></table>`;
+  };
+  const NO = 'class="no"';
+  const TICK = ['<i class="box"></i>', 'class="box-in"'];
+  const places = (items) => table([t.where, t.now, t.fix], items.map((item) => [inline(item.where), inline(item.now ?? ''), inline(item.fix ?? '')]));
+  /** Numbers side by side: the first line of the list is the head. */
+  const numbers = ([head, ...lines]) => table(head.map(String), lines.map((line) => line.map((value) => inline(String(value)))));
   const remarks = (items) => {
     const entries = list(items);
     if (!entries.length) return '';
@@ -244,111 +155,138 @@ export function page(data, t, { fonts = '', family, logo, below = [], paper = PA
   };
   // The short lists at the end hang on their titles, so that they do not take a page each.
   const closing = (title, items) => (list(items).length ? `<section class="end"><div class="row"><h2>${inline(title)}</h2><div>${bullets(list(items).map((item) => labelled(item)?.join(': ') ?? (typeof item === 'string' ? item : [item.quote && `“${item.quote}”`, item.time && `(${item.time})`, item.text ?? item.why].filter(Boolean).join(' '))))}</div></div></section>` : '');
-  const sizes = data.findings.some((f) => f.size);
+  const ticks = (items) => `<ul class="done">${list(items).map((item) => `<li>${inline(item)}</li>`).join('')}</ul>`;
+
   let shown = 0;
-  const figures = (items) => list(items).map((e) => { shown += 1; return `<figure class="${e.tall ? 'tall' : e.wide || e.own > 760 ? 'wide' : ''}" style="--own:${Math.round(e.own)};--shape:${(e.height / e.width).toFixed(3)}"><img src="${e.data}" width="${Math.round(e.width)}" height="${Math.round(e.height)}" alt="${escape(e.caption ?? '')}"><figcaption><b>${escape(t.figure)} ${shown}</b>${inline(e.caption ?? '')}</figcaption></figure>`; }).join('');
+  const figures = (items) => list(items).map((e) => {
+    shown += 1;
+    // Nobody refers to a picture by its number in the paper for those who decide, so there the messages name its caption.
+    const name = kind === 'owners' ? `“${String(e.caption ?? e.image).replaceAll('`', '')}”` : `${t.figure} ${shown}`;
+    return `<figure class="${e.tall ? 'tall' : e.wide || e.own > 760 ? 'wide' : ''}" data-name="${escape(name)}" style="--own:${Math.round(e.own)};--shape:${(e.height / e.width).toFixed(3)}"><img src="${e.data}" width="${Math.round(e.width)}" height="${Math.round(e.height)}" alt="${escape(String(e.caption ?? '').replaceAll('`', ''))}"><figcaption>${kind === 'owners' ? '' : `<b>${escape(name)}</b>`}${inline(e.caption ?? '')}</figcaption></figure>`;
+  }).join('');
   // Only a picture of a whole window needs the full width of the page.
   const gallery = (items) => (list(items).length ? `<div class="figures${items.some((e) => e.own > 760) ? ' full' : ''}">${figures(items)}</div>` : '');
 
-  const finding = (f) => {
+  /** For those who build: the place, what happens, why, what to change, how to check it. */
+  const order = (f) => {
     const pictures = list(f.evidence);
-    // Pictures of a phone stand beside the text, unless that needs more paper.
-    const beside = pictures.length > 0 && pictures.every((e) => e.tall || e.own < 460) && !f.places && !below.includes(String(f.id));
+    // Upright pictures stand beside the text, unless that needs more paper. A low strip would be tiny there.
+    const beside = pictures.length > 0 && pictures.every((e) => e.tall || (e.own < 460 && e.height > 0.6 * e.width)) && !f.places && !f.table && !below.includes(String(f.id));
     const said = f.quote && quoted(f.quote);
     const sure = list(f.confidence).map((name) => t[name]).join(', ');
     const proof = f.proof ? `<p class="meta proof">${inline(`${sure ? `${sure[0].toUpperCase()}${sure.slice(1)}: ` : ''}${f.proof}`)}</p>` : '';
     const own = teams.filter((team) => f.fix[team]);
     const orders = own.length > 1 ? own.map((team) => `<div class="by"><span>${escape(team)}</span>${bullets(f.fix[team])}</div>`).join('') : bullets(f.fix[own[0]]);
+    const waits = kind === 'worklist' ? waitsFor(data, f.id) : [];
     return `<article id="f-${escape(f.id)}">
-<div class="row head"><div><div class="number">${escape(f.id)}</div>${word(f)}</div><div><h3>${inline(f.title)}</h3><p class="meta">${[inline(f.where), f.time && escape(f.time), f.source && escape(t[f.source]), !proof && escape(sure)].filter(Boolean).join(' · ')}</p></div></div>
+<div class="row head"><div><div class="number">${escape(f.id)}</div>${word(f)}</div><div><h3>${inline(f.title)}</h3><p class="meta">${[inline(f.where), f.time && escape(f.time), f.source && escape(t[f.source]), !proof && escape(sure), f.change && `<code>${escape(f.change)}</code>`, waits.length && `${escape(t.decisions)}: ${escape(waits.join(', '))}`].filter(Boolean).join(' · ')}</p></div></div>
 ${beside ? `<div class="side">${figures(pictures)}</div>` : ''}
 ${said ? row(`${escape(t.quote)}${said.time ? ` <span class="soft">${escape(said.time)}</span>` : ''}`, `<p>“${inline(said.text)}”</p>`) : ''}
-${row(escape(t.now), `${f.now ? block(f.now) : ''}${f.places ? places(f.places) : ''}${proof}`, { extra: ' now' })}
+${row(escape(t.now), `${f.now ? block(f.now) : ''}${f.places ? places(f.places) : ''}${f.table ? numbers(f.table) : ''}${proof}`, { extra: ' now' })}
 ${beside ? '' : gallery(pictures)}
 ${f.why ? row(escape(t.why), block(f.why)) : ''}
+${f.cause ? row(escape(t.cause), block(f.cause)) : ''}
 ${row(`${escape(t.fix)}${teams.length > 1 && own.length === 1 ? ` <span class="soft">${escape(own[0])}</span>` : ''}`, orders)}
 ${f.risks ? row(escape(t.risks), bullets(f.risks)) : ''}
-${row(escape(t.accept), `<ul class="done">${list(f.accept).map((item) => `<li>${inline(item)}</li>`).join('')}</ul>`)}
+${f.cases ? row(escape(t.cases), bullets(f.cases)) : ''}
+${row(escape(t.accept), ticks(f.accept))}
 </article>`;
   };
 
-  const byId = new Map(data.findings.map((f) => [String(f.id), f]));
-  const steps = list(data.order).length && `<table><thead><tr><th class="no"></th><th>${escape(t.step)}</th>${teams.map((team) => `<th>${escape(team)}</th>`).join('')}</tr></thead><tbody>${data.order.map((step, i) => `<tr><td class="no">${i + 1}</td><td><b>${inline(String(step.name).replace(/^(step|အဆင့်)\s*[\d၀-၉]+\s*[—–:.။-]*\s*(?=\S)/i, ''))}</b>${step.goal ? `<br>${inline(step.goal)}` : ''}</td>${teams.map((team) => {
-    const own = list(step.findings).filter((id) => byId.get(String(id))?.fix[team]);
-    return `<td data-head="${escape(team)}">${step.teams?.[team] ? `${inline(step.teams[team])}<br>` : ''}${links(own)}</td>`;
-  }).join('')}</tr>`).join('')}</tbody></table>`;
-  const columns = 2 + (sizes ? 1 : 0) + teams.length;
-  const all = `<table><thead><tr><th class="no"></th><th>${escape(t.finding)}</th>${sizes ? `<th>${escape(t.size)}</th>` : ''}${teams.map((team) => `<th class="team">${escape(team)}</th>`).join('')}</tr></thead><tbody>${PRIORITIES.map((name) => {
-    const group = data.findings.filter((f) => f.priority === name);
-    return group.length ? `<tr class="group"><th colspan="${columns}"><b class="${name}">${escape(t[name])}</b>${inline(t[`${name}Means`])}</th></tr>${group.map((f) => `<tr><td class="no">${escape(f.id)}</td><td>${linked(f)}${f.time ? ` <small>${escape(f.time)}</small>` : ''}</td>${sizes ? `<td data-head="${escape(t.size)}">${escape(f.size ?? '')}</td>` : ''}${teams.map((team) => `<td class="team">${f.fix[team] ? `<i role="img" aria-label="${escape(team)}"></i>` : ''}</td>`).join('')}</tr>`).join('')}` : '';
-  }).join('')}</tbody></table>${sizes ? `<p class="note">${escape(t.size)}: ${['S', 'M', 'L'].map((name) => `${name} = ${inline(t[name])}`).join(', ')}</p>` : ''}`;
-  const decisions = list(data.decisions).map((d) => `<div class="row"><h3 class="k">${escape(d.id)}${d.by ? ` <span class="soft">${escape(t.by)} ${escape(dateWords(d.by, language))}</span>` : ''}</h3><div><b>${inline(d.question)}</b><ol>${list(d.options).map((option) => `<li>${inline(option)}</li>`).join('')}</ol>${list(d.findings).length ? `<p class="meta refs">${escape(t.affects)}: ${links(d.findings)}</p>` : ''}</div></div>${gallery(d.evidence)}`).join('');
-  const checklists = data.checklists && teams.filter((team) => data.findings.some((f) => f.fix[team])).map((team) => row(escape(team), `<ul class="done">${data.findings.filter((f) => f.fix[team]).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)).map((f) => `<li>${escape(f.id)} ${linked(f)} ${word(f)}${data.checklists === 'full' ? bullets(f.fix[team]) : ''}</li>`).join('')}</ul>`, { extra: ' long', level: 3 })).join('');
-  const small = list(data.small).length && `<table><thead><tr><th>${escape(t.where)}</th><th>${escape(t.now)}</th><th>${escape(t.fix)}</th></tr></thead><tbody>${data.small.map((item) => { const [where, text] = typeof item === 'string' ? labelled(item) ?? ['', item] : [item.where ?? '', item.text ?? '']; return `<tr><td>${inline(where)}</td><td${item.fix ? '' : ' colspan="2"'}>${inline(text)}</td>${item.fix ? `<td data-head="${escape(t.fix)}">${inline(item.fix)}</td>` : ''}</tr>`; }).join('')}</tbody></table>`;
-  const count = `${data.findings.length} (${PRIORITIES.map((name) => [name, data.findings.filter((f) => f.priority === name).length]).filter(([, n]) => n).map(([name, n]) => `${n} <span class="${name}">${escape(t[name])}</span>`).join(', ')})`;
+  /** For those who decide: how it is today beside how it will be, each with its picture. */
+  const pair = (f) => {
+    // Side by side only where both sides have a picture that can be read at half the width. All others stand below.
+    const pictures = list(f.evidence);
+    const slim = pictures.filter((e) => e.own <= 560 || e.height >= 0.7 * e.width);
+    const beside = slim.some((e) => e.after) && slim.some((e) => !e.after) ? slim : [];
+    const column = (title, look, words, own) => `<div><h4${look}>${escape(title)}</h4>${block(words)}${own.length ? `<div class="figures">${figures(own)}</div>` : ''}</div>`;
+    const waits = waitsFor(data, f.id);
+    return `<article id="f-${escape(f.id)}">
+<div class="row head"><div><div class="number">${escape(f.id)}</div></div><div><h3>${inline(f.title)}</h3>${waits.length ? `<p class="meta">${escape(t.youDecide)}: ${waits.map((id) => `<a href="#d-${escape(id)}">${escape(id)}</a>`).join(', ')}</p>` : ''}</div></div>
+<div class="two now">${column(t.today, ' class="today"', f.today ?? f.now ?? f.why, beside.filter((e) => !e.after))}${column(t.after, '', f.after, beside.filter((e) => e.after))}</div>
+${f.table ? `<div class="row"><div></div>${numbers(f.table)}</div>` : ''}
+${gallery(pictures.filter((e) => !beside.includes(e)))}
+</article>`;
+  };
 
+  const late = laterOnes(data);
+  const [first, second] = [data.findings.filter((f) => !late.has(String(f.id))), data.findings.filter((f) => late.has(String(f.id)))];
+  const byId = new Map(data.findings.map((f) => [String(f.id), f]));
+  const sizes = data.findings.some((f) => f.size);
+  const chosen = data.checklists && teams.filter((team) => data.findings.some((f) => f.fix[team]));
+  const affects = (d) => (list(d.findings).length ? `<p class="soft refs">${escape(t.affects)}: ${links(d.findings)}</p>` : '');
+  const stepName = (name) => inline(String(name).replace(/^(step|အဆင့်)\s*[\d၀-၉]+\s*[—–:.။-]*\s*(?=\S)/i, ''));
   // On paper nobody can follow a link, so the address stands there.
   const sources = list(data.sources).map((source) => (typeof source === 'string' ? source : `${source.title}: [${source.url.replace(/^https?:\/\/(www\.)?|\/$/g, '')}](${source.url})`));
 
+  const write = {
+    worst: () => section(t.worst, list(data.worst).length && table(['', ''], data.worst.map((item) => [[links(list(item.finding ?? item.findings)), NO], inline(item.text ?? item)]), 'worst'), 'whole'),
+    use: () => section(t.use, list(paperTitle.use).length && `<div class="row"><div></div><ol>${paperTitle.use.map((item) => `<li>${inline(item)}</li>`).join('')}</ol></div>`, 'whole'),
+    // One team needs no column of its own: then the numbers stand there.
+    order: () => section(teams.length > 1 ? t.order : t.orderOne, list(data.order).length && table([['', NO], t.step, ...(teams.length > 1 ? teams : [t.affects])], data.order.map((step, i) => [[i + 1, NO], `<b>${stepName(step.name)}</b>${step.goal ? `<br>${inline(step.goal)}` : ''}`,
+      ...teams.map((team) => { const own = list(step.findings).filter((id) => byId.get(String(id))?.fix[team]); return `${step.teams?.[team] ? `${inline(step.teams[team])}<br>` : ''}${links(own)}`; })])), 'whole'),
+    decisions: () => {
+      const own = list(data.decisions);
+      const advised = own.some((d) => d.advice);
+      const pictures = own.flatMap((d) => list(d.evidence));
+      return section(t.decisions, own.length && `${table([['', NO], t.question, t.choices, ...(advised ? [t.advice] : []), [t.answer, 'class="yours"']], own.map((d) => [[`<span id="d-${escape(d.id)}">${escape(d.id)}</span>`, NO],
+        `<b>${inline(d.question)}</b>${d.today ? `<p>${escape(t.today)}: ${inline(d.today)}</p>` : ''}${affects(d)}`,
+        list(d.options).length > 1 ? `<ol>${d.options.map((option) => `<li>${inline(option)}</li>`).join('')}</ol>` : inline(list(d.options)[0] ?? ''), ...(advised ? [inline(d.advice ?? '')] : []), [d.by ? `${escape(t.by)} ${escape(dateWords(d.by, language))}` : '', 'class="yours"']]), 'decide')}${gallery(pictures)}`, 'whole');
+    },
+    otherwise: () => { const own = list(data.decisions).filter((d) => d.otherwise); return section(t.otherwise, own.length && table([['', NO], t.question, t.follows, t.another], own.map((d) => [[escape(d.id), NO], `${inline(d.question)}${affects(d)}`, inline(d.advice ?? list(d.options)[0] ?? ''), inline(d.otherwise)]))); },
+    plan: () => section(t.plan, data.plan && timeline(data.plan, t, language, inline), 'whole'),
+    rules: () => section(t.rules, remarks(data.rules)),
+    works: () => section(t.works, remarks(data.works)),
+    all: () => {
+      const dots = teams.length > 1 ? teams : [];
+      return section(t.summary, `${table([['', NO], t.finding, ...(sizes ? [t.size] : []), ...dots.map((team) => [team, 'class="team"'])], PRIORITIES.flatMap((name) => {
+        const group = data.findings.filter((f) => f.priority === name);
+        return group.length ? [`<b class="${name}">${escape(t[name])}</b>${inline(t[`${name}Means`])}`, ...group.map((f) => [[escape(f.id), NO], `${linked(f)}${f.time ? ` <small>${escape(f.time)}</small>` : ''}`, ...(sizes ? [escape(f.size ?? '')] : []), ...dots.map((team) => [f.fix[team] ? `<i role="img" aria-label="${escape(team)}"></i>` : '', 'class="team"'])])] : [];
+      }))}${sizes ? `<p class="note">${escape(t.size)}: ${['S', 'M', 'L'].map((name) => `${name} = ${inline(t[name])}`).join(', ')}</p>` : ''}`);
+    },
+    // What stands the same in every line says nothing, so that column is left out.
+    mend: () => {
+      const work = (f) => [f.size && t[`size${f.size}`], waitsFor(data, f.id).length && t.youDecide.toLowerCase()].filter(Boolean).join(', ');
+      const differ = new Set(first.map(work)).size > 1;
+      return section(t.mend, first.length && table([['', NO], '', ...(differ ? [t.work] : []), [t.page, 'class="paper"']], byTheme(first).flatMap(([theme, own]) => [...(theme ? [`<b>${inline(theme)}</b>`] : []), ...own.map((f) => [[escape(f.id), NO], linked(f), ...(differ ? [escape(work(f))] : []), ['', `class="paper" data-page-of="f-${escape(f.id)}"`]])])));
+    },
+    details: () => {
+      const entry = kind === 'owners' ? pair : order;
+      const groups = kind === 'owners' ? byTheme(first) : kind === 'worklist' && second.length ? [...byTheme(first), [t.wait, second]] : byTheme(data.findings);
+      return groups.map(([theme, own]) => section(theme || t.details, own.map(entry).join('\n'), 'details')).join('\n');
+    },
+    wait: () => section(t.wait, second.length && table([['', NO], '', ...(second.some((f) => f.meanwhile) ? [t.meanwhile] : [])], second.map((f) => [[`<span id="f-${escape(f.id)}">${escape(f.id)}</span>`, NO], inline(f.title), ...(second.some((other) => other.meanwhile) ? [inline(f.meanwhile ?? '')] : [])]))),
+    small: () => section(t.small, list(data.small).length && table([t.where, t.now, t.fix], data.small.map((item) => { const [where, text] = typeof item === 'string' ? labelled(item) ?? ['', item] : [item.where ?? '', item.text ?? '']; return [inline(where), [inline(text), item.fix ? '' : 'colspan="2"'], ...(item.fix ? [inline(item.fix)] : [])]; }))),
+    rehearsal: () => {
+      if (!data.rehearsal) return '';
+      const { text, steps, stop } = data.rehearsal;
+      let who = '';
+      const lines = steps.flatMap((step, i) => { const head = step.who && step.who !== who ? [`<b>${inline(step.who)}</b>`] : []; who = step.who ?? who; return [...head, [[i + 1, NO], inline(step.do), inline(step.expect), TICK]]; });
+      return section(t.rehearsal, `${text ? `<div class="row"><div></div><div>${block(text)}</div></div>` : ''}${table([['', NO], t.do, t.expect, [t.good, 'class="box-in"']], lines, 'steps')}${stop ? `<p class="stop"><b>${inline(stop)}</b></p>` : ''}`);
+    },
+    lastCheck: () => section(t.lastCheck, list(data.lastCheck).length && `<div class="row"><div></div>${ticks(data.lastCheck)}</div>`),
+    texts: () => section(t.texts, list(data.texts).length && table([['', NO], t.text, t.means, [t.good, 'class="box-in"']], data.texts.map((item) => [[item.finding ? escape(item.finding) : '', NO], inline(item.text), inline(item.means ?? ''), TICK]))),
+    checklists: () => section(t.checklists, chosen && chosen.map((team) => row(escape(team), `<ul class="done">${data.findings.filter((f) => f.fix[team]).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)).map((f) => `<li>${escape(f.id)} ${linked(f)} ${word(f)}${data.checklists === 'full' ? bullets(f.fix[team]) : ''}</li>`).join('')}</ul>`, { extra: ' long', level: 3 })).join('')),
+    ideas: () => closing(t.ideas, data.ideas),
+    leftOut: () => closing(t.leftOut, data.leftOut),
+    later: () => closing(t.later, data.later),
+    checked: () => closing(t.checked, list(data.about).map(([term, value]) => `${term}: ${value}`)),
+    notChecked: () => closing(t.notChecked, data.notChecked),
+    sources: () => closing(t.sources, sources),
+  };
+
+  const count = `${data.findings.length} (${PRIORITIES.map((name) => [name, data.findings.filter((f) => f.priority === name).length]).filter(([, n]) => n).map(([name, n]) => `${n} <span class="${name}">${escape(t[name])}</span>`).join(', ')})`;
+  const subtitle = paperTitle.subtitle ?? data.subtitle;
   // The title runs along the top of every printed page but the first; a style sheet needs its own kind of escaping.
   const letters = family ? `"${family}",${language.startsWith('en') ? 'Arial,' : ''}sans-serif` : 'Arial,sans-serif';
-  const running = String(data.title).replace(/[`*]/g, '').replace(/["\\\n<]/g, (c) => `\\${c.codePointAt(0).toString(16)} `);
+  const running = String(paperTitle.title).replace(/[`*]/g, '').replace(/["\\\n<]/g, (c) => `\\${c.codePointAt(0).toString(16)} `);
   const sheet = `@page{size:${paper.size};margin:21mm 18mm 19mm;@top-left{content:"${running}";font:8pt ${letters};color:#5c5c5c}@bottom-right{content:counter(page) " / " counter(pages);font:8pt ${letters};color:#5c5c5c}}@page:first{@top-left{content:none}}`;
 
-  return `<!doctype html><html lang="${escape(language)}"${/^(ar|fa|he|ur|ps)\b/.test(language) ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(String(data.title).replace(/[`*]/g, ''))}</title><style>${fonts}${CSS}${sheet}${family ? `:root{--body:"${family}",Arial,sans-serif}` : ''}</style></head><body><main>
-<div class="title"><h1>${inline(data.title)}</h1>${logo ? `<img src="${logo}" alt="">` : ''}</div>
-${data.summary ? `<div class="row lead"><div></div><div>${list(data.summary).map((line) => `<p>${inline(line)}</p>`).join('')}</div></div>` : ''}
-${list(data.answers).length ? `<div class="row answers"><p class="k">${escape(t.asked)}</p><dl>${data.answers.map((a) => `<div><dt>${inline(a.question)}</dt><dd>${list(a.answer).map((line) => `<p>${inline(line)}</p>`).join('')}</dd></div>`).join('')}</dl></div>` : ''}
-<div class="facts">${row(escape(t.findings), count, { level: 0 })}${list(data.about).map(([term, value]) => row(inline(term), inline(value), { level: 0 })).join('')}</div>
-${section(t.order, steps, 'whole')}
-${section(t.decisions, decisions)}
-${section(t.plan, data.plan && timeline(data.plan, t, language, inline), 'whole')}
-${section(t.rules, remarks(data.rules))}
-${section(t.works, remarks(data.works))}
-${section(t.summary, all)}
-${section(t.details, data.findings.map(finding).join('\n'), 'details')}
-${section(t.small, small)}
-${section(t.checklists, checklists)}
-${closing(t.ideas, data.ideas)}
-${closing(t.leftOut, data.leftOut)}
-${closing(t.later, data.later)}
-${closing(t.notChecked, data.notChecked)}
-${closing(t.sources, sources)}
+  return `<!doctype html><html lang="${escape(language)}"${/^(ar|fa|he|ur|ps)\b/.test(language) ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(String(paperTitle.title).replace(/[`*]/g, ''))}</title><style>${fonts}${CSS}${sheet}${family ? `:root{--body:"${family}",Arial,sans-serif}` : ''}</style></head><body><main class="${kind}">
+<div class="title"><div><h1>${inline(paperTitle.title)}</h1>${subtitle ? `<p class="subtitle">${inline(subtitle)}</p>` : ''}</div>${logo ? `<img src="${logo}" alt="">` : ''}</div>
+${paperTitle.summary ? `<div class="row lead"><div></div><div>${list(paperTitle.summary).map((line) => `<p>${inline(line)}</p>`).join('')}</div></div>` : ''}
+${kind !== 'worklist' && list(data.answers).length ? `<div class="row answers"><p class="k">${escape(t.asked)}</p><dl>${data.answers.map((a) => `<div><dt>${inline(a.question)}</dt><dd>${list(a.answer).map((line) => `<p>${inline(line)}</p>`).join('')}</dd></div>`).join('')}</dl></div>` : ''}
+${kind === 'report' ? `<div class="facts">${row(escape(t.findings), count, { level: 0 })}${list(data.about).map(([term, value]) => row(inline(term), inline(value), { level: 0 })).join('')}</div>` : ''}
+${PARTS[kind].map((name) => write[name]()).filter(Boolean).join('\n')}
 </main></body></html>\n`;
-}
-
-export function markdown(data, t) {
-  const cell = (text) => String(text ?? '').replaceAll('|', '\\|').replaceAll('\n', '<br>');
-  const items = (value, mark = '-') => list(value).map((item, i) => `${mark === '1' ? `${i + 1}.` : mark} ${item}`).join('\n');
-  const text = (value) => (Array.isArray(value) && value.length > 1 ? items(value, '1') : list(value)[0]);
-  const talk = (entries) => items(list(entries).map((item) => (typeof item === 'string' ? item : item.title ? `${item.title}: ${item.text}` : [item.quote && `“${item.quote}”`, item.time, item.text ?? item.why].filter(Boolean).join(' · '))));
-  // The same numbers as in the page and the PDF: there too the decisions come before the findings.
-  let shown = 0;
-  const pictures = (evidence) => list(evidence).map((e) => { shown += 1; return `![${(e.caption ?? '').replace(/[[\]]/g, '')}](${e.file})\n\n${t.figure} ${shown}: ${e.caption ?? ''}`; });
-  const { teams } = data;
-  const language = data.language ?? 'en';
-  const table = (head, body) => [head, head.map(() => '---'), ...body].map((cells) => `| ${cells.map(cell).join(' | ')} |`).join('\n');
-  const out = [`# ${data.title}`, list(data.summary).join('\n\n'), ...list(data.answers).map((a) => `**${a.question}** ${list(a.answer).join(' ')}`), items(list(data.about).map(([term, value]) => `${term}: ${value}`))];
-  const part = (title, ...body) => { if (body.some(Boolean)) out.push(`## ${title}`, ...body); };
-  part(t.order, items(list(data.order).map((step) => `**${step.name}** (${list(step.findings).join(', ')})${step.goal ? `: ${step.goal}` : ''}${step.teams ? ` ${teams.filter((team) => step.teams[team]).map((team) => `${team}: ${step.teams[team]}`).join(' ')}` : ''}`), '1'));
-  part(t.decisions, ...list(data.decisions).flatMap((d) => [`**${d.id}. ${d.question}** (${[d.by && `${t.by} ${dateWords(d.by, language)}`, `${t.affects}: ${list(d.findings).join(', ') || '–'}`].filter(Boolean).join('; ')})`, items(d.options), ...pictures(d.evidence)]));
-  if (data.plan) part(t.plan, table([t.task, t.when], data.plan.steps.map((step) => [step.what, [step.from, step.to].filter(Boolean).map((date) => dateWords(date, language)).join(' – ')])), data.plan.note);
-  part(t.rules, talk(data.rules));
-  part(t.works, talk(data.works));
-  part(t.summary, items([...PRIORITIES.map((name) => `${t[name]}: ${t[`${name}Means`]}`), `${t.size}: ${['S', 'M', 'L'].map((name) => `${name} = ${t[name]}`).join(', ')}`]),
-    [`| # | ${[t.finding, t.priority, t.size, ...teams].join(' | ')} |`, `|${[4, 44, 13, 8, ...teams.map(() => 11)].map((n) => '-'.repeat(n)).join('|')}|`, // pandoc takes the widths from the dashes
-      ...data.findings.map((f) => `| ${[f.id, `${f.title} (${[f.time, f.where].filter(Boolean).join(' · ')})`, t[f.priority], f.size, ...teams.map((team) => (f.fix[team] ? '✓' : ''))].map(cell).join(' | ')} |`)].join('\n'));
-  out.push(`## ${t.details}`);
-  for (const f of data.findings) {
-    out.push(`### ${f.id}. ${f.title}`, [`**${t[f.priority]}**`, f.time, f.where, f.size && `${t.size} ${f.size}`, f.source && t[f.source], list(f.confidence).map((name) => t[name]).join(', ')].filter(Boolean).join(' · '),
-      f.quote && `> “${quoted(f.quote).text}”${quoted(f.quote).time ? ` ${quoted(f.quote).time}` : ''}`, `**${t.now}**`, text(f.now), f.places && table([t.where, t.now, t.fix], f.places.map((item) => [item.where, item.now, item.fix])), f.proof, ...(f.why ? [`**${t.why}**`, text(f.why)] : []), ...pictures(f.evidence),
-      `**${t.fix}**`, ...teams.filter((team) => f.fix[team]).map((team) => `${teams.length > 1 ? `${team}:\n\n` : ''}${items(f.fix[team])}`), ...(f.risks ? [`**${t.risks}**`, items(f.risks)] : []), `**${t.accept}**`, items(f.accept, '- [ ]'));
-  }
-  part(t.small, items(list(data.small).map((item) => (typeof item === 'string' ? item : [item.where, item.text, item.fix].filter(Boolean).join(' → ')))));
-  part(t.ideas, talk(data.ideas));
-  part(t.leftOut, talk(data.leftOut));
-  part(t.later, talk(data.later));
-  part(t.notChecked, talk(data.notChecked));
-  part(t.sources, items(list(data.sources).map((source) => (typeof source === 'string' ? source : `[${source.title}](${source.url})`))));
-  return `${out.filter(Boolean).join('\n\n').replace(/[\u2060\u200b]/g, '')}\n`; // no invisible joints in a text that people copy
 }

@@ -48,6 +48,25 @@ and look the most innocent:
 | An error from the server | says so, keeps what was typed, works when pressed again | says "Saved", and nothing is saved |
 | No connection | the same | an empty page, or typed text is gone |
 
+**Where money moves, each way of paying gets five more:** confirm and close the page at once; come back after the time
+limit; pay a second way after the first went through; pay less or more than is due, if that is possible; restart the
+server in between, if it is yours. After each look at what the staff see and at the places or goods that are still for
+sale, not only at the buyer's page.
+
+**Leave the page and come back.** A page shows what was true when it was loaded. For everything on it that can change
+(places left, a price, a state, who is signed in) try four moments: it was changed on another page or device; the tab or
+the app returns after an hour in the background; it is tomorrow; the session has ended meanwhile. The right value stands
+there, or the page says of when it is.
+
+**Put two rules together.** Each works alone, and the faults sit between them: move, then cancel; cancel, then check in;
+change to something dearer, then to something cheaper; pay in cash, then cancel on the phone. After each pair compare
+the amount, the ticket or receipt, the help page and the view of the staff: four places, one truth.
+
+**Sit down on the other side.** Everything that can be bought has to appear at the counter: each day, each place, each
+way of paying. Count both. Then do every action there three times in a row, as with a queue in front of you: where does
+the page land, what stays filled in, does a wrong number look like an error or like nothing? And do each form once more
+signed in: does it still ask for what it knows?
+
 On a website `flow-walk.mjs` does all of this for you. Write each task as a flow in the words on the screen (`--example`
 prints one to start from) and let it walk: as on a phone, with the keyboard alone, with Back from every new page unless
 something was sent on the way to it, and each writing press again twice, slowly, with its answer lost, with an error and

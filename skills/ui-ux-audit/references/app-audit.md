@@ -7,8 +7,9 @@ drawn part owes all of that, so it is checked point by point. Drawn is not wrong
 Read with it: `native-or-custom.md` (what belongs to whom, rules of the stores), `native-ios.md` and `native-android.md`
 (how the parts look, in numbers), `native-parts.md` (what they are called in code).
 
-Contents: 1 Order of work · 2 Is this part the system's? · 3 With a device · 4 With pictures only · 5 The rules of the
-stores · 6 What is a finding, and how heavy · 7 Writing it · 8 Not the app's fault
+Contents: 1 Order of work · 2 Is this part the system's? · 3 With a device · 4 With pictures only · 5 With the source,
+and nothing starts · 6 The rules of the stores · 7 What is a finding, and how heavy · 8 Writing it · 9 Not the app's
+fault
 
 ## 1. Order of work
 
@@ -21,7 +22,11 @@ stores · 6 What is a finding, and how heavy · 7 Writing it · 8 Not the app's 
 5. **Check against that level.** Native: is it today's part, whole, used for what it is for? Own: does it keep the
    twelve duties (`native-parts.md`, last part)? "Almost like the system" is the case to look at hardest: people cannot
    tell which of their habits still work.
-6. **The questions of the stores** (section 5).
+6. **The questions of the stores** (section 6).
+
+Read only what the case needs: with source and pictures sections 4 to 6 here, step 1 and 2 of `native-or-custom.md`, the
+row of each drawn part in `native-parts.md`, and the signs of a copy in `native-ios.md`, 7 and `native-android.md`,
+8. The long tables of sizes are for the moment when you doubt one part.
 
 ## 2. Is this part the system's?
 
@@ -50,6 +55,8 @@ Two minutes that show most of what a copy forgets. Put every setting back afterw
 6. Sign in: does the saved password appear above the keyboard, does pasting work?
 7. Refuse a permission twice. Does the job go on another way?
 8. Scroll a list to its end under the bars; open the keyboard on the last field.
+9. Tap beside an open sheet. On Android look at each sheet with a fixed height, and at each fixed bar at the bottom, on
+   a low window (640 and 800 dp) and with three buttons in place of the gesture line (they take 48 dp).
 
 `native-android.md`, 9 and `native-ios.md`, 8 have the longer lists. Record the gestures: a still picture cannot show
 them.
@@ -62,12 +69,44 @@ what happens on failure: these go under "not checked", with a word on why they m
 - Ask for each page in light and dark, at the largest text size, scrolled so that something lies under the bars.
 - Measure before you say "too small" or "too close". `--zoom` enlarges a place with a fine ruler, `--area` gives the
   colour of the words, the ground and the contrast (from a JPG often only a range: ask for the PNG). For a picture that
-  was cut or made smaller say how wide the screen is (`--width 402`). Android: where the script says ASSUMED it found
-  no part of the system to take the scale from; give the density (`adb shell wm density`).
+  was cut or made smaller say how wide the screen is (`--width 402`). Android: where the script says ASSUMED it found no
+  part of the system to take the scale from; give the density (`adb shell wm density`).
 - "Not measurable" is an answer: a photo behind glass has no single contrast.
+- Under the table the script says in words what it recognised: an alert or a list of choices from before iOS 26, a
+  button of the other system, a button that lies where the home line or the gesture line needs its room.
 - Signs of a copy or an old look stand in `native-ios.md`, 7 and `native-android.md`, 8.
 
-## 5. The rules of the stores
+## 5. With the source, and nothing starts
+
+The code tells what a picture cannot: what happens when something fails. `native-parts.mjs` lists the parts and the
+usual gaps. Then read these places, in this order:
+
+1. **Every `catch`,** the empty ones above all, and every place that shows "Saved" or "Booked". Does it wait for the
+   answer? What stands there after a failure, and does it stay beside the button until the next try? A message that goes
+   by itself is for good news only.
+2. **Every press that writes.** Locked at once, not only after the answer? One number for each choice that stays the
+   same for every repeat, and a server that answers a repeat with the first result? Without that a slow connection books
+   twice, and a new number for each try is as good as none.
+3. **What a sheet or a page forgets.** Swiped away, left for the sign-in, closed by a call: where is what was typed and
+   chosen kept?
+4. **What the services need on each system.** Notifications on Android need `google-services.json`
+   (`android.googleServicesFile` in Expo). Signing in with Google needs a client number for iOS and, on Android, the
+   fingerprint of the key with which the store signs the app, not only of your own. A library that can ask for photos or
+   the camera needs its sentence of purpose in the iPhone app, also if nobody presses that button: upload a test build
+   early, Apple's answer names what is missing. The people who review the app need a way in, such as one account with a
+   fixed code.
+5. **The other platform.** A question by `Alert.alert` (Android draws an old dialog there), an icon named only by its SF
+   Symbol, a `Pressable` without an answer to the touch, a layer that is neither page nor `Modal` and so knows nothing
+   of Back: right on one phone, wrong or missing on the other.
+6. **What the app assumes about the trade.** Presets, limits, units, opening hours, the longest name: hold them against
+   what the client writes and says. A preset that suits half of the goods harms the other half.
+7. **What was chosen against what starts.** Dark chosen in the app and a light phone: the first picture follows the
+   phone, so each start flashes. `allowFontScaling={false}` and fixed heights: what happens to large text?
+
+What you find here counts as seen, if you prove it: write into `proof` what you ran or searched for and what came out
+("no call of `deleteAccount` in the whole app"), with file and line, and set `confidence` to `read` or `tried`.
+
+## 6. The rules of the stores
 
 Go through step 1 of `native-or-custom.md` line by line; each is a yes or no: own page before a permission question,
 after a refusal, pickers instead of full access, signing in with others, buttons of Apple and Google, deleting the
@@ -79,7 +118,7 @@ whole store check to `app-store-play-store-submission`.
 The two systems want the opposite in one place: before a permission question iPhone allows only one button that goes on,
 Android wants a way to say no. One shared page is wrong on one of them.
 
-## 6. What is a finding, and how heavy
+## 7. What is a finding, and how heavy
 
 | What you see | What it is |
 |---|---|
@@ -92,7 +131,7 @@ Android wants a way to say no. One shared page is wrong on one of them.
 | An own design that keeps its duties and gives people something | nothing to complain about. Put it under what works |
 | "It does not look native" | no finding. Say what people cannot do or do not recognise |
 
-## 7. Writing it
+## 8. Writing it
 
 Name the part of the system as the fix, in the words of the project's own framework (`native-parts.md`). A developer who
 reads the name builds it in minutes; a developer who reads sizes draws the copy again.
@@ -107,7 +146,7 @@ Write once at the top of the report which level the app has, by which witness, a
 (`native-or-custom.md`, step 2), with the reason in one sentence. Changing the level is a decision for the owner, with
 what it costs and what it saves, not a finding.
 
-## 8. Not the app's fault
+## 9. Not the app's fault
 
 - iOS 27.0 to 27.2: the soft edge above some bottom bars is fully transparent in apps built with the iOS 26 SDK, and web
   apps on the home screen have too strong a blur at the top. Both mended in 27.3.

@@ -35,7 +35,9 @@ Contents: 1 What to claim · 2 Order of work · 3 The criteria · 4 Traps · 5 A
 3. **Zoom:** browser at 200 %, then a 1280 px window at 400 % (equals 320 px). The script sets the text to 200 %; open
    its picture, and list the pages you did not run under "not checked".
 4. **Listen or read the tree:** names, roles, states, headings, landmarks, order; what is announced when something
-   changes without a new page.
+   changes without a new page. A choice (seat, day, size) says what it is, what it costs, and whether it is free, taken
+   or chosen. After a failed send the focus goes to the first mistake, or to a summary that leads there. And listen for
+   too much: a countdown in a live region is read out every second.
 5. **Colour and motion:** meaning without colour, forced colours, reduced motion, anything that moves by itself.
 6. **Media:** captions, transcript, audio description, nothing that starts with sound.
 
@@ -89,12 +91,14 @@ Contents: 1 What to claim · 2 Order of work · 3 The criteria · 4 Traps · 5 A
 
 - **Four criteria have exceptions that turn a finding into nothing.** Go through them before you write:
 
-  | Criterion | No failure if |
-  |---|---|
-  | 1.4.3 Contrast | the control is switched off; the text is part of a logo; it is decoration, invisible, or part of a picture that shows mainly something else |
-  | 2.5.8 Target size | a circle of 24 px around it touches no other target (20 × 20 with 4 px of air passes); the same can be done with a larger control on this page; it is a link in a sentence; the browser draws it and nobody changed it; the size is essential (a point on a map) |
-  | 3.3.7 Redundant entry | typing again is the purpose (a new password twice), it is needed for security, or the first answer is no longer valid. Offering the earlier answer to choose from is enough |
-  | 3.3.8 Accessible authentication | there is another way in, something helps (paste, a password manager), or the test only asks to recognise objects or the person's own pictures |
+  | Criterion | No failure if | |---|---| | 1.4.3 Contrast | the control is switched off; the text is part of a logo; it
+  is decoration, invisible, or part of a picture that shows mainly something else | | 2.5.8 Target size | a circle of 24
+  px around it touches no other target (20 × 20 with 4 px of air passes); the same can be done with a larger control on
+  this page; it is a link in a sentence; the browser draws it and nobody changed it; the size is essential (a point on a
+  map) | | 3.3.7 Redundant entry | typing again is the purpose (a new password twice), it is needed for security, or the
+  first answer is no longer valid. Offering the earlier answer to choose from is enough | | 3.3.8 Accessible
+  authentication | there is another way in, something helps (paste, a password manager), or the test only asks to
+  recognise objects or the person's own pictures |
 
 - **Under 44 pt or 48 dp** is a platform matter: write "Apple" or "Android", not "WCAG".
 - **Links inside text** need an underline or another sign that is not colour, or a colour that differs from the words

@@ -1,0 +1,89 @@
+{
+  "title": "The course shop can open for the campaign on 1 March, once two things are repaired",
+  "subtitle": "Report for the owner, 25 December 2026",
+  "language": "en",
+  "summary": "Do not send people to it yet: a weak line can make them pay twice, and one wrong tap makes them lose the shop. Both repairs are small, and I have tried them on a copy.",
+  "answers": [
+    { "question": "Can we send people from the campaign to it on 1 March?", "answer": "Yes, if you answer D1 by 5 February. The rehearsal on 19 February then shows whether it holds." }
+  ],
+  "worst": [
+    { "text": "Whoever taps `Pay` twice on a weak line pays for the course twice.", "finding": "1" },
+    { "text": "A guest from the advert taps `My courses` and has lost the whole shop.", "finding": "2" }
+  ],
+  "works": [{ "title": "Search", "text": "Shows results while typing, and keeps the words when you come back." }],
+  "teams": ["Developer"],
+  "decisions": [
+    {
+      "id": "D1", "question": "May a guest save courses before signing up?", "today": "No. The heart leads to the log-in page.",
+      "options": ["Yes: they are kept on this device and move into the account later", "No: a dialog asks for the account first"],
+      "advice": "Yes. These people come from an advert and do not know you yet.",
+      "otherwise": "In `src/saved.ts` leave out `keepOnDevice`, and open the dialog of finding 2 from the heart.",
+      "by": "2027-02-05", "findings": ["2"]
+    }
+  ],
+  "order": [
+    { "name": "One tap is one order", "goal": "Nobody pays twice, whatever the line does.", "findings": ["1"] },
+    { "name": "Nobody gets stuck", "goal": "A guest can look at everything and always knows the way on.", "findings": ["2"] },
+    { "name": "After the campaign has begun", "findings": ["3"], "later": true }
+  ],
+  "findings": [
+    {
+      "id": "1", "theme": "Money", "priority": "critical", "size": "M", "confidence": "tried",
+      "title": "A second tap on `Pay` buys the course twice",
+      "today": "On a weak line nothing on the page moves for four seconds. I tapped twice: two orders and two receipts, $24 paid for a course of $12.",
+      "after": "The button says at once that it is working. A second tap does nothing, and the bank takes the money once.",
+      "where": "`/checkout`",
+      "now": ["With a slow line (4 s for each answer) tap `Pay`, then tap it again.", "`/orders` lists the same course twice."],
+      "why": "People tap again when nothing happens, and ask for their money back.",
+      "cause": "`src/checkout/pay.ts`: every tap makes a new order number.",
+      "change": "changes/01-one-tap-one-order.patch",
+      "fix": { "Developer": ["Lock the button with the first tap and write `Paying…` on it.", "Make the order number when the page opens, and send it with every repeat. A repeat gets the answer of the first."] },
+      "cases": ["Three quick taps, two windows, line cut after the tap, a refused card and then a good one."],
+      "accept": ["On a slow line tap `Pay` three times: one order, one receipt."],
+      "evidence": [
+        { "image": "shots/checkout-390.png", "caption": "Two seconds after the tap: as if nothing had happened", "mark": "Pay" },
+        { "image": "shots/checkout-changed-390.png", "caption": "The same moment, changed", "mark": "Paying…", "after": true }
+      ]
+    },
+    {
+      "id": "2", "theme": "Finding the way", "priority": "high", "size": "S", "confidence": "seen",
+      "title": "`My courses` replaces the whole shop with the log-in page",
+      "today": "Somebody who only wants to look around taps `My courses`. The menu is gone, the log-in page fills the screen, and nothing leads back.",
+      "after": "The menu stays. The page says that their courses will stand here, with the button to log in below.",
+      "where": "`/my-courses`, `/notifications`",
+      "now": "`requireUser()` sends the guest to `/login`, which has no layout.",
+      "why": "They think they have left the shop, and leave it.",
+      "change": "changes/02-pages-for-guests.patch",
+      "fix": { "Developer": ["Show the page for guests inside the layout, without a redirect. Hand the address over as `?next=`, and accept only paths of this site."] },
+      "accept": ["As a guest open each personal page: the menu stays. Log in there: the same page opens with its content."],
+      "evidence": [{ "image": "shots/my-courses-guest-390.png", "caption": "`My courses` as a guest: no menu, no way back" }]
+    },
+    {
+      "id": "3", "theme": "Reading", "priority": "medium", "size": "S", "confidence": "measured",
+      "title": "Prices and dates are too pale to read outside",
+      "meanwhile": "People tap on a course to see its price.",
+      "where": "`/courses`", "now": "#a3a3a3 at 14 px on white, 2.5 : 1. WCAG 1.4.3 asks for 4.5 : 1.",
+      "why": "The price is the first thing they compare.",
+      "fix": { "Developer": ["`--text-muted` to #595959, and 16 px."] },
+      "accept": ["The price reads at least 4.5 : 1 in both themes."],
+      "evidence": [{ "image": "shots/courses-390.png", "caption": "The price under each title", "mark": "$12" }]
+    }
+  ],
+  "rehearsal": {
+    "text": "Three people who have never seen the shop, each on their own phone. Do not help them, and write down where they stop.",
+    "steps": [
+      { "who": "Guests", "do": "Come from the advert, look around, tap `My courses`, and find the course again.", "expect": "Nobody asks where the shop has gone.", "finding": "2" },
+      { "do": "Buy it with a real card on a weak line, and tap `Pay` twice.", "expect": "One receipt. The bank takes $12 once.", "finding": "1" }
+    ],
+    "stop": "If the second step fails, the campaign waits."
+  },
+  "worklist": {
+    "title": "Worklist for the developer",
+    "subtitle": "The course shop: what to change, where, and how to check it. 25 December 2026",
+    "summary": "Three changes. The first two belong before 1 March, and each lies beside this list as a patch.",
+    "use": ["The numbers are those of the report for the owner.", "`git apply changes/01-one-tap-one-order.patch`, then do what stands under `Done when`. Each patch can be taken alone.", "Line numbers are those of the version you gave me."]
+  },
+  "lastCheck": ["`Pay` tapped three times on a slow line: one order at the bank (1)", "As a guest, every page of the menu once (2)"],
+  "about": [["Looked at", "the shop on a phone and on a computer, as a guest and as a student, on 25 December 2026"], ["How", "I bought, cancelled, signed up and searched. I saw each fault at least twice."]],
+  "notChecked": ["Paying with a real card: that is what the rehearsal is for."]
+}

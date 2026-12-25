@@ -17,12 +17,13 @@ skill does not edit the product. Offer the next step at the end.
 ## What you can do with it
 
 - Audit a website or web app: tasks, screens, states, accessibility, on phone and desktop, light and dark.
-- Walk whole tasks through a running site and see what breaks: pressed twice, answered late, the answer
-  lost, failed, offline, by keyboard, with Back.
+- Walk whole tasks through a running site and see what breaks: pressed twice, answered late, the answer lost, failed,
+  offline, by keyboard, with Back.
 - Audit an iPhone or Android app from a simulator, an emulator, a device, pictures, a recording or its source: which
   parts are the system's, which are copies, which are own design, and whether each does its duty.
 - Turn a recording of someone walking through a product into a complete report with times and stills.
 - Judge a design before it is built: Figma frames, mock-ups, a prototype.
+- Write one report for a team, or two from the same findings: one for those who decide and pay, one for those who build.
 - Give a quick, honest opinion on one screen in the chat.
 - Check after the fixes what is really solved.
 
@@ -49,8 +50,8 @@ downloaded. `--help` explains each one.
    the way back.
 2. **A signal is not a finding.** Scripts point at places. Open the picture, decide whom it hurts and in which task, and
    drop what hurts nobody. The other way round, silence from a script proves nothing.
-3. **Seen, measured or inferred: say which.** Never describe a screen you have not opened, and never give a cause in the
-   code as a fact unless you read the code.
+3. **Seen, tried, measured, read or inferred: say which.** Never describe a screen you have not opened, and never give a
+   cause in the code as a fact unless you read the code.
 4. **Nothing gets lost.** What the person said, showed or asked appears in the report, as a finding, a decision, a rule,
    an idea or under "said, but not a finding". This counts most when the source is their recording.
 5. **One cause, one finding; one finding, one test.** Join symptoms of the same cause. End each with something that
@@ -72,10 +73,16 @@ downloaded. `--help` explains each one.
 | A recording, with or without voice | `scripts/walkthrough.mjs`, then account for every minute | `references/capture.md` 5 |
 | Screenshots or a design file | the flow between them, then what is missing | `references/capture.md` 6 |
 | Source code of a website only | start it and audit the running product; if that is impossible, say that states are inferred from code | |
+| An app's source and pictures, and nothing that starts | the source with `native-parts.mjs`, the pictures with `screen-measure.mjs`, then the app's own pages against a server that is slow, fails or loses its answer | `references/app-audit.md` 4 and 5 |
 | "Is this accessible?" | the order of work there | `references/accessibility.md` |
 | "What do you think of this screen?" | "An answer in the chat" below: the one thing that matters most, three to seven points with reasons, one thing to keep. No report file | |
 | A question: "can we say we are compliant", "is he right", "write this up for the team" | the answer is the work: "An answer in the chat" below | |
-| Earlier findings and a new version | the retest | `references/report.md` 14 |
+| Earlier findings and a new version | the retest | `references/report.md` 16 |
+
+**What there is to read,** so that it does not come as a surprise. For every audit `references/tasks-and-heuristics.md`,
+`references/product-patterns.md`, `references/accessibility.md` and `references/report.md`. A second language adds
+`references/languages.md`; payment, booking, a counter or an office side `references/work-tools.md`. An app adds
+`references/app-audit.md`, and of the three native pages only the parts you see on its screens.
 
 **An answer in the chat** has to be usable the same hour:
 
@@ -106,8 +113,13 @@ agents, give each one flow and the same written rules, and let another one try t
 ### 1. Frame
 
 Find out from the request, the project and the product itself: who uses it, for what, on what, which tasks matter, who
-will read the report, and in which language. Ask only for what blocks you: access, and what must not be touched. State
-your assumptions in one short message and go on.
+will read the report, and in which language. Is there one reader who decides and another who builds? Then it becomes two
+papers (`references/report.md` 3). Ask only for what blocks you: access, and what must not be touched. State your
+assumptions in one short message and go on.
+
+**Little time?** Then in this order: the task that brings in the money, with everything that saves, sends or pays; the
+second language; the side of the staff; the lenses, only on the pages of these tasks. Keep a third of the time for the
+report. What you left out stands under "not checked".
 
 *Exit when* three to seven tasks are written down as wishes of a person, with roles, devices and languages.
 
@@ -122,10 +134,11 @@ text at 200 %, second language, guest). `references/capture.md` says how.
 
 Do the tasks as `references/tasks-and-heuristics.md` describes and write down every hesitation. Then again in a hurry,
 with wrong input, with Back in the middle, and with every press that saves, sends or pays: twice, slowly, with its
-answer lost, with an error, offline. Follow what was typed to the person who has to read it.
+answer lost, with an error, offline. Come back to pages that have gone stale, put two rules together (move, then
+cancel), and look at everything from the other side: what does the counter see of this order?
 
-*Exit when* you can say for each task where most people would give up, and why, and what happens to it when the
-connection is bad.
+*Exit when* you can say for each task where most people would give up, and why, what happens to it when the connection
+is bad, and that both sides show the same amount, day and state.
 
 ### 4. Go through the lenses
 
@@ -148,16 +161,19 @@ One after the other, each on the pictures and on the live product:
 
 Join, drop, rank (`references/report.md` 1 and 2). Repeat every critical and high finding in a fresh window and try to
 prove yourself wrong: is there another way to do it, is it only this account, is it meant to be so, is it the system and
-not the app? Try each fix once against its own test. Then compare the priorities with each other.
+not the app? Try each fix once against its own test and against its neighbours: in the running page, or with the source
+in a copy of your own on a second port. "They can telephone" makes no fault smaller. Then compare the priorities with
+each other.
 
 *Exit when* every finding has a place, a person it hurts, a proof and a priority you could defend.
 
 ### 6. Write and build
 
-Write `ux-audit/findings.json` like `assets/findings.example.json`, crop and mark the pictures, hide personal data, and
-run `scripts/report.mjs`. Writing rules, page 1, the split by team and the look are in `references/report.md`.
+Write `ux-audit/findings.json` like `assets/findings.example.json`, or like `assets/findings.two-papers.json` if one
+person pays and another builds, crop and mark the pictures, hide personal data, and run `scripts/report.mjs`. Writing
+rules, page 1, decisions, rehearsal, the split by team and the look are in `references/report.md`.
 
-*Exit when* the script reports no errors, and you have looked at every page of the finished report as its reader would.
+*Exit when* the script reports no errors, and you have looked at every page of each paper as its reader would.
 
 ### 7. Hand over
 
@@ -190,6 +206,7 @@ tickets, or retest later.
 | Judging only the happy path on a big phone | Empty, slow, failed, long, small, dark, large text, the second language |
 | Coloured boxes, badges and stripes to look professional | A plain, printed look: size, white space, thin lines, one colour for trouble |
 | A report in the language of designers | Everyday words, the labels exactly as on the screen |
+| One long report for the owner and the developer | Two papers from the same findings; neither has to skip half of it |
 | "Fully accessible", "WCAG compliant" | What was tested, how, and what was not |
 
 ## Definition of done
@@ -200,8 +217,9 @@ tickets, or retest later.
 - [ ] Every press that saves, sends or pays in a main task was tried twice and with a failure, or stands under "not
       checked".
 - [ ] Everything the person said or asked for is accounted for.
-- [ ] What works well is listed; decisions for the owner are separate from defects.
-- [ ] Page 1 alone tells what is wrong, what comes first and who does it.
+- [ ] What works well is listed; decisions for the owner are separate from defects, each with your advice.
+- [ ] Page 1 alone tells what is wrong, what comes first and who does it, in the words of whoever reads it.
+- [ ] Each fix was tried with its neighbouring cases, or the report says that it was not.
 - [ ] No personal data, no password, no private tab is visible in any picture.
 - [ ] You opened the finished report and read it once from start to end.
 - [ ] The product, its data and its settings are as you found them; test entries are listed; the audit profile is
