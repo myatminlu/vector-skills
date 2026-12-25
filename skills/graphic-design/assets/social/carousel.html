@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+  Starter: a carousel of five cards in Burmese, for the same invented shop as social.html.
+
+  The idea: one noodle runs through all cards. It leaves the bowl, becomes each ingredient and ends in the next bowl, so
+  there is a reason to swipe. Another job needs another line, or another reason.
+  Worth keeping: one drawing, 100 units per card, and every card shows its own window of it (the svg rule); the first card
+  asks, the middle cards say one word each, the last one says where to go. All cards take the shape of the first one.
+
+    node <this skill>/scripts/render.mjs carousel.html --for ig-portrait --review
+-->
+<html lang="my"><head><meta charset="utf-8"><title>Carousel: follow the noodle</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 1080px; --h: 1350px; }
+  :root { --blue: #1c3c91; --bowl: #ffb81c; --u: calc(var(--w) / 100); }
+  body { margin: 0; }
+  section { position: relative; box-sizing: border-box; width: var(--w); height: var(--h); overflow: hidden; background: var(--blue); color: #fff; font: 600 calc(var(--u) * 4.4)/1.7 "Noto Sans Myanmar"; font-synthesis: none; padding: calc(var(--u) * 6) calc(var(--u) * 8); }
+  h2, p { margin: 0; } span { white-space: nowrap; }
+  h2 { font-size: calc(var(--u) * 14); font-weight: 900; line-height: 1.5; }
+  .long { font-size: calc(var(--u) * 8.3); line-height: 1.6; }
+  /* One drawing for all cards, 100 units wide per card; every card shows its own window of it. */
+  svg { position: absolute; bottom: 0; left: calc(var(--card) * -100%); width: 500%; }
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="strip" viewBox="0 0 500 92">
+    <path fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" d="M22 62C18 30 32 20 38 36S46 52 52 38S56 10 76 16S88 50 106 50S132 8 116 10S108 60 134 62S164 14 146 14S134 74 160 72S190 20 172 20S166 60 200 46C216 38 226 48 238 58C252 71 276 74 290 54C276 34 252 37 238 52C230 61 222 70 215 70C207 70 208 50 212 36C204 40 200 58 206 72C212 86 232 85 250 85S312 84 340 84C362 84 374 72 374 56S362 18 348 18S322 40 322 56S330 84 352 84S392 88 398 70S400 20 424 20S450 30 450 62"/>
+    <g fill="#ffb81c">
+      <path d="M12 56H62C62 74 52 84 45 85H29C22 84 12 74 12 56Z"/><rect x="8" y="53" width="58" height="5" rx="2.5"/><rect x="28" y="84" width="18" height="3.4" rx="1"/>
+      <circle cx="348" cy="56" r="13"/>
+      <path d="M425 56H475C475 74 465 84 458 85H442C435 84 425 74 425 56Z"/><rect x="421" y="53" width="58" height="5" rx="2.5"/><rect x="441" y="84" width="18" height="3.4" rx="1"/>
+    </g>
+    <circle cx="274" cy="49" r="2.7" fill="#fff"/>
+  </symbol>
+</svg>
+<section data-artboard="1" style="--card:0"><h2 class="long"><span>မုန့်ဟင်းခါး</span><br><span>တစ်ပွဲမှာ ဘာတွေ ပါလဲ</span></h2><svg viewBox="0 0 500 92"><use href="#strip"/></svg></section>
+<section data-artboard="2" style="--card:1"><h2><span>မုန့်ဖတ်</span></h2><svg viewBox="0 0 500 92"><use href="#strip"/></svg></section>
+<section data-artboard="3" style="--card:2"><h2><span>ငါး</span></h2><svg viewBox="0 0 500 92"><use href="#strip"/></svg></section>
+<section data-artboard="4" style="--card:3"><h2><span>ကြက်ဥ</span></h2><svg viewBox="0 0 500 92"><use href="#strip"/></svg></section>
+<section data-artboard="5" style="--card:4"><h2 class="long"><span>မနက် ၆ နာရီကတည်းက</span></h2><p><span>နမူနာ မုန့်ဟင်းခါးဆိုင်</span><br><span>အမှတ် ၁၂၊ နမူနာလမ်း</span></p><svg viewBox="0 0 500 92"><use href="#strip"/></svg></section>
+</body></html>

@@ -1,0 +1,38 @@
+{
+  "title": "Bread at six",
+  "note": "Shows every field of edit.json at least once; the recordings do not exist. references/edit-file.md explains the fields. Real files are far shorter: a piece needs only source, from and to.",
+  "captions": "captions/en-1920x1080/layer.json",
+  "fixes": { "sour dough": "sourdough", "Miller Street": "Millar Street" },
+  "output": { "size": "1920x1080", "fps": 25, "for": "youtube", "max": "3:00", "loudness": -14, "peak": -1, "background": "#101418", "fade": [0, 0.8] },
+  "sources": {
+    "camA": { "file": "../footage/cam a/C0012.MP4", "transcript": "../footage/cam a/C0012.json", "focus": [0.42, 0.38], "color": { "exposure": 0.3, "contrast": 8, "saturation": -5, "warmth": -12, "tint": 4 }, "sound": { "file": "../footage/recorder/ZOOM0004.WAV", "offset": -12.84, "drift": 14, "track": 1, "side": "left", "hum": 50, "clean": "light", "gain": 3 }, "note": "The baker, sitting. offset and drift come from sync.mjs" },
+    "camB": { "file": "../footage/cam b/C0031.MP4", "keep": [0.3, 0.12, 0.62, 0.8], "color": { "lut": "../luts/camera log to rec709.cube", "exposure": -0.2 }, "sound": { "file": "../footage/recorder/ZOOM0004.WAV", "transcript": "../footage/recorder/ZOOM0004.json", "offset": -9.31, "drift": 14, "side": "left", "hum": 50, "clean": "light", "gain": 3 }, "note": "Second camera, running along, heard through the same recorder. keep: her head and hands, whole in every shape" },
+    "phone": { "file": "../footage/IMG_2201.MOV", "fit": "blur", "zoom": 1.2 },
+    "till": { "file": "../footage/screen recording.mov", "sound": false },
+    "shopfront": { "file": "../photos/shop front.jpg" },
+    "piano": { "file": "../music/slow piano.wav" },
+    "bell": { "file": "../music/door bell.wav" }
+  },
+  "pieces": [
+    { "id": "hook", "source": "camA", "from": 312.4, "to": 316.9, "zoom": 1.2, "says": "If the oven is cold at four, nobody has bread at six.", "note": "Strongest line of the talk, moved to the front" },
+    { "id": "title", "html": "title-card.html", "words": { "title": "Bread at six", "line": "One night in a small bakery" }, "for": 2.6, "join": { "black": 0.4 } },
+    { "id": 1, "source": "camA", "from": 14.28, "to": 21.48, "join": { "crossfade": 0.4 }, "says": "I light the oven before I put my shoes on." },
+    { "id": 2, "source": "camB", "from": "0:22.1", "to": "0:29.4", "join": { "jcut": 0.5 }, "note": "Heard half a second before it is seen" },
+    { "id": 3, "source": "phone", "from": 3, "for": 5, "speed": 4, "sound": false, "note": "Dough rising, four times as fast" },
+    { "id": 4, "source": "phone", "from": 41.2, "freeze": true, "for": 1.6 },
+    { "id": 5, "source": "shopfront", "for": 3.5, "fit": "fill", "zoom": [1, 1.12], "focus": [[0.35, 0.5], [0.6, 0.45]], "note": "A photo with a slow move from one point to another" },
+    { "id": 6, "source": "camA", "from": 96.04, "to": 104.6, "join": { "lcut": 0.4 }, "gain": 2, "color": { "exposure": 0.5 } },
+    { "id": "end", "card": "#101418", "for": 1.5 }
+  ],
+  "over": [
+    { "html": "lower-third.html", "words": { "name": "Ana Example", "role": "Baker" }, "piece": 1, "at": 0.8, "for": 4 },
+    { "source": "phone", "piece": 1, "at": 5.2, "from": 12, "to": 14, "gain": -18, "note": "Without gain a picture on top is silent" },
+    { "source": "till", "piece": 6, "at": 1, "from": 30, "for": 5, "speed": 1.5, "fit": "fill", "focus": [0.7, 0.3], "zoom": 1.6, "box": { "x": 0.55, "y": 0.12, "width": 0.4, "height": 0.55 }, "opacity": 0.95, "fade": 0.3, "color": { "contrast": 5 }, "licence": "own screen recording" },
+    { "card": "#000000", "piece": 4, "at": 0, "for": 1.6, "opacity": 0.35, "note": "Darkens the still picture" },
+    { "source": "phone", "piece": 5, "at": 2.4, "from": 55, "for": 1.1, "freeze": true }
+  ],
+  "sounds": [
+    { "source": "piano", "at": 4, "from": 8, "to": 40, "loop": true, "below": 20, "duck": 6, "fade": [1, 2.5], "licence": "Bought from the composer, invoice in rights/, all platforms" },
+    { "source": "bell", "piece": 5, "at": 0.2, "for": 1.4, "gain": -8, "licence": "own recording" }
+  ]
+}

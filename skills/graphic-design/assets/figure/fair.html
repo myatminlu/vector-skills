@@ -1,0 +1,71 @@
+<!doctype html>
+<!--
+  Starter: a drawn person for poster, post and story, in Burmese and English. The fair, its hall and its hours are invented.
+
+  The idea: she carries the whole fair home on her head. Three days are a set in three volumes, and what a book carries
+  anyway, letters on its spine, carries the facts. The card on the cord says what it costs. Another job needs another idea.
+  Worth keeping: every line of the brief stands on a thing in the picture, so there is no block of text to arrange; each
+  language has all the facts; the face looks at the words; half a face is drawn and mirrored; a taller sheet gets more books.
+
+  Copy this folder into the work folder, then:
+    node <this skill>/scripts/type-sheet.mjs --words "စာအုပ်ပွဲတော် ၁၂ / Book fair" --get "Noto Serif Myanmar:900, Caprasimo"
+    node <this skill>/scripts/render.mjs fair.html --for a3,ig-portrait,story --copy brief.md --ink brief.md --review
+    node <this skill>/scripts/preflight.mjs artwork/fair-a3.pdf --print
+-->
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<title>Book fair</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 1080px; --h: 1350px; --bleed: 0px; }
+  :root { --ground: #13a08f; --paper: #fff1cf; --leaf: #d2ad74; --ink: #1e1421; --red: #d62b34; --red-dark: #a01a2a; --amber: #ffb31a; --amber-dark: #d98a00;
+    --pink: #ff9cae; --pink-dark: #d9647c; --plum: #4b1f4f; --plum-dark: #2f1233; --skin: #bd7444; --skin-dark: #8f4e2a; --nail: #dfa27a; --cream: #ffe09a; --stalk: #0a5e53; }
+  body { margin: 0; }
+  main { width: var(--w); height: var(--h); padding: var(--bleed); overflow: hidden; background: var(--ground); }
+  svg { display: block; width: 100%; height: 100%; overflow: visible; } /* as large as the cut piece; what runs over its edge fills the bleed */
+  text { font: 900 23px "Noto Serif Myanmar"; fill: var(--ink); font-synthesis: none; }
+  .en { font-family: Caprasimo; font-weight: 400; } .end { text-anchor: end; } .mid { text-anchor: middle; }
+  .on-red { fill: var(--paper); } .price { fill: var(--red-dark); }
+  .ground { fill: var(--ground); } .paper { fill: var(--paper); } .paper-dark { fill: var(--leaf); } .red { fill: var(--red); } .red-dark { fill: var(--red-dark); } .amber, .gold { fill: var(--amber); } .amber-dark { fill: var(--amber-dark); }
+  .pink { fill: var(--pink); } .pink-dark { fill: var(--pink-dark); } .plum { fill: var(--plum); } .plum-dark { fill: var(--plum-dark); }
+  .skin { fill: var(--skin); } .skin-dark { fill: var(--skin-dark); } .nail { fill: var(--nail); } .cream { fill: var(--cream); } .hair { fill: var(--ink); } .lip { fill: #b1443d; } .lip-dark { fill: #8e2f2c; }
+  .line, .rule, .leaf, .stalk { fill: none; } .line { stroke-linecap: round; } .rule { stroke: var(--paper); } .leaf { stroke: var(--leaf); stroke-width: .7; } .stalk { stroke: var(--stalk); stroke-width: 2; }
+  .skin-line { stroke: var(--skin-dark); } .skin-light { stroke: var(--skin); } .hair-line { stroke: var(--ink); } .pink-line { stroke: #c9506f; }
+</style>
+</head>
+<body>
+<main></main>
+<script src="pile.js"></script>
+<script>
+  const { shape: form, print } = document.documentElement.dataset; // tall, portrait …; print only on paper
+  const text = (x, y, size, words, look = '') => `<text x="${x}" y="${y}" style="font-size:${size}px" class="${look}">${words}</text>`;
+
+  const day = (number, burmese, english, more = '') => ({ wide: 216, high: 33, colour: 'amber', on: text(-67, -15.4, 23, number) + text(-31, -13.5, 13.5, burmese) + text(92, -12.5, 12.4, english, 'en end') + more });
+  const small = (from, burmese, english) => text(from, -6.4, 8.5, burmese) + text(97, -6, 9, english, 'en end');
+  const books = {
+    name: { wide: 236, high: 69, colour: 'red', on: text(0, -24.5, 35.5, 'စာအုပ်ပွဲတော်', 'on-red mid') },
+    fri: day('၁၂', 'သောကြာ', 'Fri 12 Feb', `<path class="stalk" d="M113-25l11-4"/>${flower(131, -32, 8.5)}`), // one of her flowers marks the page
+    sat: day('၁၃', 'စနေ', 'Sat 13 Feb'),
+    sun: day('၁၄', 'တနင်္ဂနွေ', 'Sun 14 Feb'),
+    month: { wide: 206, high: 19, colour: 'paper', thin: true, on: small(-78, 'ရန်ကုန်၊ ဖေဖော်ဝါရီ', 'Yangon book fair') },
+    hall: { wide: 212, high: 19, colour: 'pink', thin: true, on: small(-97, 'နမူနာခန်းမ၊ ၁၀ မှ ၆ နာရီ', 'Example Hall, 10 to 6') },
+    plum: { wide: 214, high: 34, colour: 'plum' }, slim: { wide: 200, high: 15, colour: 'paper', thin: true }, big: { wide: 226, high: 46, colour: 'pink' },
+  };
+  // From the lowest book up: which one, how far off the middle, how much it is turned. Nobody stacks books exactly.
+  const pile = (y, list) => list.map(([key, off, turn]) => { const drawn = book(141 + off, y, books[key], turn); y -= books[key].high - 0.6; return drawn; }).join('');
+  const days = [['month', 0, 0.4], ['sun', 6, -0.5], ['sat', -3, 0.5], ['fri', 5, -0.7]];
+  const all = [...days, ['hall', -4, 0.5], ['name', 3, -1.3], ['plum', -8, 0.8]]; // what is above the name may be cut or left out
+  const free = text(0, 25, 11.5, 'ဝင်ကြေး', 'price mid') + text(0, 44, 11.5, 'အခမဲ့', 'price mid') + text(0, 58.5, 9.2, 'Free entry', 'price en mid');
+  // top is where the hair begins and size how large the head is: poster and post end between lip and chin, the story shows the whole face.
+  const scene = ({ high, top, middle = 146, size, list, price, grip, lean }) => at(middle, top + 112 * size, head(), 0, size) + at(middle, top + 2, cloth()) + pile(top - 11, list) + card(...price.slice(0, 3), free, price[3]) + at(...grip, hand(high + 8 - grip[1], lean));
+
+  // Every sheet is 297 units wide. What differs is its height, how many books fit, and what an app covers.
+  const sheet = print !== undefined ? { high: 420, top: 232, size: 0.92, list: all, price: [262, 325, 136], grip: [36, 132], lean: 62 }
+    : form === 'tall' ? { high: 528, top: 291, middle: 142, size: 0.9, list: [...all, ['slim', 4, -0.6], ['big', 0, 1]], price: [260, 352, 104, 0.9], grip: [34, 190], lean: 78 }
+      : { high: 371.25, top: 233, size: 0.64, list: [...days, ['hall', -4, 0.5], ['name', 2, -1.1]], price: [258, 291, 100], grip: [36, 133], lean: 48 };
+  document.querySelector('main').innerHTML = `<svg viewBox="0 0 297 ${sheet.high}">${scene(sheet)}</svg>`;
+</script>
+</body>
+</html>

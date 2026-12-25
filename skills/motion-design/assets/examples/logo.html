@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Logo reveal, an invented library</title>
+<!--
+  Idea      Books and letters stand on the same shelf. The name arrives, bumps into the last book, and that one leans on the others:
+            a library where nothing has to stand straight.
+  Reason    Every movement is caused by the one before it. Nothing fades in, nothing glows, and the last picture is the logo itself.
+  Look at   how a book lands (slow, then faster, then the whole shelf gives way by five pixels and comes back), how the row yields when it
+            is hit, and how long everything rests at the end.
+  Blur      Books and name are fast, 80 to 140 pixels from one frame to the next. Render it with motion blur, twelve pictures for each
+            frame, or one sees single books in the air.
+-->
+<link rel="stylesheet" href="../stage/stage.css">
+<style>
+  #stage { background: #ffc83d; color: #1b1b2f; font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif; }
+  /* One unit for the whole logo: it can grow and shrink with the shape of the picture, and every contact stays exact. */
+  #logo { --u: 0.88cqmin; }
+  @container (aspect-ratio > 1.4) { #logo { --u: 1.15cqmin; } }
+  /* Its box ends where things stand, on the upper edge of the shelf. The name gives it its width, so any font fits. */
+  #logo { position: absolute; left: 50%; bottom: 47%; translate: -50%; display: flex; align-items: flex-end; height: calc(25 * var(--u)); padding-left: calc(31.6 * var(--u)); }
+  .book { position: absolute; bottom: 0; left: calc(var(--at) * var(--u)); width: calc(var(--wide) * var(--u)); height: calc(var(--high) * var(--u)); background: var(--ink); transform-origin: 0 100%; }
+  #shelf { position: absolute; left: 0; right: 0; top: 100%; height: calc(1.3 * var(--u)); background: #2456c9; transform-origin: 0 50%; }
+  /* Trimmed to the feet of its letters, so that they stand on the shelf. */
+  #name { font-size: calc(11.6 * var(--u)); font-weight: 800; text-box: trim-both cap alphabetic; letter-spacing: -0.03em; white-space: nowrap; }
+  #line { position: absolute; left: 0; top: calc(100% + 3.4 * var(--u)); font-size: calc(4.1 * var(--u)); line-height: 1.3; font-weight: 500; }
+</style>
+
+<div id="stage">
+  <div id="logo">
+    <div class="book" style="--at: 0; --wide: 5; --high: 23; --ink: #1b1b2f"></div>
+    <div class="book" style="--at: 5.5; --wide: 7; --high: 19; --ink: #fff"></div>
+    <div class="book" style="--at: 13; --wide: 4.2; --high: 25; --ink: #1b1b2f"></div>
+    <!-- Stands 6 units from its neighbour and is 24 high: it touches at asin(6 / 24) = 14.5 degrees. -->
+    <div class="book" id="last" style="--at: 23.2; --wide: 5.4; --high: 24; --ink: #e4402a"></div>
+    <div id="shelf"></div>
+    <div id="name">Corner Shelf</div>
+    <div id="line">a neighbourhood library</div>
+  </div>
+</div>
+
+<script src="../stage/stage.js"></script>
+<script>
+  const film = stage({
+    seconds: 4, fps: 30,
+    shapes: { wide: [1920, 1080], square: [1080, 1080], story: [1080, 1920] },
+    beats: {
+      shelf: [0, 'A piece of shelf becomes the whole one'],
+      books: [0.25, 'Four books are put on it, one after the other'],
+      bump: [1.75, 'The name runs into the last book'],
+      lean: [2.05, 'It leans on the others, and they give way a little'],
+      rest: [2.75, 'The logo. Nothing moves any more'],
+    },
+    still: 'rest+0.4',
+  });
+  const u = (n) => `calc(${n} * var(--u))`;
+
+  // A piece of it is there from the first frame: that frame is what people see before the film plays.
+  film.move('#shelf', { at: 'shelf', for: 0.45, scaleX: [0.12, 1], ease: 'inOut' });
+
+  // Things that are put down speed up. Each lands on its own beat, 0.16 s apart, and nothing stops dead: the shelf gives way under it and
+  // comes back within five frames. 'now' takes it from wherever the book before has left it.
+  film.move('.book', { at: 'books', for: 0.48, each: 0.16, y: ['-62cqh', 0], ease: 'fall' });
+  film.move('#logo', { at: 0, for: 0, y: [0, 0] });
+  for (const i of [0, 1, 2, 3]) {
+    const lands = film.time('books') + 0.48 + i * 0.16;
+    film.move('#logo', { at: lands, for: 0.05, y: ['now', u(0.4)], ease: 'rise' });
+    film.move('#logo', { at: lands + 0.05, for: 0.12, y: ['now', 0], ease: 'inOut' });
+    film.cue(`book ${i + 1} lands`, { at: lands });
+  }
+
+  // The name comes when the books stand. It still has speed when it hits the last one, and springs back to where it belongs.
+  film.move('#name', { at: 'bump-0.55', for: 0.55, x: ['110cqw', u(-2.9)], ease: [0.3, 0.45, 0.7, 0.85] });
+  film.move('#name', { at: 'bump', for: 0.4, x: [u(-2.9), 0], ease: 'out' });
+  film.cue('bump', { at: 'bump' });
+
+  // The book falls (it gets faster), hits its neighbour, comes back a little and lies still.
+  film.move('#last', { at: 'bump', for: 0.3, rotate: [0, -14.5], ease: 'fall' });
+  film.move('#last', { at: 'lean', for: 0.09, rotate: [-14.5, -12.9], ease: 'rise' });
+  film.move('#last', { at: 'lean+0.09', for: 0.1, rotate: [-12.9, -14.5], ease: 'fall' });
+  film.cue('lean', { at: 'lean' });
+  film.move('.book:not(#last)', { at: 'lean', for: 0.07, x: [0, u(-0.7)], ease: 'rise' });
+  film.move('.book:not(#last)', { at: 'lean+0.07', for: 0.3, x: [u(-0.7), 0], ease: 'inOut' });
+
+  film.move('#line', { at: 'lean+0.15', for: 0.5, reveal: [0, 1], side: 'left', ease: 'inOut' });
+</script>
+</html>

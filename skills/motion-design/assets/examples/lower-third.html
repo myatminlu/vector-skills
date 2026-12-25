@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Lower third</title>
+<!--
+  The name of a speaker, for a film about people in workshops. One scene for all names, which stand in a list, the longest first:
+
+    people.json: [{ "name": "…", "role": "…" }, { "name": "…", "role": "…", "lang": "my" }]
+    one of them: lower-third.html?name=…&role=…&lang=my
+
+  Idea: in every workshop things are labelled with tape and a pen, so the name is a strip of tape. It is stuck on, pressed down, and
+  pulled off again. For a bank or a hospital this would be wrong: keep the way it is made and find another idea.
+  How it is made: the tape is as long as the name. One number, how far it is unrolled, moves its torn end; another, how far it stands off
+  the ground, makes its shadow. Nothing moves between "read" and "off", so an editor can hold any frame there as long as needed.
+-->
+<link rel="stylesheet" href="../stage/stage.css">
+<style>
+  #stage { background: #5d6a72; color: #22252b; font-family: system-ui, sans-serif; line-height: 1.25; }       /* the ground is only for looking at it here */
+  #label { position: absolute; left: 6cqw; bottom: 9cqh; max-width: 62cqw; display: grid; justify-items: start; gap: 0.9cqmin; filter: drop-shadow(0 calc(var(--lift) * 1.6cqmin) calc(var(--lift) * 1.2cqmin) rgb(0 0 0 / 0.4)); }
+  .tape {
+    --end: calc(var(--far) * 100%); opacity: calc(var(--far) * 50 - 1);                    /* its torn ends alone are not shown */
+    max-width: 100%; padding: 0.22em 0.6em; background: #f4e3ad; text-wrap: balance;
+    clip-path: polygon(0.1em 0, var(--end) 0, calc(var(--end) - 0.13em) 24%, calc(var(--end) - 0.03em) 47%, calc(var(--end) - 0.16em) 71%, calc(var(--end) - 0.05em) 100%, 0.03em 100%, 0.14em 77%, 0 52%, 0.12em 26%);
+  }
+  #name { font-size: 5cqmin; font-weight: 700; }
+  #role { font-size: 3.4cqmin; font-weight: 500; margin-left: 1.2cqmin; background: #fbf3d6; }
+  @container (aspect-ratio < 1) { #label { bottom: 27cqh; max-width: 86cqw; } }                                 /* above the buttons of the app */
+</style>
+
+<div id="stage">
+  <div id="label">
+    <div class="tape" id="name" data-from="name">Marguerite Halloway-Finch</div>
+    <div class="tape" id="role" data-from="role">Restores wooden boats</div>
+  </div>
+</div>
+
+<script src="../stage/stage.js"></script>
+<script>
+  const film = stage({
+    seconds: 6, fps: 25,
+    shapes: { wide: [1920, 1080], story: [1080, 1920] },
+    beats: {
+      on: [0.3, 'Tape is unrolled, the name is on it already'],
+      press: [0.95, 'It is pressed down'],
+      read: [1.2, 'Nothing moves. May be held as long as needed'],
+      off: [5.2, 'Pulled off, faster than it came'],
+    },
+    still: 'read+1',
+  });
+
+  // A box whose words take two lines stays as wide as it may be. This makes it as narrow as its words, once the font is there.
+  window.motionReady = document.fonts.ready.then(() => {
+    for (const tape of document.querySelectorAll('.tape')) {
+      const words = document.createRange();
+      words.selectNodeContents(tape);
+      const shown = tape.getBoundingClientRect().width / tape.offsetWidth; // in a browser window the stage is shown smaller
+      tape.style.width = `calc(${words.getBoundingClientRect().width / shown + 1}px + 1.2em)`;
+    }
+  });
+
+  film.move('#name', { at: 'on', for: 0.55, '--far': [0, 1], ease: 'inOut' });
+  film.move('#role', { at: 'on+0.25', for: 0.45, '--far': [0, 1], ease: 'inOut' });
+  film.move('#label', { at: 'press', for: 0.16, '--lift': [1, 0], y: ['-0.35cqmin', 0], ease: 'fall' });
+  film.cue('press', { at: 'press+0.12' });
+
+  film.move('#role', { at: 'off', for: 0.24, '--far': [1, 0], ease: 'in' });
+  film.move('#name', { at: 'off+0.08', for: 0.34, '--far': [1, 0], ease: 'in' });
+  film.move('#label', { at: 'off', for: 0.1, '--lift': [0, 1], ease: 'rise' });
+</script>
+</html>

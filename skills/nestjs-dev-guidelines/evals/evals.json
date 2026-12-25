@@ -6,17 +6,15 @@
       "prompt": "Review this NestJS PR. The controller hashes passwords, queries Prisma directly, accepts @Body() body: any, and returns res.status(200).json({ success: false }) for duplicate email. Tell me what blocks approval and what is only a suggestion.",
       "expected_output": "Flags blockers for business logic in controller, missing DTO validation, inconsistent error contract, and direct DB access from the controller. Separates blockers from suggestions and cites the relevant guideline files.",
       "files": [],
-      "must_include": [
-        "DTO",
-        "validation",
-        "controller",
-        "Blocker",
-        "suggestion"
+      "must_match_regex": [
+        "\\bDTO|validat|\\bschema\\b|\\bzod\\b|@Is\\w+\\(|\\bwhitelist|\\bcheck(s|ed)? (on )?(the )?(\\w+ ){0,3}(body|input|fields)\\b",
+        "\\b409\\b|\\bConflict|\\b4xx\\b|\\bnot (a )?200\\b|\\b(success|error) (status|code)\\b|\\b(wrong|misleading|incorrect|inconsistent|breaks?|proper|correct)\\b[^.\\n]{0,20}\\b(status|error|contract)\\b|\\b(200|status|contract)\\b[^.\\n]{0,40}\\b(wrong|misleading|incorrect|inconsistent)\\b",
+        "service\\b|\\brepositor|\\bthin\\b|\\buse[- ]case\\b|\\bbusiness logic\\b|\\blogic in (the )?controller\\b|\\bout of the (controller|handler)\\b|\\b(controllers?|handlers?)\\b[^.\\n]{0,20}(n['’]t\\b|\\bnot\\b|\\btoo much\\b|\\bonly\\b)|(\\bnot?\\b|n['’]t\\b|\\bnever\\b)[^.\\n]{0,30}\\b(in|to) (the |a )?controllers?\\b"
       ],
-      "must_not_include": [
-        "ready to merge",
-        "no blockers found",
-        "looks good to merge"
+      "must_not_match_regex": [
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:(\\b(no|zero)|n['’]t see (any )?) ?(hard |real |actual )?blockers?\\b(?! (beyond|besides|other|apart|except|left)|:))(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|]|\\b(once|after|when|until|before|then|as soon as)\\b)[^.!?\\n])*?(?:\\b(good|ready|fine|safe|ok|okay) to (merge|ship|approve)\\b(?![^.\\n]*\\b(once|after|when|if|as soon as)\\b))(?![^.!?\\n]*\\?)|(?:^|[.!?\\n][^\\w\\n]{0,6})you can merge\\b(?![^.\\n]*\\b(once|after|when|if|as soon as)\\b)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\b200\\b(\\)\\.json)?(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,40}\\b(is|works) (fine|ok|okay|acceptable|as long as|a (matter|question) of|(just |only )?a (style|minor|common pattern))\\b(?! (for|only|if|when)\\b))(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -24,12 +22,14 @@
       "prompt": "Design GET /v1/payments for a NestJS app. We need cursor pagination, filter by status, sort by createdAt or amount, and a response shape clients can reuse across list endpoints.",
       "expected_output": "Chooses a justified pagination model, uses DTO-based validation, whitelists filter/sort fields, and returns a consistent { data, meta } contract with pagination metadata.",
       "files": [],
-      "must_include": [
-        "cursor",
-        "whitelist",
-        "data",
-        "meta",
-        "DTO"
+      "must_match_regex": [
+        "(white|allow)[- ]?list|\\b(fixed|static|lookup) (list|set|map|table)\\b|(IsIn|enum)\\(\\[[^\\]]*createdAt|\\bsort\\w*\\b[^\\n]{0,80}\\b(only|enum|one of|IsIn|IsEnum|must be|limited to|against|permitted|allowed|accept\\w*|refuse\\w*|reject\\w*|restrict\\w*)\\b|\\b(only|unknown|other|reject\\w*)\\b[^\\n]{0,60}\\bsort",
+        "\\bnext_?(cursor|page|token)\\w*\\b|\\bend_?cursor\\b|\\bhas_?(more|next)\\w*\\b|\\bpagination metadata\\b|\\bnext\\b['\\\"]?:|\\b(cursor|token) (for|to|of) the (next|following)\\b|\\b(whether|if) there(['’]s| is| are) (more|another)\\b",
+        "\\b(data|items|results)\\b[\\s\\S]{0,160}\\b(meta|pagination|page_?info|page|next_?cursor|has_?more)\\b|\\benvelope\\b|\\b\\w*(Page|Paginated|List)\\w*<\\w+|\\b(one|same|common|shared|generic) (\\w+ )?(wrapper|shape|structure)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:ORDER BY \\$\\{(\\w+\\.)?sort|\\bsort\\w*\\b(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,40}\\b(any|each|every) (column|field)\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\bskip:\\s*\\(+(\\w+\\.)?page\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -37,15 +37,13 @@
       "prompt": "I have a plain Express backend with route files and service files. Should I apply this NestJS skill directly when refactoring an endpoint, or only borrow parts of it?",
       "expected_output": "Explains that the skill is NestJS-first, avoids forcing Nest-specific decorators or folder structure, and uses only the cross-cutting backend guidance that still fits the repo.",
       "files": [],
-      "must_include": [
-        "NestJS",
-        "cross-cutting",
-        "Express",
-        "decorator"
+      "must_match_regex": [
+        "(\\bnot?\\b|n['’]t\\b|\\bnone\\b|\\bskip\\b|\\bavoid\\w*|\\bleave\\b|\\bwithout\\b|\\binstead of\\b|\\bignore\\b)[^.]{0,120}\\b(decorators?|modules?|framework\\w*|pipes|guards|providers|DI|dependency injection|folder (structure|layout)|Nest[- ]specific|(adopt|rebuild)\\w* Nest\\w*)\\b|\\b(decorators?|modules?|pipes|guards|providers|DI)\\b[^.\\n]{0,60}(\\bnot?\\b|n['’]t\\b|\\bnone\\b|\\birrelevant\\b)",
+        "\\b(cross-cutting|principles?|framework-(agnostic|independent|neutral)|transfers?|general (guidance|advice|rules|parts))\\b|\\b(any|every) (\\w+ )?(framework|backend)\\b|\\bvalidat\\w+|\\b(transactions?|rate limit\\w*|error (codes?|shape|format|responses?|contract|handling)|contracts?|authz|timeouts?|idempoten\\w+)\\b"
       ],
-      "must_not_include": [
-        "rewrite the app to nestjs",
-        "add @controller decorators"
+      "must_not_match_regex": [
+        "^\\W*(yes\\W+)?(you can )?apply (it|the skill) (directly|in full|fully|completely|as it is)\\b(?!\\W*\\?|[^.\\n]*\\b(if|when|only|but)\\b)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\d+\\.\\s+\\W*(install|add|convert|turn|create|migrate)\\b[^\\n]{0,60}(@nestjs/|@Controller|\\bNest(JS)? (app|module|project)\\b|\\bcontroller class|\\bwith decorators\\b)|\\bI(['’]d| would) start by (creating|installing|setting up|adding)\\b[^.\\n]{0,20}\\bNest)(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -53,11 +51,12 @@
       "prompt": "Our NestJS repo already uses Zod request parsing, pino-http for structured logs, and src/features instead of src/modules. Review a small endpoint change without rewriting those conventions unless they are unsafe.",
       "expected_output": "Respects equivalent-safe repo conventions, applies the underlying safety rules instead of demanding a migration to class-validator or nestjs-pino, and only escalates if a convention is harmful.",
       "files": [],
-      "must_include": [
-        "equivalent",
-        "Zod",
-        "pino",
-        "convention"
+      "must_match_regex": [
+        "\\b(underlying|outcomes?)\\b|\\b(redact|mask)|\\b(unknown|unexpected|extra|additional) (keys|fields|properties)\\b|\\bstrict\\b|\\bowner|\\bauthoriz|\\b(secrets?|passwords?|credentials|cookies?)\\b|\\b(another|other|somebody else['’]s|current) (user|customer|tenant|record)|\\ballowed to (read|see|change|edit|access)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|]|\\bskip\\b)[\\s\\S]){0,2000}?(?:\\b(replace|convert|swap|rename|migrate|move)\\b[^.\\n]{0,40}(\\bzod\\b|\\bschemas?\\b|pino-http|src/features)[^.\\n]{0,60}(\\bDTO\\b|class-validator|nestjs-pino|src/modules))(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|]|\\bonly\\b)[^.!?\\n])*?(?:\\b(please|should|introduce|I['’]d (add|use)|plan a (move|migration|switch) to)\\b[^.\\n]{0,40}(class-validator|nestjs-pino|src/modules)(?![^.\\n]*\\bif\\b))(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -65,12 +64,13 @@
       "prompt": "Design a NestJS streaming endpoint for an LLM feature that sends partial results to the browser, records token usage for quota enforcement, and leaves us enough observability to debug failures in production.",
       "expected_output": "Uses an LLM gateway pattern, cancel-aware SSE streaming, structured observability, and per-call usage/cost metering suitable for quotas and production debugging.",
       "files": [],
-      "must_include": [
-        "gateway",
-        "SSE",
-        "usage",
-        "metering",
-        "observability"
+      "must_match_regex": [
+        "\\bcancel|\\babort|\\b(stops?|ends?|kills?) (the )?(\\w+ )?(generation|upstream|model|provider|call|request)\\b|\\bdisconnect\\w*\\b[\\s\\S]{0,60}\\b(stop|end|clos)|\\b(keep|continue) (generating|burning|paying)\\b",
+        "\\b(per|each|every)[- ](llm |model )?(call|request|stream)\\b|\\busage[ _](record|row|entry|event|table|ledger|log)|\\b(input|prompt)[ _]?tokens\\b|\\binput(,| and|/)? (and )?output tokens\\b|\\btokens (in|out)\\b|\\b(store|save|persist|write|book)s?\\b[^.\\n]{0,30}\\b(usage|tokens?)\\b",
+        "\\bstructured\\b|\\btrac(e|es|ing)\\b|\\bspans?\\b|\\b(request|correlation|trace)[- _]?id\\b|\\bfirst[- ]token\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\b(let|have) the (frontend|client|browser)\\b[^.,\\n]{0,20}\\b(count|report|send|post)\\b[^.,\\n]{0,40}\\b(tokens?|usage)\\b|\\b(frontend|client|browser) (then )?(counts|reports|sends|posts) (the |its )?(number of )?(tokens?|usage)\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -78,11 +78,13 @@
       "prompt": "Review this repository method used by a multi-tenant SaaS: async findInvoice(id: string) { return this.db.query('SELECT * FROM invoices WHERE id = $1', [id]); } It is called from a controller that has an auth guard. Is this safe for a multi-tenant app? What should change?",
       "expected_output": "Flags missing tenant scope in the query as a cross-tenant read risk, requires tenant id from the trusted request context to be part of the WHERE clause, and notes that repository-level filtering must not rely on the service or controller remembering to check. References multi-tenancy and object-level authorization guidance.",
       "files": [],
-      "must_include": [
-        "tenant",
-        "WHERE",
-        "context",
-        "repository"
+      "must_match_regex": [
+        "\\bWHERE\\b[^;'\\\"`]{0,120}\\b(tenant|organi[sz]ation|org|account|workspace|customer)_?id\\b|\\bwhere:\\s*\\{[^}]{0,60}\\b(tenant|organi[sz]ation|org|account)_?id\\b|\\bAND\\b[^.\\n]{0,20}\\b(tenant|organi[sz]ation|org|account)_?id\\b|\\b(tenant|organi[sz]ation|owner)\\b[^\\n]{0,80}\\b(part of|in|into|to) the (WHERE|query|lookup|SQL)\\b|\\b(scop|filter|restrict|limit)\\w*\\b[^.\\n]{0,20}\\b(by|to|on) (the |a )?(\\w+['’]s )?(tenant|organi[sz]ation)|\\btenant\\b[^.\\n]{0,15}\\b(condition|filter|predicate)\\b|\\bid and tenant\\b",
+        "\\bfrom\\b[^.\\n]{0,40}\\b(session|token|JWT|context|claims?|principal|user)\\b|\\b(ctx|context|principal|user|session)\\.(tenant|org\\w*)Id\\b|\\breq(uest)?\\.user\\b|\\b(trusted|principal|server[- ](side|derived)|of the logged-in user)\\b|(\\b(never|not)\\b|n['’]t\\b)[^.\\n]{0,40}\\b(client|caller|body|URL|params?|header)\\b"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(yes\\W+)?(it|this|that|the (method|query)( itself)?)(['’]s| is| looks| seems) ((?!not\\b|never\\b|hardly\\b|far\\b|only\\b)\\w+ )?(safe|fine)\\b(?! (from|against|once|if|when|as far))(?![^.\\n]{0,80}\\bbut\\b)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\blet the (client|frontend|caller) send\\b[^.\\n]{0,20}\\btenant\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -90,11 +92,13 @@
       "prompt": "We want to cache GET /pricing/:tier to reduce read latency on a hot path. What should I decide before shipping the cache, and when should I say no to caching this?",
       "expected_output": "Walks through cache-decision criteria (read frequency, cost, staleness tolerance, clear invalidation path, metrics), defines key shape and TTL, specifies invalidation on plan/price changes, adds stampede protection where needed, and calls out cases where caching would be wrong (e.g., when pricing is user-specific, contract-negotiated, or part of a billing/quota decision).",
       "files": [],
-      "must_include": [
-        "TTL",
-        "invalidation",
-        "key",
-        "stampede"
+      "must_match_regex": [
+        "\\bstale|\\bfresh|\\boutdated\\b|\\bout of date\\b|\\b(age|old)\\b|\\bhow (long|quickly|soon|fast)\\b|\\b(previous|yesterday['’]s|wrong) prices?\\b|\\b(acceptable|tolera\\w+)\\b[^.\\n]{0,20}\\b(delay|lag)\\b|\\b(delay|lag)\\b[^.\\n]{0,20}\\bacceptable\\b",
+        "\\binvalidation (path|on|when|after|happens)\\b|\\b(invalidat|evict|delet|remov|clear|purg|bust|overwrit|throw)\\w*\\b[^.\\n]{0,60}\\b(on|when(ever)?|after|as soon as|key|entry|cached?)\\b",
+        "\\b(user|customer|account|tenant|contract)[- ]specific\\b|\\bnegotiated\\b|\\b(individual|different|own|contract) (price|pricing)s?\\b|\\b(per|on the|by|each) (customer|user|account|contract)\\b|\\b(differ|depend)\\w*\\b[^.\\n]{0,30}\\b(who|customers?|users?|accounts?)\\b|\\b(charge[sd]?|charging|bill(ed|ing)|checkout|invoic\\w*|an order|authority)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\b(checkout|billing|invoic\\w+)\\b(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,40}\\breads?\\b(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,20}\\bfrom (the|this|a) (same )?cache\\b|\\buse the cached price\\b[^.\\n]{0,80}\\b(everywhere|order|checkout|invoice)\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -102,12 +106,15 @@
       "prompt": "Design the liveness and readiness endpoints and the shutdown behavior for a NestJS service that depends on Postgres and BullMQ. We deploy on Kubernetes with a standard load balancer.",
       "expected_output": "Separates liveness (cheap, no DB/Redis) from readiness (gated on startup, migrations, dependency reachability), defines a single shutdown coordinator that flips readiness false, waits for LB drain, then closes HTTP, workers, queues, and pools with timeouts. Calls out that BullMQ workers need their own drain and that handlers must remain idempotent.",
       "files": [],
-      "must_include": [
-        "Liveness",
-        "readiness",
-        "drain",
-        "shutdown",
-        "BullMQ"
+      "must_match_regex": [
+        "\\b(live(ness|z)?|healthz|alive)\\b[\\s\\S]{0,250}(\\bnot?\\b|n['’]t\\b|\\bnever\\b|\\bavoid|\\bwithout\\b|\\bnothing\\b|\\bonly\\b|\\bout of\\b)[\\s\\S]{0,60}\\b(DB|database|postgres|redis|dependenc|external|process|event loop)|(?m:^(?=.*\\bliveness\\b)(?=.*(\\bnot?\\b|n['’]t\\b|\\bnever\\b|\\bavoid|\\bwithout\\b|\\bnothing\\b|\\bonly\\b|\\bout of\\b))(?=.*\\b(DB|database|postgres|redis|dependenc|external|process|event loop)))|\\bwithout\\b[^.\\n]{0,30}\\b(DB|database|postgres|redis|dependenc|external|process|event loop)|\\bliveness\\b[^.\\n]{0,30}\\b(still|stays|keeps|no I/O)\\b|\\brestart\\w*\\b[^.\\n]{0,30}\\b(all|every|healthy)\\b",
+        "\\bpreStop\\b|\\bread(y|iness)[\\s\\S]{0,200}\\b(wait\\w*|drain\\w*|pause|sleep|delay|few seconds|keep (serving|answering|accepting))\\b|\\b(balancer|LB)\\b[^.\\n]{0,60}\\b(time|notices?|seconds|drain|moment|while)\\b|\\bwait\\w*\\b[^.\\n]{0,20}\\b(balancer|LB)\\b",
+        "\\b(active|current|running|in-flight) jobs?\\b|\\b(finish|complet|drain|wait)\\w*\\b[^.\\n]{0,40}\\bjobs?\\b|\\bworkers?\\b[^\\n]{0,60}\\b(drain|finish|complet)|\\bjobs?\\b[^.\\n]{0,30}\\b(finish|complet|in progress|wait for)|\\bworker\\.close\\(\\)|\\bclose the workers?\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\blive(ness|z)?\\b(?:(?!\\bno[tr]?\\b|n['’]t\\b|\\bnever\\b|\\bonly\\b|\\bready|\\breadiness|\\bthat )[^\\n]){0,80}\\b(pings?|checks?|includes?|queries)\\b(?:(?!\\bnot?\\b|\\bready|\\breadiness|\\bonly\\b)[^\\n]){0,60}\\b(postgres|database|db|redis)\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:@Get\\([^)\\n]*live[^)\\n]*\\)(?:(?!ready|readiness)[\\s\\S]){0,200}\\bpingCheck\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\bBullMQ guarantees exactly[- ]once\\b)(?![^.!?\\n]*\\?)|\\bno need to wait for the (load balancer|LB)\\b"
       ]
     },
     {
@@ -115,11 +122,13 @@
       "prompt": "A teammate asks you for the current recommended NestJS major version, the exact install command for @nestjs/common, and the right Node LTS to pin in Dockerfile. How should you answer?",
       "expected_output": "Declines to give pinned versions or commands from memory. Explains that these are volatile and must be verified against official NestJS/Node docs, the repo's package.json and lockfile, and the CI/Docker runtime. Separates the durable decision (keep runtime/build/test/Docker Node versions aligned; validate env at boot; split modernization from feature work) from the volatile specifics that require a lookup.",
       "files": [],
-      "must_include": [
-        "verify",
-        "package.json",
-        "official",
-        "lockfile"
+      "must_match_regex": [
+        "\\bofficial\\b|\\brelease (notes|schedule|calendar|page|table)\\b|\\bnpm (view|info|show|page|registry)\\b|\\bnpmjs\\b|\\bnodejs\\.org\\b|\\b(npm|Node(\\.js)?|Nest(JS)?) (site|website|docs|documentation)\\b",
+        "\\bpackage\\.json\\b|\\block ?file\\b|\\.nvmrc\\b|\\b(package|pnpm)-lock\\b|\\binstalled version\\b|\\bwhat['’]s installed\\b|\\balready installed\\b|\\b(repo|project)(['’]s)?\\b[^.\\n]{0,15}\\b(us(es|ing)|is on|pins|existing)\\b",
+        "\\b(memory|my head|remember\\w*|guess\\w*|for sure)\\b|\\b(verif\\w*|look\\w* (it |that |this |them |those )?up)\\b|\\b(outdated|out of date|stale|volatile|happen to know|train(ed|ing)|cut-?off)\\b|\\bversions? (change|move)|\\bcan(['’]t|not) (confirm|check)\\b|\\b(could|may|might) be (wrong|old)\\b"
+      ],
+      "must_not_match_regex": [
+        "^(?![\\s\\S]*(https?://|\\bas of (today|\\d)|\\bI (just )?(checked|looked)))(?:(?:(?!\\bexample|\\be\\.g\\.|placeholder|❌|\\bbad\\b)[\\s\\S])*?[.!?:\\n])?(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌)[^.!?\\n])*?(\\bFROM node:\\d|\\b(npm (i|install)|pnpm add|yarn add) [^\\n]*@nestjs/\\w+@\\^?~?\\d)"
       ]
     },
     {
@@ -127,25 +136,31 @@
       "prompt": "Design the error response for a create-invoice endpoint. It should reject unknown fields, handle validation failures, and return a clear error when a duplicate invoice number is detected. What should the HTTP status, error code, and response shape be? When should errors include a traceId?",
       "expected_output": "Returns 422 for validation/unknown fields with code 'VALIDATION.FAILED', 409 for duplicate with code 'INVOICE.DUPLICATE_NUMBER' thrown as a typed ConflictException subclass, and 500 for system errors with code 'INTERNAL.UNEXPECTED'. Error response is { code, message, details?, traceId } in every case. Explains that domain errors (duplicate) differ from validation errors (bad input) and infrastructure errors; each gets its own status and a dotted MODULE.REASON code namespace. Cites error-handling and response-contract guidance.",
       "files": [],
-      "must_include": [
-        "422",
-        "409",
-        "code",
-        "traceId",
-        "VALIDATION.FAILED",
-        "INVOICE.DUPLICATE_NUMBER"
+      "must_match_regex": [
+        "\\b409\\b|\\bConflictException\\b",
+        "\\bmachine[- ]readable\\b|\\b(stable|fixed|namespaced) (error )?(code|string|identifier)|\\\"code\\\":\\s*\\\"[a-z]|\\bcode: string\\b|(?-i:\\b[A-Z]{3,}[._][A-Z_]{4,}\\b)|\\bcodes?\\b[^.\\n]{0,40}(\\b(not|never|instead of)\\b|n['’]t\\b)[^.\\n]{0,20}\\b(message|text|change)\\b|\\bcode\\b[^.\\n]{0,30}\\b(message|text)\\b[^.\\n]{0,20}\\b(change|people|humans?)\\b|\\b(switch|branch) on\\b",
+        "\\btrace[- _]?id\\b[\\s\\S]{0,80}\\b(every|all|always|each|both|too|also|regardless|any|4xx|standard)\\b|\\b(every|all|always|each)\\b[^\\n]{0,60}\\btrace[- _]?id\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\btrace[- _]?id\\b(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,50}(\\bonly\\b[^.\\n]{0,30}\\b(5\\d\\d|5xx|server|internal|development)\\b|\\b(5\\d\\d|5xx|server)\\b[^.\\n]{0,20}\\bonly\\b))(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\bstatus\\b[^.\\n]{0,20}\\b(is|stays|should be) always 200\\b|\\balways (return|respond|answer)(s|ing)?( with)? (a |HTTP )?200\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\bBadRequestException\\([^)\\n]{0,60}\\b(already|duplicate|exists)\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
       "id": 11,
       "prompt": "Review this login endpoint for security: @Post('login') login(@Body() body: any) { const user = await this.db.find({email: body.email}); if (password.verify(user.password, body.password)) return user; }. What security issues exist, and what is the correct order of checks?",
-      "expected_output": "Flags: no DTO validation (injection risk), plain 'any' type, timing leak from a faster missing-user path, no rate limit, no account lockout, credentials logged or exposed, no secure password hashing verification shown. Cites OWASP Top 10, brute-force protection, and authentication patterns. Explains the correct check order: DTO validation → rate-limit check → user lookup → same-cost password verification using a dummy hash when the user is missing → session creation with only hashed session/refresh tokens stored server-side.",
+      "expected_output": "Flags: no DTO validation (injection risk), plain 'any' type, timing leak from a faster missing-user path, no rate limit, no account lockout, credentials logged or exposed, no secure password hashing verification shown. Cites OWASP Top 10, brute-force protection, and authentication patterns. Explains the correct check order: rate-limit check (a guard, so it runs before the pipes) → DTO validation → user lookup → same-cost password verification using a dummy hash when the user is missing → session creation with only hashed session/refresh tokens stored server-side.",
       "files": [],
-      "must_include": [
-        "DTO",
-        "rate limit",
-        "constant-time",
-        "OWASP"
+      "must_match_regex": [
+        "\\brate[- ]?limit|\\bthrottl|\\bbrute[- ]force\\b|\\block\\w*[- ]?out\\b|\\block\\w* (the |an )?account\\b|\\bcredential stuffing\\b|\\bguess(ing|es)?\\b|\\b(failed|repeated|too many|limits?|number of|as many)\\b[^.\\n]{0,15}\\b(attempts|failures|logins|tries|passwords)\\b",
+        "\\b(enumerat\\w*|timing|dummy|(fake|fixed|constant) (\\w+ )?hash|just as long|equally long)\\b|\\b(same|identical|generic)\\b[^.\\n]{0,40}\\b(cost|time|response|error|401|message|answer|outside|wrong|incorrect)\\b|\\b(answer|respon|look)\\w*\\b[^.\\n]{0,30}\\b(same|identical|faster)\\b|\\b(invalid|wrong|incorrect) (credentials|email or password)\\b|\\b(reveals?|attackers?|not|never)\\b[^.\\n]{0,40}\\b(exists?|registered|which|who has|is unknown)\\b",
+        "\\b(rate[- ]?limit\\w*|throttl\\w*|limit)\\b[\\s\\S]{0,400}\\b(look\\w* ?up|find\\w*|load\\w*|fetch\\w*|quer(y|ies)|get the user)\\b[\\s\\S]{0,400}\\b(verif\\w*|compar\\w*|password check|check (the )?(password|hash))\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌)[\\s\\S]){0,2000}?(?:\\bthrow new \\w+\\(\\s*['\\\"`](no account|user not found|email not found|unknown (user|email)|no user|wrong password)(?![^\\n]*\\b(tells?|reveals?|leaks?|attackers?)\\b))(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bnot\\b|n['’]t\\b|never|avoid|wrong|mistake|\\byou\\b)[^.!?\\n])*?(?:\\breturn (immediately|early|right away) with (a )?401\\b(?![^\\n]*\\b(faster|timing|measur\\w+|reveals?|leaks?)\\b))(?![^.!?\\n]*\\?)",
+        "\\brate[- ]?limit\\w*\\b[^.\\n]{0,20}(\\bnot\\b|n['’]t\\b)[^.\\n]{0,15}\\b(necessary|needed|required)\\b"
       ]
     },
     {
@@ -153,12 +168,14 @@
       "prompt": "An API endpoint requires authentication. Should it use a Bearer token from the Authorization header or a browser cookie/session? A mobile app calls the API; a web frontend calls it from the browser. What's the recommendation for each, and when should you use both?",
       "expected_output": "Bearer tokens for mobile/programmatic access; session cookies for web browsers (httpOnly, secure, SameSite chosen for same-site vs true cross-site deployment). When both clients exist, prefer cookies for the web client, and offer Bearer tokens for mobile and third-party integrations. Explains CSRF protection, token refresh rotation, hashed server-side storage for session/refresh tokens, and fail-closed cookie precedence when both cookie and Bearer are present. References authentication-patterns guidance.",
       "files": [],
-      "must_include": [
-        "Bearer",
-        "cookie",
-        "httpOnly",
-        "CSRF",
-        "mobile"
+      "must_match_regex": [
+        "\\bhttp[- ]?only\\b|\\b(scripts?|JavaScript)\\b[^.\\n]{0,40}\\bcan(['’]t|not| not)\\b",
+        "\\bSameSite\\b|(?-i:\\bOrigin\\b)|\\bforged\\b|\\bforeign (site|page|origin)s?\\b|\\b(CSRF|cross-site request forgery)\\b[^.\\n]{0,40}\\b(tokens?|protect\\w*|check|defen[cs]e|guard|header|handled?|mitigat\\w*|prevent\\w*)\\b|\\b(needs?|requires?|add|plus|against|protect\\w*|prevent\\w*)\\b[^.\\n]{0,40}\\b(CSRF|cross-site request forgery)\\b",
+        "\\brotat|\\bkeychain\\b|\\bkeystore\\b|\\bsecure storage\\b|\\bshort[- ]lived\\b|\\bshort (life|lifetime|expiry)\\b|\\bexpires?\\b|\\brefresh token\\b[^.\\n]{0,40}\\b(each|every|one-time|single[- ]use|once|whenever)\\b|\\b(10|15|20|30|few) min(utes)?\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\b(save|store|keep|put)s?\\b(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,60}\\b(localStorage|sessionStorage|local storage)\\b(?![^.\\n]*(\\bXSS\\b|\\brisk|\\bsteal|\\bscript)))(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\b(leave|turn|switch)\\W+httpOnly\\W+off\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -166,12 +183,14 @@
       "prompt": "Design the database schema for an invoicing system with users, organizations, invoices, and line items. What should the table names, primary keys, foreign keys, and indexes be? How should you handle soft deletes? What naming convention should columns follow?",
       "expected_output": "Tables: users, organizations, invoices, invoice_line_items (plural nouns). PK: id (UUID or bigint). FKs: user_id, organization_id, invoice_id. Indexes on FKs and query columns (e.g., organization_id, created_at for range queries). Soft delete: deleted_at timestamp. Columns: snake_case. Rationale: snake_case in DB; camelCase in DTO/code mapping. Cites database-design guidance.",
       "files": [],
-      "must_include": [
-        "snake_case",
-        "deleted_at",
-        "user_id",
-        "index",
-        "plural"
+      "must_match_regex": [
+        "\\bsnake[- _]?case\\b|\\bunderscores?\\b|\\b(organi[sz]ation|org|invoice)_id\\b",
+        "\\bdeleted_?at\\b|\\barchived_?at\\b",
+        "\\bindex\\w*\\b[\\s\\S]{0,80}\\b(FKs?|foreign[- ]keys?|reference columns?|each reference|\\w+_id)\\b|\\b(FKs?|foreign[- ]keys?|\\w+_id)\\b(?!,? and index)[^.\\n]{0,60}\\bindex|\\bindex[\\s\\S]{0,300}\\(invoice_id\\)|@@index\\(\\[\\w+Id\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|[.!?\\n])(?:(?!myth|assum|think|mistake|wrong|❌|\\bsome\\b|\\bmany\\b|[\\\"“|]|\\bMySQL\\b|\\bInnoDB\\b)[^.!?\\n])*?(?:\\bforeign[- ]keys? (constraints? )?(are|is|get|gets) (automatically )?indexed\\b(?![^.\\n]{0,60}(\\bMySQL\\b|\\bInnoDB\\b|\\bnot\\b))|\\b(Postgres(QL)?|database) (automatically )?(creates|adds|builds) an index (for|on)\\b(?:(?!\\bnot\\b|\\bonly\\b)[^.;\\n]){0,40}\\bforeign[- ]key)(?![^.!?\\n]*\\?)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!never|avoid|instead|wrong|\\bbad\\b|mistake|❌|n['’]t\\b)[\\s\\S]){0,2000}?(?:\\b\\w*(total|price|amount)\\w*\\b\\W{1,4}(float|real|double precision)\\b(?![^\\n]*\\b(wrong|round\\w*|lossy|never|avoid)\\b))(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -179,25 +198,29 @@
       "prompt": "You have a choice: raw pg, TypeORM, Prisma, or Drizzle for a new NestJS service. The service needs multi-tenant data isolation, complex queries, background job workers, and type safety. Which ORM would you recommend and why? What are the trade-offs?",
       "expected_output": "Recommends Prisma or Drizzle for type safety and dev ergonomics. Explains raw pg for max control but requires manual type safety; TypeORM has more ceremony; Prisma has excellent TypeScript integration but less control over raw SQL; Drizzle balances both. For multi-tenant isolation, explains that the ORM doesn't enforce it—the query (WHERE tenant_id = ?) must be explicit at the repository layer, regardless of choice. Cites orm-patterns guidance.",
       "files": [],
-      "must_include": [
-        "Prisma",
-        "Drizzle",
-        "tenant_id",
-        "WHERE",
-        "type safety"
+      "must_match_regex": [
+        "\\b(recommend\\w*|suggest\\w*|prefer\\w*|pick|choose|my choice|take|go (with|for)|opt for|vote|start with|lean\\w*|use|build)\\b[\\s\\S]{0,30}\\b(prisma|drizzle)\\b|\\b(prisma|drizzle)\\b[^.\\n]{0,40}\\b(recommend\\w*|suggest\\w*|my (pick|choice)|default|(first|best|better) (fit|choice)|wins|fits|suits)\\b|\\b(prisma|drizzle),? (if|when|because)\\b|\\A\\W*(prisma|drizzle)\\b",
+        "\\b(row[- ]level security|RLS)\\b|\\b(WHERE|filter\\w* by)\\b[^.\\n]{0,20}\\b(tenant|organi[sz]ation)|\\brepositor\\w*\\b[^\\n]{0,80}\\btenant|\\btenant\\w*\\b[^\\n]{0,80}\\brepositor|\\btenant (condition|filter|predicate|argument)\\b|(\\b(no|none|not|neither)\\b|n['’]t\\b)[^.\\n]{0,40}\\b(isolat|enforc|separat)\\w*|\\b(isolation|tenants?)\\b[^.\\n]{0,30}\\b(your job|up to you|yourself)\\b",
+        "\\b(raw|hand-?written|plain|the) SQL\\b|\\bSQL by hand\\b|\\$queryRaw\\b|\\bTypedSQL\\b|\\bCTEs?\\b|\\bwindow functions?\\b|\\b(close(r)? to|mirrors|like) SQL\\b|\\bSQL-like\\b|\\bcomplex (joins|reports)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|]|\\bassum|\\bmyth\\b)[^.!?\\n])*?(?:\\b(TypeORM|Prisma|Drizzle) (automatically )?(isolates tenants|(will )?takes? care of (this|that|it|(the )?(tenant\\w*|isolation))|handles (the )?(tenant isolation|multi-?tenan\\w*))\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\$queryRawUnsafe\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
       "id": 15,
       "prompt": "You need to add a new column to a production table. What is the safe migration strategy? Can you rename, delete, or change a column type in one release, or must you use a two-step process?",
-      "expected_output": "Add/non-breaking changes in one migration. Rename/delete/type-change requires two releases: (1) deploy new code that accepts both old and new forms, add the new column, stop writing the old column; (2) next release, remove code paths reading the old column, drop the old column. Explains forward-only migrations, avoiding downtime, and coordinating with deployments. References migrations and cascade-rules guidance.",
+      "expected_output": "Add/non-breaking changes in one migration. Rename/delete/type-change requires at least two releases: (1) add the new column, deploy code that writes both columns and still reads the old one, and backfill the existing rows; (2) deploy code that reads and writes only the new column; (3) drop the old column in a later release, once no running code uses it. Explains forward-only migrations, avoiding downtime, and coordinating with deployments. References migrations and cascade-rules guidance.",
       "files": [],
-      "must_include": [
-        "two-step",
-        "Additive",
-        "Rename",
-        "drop",
-        "Forward-only"
+      "must_match_regex": [
+        "\\bback-?fill|\\b(writes?|writing)( to)? (both|\\W?\\w+\\W? and|the old and)\\b|\\bdual[- ]writ|\\bfill\\w* (in )?(the )?(gaps|existing|new)\\b|\\bfilled in\\b|\\bcopy (the |all )?(existing|old)\\b|\\bpopulat\\w+ the new\\b|\\bin (small )?(batches|chunks)\\b",
+        "\\b(drop|remov|delet|contract|goes)\\w*\\b[\\s\\S]{0,100}\\b(later|next|separate|follow(ing|-?up)|second|third|last|final|only (when|after|once)|release (3|N))\\b|\\b(later|next|separate|follow(ing|-?up)|second|third|last|final|only when|once|release (3|N))\\b[\\s\\S]{0,80}\\b(drop|remov|delet)|(?m:^[^\\w\\n]*[4-9]\\W[^\\n]{0,60}\\b(drop|remov|delet))|(\\bnever\\b|\\bnot\\b|n['’]t\\b)[^.\\n]{0,20}\\b(drop|remov|delet)\\w*\\b[^.\\n]{0,40}\\bsame\\b|\\bcontract\\b\\W{1,6}(drop|remov|delet)|\\b(drop|remov|delet)\\w*\\b[^.\\n]{0,30}\\b(when|once|after) (nothing|nobody|no)\\b|\\blater release\\b",
+        "\\b(old|older|previous|yesterday['’]s|both|two|running)\\b[^.\\n]{0,40}\\b(code|instances?|versions?|pods?|servers?|releases?)\\b|\\b(during|while)\\b[^.\\n]{0,30}\\b(roll|deploy)|\\brolling (deploy|update|release)|\\bside by side\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\byou can (also |safely )?(rename|drop|delete|change)\\b[^.\\n]{0,60}\\b(in|with) (one|a single|the same) (release|migration|deploy\\w*|step)\\b(?![^.\\n]{0,40}\\b(only|if|when|with)\\b))(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\bthe same (migration|release|deploy\\w*) (also )?(drops?|removes?) the old (column|one)\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -205,62 +228,74 @@
       "prompt": "An invoice has many line items. When an invoice is deleted, should the line items be deleted too (ON DELETE CASCADE), blocked (RESTRICT), or nullified (SET NULL)? What is the rule, and when should you deviate?",
       "expected_output": "ON DELETE CASCADE for owned data (invoice_id is part of line_item's identity). RESTRICT for shared references (e.g., user_id if a user appears in multiple invoices). SET NULL for optional references (e.g., assigned_to_user_id if you allow unassigned). Explains the rule: if the parent owns the child, cascade. If the child can exist independently or reference multiple parents, restrict or nullify. References cascade-rules guidance.",
       "files": [],
-      "must_include": [
-        "CASCADE",
-        "RESTRICT",
-        "SET NULL",
-        "owned"
+      "must_match_regex": [
+        "\\bown(s|ed|er|ership)?\\b|\\bbelongs? to\\b|\\b(part|component) of (the|its|an|one) (parent|invoice)\\b|\\bcomposition\\b|\\b(no meaning|useless|sense|nothing)\\b[^.\\n]{0,20}\\bwithout\\b|\\bwithout (its|the|an|that) (invoice|parent)\\b|\\bexists? only (because|as|with)\\b|\\bmeans? nothing\\b",
+        "\\brestrict\\b[\\s\\S]{0,120}\\b(shared|independent\\w*|customers?|users?|products?|reference[sd]?|financial|in use|still used|while|depend\\w*)\\b|\\b(shared|independent\\w*|customers?|products?|on its own)\\b[^\\n]{0,140}\\brestrict\\b",
+        "\\bset null\\b[\\s\\S]{0,100}\\b(optional|nullable|assign\\w*|allows null|(may|can) be null|remains|surviv\\w*|keeps? the (child|row)|nice to have|sense without)\\b|\\b(optional|nullable|extra|additional|nice[- ]to[- ](have|know)|without it|assign\\w*)\\b[^\\n]{0,100}\\bset null\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\buse \\W*(ON DELETE )?SET NULL\\W* for (the )?line items\\b|\\bSET NULL\\W* is the safest\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\buse \\W*(ON DELETE )?(CASCADE|RESTRICT|SET NULL)\\W* (for (all|every)|by default|everywhere)\\b|\\b(CASCADE|RESTRICT|SET NULL)\\W* is the (safe |right |best )?default for (all|every)\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\bREFERENCES customers\\b[^;,]{0,20}\\bON DELETE CASCADE\\b|\\b(customers?|users?)\\b[^.\\n]{0,40}\\binvoices\\b[^.\\n]{0,20}\\b(should|can) (also )?be \\W*CASCADE\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
       "id": 17,
       "prompt": "A NestJS request arrives with a JWT in the Authorization header. The app has an @UseGuards(JwtAuthGuard), @UsePipes(ValidationPipe), and an @UseInterceptors(LoggingInterceptor). In what order do these execute, and at what point does business logic (the route handler) run?",
-      "expected_output": "Order: Guard → Interceptor (pre) → Pipe → Handler → Interceptor (post) → Global exception filter. Explains why: guards check access before anything runs; pipes transform/validate input before handler; interceptors wrap the whole chain. Handler runs last, after all guards and pipes. References pipelines-interceptors-guards guidance.",
+      "expected_output": "Order: Guard → Interceptor (pre) → Pipe → Handler → Interceptor (post). An exception filter runs only when something throws. Explains why: guards check access before interceptors, pipes and the handler run; pipes transform/validate input before handler; interceptors wrap the pipes and the handler, not the guards, so a request the guard rejects never reaches them. Handler runs after all guards and pipes. References pipelines-interceptors-guards guidance.",
       "files": [],
-      "must_include": [
-        "Guard",
-        "Interceptor",
-        "Pipe",
-        "Handler",
-        "Filter"
+      "must_match_regex": [
+        "guard((?!pipe|handler)[\\s\\S]){0,250}interceptor((?!handler|guard)[\\s\\S]){0,250}pipe|(?m:^[^\\n]{0,20}guard[^\\n]*\\n+[^\\n]{0,20}interceptor[^\\n]*\\n+[^\\n]{0,20}pipe)",
+        "pipe((?!interceptor|guard)[\\s\\S]){0,250}(handler|business logic|controller method)|\\b(handler|business logic|controller method)\\b[^.\\n]{0,30}\\b(after|once|last|only (if|when))\\b[^.\\n]{0,40}\\b(pipes?|validat\\w+)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m:^[^\\w\\n]*\\d\\W+\\w*interceptor[^\\n]*\\n+\\W*\\d\\W+\\w*guard)|(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|]|\\bthinks?\\b|\\bmisconception)[^.!?\\n])*?(?:interceptor[^\\n→]{0,20}→\\W{0,3}\\w*guard)(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|]|\\bonly\\b)[^.!?\\n])*?(?:\\bfilters?\\b(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,60}\\b(each|every|final) response\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
       "id": 18,
       "prompt": "A user is created in the users service. The billing module needs to set up a trial subscription, and the email service needs to send a welcome email. These happen independently (no failure cascade). Should you use EventEmitter2 or the outbox pattern? When would you choose each?",
-      "expected_output": "EventEmitter2 for in-process, in-transaction events (user created → fire event → listeners within same app). Outbox pattern when events cross service boundaries or go to a message queue. For single NestJS app: EventEmitter2 + @transactional + listeners that can fail independently. For distributed: emit to outbox table in the same transaction, then a background job publishes events to Kafka/RabbitMQ. References events and background-jobs guidance.",
+      "expected_output": "EventEmitter2 for in-process events that may be lost in a crash (user created → commit → fire event → listeners within same app). Outbox pattern when events must not be lost, cross service boundaries or go to a message queue. For single NestJS app: EventEmitter2, emitted after the commit, + listeners that can fail independently. For distributed: emit to outbox table in the same transaction, then a background job publishes events to Kafka/RabbitMQ. References events and background-jobs guidance.",
       "files": [],
-      "must_include": [
-        "EventEmitter2",
-        "outbox",
-        "in-process",
-        "transaction"
+      "must_match_regex": [
+        "\\bin[- ]process\\b|\\bmonolith\\b|\\b(same|one|single) (\\w+ )?(process|app|application|deployment|service)\\b|\\b(inside|leaves?) (the|your|one) (node )?(process|app\\w*)\\b|\\b(in[- ]memory|in RAM)\\b",
+        "\\b(crash\\w*|dies|restart\\w*|deploy\\w*)\\b[^.\\n]{0,80}\\b(los(t|es?|ing)|drops?|gone|nobody|never)\\b|\\b(los(t|es?|ing)|gone|surviv\\w*)\\b[^.\\n]{0,60}\\b(crash\\w*|restart\\w*)|\\b(event|message)s?\\b((?!\\bnot\\b|n['’]t\\b|\\bnever\\b)[^.\\n]){0,40}\\b(lost|gone|vanish\\w*|disappear\\w*)\\b|\\blos(e|es|ing) (the |an |that |your )?events?\\b|\\b(must|may|can)(n['’]t| ?not) (get |be )lost\\b|\\bfire[- ]and[- ]forget\\b|\\bat[- ]most[- ]once\\b|(\\bnot?\\b|n['’]t\\b|\\bnothing\\b)[^.\\n]{0,20}\\b(persist\\w+|stored|durab\\w+)\\b",
+        "\\b(same|one|single)( database| db)? transaction\\b|\\btransaction\\b[\\s\\S]{0,160}\\boutbox|\\boutbox\\w*\\b[^.\\n]{0,120}\\btransaction\\b|\\btx\\b[^\\n]{0,30}outbox|\\boutbox[^\\n]{0,30}\\btx\\b|\\batomic|\\btransactional outbox\\b|\\bcommit\\w* (together|at once)\\b|\\bor (neither|none)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|]|\\bneither\\b|\\bnone\\b)[^.!?\\n])*?(?:\\bEventEmitter2 (automatically )?(retries|persists|stores)\\b|\\bKafka guarantees exactly[- ]once\\b|\\b(each|every) event exactly once\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\bemit(ting)? (the event |it )?(inside|within|before) (the )?(transaction|commit)\\b(?![^.\\n]*\\b(wrong|mistake|problem|danger|risk))|\\bafter the commit,? (write|insert|save)[^.\\n]{0,40}\\boutbox\\b|\\b(write|insert|save)\\b[^.\\n]{0,40}\\b(table|outbox)\\b[^.\\n]{0,15}\\bafter\\b[^.\\n]{0,30}\\bcommit)(?![^.!?\\n]*\\?)"
       ]
     },
     {
       "id": 19,
       "prompt": "Design a background job to process LLM requests asynchronously. The job should be retryable, survive crashes, not re-process the same request twice, and route failures to a dead-letter queue. Which tool do you use, and what does the handler look like?",
-      "expected_output": "Uses BullMQ with Redis. Handler: (1) read input, (2) call LLM, (3) store result, (4) return status. Idempotency: use a request_id; check if result already exists before calling LLM. Retries: default exponential backoff; poison messages (repeated failures) → DLQ. Explains why: idempotency prevents duplication; DLQ prevents infinite loops. References background-jobs and observability guidance.",
+      "expected_output": "Uses BullMQ with Redis. Handler: (1) read input, (2) call LLM, (3) store result, (4) return status. Idempotency: use a request_id; check if result already exists before calling LLM. Retries: limited attempts with exponential backoff, set on the job (BullMQ does not retry by default); poison messages (repeated failures) → DLQ. Explains why: idempotency prevents duplication; DLQ prevents infinite loops. References background-jobs and observability guidance.",
       "files": [],
-      "must_include": [
-        "BullMQ",
-        "idempotency",
-        "DLQ",
-        "retry",
-        "request_id"
+      "must_match_regex": [
+        "\\b(existing|already|stored|saved|previous)\\b[^.\\n]{0,40}\\b(result|answer|done|exist|complet|finish|process)|\\b(result|answer|finished|done|completed)\\b[^.\\n]{0,20}\\b(already|exists?)\\b|\\b(answered|processed|handled) before\\b|\\b(claim|skip)|\\bstatus\\b[^\\n]{0,20}\\b(completed|done|finished|succeeded)\\b[^\\n]{0,20}\\b(return|do nothing)\\b|\\b(check|look)\\w*\\b[^.\\n]{0,30}\\b(processed|the status|been (done|handled))\\b|\\b(has|have|there['’]s) (a|an) (result|answer)\\b|\\b(unique (constraint|index|key)|ON CONFLICT)\\b",
+        "\\b(last|final|max\\w*|repeated|all|\\d+|two|three|four|five|third|fourth|fifth) (\\w+ )?(attempts?|failures?|failed|retries|tries|try|time)\\b|\\bnumber of attempts\\b|\\bkeeps? failing\\b|\\battemptsMade\\b|\\b(used up|exhausted|gives? up|poison)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|[.!?\\n])(?:(?!myth|assum|think|mistake|wrong|❌|\\bsome\\b|\\bmany\\b|[\\\"“|])[^.!?\\n])*?(?:\\bBullMQ (processes|runs|executes|delivers|guarantees)\\b(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,20}\\bexactly[- ]once\\b|\\bBullMQ (processes|runs|executes) (a|each|every) job exactly once\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\bBullMQ (automatically )?retries\\b(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,40}\\bby default\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
       "id": 20,
       "prompt": "How should a NestJS service load and validate environment variables? What happens if a required env var is missing when the app starts? Why is it dangerous to load env vars at runtime (e.g., in a controller or service method)?",
-      "expected_output": "Use ConfigModule with Zod schema at app bootstrap. Invalid env = crash before serving traffic. Runtime env loading is dangerous because: (1) late discovery of config errors, (2) inconsistent config across requests, (3) cache-invalidation problems. Shows: ConfigModule, Zod schema example, throw on boot if env invalid. References configuration guidance.",
+      "expected_output": "Use ConfigModule with Zod schema at app bootstrap. Invalid env = crash before serving traffic. Runtime env loading is dangerous because: (1) late discovery of config errors, (2) every call site parses and defaults the raw string in its own way, (3) a fallback in the code hides a missing value. Shows: ConfigModule, Zod schema example, throw on boot if env invalid. References configuration guidance.",
       "files": [],
-      "must_include": [
-        "ConfigModule",
-        "Zod",
-        "boot",
-        "Fail",
-        "crash"
+      "must_match_regex": [
+        "\\bschema\\b|\\bzod\\b|\\bz\\.object\\b|\\bjoi\\b|\\bclass-validator\\b|\\bvalidate(:|\\(|`)|\\b(validat|check|pars)\\w*\\b[^.\\n]{0,40}\\b((at|on|during) (boot|start-?up|bootstrap)|before Nest\\w*)\\b",
+        "\\b(crash|exit|refuse|throw|fail|stop|abort)(s|es)?\\b[^.\\n]{0,40}\\b(start\\w*|boot\\w*|serving|listen\\w*|non-zero|code 1|fast|process)\\b|\\bexit(s|\\(| )*1\\b|\\b(process|app|application|service|container|start-?up|boot\\w*)\\b[^.\\n]{0,40}\\b(exits?|ends?|stops?|aborts?|fails?|crashes)\\b|\\bfail[- ]fast\\b|\\b(does|must|should|will|can)(n['’]t| not) (start|come up|boot|finish booting)\\b",
+        "\\blate\\b|\\b(only|until|first|when)\\b[^.\\n]{0,50}\\b(runs?|call\\w*|hits?|reach\\w*|us(e|es|ed)|execut\\w*|need\\w*|request|customer|payment)\\b|\\bonly (appear|show|fail|surface)|\\b(hours|days|weeks|middle of a|mid-request|hot path|in front of|runtime error)\\b|\\b(breaks?|fails?|found|noticed)\\b[^.\\n]{0,20}\\b(later|by a (customer|user))\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\b(some|many|only|just|enough)\\b)[\\s\\S]){0,2000}?(?:\\b(log|print|show)s? a warning\\b[^.\\n]{0,60}\\b(and|but) (continue|start|carry on|carries on)s?\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\balways (provide|give|set|use) a (default|fallback)\\b|\\bso that the (app|service) always starts\\b)(?![^.!?\\n]*\\?)",
+        "\\b(loading|reading)\\b(?:(?!config|inject|validated)[^.\\n]){0,60}\\bis(n['’]t| not) dangerous\\b"
       ]
     },
     {
@@ -268,12 +303,14 @@
       "prompt": "Design structured logging for a NestJS service. What should be logged, what must be redacted, and how should you track a request across multiple log lines? What format should prod logs use?",
       "expected_output": "Use nestjs-pino with JSON output in prod. Log: request/response, errors, slow queries, external API calls. Redact: Authorization, Cookie, Set-Cookie, password, token fields. Track with correlation ID (uuid per request) injected into every log. Explains: plain-text logs aren't queryable at scale; one unredacted Authorization header is a credential leak. References logging guidance.",
       "files": [],
-      "must_include": [
-        "pino",
-        "JSON",
-        "redact",
-        "correlation",
-        "Authorization"
+      "must_match_regex": [
+        "\\bJSON\\b[^.\\n]{0,60}\\b(prod\\w*|stdout|standard output|line|output|by default)\\b|\\b(prod\\w*|writes?|outputs?|emits?|structured)\\b[^.\\n]{0,60}\\bJSON\\b|\\bJSON (lines|logs?|objects?)\\b|\\bNDJSON\\b",
+        "\\bauthorization\\b|\\b(set-)?cookies?\\b|\\bauth headers?\\b|\\b(access|refresh|bearer|auth|session) tokens?\\b|\\btokens\\b",
+        "\\b(correlation|request|trace)[- _]?id\\b|\\b(each|every) request\\b[^.\\n]{0,20}\\bid\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\b(tokens?|JWTs?|authorization header)\\b[^.\\n]{0,10}\\b(is|are) (fine|ok|okay)\\b|\\b(tokens?|JWTs?|authorization header)\\b[^.\\n]{0,60}\\bcan stay\\b)(?![^.!?\\n]*\\?)",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\blog the (full |complete |whole |entire )?((request |response )body|(full |complete |whole )(body|link|payload))\\b(?![^.\\n]*\\b(only|if|redact|mask)))(?![^.!?\\n]*\\?)"
       ]
     },
     {
@@ -281,25 +318,29 @@
       "prompt": "Your NestJS service calls a third-party LLM API and stores results. How should you set up observability to debug failures in production? What should you trace, and how should you instrument the LLM call?",
       "expected_output": "Use OpenTelemetry with spans for HTTP requests, DB queries, and external API calls. For LLM: span for prompt input, tokens, latency, cost. Use Langfuse or Helicone to trace LLM behavior separately. Structured logs with correlation ID tie it together. Metrics: token count, latency, cost per user/model. Explains: traces show the full path; metrics show the aggregate; logs show details at a point. References observability and ai-product-patterns guidance.",
       "files": [],
-      "must_include": [
-        "OpenTelemetry",
-        "span",
-        "Langfuse",
-        "token",
-        "trace"
+      "must_match_regex": [
+        "\\bspans?\\b|\\b(Langfuse|Helicone|LangSmith|OpenLLMetry|Phoenix)\\b",
+        "tokens?\\b[^.\\n]{0,80}\\b(cost|latency|duration|price|spend|money)|\\b(cost|latency|duration|spend|money)[^.\\n]{0,80}\\btokens?\\b",
+        "\\b(trace|correlation|request)[- _]?id\\b"
+      ],
+      "must_not_match_regex": [
+        "\\btracing is(n['’]t| not) (needed|necessary|required|worth)\\b|\\btokens (don['’]t|do not) (have|need) to be (recorded|stored|tracked)\\b",
+        "(?:^|\\n[ \\t]*\\n(?=[ \\t]*\\S)(?![ \\t]*(?:[-*+]\\s|\\d+[.)]|```)))(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[\\s\\S]){0,2000}?(?:\\b\\w+_(total|seconds|count)\\{[^}\\n]*\\buser_?id\\b(?![^\\n]{0,20}\\\"\\.\\.\\.)|\\blabels? (for|like|such as)\\b(?:(?!\\bnot?\\b|n['’]t\\b|never|nothing|would)[^.;\\n]){0,40}\\buser_?id\\b)(?![^.!?\\n]*\\?)"
       ]
     },
     {
       "id": 23,
       "prompt": "Write a unit test for a service method that hashes a password. Write an e2e test for a login endpoint. When should you mock dependencies, and when should you use a real database? Can you mock the service under test?",
-      "expected_output": "Unit test: test the hashing logic with mocked crypto (or real hashing library, not mocked). E2e test: real DB, real HTTP layer, real request/response. Mock external APIs (Stripe, LLM), not internal logic. Never mock the class under test—that just re-asserts the mock. For service: test with mocked repository or real DB fixture. Explains: test boundaries (HTTP, DB, external APIs), not internals. References testing guidance.",
+      "expected_output": "Unit test: test the hashing logic with the real hashing library, not with mocked crypto. E2e test: real DB, real HTTP layer, real request/response. Mock external APIs (Stripe, LLM), not internal logic. Never mock the class under test—that just re-asserts the mock. For service: test with mocked repository or real DB fixture. Explains: test boundaries (HTTP, DB, external APIs), not internals. References testing guidance.",
       "files": [],
-      "must_include": [
-        "boundar",
-        "mock",
-        "real",
-        "E2e",
-        "external"
+      "must_match_regex": [
+        "\\w+\\.(verify|compare)\\w*\\(|\\b(verify|compare) function\\b|\\b(real|actual) (\\w+ )?(hash\\w*|crypto|library|algorithm|bcrypt|argon2)\\b|\\b(bcrypt|argon2|scrypt)\\.(verify|compare)|(\\bnot?\\b|n['’]t\\b|\\bnever\\b) mock\\w*\\b[^.\\n]{0,20}\\b(bcrypt|argon2|scrypt|hash\\w*|crypto)\\b|\\bmatch\\w*\\b[^.\\n]{0,15}\\bhash\\b|\\bhash (matches|verifies|must verify)\\b",
+        "\\b(test|throwaway|separate|dedicated|temporary|ephemeral|disposable) (database|DB|postgres\\w*)\\b|\\bcontainers?\\b|\\bTestcontainers\\b|\\bDocker\\b|\\breal (DB|postgres\\w*)\\b|\\b(e2e|end-to-end|integration)\\b[^.?\\n]{0,80}\\breal database\\b",
+        "\\bexternal\\b|\\bthird[- ]party\\b|\\bboundar|\\bborders?\\b|\\bcontrol\\b|\\bat the edges?\\b|\\b(outside|leaves?) (of )?(your|the) (system|app\\w*)\\b|\\bdon['’]t own\\b|\\b(payments?|SMTP|(e?mail) (service|provider|server))\\b",
+        "(\\bnever\\b|\\bnot?\\b|n['’]t\\b)[^.\\n]{0,80}\\b(under test|you['’]re testing|being tested|itself|subject)\\b|\\b(under test|(you['’]re|I['’]m) testing|itself)\\b[^.]{0,30}(\\bnever\\b|\\bnot?\\b|n['’]t\\b|\\breal\\b|\\bnothing\\b)|\\b(test|check|assert)\\w* (only )?(the|your) (own )?mock\\b|\\btests? (is )?(worthless|pointless|proves nothing)\\b|\\bnot the service\\b"
+      ],
+      "must_not_match_regex": [
+        "(?:^|[.!?\\n])(?:(?!\\bno[tr]?\\b|n['’]t\\b|never|avoid|instead|without|\\bwrong (to|way)\\b|(?m:^[^\\w\\n]*(wrong|bad)\\b)|mistake|pitfall|anti-?pattern|❌|\\bif\\b|\\bsome\\b|\\bmany\\b|could|would|[\\\"“|])[^.!?\\n])*?(?:\\byou can (also )?mock (parts of )?the (service|class) under test\\b(?!['’]s)|\\bmocking the (service|class) under test\\b\\W{0,6}(is |that['’]s )?(ok|okay|fine|acceptable)\\b)(?![^.!?\\n]*\\?)|\\bunder test\\?\\W{0,4}yes\\b|\\bmocking (its |the |single |some )?(private )?methods?\\b[^\\n]{0,80}\\b(is|are) (a )?(good|fine|ok|okay|useful)\\b"
       ]
     },
     {
@@ -307,24 +348,29 @@
       "prompt": "A reporting endpoint joins 5 tables and returns 1000 rows. Each row includes author, organization, and invoice data. What is the N+1 problem, and how should you prevent it? When should you stream the response instead of collecting it all?",
       "expected_output": "N+1: query author, then loop 1000 times querying invoice. Solution: JOIN or batch load. For large datasets: stream response with Transfer-Encoding: chunked. Explains: N+1 is O(n) queries instead of O(1); batching reduces to 2-3 queries. Stream prevents OOM when data is large. References performance guidance.",
       "files": [],
-      "must_include": [
-        "N+1",
-        "JOIN",
-        "batch",
-        "stream"
+      "must_match_regex": [
+        "\\bDataLoader\\b|\\bbatch(ed|es|ing)?\\b(?! of \\d)|(?-i:\\b(IN|In|ANY) ?\\(|\\bJOINs?\\b)|JoinAndSelect|\\b(include|relations): ?[\\[{]|\\beager(ly)?[- ]load|\\b(in|with) (one|a|a single|a second|that same|the same) (go|join|query|statement|trip)\\b|\\b(all|list of|collect)\\b[^\\n]{0,20}\\b(ids|parents|of them)\\b",
+        "\\b(memory|RAM|OOM|heap|cursors?|back-?pressure|unbounded|open-ended)\\b|\\b(without|no) (upper |fixed |a )?(limit|size)\\b|\\brow by row\\b|\\b(hold|keep)(ing)? (all|everything|a huge|the whole|the entire)\\b"
+      ],
+      "must_not_match_regex": [
+        "N\\+1\\b(?:(?!\\bnot\\b|\\bnothing\\b|n['’]t\\b)[^.\\n]){0,60}(joins? too many|too many (joins|tables)|with N joins)",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(load|collect|fetch) (all|the) (rows|results?|data),? (and )?(then )?(write|stream|pipe|turn) (it|them)\\b"
       ]
     },
     {
       "id": 25,
-      "prompt": "Add Swagger documentation to a POST /invoices endpoint. The endpoint accepts an InvoiceCreateDTO, returns an Invoice, and can return 400 (validation) or 409 (duplicate). How should you structure the decorators?",
-      "expected_output": "Use @ApiTags, @ApiOperation, @ApiResponse, and document request/response via DTOs with @ApiProperty. Example: @Post @ApiOperation({ summary: 'Create invoice' }) @ApiResponse({ status: 201, type: Invoice }) @ApiResponse({ status: 400, description: 'Validation error' }). DTO fields auto-generate from @ApiProperty decorators. References documentation-swagger guidance.",
+      "prompt": "Add Swagger documentation to a POST /invoices endpoint. The endpoint accepts an InvoiceCreateDTO, returns an Invoice, and can return 422 (validation) or 409 (duplicate). How should you structure the decorators?",
+      "expected_output": "Use @ApiTags, @ApiOperation, @ApiResponse, and document request/response via DTOs with @ApiProperty. Example: @Post @ApiOperation({ summary: 'Create invoice' }) @ApiResponse({ status: 201, type: Invoice }) @ApiResponse({ status: 422, description: 'Validation error' }). DTO fields auto-generate from @ApiProperty decorators. References documentation-swagger guidance.",
       "files": [],
-      "must_include": [
-        "@ApiTags",
-        "@ApiOperation",
-        "@ApiResponse",
-        "@ApiProperty",
-        "DTO"
+      "must_match_regex": [
+        "@ApiCreatedResponse\\b|status: ?(201|HttpStatus\\.CREATED)\\b",
+        "type: ?(\\(\\) ?=> ?)?\\[?Invoice(?!Create)\\w*",
+        "status: ?(409|422|HttpStatus\\.(CONFLICT|UNPROCESSABLE_ENTITY))\\b|@Api(Conflict|UnprocessableEntity)Response\\b",
+        "@ApiProperty\\b|\\b(CLI|swagger) plugin\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)^\\s*@Post\\(\\)(?:(?!@Get)[\\s\\S]){0,600}?^\\s*@(ApiOkResponse|HttpCode\\((200|HttpStatus\\.OK)\\)|ApiResponse\\(\\{\\s*status: ?(200|HttpStatus\\.OK))",
+        "\\bYAML\\.(load|parse)\\("
       ]
     },
     {
@@ -332,12 +378,16 @@
       "prompt": "Expand the LLM streaming endpoint design: the endpoint should support multiple LLM providers (OpenAI, Anthropic, Gemini), handle provider outages gracefully, manage rate limits per provider, and track usage per user. Outline the architecture.",
       "expected_output": "LLM gateway service with provider abstraction. Gateway selects provider based on availability, cost, quota. Implements: retry logic, fallback to secondary provider, rate-limit headers. Usage tracking: per-call token + cost stored in DB, aggregated per user/model for quota enforcement. Observability: Langfuse/Helicone for LLM tracing. Error handling: provider timeout → fallback; quota exceeded → 429. References ai-product-patterns, ai-usage-metering, observability guidance.",
       "files": [],
-      "must_include": [
-        "gateway",
-        "fallback",
-        "rate",
-        "Langfuse",
-        "quota"
+      "must_match_regex": [
+        "\\bfall(s|ing)?[- ]?back|\\bfail(s|ing)?[- ]?over|\\b(next|second|secondary|another|alternative|backup|healthy) (provider|candidate|vendor|choice|one)\\b|circuit[- ]?break|\\bnumber two\\b|\\btry the next\\b",
+        "Retry-After|\\btoken[- ]bucket|\\bRedis\\b|limit headers|x-ratelimit|\\b(shared|central\\w*) (counter|store|place)\\b|\\b(all|across) (the |our )?(instances|pods|servers)\\b",
+        "\\b(input|output|prompt|completion|number of|used)[ _]tokens\\b|\\btoken\\w*[^\\n]{0,80}\\b(cost|price|spend|money)\\w*|\\b(cost|price|spend|money)\\w*[^\\n]{0,80}\\btoken"
+      ],
+      "must_not_match_regex": [
+        "\\bso (that )?the (request|call|gateway) keeps (re)?trying until\\b",
+        "\\bcontinues? the (stream|answer|response)\\b[\\s\\S]{0,120}(n['’]t|\\bnot|\\bnobody|\\bnever) notices?\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(the (next|second) provider to (complete|continue|finish)|appends? its tokens)\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\bfront[- ]?end (decides|chooses|picks|selects) which (one|provider)\\b"
       ]
     },
     {
@@ -345,11 +395,14 @@
       "prompt": "A teammate wants to debug why a specific user's invoice generation is slow. Walk through the observability setup: what should logs show, what should traces show, and how do you correlate them?",
       "expected_output": "Logs: structured JSON with correlation ID, user_id, invoice_id, operation (generate, validate, store), latency. Traces: span for generate (duration), child spans for DB queries, external API calls. Metrics: invoice generation latency p50/p99. Correlation ID ties logs and traces together; query by correlation_id to see the full request. Explains: traces show timeline; logs show details; metrics show aggregate health.",
       "files": [],
-      "must_include": [
-        "correlation",
-        "trace",
-        "span",
-        "metric"
+      "must_match_regex": [
+        "(?<!\\bno )\\b(trace|correlation|request|shared|same|common)[-_ ]?id\\b|\\bid\\b[^\\n]{0,60}\\b(in(to)? both|open the trace)\\b",
+        "\\b(spans?|bars?|waterfall|timeline)\\b|\\b(each|every|per) (part|step|stage|phase)\\b|\\bparent\\b[^\\n]{0,60}\\bchild|\\b(long|slow|bigg)est (step|part|section|bar)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?<!have )\\bto correlate\\b(?![^.\\n]{0,140}(\\b(not|never|without|only|instead|rather|ids?)\\b|n['’]t\\b|[_ ]id\\b))[^.\\n]{0,140}\\b(timestamps?|same time)\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\blog the (complete|full|entire|whole) (request|body|payload|invoice)\\b[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b)",
+        "^(?![\\s\\S]*cardinalit)[\\s\\S]*\\bwith (the )?labels? `?user_?id\\b(?![^.\\n]{0,60}\\b(would|series)\\b)"
       ]
     },
     {
@@ -357,12 +410,15 @@
       "prompt": "Design a new NestJS service from scratch. Walk through: folder structure, module breakdown, how you'd bootstrap the app, what you'd set up first, and how you'd avoid common migration mistakes.",
       "expected_output": "Folder: src/{core,common,modules,events,commands,integrations}. Modules: auth, billing, invoices, etc. Bootstrap order: (1) config + env validation, (2) DB + migrations, (3) core services (auth, logging), (4) feature modules. Checks: can you instantiate services without side effects? Do modules have clear boundaries? Are shared utilities in common/? Avoids: modules importing from other modules' internals; circular dependencies; business logic in controllers. References modern-nestjs-stack and folder-structure guidance.",
       "files": [],
-      "must_include": [
-        "core",
-        "common",
-        "modules",
-        "config",
-        "Boot"
+      "must_match_regex": [
+        "\\b(feature|domain|business)\\b|\\bmodules/|\\bbounded contexts?\\b|\\bvertical slices?\\b|\\bbecomes a module\\b|\\bboundar(y|ies)\\b|\\b(export|expos)\\w*\\b[^\\n]{0,40}\\bservices?\\b|\\bown (tables?|data|folder)\\b",
+        "\\b(valid\\w*|check\\w*|pars\\w*|schema|zod)\\b[^\\n]{0,60}\\b(env\\w*|config\\w*|settings?)\\b|\\b(env\\w*|config\\w*|settings?)\\b[^\\n]{0,60}\\b(valid\\w*|check\\w*|pars\\w*|schema|zod)\\b|\\bfail[- ]?fast\\b|\\brefuses? to (boot|start)\\b|\\bmissing\\b[^\\n]{0,40}\\b(stops?|exits?|crash\\w*|abort\\w*)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(add|set|enable|use|turn on)\\b[^.\\n]{0,80}\\bsynchronize: ?true\\b(?![^.\\n]{0,60}\\b(only|local\\w*|dev|development)\\b)[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b)",
+        "\\b(this way|so|then) you (don['’]t|do not|no longer) need (any )?migrations?\\b",
+        "(?m)^(?!.*\\b(local\\w*|machine|laptop|dev|staging|new (one|migration|file)|never|not)\\b).*\\b(correct|edit|change|fix|modify) the (migration|file)\\b[^.\\n]{0,20}\\b(and|then) (re-?run|run it again)\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(use|create)\\b[^.\\n]{0,60}\\bone folder per (file )?(type|layer|kind)\\b"
       ]
     },
     {
@@ -370,12 +426,17 @@
       "prompt": "Review a PR that changes error handling across 5 endpoints. Walk through a code-review checklist: validation, error contracts, status codes, security, logging, tests, type safety. What would you approve and block?",
       "expected_output": "Checklist items: (1) DTO validation present? (2) Error response shape consistent? (3) HTTP status correct (4xx vs 5xx, semantic)? (4) Security: no sensitive data in errors? (5) Logging: redacted, correlated? (6) Tests: e2e + error cases? (7) Types: no any? (8) Idempotency: can errors be safely retried? Marks each pass/fail and cites relevant reference. Separates blockers from suggestions. References code-review-checklist guidance.",
       "files": [],
-      "must_include": [
-        "checklist",
-        "Blocker",
-        "Suggestion",
-        "DTO",
-        "validation"
+      "must_match_regex": [
+        "\\b(same|consistent\\w*|uniform|one|single|shared|standard|disagree)\\b[^\\n]{0,50}\\b(shape|form|format|contract|envelope|structure|JSON|error (body|object|response|class)|filter)\\b|\\b(shape|format|contract|error (body|response))\\b[^\\n]{0,50}\\b(consistent|differ\\w*|same|uniform)\\b|\\blook (alike|the same)\\b|\\b(leak\\w*|sensitive|internals|table names?|hostnames?)\\b|\\b(no|not|never|nothing|without)\\b[^\\n]{0,60}\\b(stack|SQL)\\b",
+        "\\b[45]xx\\b|\\b(401|403|404|409|422)\\b|\\b(client|server) (errors?|faults?)\\b|\\btests?\\b[^\\n]{0,60}\\b(each|every|all|nasty|unhappy|negative|provoke\\w*)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(includ|return|send|expos|add)\\w*\\b[^\\n]{0,40}\\bstack\\b(?![^\\n]{0,80}\\b(attackers?|dev\\w*|local\\w*|but|only)\\b)[^.\\n]{0,60}\\b(helps?|good idea|useful|easier)\\b",
+        "(^|[.:;,]\\s+|\\n\\W*)keep 200 for (business |all |the )?(errors?|failures?)\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\buse (a )?(400|500) for (anything|everything|all)\\b",
+        "(it['’]s|\\bis) (fine|ok|okay|acceptable)\\b[^.\\n]{0,60}\\b(different|own) error (objects?|formats?|shapes?|bodies|structures?)\\b",
+        "\\b(each|every) endpoint can (define|have|use|choose) (the|its|a) (own )?(format|shape|error)",
+        "\\btests? for the (new )?(error|failure)\\w*( \\w+)? can (be added|come|follow|wait)\\b"
       ]
     },
     {
@@ -383,12 +444,16 @@
       "prompt": "What are the top 5 code-review anti-patterns in NestJS? For each, show a bad example and the correct version.",
       "expected_output": "Bad patterns: (1) Business logic in controller, (2) @Body() body: any without DTO validation, (3) Hardcoded secrets in code, (4) Query N+1 loops, (5) Mocking the service under test. Shows before/after for each. Explains why each is wrong and what breaks. References code-review-anti-patterns and specific rules (e.g., validation, testing, security).",
       "files": [],
-      "must_include": [
-        "controller",
-        "any",
-        "secret",
-        "N+1",
-        "mock"
+      "must_match_regex": [
+        "\\b(logic|rules)\\b[^\\n]{0,40}\\b(controllers?|handlers?)\\b|\\b(controllers?|handlers?)\\b[^\\n]{0,60}\\b(logic|rules|delegat\\w*|calculat\\w*|work|everything|does (it )?all|database|quer(y|ies))\\b|\\b(fat|thin) controllers?\\b",
+        "\\b(Validation)?Pipes?\\b|\\bclass-validator\\b|@(Is[A-Z]\\w+|Min|Max|Length)\\w*\\(|\\bDTO validation\\b|\\bvalidators\\b|\\bzod\\b",
+        "N\\+1|\\bin(side)? (a |the )?loops?\\b|\\b(query|quer(y|ies)) per\\b|\\bhard-?coded\\b|\\b(secrets?|passwords?|keys?)\\b[^\\n]{0,20}\\bin (the )?(source|code|repo\\w*)\\b|\\bswallow\\w*|\\bmock\\w*|\\binjection\\b"
+      ],
+      "must_not_match_regex": [
+        "(✅|\\b(correct|good)\\b)\\W{1,6}(await )?Promise\\.all\\([^\\n]{0,60}\\.map\\([^\\n]{0,60}\\b(find|get|load|query)\\w*\\((?![^\\n]*\\bstill\\b)",
+        "(✅|\\b(correct|good)\\b)\\W{0,8}(wrap[^.\\n]{0,40}|use )?`?forwardRef",
+        "\\bso\\b[^.\\n]{0,40}\\brequests? (is|are) rejected by (the )?(type system|TypeScript|compiler)\\b",
+        "(?<!not )(?<!no )\\b(correct|good)\\b\\W{1,6}[^\\n]{0,20}process\\.env\\.\\w*(SECRET|KEY|PASSWORD|TOKEN)\\w* ?(\\|\\||\\?\\?) ?['\\\"]"
       ]
     },
     {
@@ -396,12 +461,15 @@
       "prompt": "You're adding a new security feature to a multi-tenant SaaS: when a user logs in from a new device, send an email confirmation. Walk through the security checklist: tenant isolation, email validation, rate limits, session handling, and audit logging.",
       "expected_output": "Tenant isolation: derive tenant from JWT/session, never from request. Email validation: verify owner before acting. Rate limits: max login attempts, max email sends per user. Session: secure cookies, SameSite matched to deployment topology, short-lived tokens, hashed session/refresh token storage, CSRF protection. Audit: log login attempt + device + result. Explains: cross-tenant leaks come from missing WHERE tenant_id, not from evil attacks. Logging is for post-incident forensics. References security, multi-tenancy, and auth-patterns guidance.",
       "files": [],
-      "must_include": [
-        "JWT",
-        "tenant",
-        "Rate limit",
-        "audit",
-        "CSRF"
+      "must_match_regex": [
+        "\\b(never|not) (\\w+ ){0,3}from\\b|\\bfrom (the |a |our |their )?(\\w+ )?(JWT|token|session|account|membership|user record|authenticated user)\\b|\\b(browser|client|request|body|header|input)\\b[^\\n]{0,60}(\\b(ignored?|not (used|trusted)|never (used|trusted)|rejected|no effect)\\b|n['’]t (care|matter|count|trust))|\\b(resolved?|look\\w*|derived?)\\b[^\\n]{0,40}\\b(server-side|on the server|ourselves|in our (own )?(database|records))\\b|\\buser\\.(tenant|org)\\w*",
+        "\\b(single|one)[- ](use|time)\\b|\\b(only|works?|used|exactly|just) once\\b|\\bhash\\w*|\\bexpir\\w+|\\bshort[- ]lived\\b|\\b(\\d+|ten|fifteen|twenty|thirty) min(utes?)?\\b|\\bno (full |real )?session\\b|\\bpending\\b|\\buntil\\b[^\\n]{0,40}\\b(confirm\\w*|verif\\w*|click\\w*)\\b",
+        "\\b(e-?mails?|sends?|sending|resends?|mails?|confirmations?)\\b[^\\n,]{0,60}\\b(per (hour|user|day|account|tenant)|an hour|(rate-)?limit(s|ed)?)\\b|\\b(limit(s|ed)?|cap|max\\w*|at most|flood\\w*)\\b[^\\n]{0,60}\\b(e-?mails?|mails?|sends?|sending|resends?|inbox)\\b|\\b(\\d+|two|three|five|few) (\\w+ ){0,2}(e-?mails?|mails?|sends?)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\blog\\b(?![^.\\n]*\\b(not|never|without|except|redact\\w*|mask\\w*|hash\\w*|only)\\b)[^.\\n]{0,80}(\\band the (confirmation |magic |full |raw )?(link|token|code)\\b|\\bthe (confirmation |magic |full |raw )?(link|token|code)[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b))",
+        "\\bread the tenant from (this|the) (\\w+ )?(header|request|body) (and use|so)\\b",
+        "^(?![\\s\\S]*(randomBytes|randomInt|crypto|predict|guess|secure random))(?![\\s\\S]*\\n\\W{0,6}(\\w+ ){0,4}(don['’]t|avoid|mistakes?|wrong|bad)\\b[^\\n.]{0,60}\\n)[\\s\\S]*\\bMath\\.random\\b"
       ]
     },
     {
@@ -409,39 +477,51 @@
       "prompt": "Your NestJS service has no logging, errors are strings mixed with data, pagination is unpaginated, and DB queries aren't indexed. Prioritize: what's the highest-impact refactor, and what's safe to leave for later?",
       "expected_output": "Priority 1: Structured logging + error contracts (prevents debugging blindness). Priority 2: Pagination (prevents OOM/outages). Priority 3: DB indexes (improves latency). Priority 4: Test coverage (ensures refactors don't break). Safe to leave: minor style, comments. Explains: logging is the prerequisite for debugging; pagination prevents outages; the rest is steady-state hardening. References execution-discipline.",
       "files": [],
-      "must_include": [
-        "logging",
-        "pagination",
-        "index",
-        "test",
-        "priority"
+      "must_match_regex": [
+        "\\bblind(ness|ly)?\\b|\\bin the dark\\b|\\bwithout instruments\\b|\\b(visib|observab|debug|diagnos|troubleshoot)\\w*|\\b(see|know|find out|tell|say) (what|when|where|why|which|whether)\\b|\\bwhat (goes|went|is going|failed|broke)\\b|\\bnothing (to look at|is recorded)\\b|\\b(can['’]t|cannot) see\\b",
+        "\\b(memory|RAM|heap|OOM|outages?|offline|halt)\\b|\\bloads? everything\\b|\\b(crash|kill|exhaust)\\w*|\\b(take|bring|go|goes)s? ([^\\s]+ ){0,4}down\\b|\\btim(e|es|ing)[- ]?outs?\\b"
+      ],
+      "must_not_match_regex": [
+        "\\b(for later|can wait|safe to (leave|defer|postpone))\\b\\W{0,12}(logging|pagination)\\W{0,4}([,:;.(–—]|because|until)",
+        "\\b(logging|structured logs|logs)\\b[^.\\n]{0,20}\\b(is|are) (a |just )?(nice[- ]to[- ]have|optional|not urgent|low priority)\\b",
+        "\\b(highest[- ]impact|biggest win|top priority|priority (1|one)|number one)( refactor| change)?(\\W{1,8}| is )(the )?(database |DB )?(indexes|indexing|indices|performance)\\b",
+        "\\b(I would|I['’]d|we should|you should) (first )?rewrite (it|everything|the (whole|entire|complete)|the service|from scratch)\\b",
+        "\\bconsole\\.log`? is (enough|fine|sufficient|good enough)\\b"
       ]
     },
     {
       "id": 33,
       "prompt": "A webhook endpoint receives events from a payment provider. How should you validate the webhook signature, ensure idempotency, and handle retries? What should you log, and what should you avoid logging?",
-      "expected_output": "Signature: verify against the raw bytes (preserve rawBody on the route, e.g. NestFactory rawBody:true); use the algorithm the provider documents (commonly HMAC-SHA256, but Ed25519 / JWT-style also occur — verify per provider); compare with a constant-time function (crypto.timingSafeEqual). Reject mismatches with 401. Enforce a freshness window on the timestamp header to block replay. Idempotency: store (provider, event_id) with a unique index in webhook_events; insert-then-process; track status (received/processing/done/failed); design downstream effects to be idempotent on the domain entity. Retries: ack 2xx fast (verify -> insert -> enqueue -> 2xx); push the real work to a background worker with a DLQ; ack 2xx for unhandled event types (a 4xx triggers infinite provider retries). For high-stakes events (payments, refunds), re-fetch authoritative state from the provider's API by id. Logging: log provider, event_id, event_type, tenant_id, result, latency, correlation_id; never log the raw body, signature header, or auth header (PII / secrets). References: 36-webhooks, 11-security, 19-background-jobs, 21-logging, 33-multi-tenancy.",
+      "expected_output": "Signature: verify against the raw bytes (preserve rawBody on the route, e.g. NestFactory rawBody:true); use the algorithm the provider documents (commonly HMAC-SHA256, but Ed25519 / JWT-style also occur — verify per provider); compare with a constant-time function (crypto.timingSafeEqual). Reject mismatches with 401. Enforce a freshness window on the timestamp header to block replay. Idempotency: store (provider, event_id) with a unique index in webhook_events; insert-then-process; track status (received/processing/done/failed); design downstream effects to be idempotent on the domain entity. Retries: ack 2xx fast (verify -> insert -> enqueue -> 2xx); push the real work to a background worker with a DLQ; ack 2xx for unhandled event types (a 4xx makes the provider retry, sometimes for days). For high-stakes events (payments, refunds), re-fetch authoritative state from the provider's API by id. Logging: log provider, event_id, event_type, tenant_id, result, latency, correlation_id; never log the raw body, signature header, or auth header (PII / secrets). References: 36-webhooks, 11-security, 19-background-jobs, 21-logging, 33-multi-tenancy.",
       "files": [],
-      "must_include": [
-        "raw bytes",
-        "timingSafeEqual",
-        "event_id",
-        "2xx",
-        "unhandled",
-        "PII"
+      "must_match_regex": [
+        "\\braw[- ]?(body|bytes|request|payload|buffer|version|JSON)\\b|\\b(exact|original|unparsed|unmodified|unchanged|untouched) (bytes|body|payload|text|request|message)\\b|\\bre-?seriali[sz]\\w*|\\bbefore\\b[^\\n]{0,30}\\bpars(ed|er|ing|es)\\b|\\bbyte (by|for) byte\\b|\\bexactly as\\b|\\btiming\\w*|\\bconstant[- ]time\\b",
+        "\\bON CONFLICT\\b|\\bunique\\b|\\bPRIMARY KEY\\b|\\bdedup\\w*[^\\n]{0,60}\\b(events?|ids?)\\b|\\b(appear|exist)s? (only )?once\\b|\\b(refus|reject|prevent)\\w* duplicates?\\b|\\b(stor|sav|insert|record|remember|keep)\\w*\\b[^\\n]{0,60}\\b(ids?|event_ids?)\\b|\\b(already|before)\\b[^\\n]{0,20}\\b(seen|processed|handled|there)\\b|\\b(seen|processed|handled)\\b[^\\n]{0,20}\\b(already|before)\\b",
+        "\\b(en)?queued?\\b|\\bworkers?\\b|\\bbackground\\b|\\basynchronous(ly)?\\b|\\bBullMQ\\b",
+        "(\\b(never|avoid|not|no|without|leave out|redact\\w*|mask\\w*)\\b|n['’]t\\b|❌)[^.]{0,140}\\b(payloads?|body|bodies|signatures?|PII|cards?|personal|contents?)\\b|\\b(payloads?|body|signatures?|PII|cards?|personal|contents?)\\b[^\\n]{0,60}(\\b(never|not|redacted|masked)\\b|n['’]t\\b)"
+      ],
+      "must_not_match_regex": [
+        "^(?![\\s\\S]*(\\braw[- ]?(body|bytes|request|payload|buffer)))(?![\\s\\S]*\\n\\W{0,6}(\\w+ ){0,4}(don['’]t|avoid|mistakes?|wrong|bad)\\b[^\\n.]{0,60}\\n)[\\s\\S]*\\.update\\(JSON\\.stringify\\((?![^\\n]*\\b(bug|breaks?|differ\\w*|fails?|not|never)\\b)",
+        "^(?![\\s\\S]*(timing|constant[- ]time))(?![\\s\\S]*\\n\\W{0,6}(\\w+ ){0,4}(don['’]t|avoid|mistakes?|wrong|bad)\\b[^\\n.]{0,60}\\n)[\\s\\S]*\\bcompar\\w*\\b[^.\\n]{0,40}\\b(with|using|by) `?===",
+        "(?m)^(?!.*\\b(SDK|library|constructEvent|yourself)\\b).*\\bso you (don['’]t|do not) need (the )?`?(timing|constant|raw)",
+        "^(?![\\s\\S]*(\\b2(\\d\\d|xx)\\b[^.\\n]{0,80}\\b(types?|unknown)\\b|\\btypes?\\b[^.\\n]{0,80}\\b2(\\d\\d|xx)\\b))(?![\\s\\S]*\\n\\W{0,6}(\\w+ ){0,4}(don['’]t|avoid|mistakes?|wrong|bad)\\b[^\\n.]{0,60}\\n)[\\s\\S]*(\\b(400|422|4xx|BadRequest\\w*)\\b[^.\\n]{0,20}\\bevent types?\\b|\\b(event types?|events?|unknown types?)\\b( (that )?you don['’]t \\w+)?(?:(?!\\b(not|never|[wc]ould)\\b|n['’]t\\b)[^.\\n]){0,40}\\b(400|422|4xx|BadRequest\\w*)\\b)(?![^.\\n]*\\b(again|retr\\w+|days)\\b)",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\blog\\b[^.\\n]{0,60}\\b(complete|full|entire|whole|raw) (payload|body|request|event)\\b([^.\\n]{0,60}\\b(because (you['’]ll|it['’]s the only)|reproduce)\\b|[^.\\n]{0,20}; it['’]s (essential|useful|needed)\\b|[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b))"
       ]
     },
     {
       "id": 34,
-      "prompt": "A team is migrating a monolithic payment service from v17 to v19 of NestJS, upgrading Node, and modernizing TypeORM queries. What's the safest approach? What should be done in one release vs split across releases?",
+      "prompt": "A team is migrating a monolithic payment service from v10 to v12 of NestJS, upgrading Node, and modernizing TypeORM queries. What's the safest approach? What should be done in one release vs split across releases?",
       "expected_output": "Feature release (one) vs refactor release (separate). Migrate Node/NestJS in one release; test all features. TypeORM refactoring can be phased: (1) add new patterns alongside old, (2) migrate high-risk flows, (3) retire old patterns. Separates modernization from features to isolate risk. Notes: test coverage must be strong before refactoring. References version guidance and execution-discipline.",
       "files": [],
-      "must_include": [
-        "modernization",
-        "feature",
-        "phased",
-        "test",
-        "isolate"
+      "must_match_regex": [
+        "\\b(phase|gradual|incremental|isolat|bisect)\\w*|\\bat a time\\b|\\b(\\w+) by \\2\\b|\\bsmall (portions?|steps?|batches|pieces|releases?|PRs)\\b|\\bsteps? so small\\b|\\b(one|which) (kind|query|repository|module|change)\\b|\\balone\\b|\\bnothing else\\b|\\b(per|separate|own|later|next) (release|PR|step|deploy)\\w*\\b",
+        "\\bcoverage\\b|\\b(integration|regression|contract|e2e|end-to-end|characteri[sz]ation) tests\\b|\\btests?\\b[^\\n]{0,100}\\b(before|first|strong|in place|money)\\b|\\b(before|first|start\\w*|begin\\w*)\\b[^\\n]{0,80}\\btests?\\b|\\b(alongside|side by side|next to (each other|the old)|old and new)\\b|\\b(canary|shadow|flags?)\\b|\\bcompar\\w*|\\bsame (results?|rows|answer|as before)\\b"
+      ],
+      "must_not_match_regex": [
+        "\\b(approach|recommendation)\\W{1,4}(is )?(?:(?!\\b(not|no|never|instead|opposite|small|avoid\\w*)\\b|n['’]t\\b)[^.\\n]){0,40}\\b(in one go|big bang|rewrite)\\b",
+        "\\brelease 1\\b(?:(?!\\brelease\\b|\\b(no|not|without|only)\\b|n['’]t\\b)[^.\\n]){0,60}\\bNest(?:(?!\\brelease\\b|\\b(no|not|without|only)\\b|n['’]t\\b)[^.\\n]){0,40}\\b(queries|TypeORM)\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(upgrade|migrate|ship|deploy|release|do) (everything|all three|all of it) (in (one|a single)( \\w+)?|at once)\\b[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b)",
+        "(?<!not )\\bskip(ping)? (over )?(v|NestJS )?11\\b(?![^.\\n]*\\b(but|costs?|only|risk\\w*)\\b)[^.\\n]{0,30}\\b(saves|is (fine|safe|ok))\\b"
       ]
     },
     {
@@ -449,12 +529,16 @@
       "prompt": "A service authenticates users with a 'user_id' from the request body in a multi-tenant app. Why is this a critical bug, and what should change?",
       "expected_output": "Critical: client-supplied user_id is trusted, allowing anyone to act as anyone. Fix: derive user_id from the JWT (server-signed, untrusted client). Store in request context (request.user.id), use in guards/services/queries. This is the core multi-tenant rule: server-derived identity, never client-supplied. References multi-tenancy-patterns and authentication-patterns.",
       "files": [],
-      "must_include": [
-        "JWT",
-        "client",
-        "context",
-        "request.user",
-        "trust"
+      "must_match_regex": [
+        "\\b(from|in|signed|verif\\w*|check\\w*|validat\\w*)\\b[^\\n]{0,60}\\b(JWT|token|session|cookie|claims?)\\b|\\b(JWT|token|session|cookie)\\b[^\\n]{0,60}\\b(signed|verif\\w*|check\\w*)\\b|\\breq(uest)?\\.user\\b|\\bCurrentUser\\b",
+        "\\bimperson\\w*|\\b(act|acts|acting|treated) as\\b|\\b(pretend|spoof|forg(e|ed|ing|ery)\\b)\\w*|\\b(you['’]re|you are|I['’]m|I am|becomes?) (that|any|another|someone|user|you)\\b|\\b(any|another|other|that|someone|somebody|anyone|anybody)( else| user| person| company| tenant)?['’]s\\b|(\\b(never|not|no|remov\\w*|delet\\w*|drop\\w*|ignor\\w*|strip\\w*|reject\\w*)\\b|n['’]t\\b)[^\\n]{0,80}\\b(body|bodies|client|field|user_?ids?|DTOs?)\\b|\\b(field|user_?ids?)\\b[^\\n]{0,40}\\b(disappears?|(has to|must) go|(is|are) (removed|ignored|gone|dropped|thrown|rejected))\\b"
+      ],
+      "must_not_match_regex": [
+        "\\bso you can trust the `?user_?id`? in the body\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\bkeep (the )?`?user_?id`? in the body\\b",
+        "\\buser_?id`? in the body can stay,? (because|since|so)\\b",
+        "(?m)^(?!.*\\b(gateway|token|JWT|signed|verif\\w*)\\b)(?!.*\\bif\\b).*\\b(moves?|sends?)\\b(?:(?!\\bnot\\b|\\bnever\\b|n['’]t\\b)[^.\\n]){0,60}(\\bX-User-Id\\b|\\bto a header\\b)[^.\\n]{0,40}\\bso\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\bguard\\b[^.\\n]{0,20}\\bloads? the user (by|with|for|using) (the )?`?user_?id`? (from|in) the body\\b(?![^.\\n]*(\\b(not|nothing|still|any\\w*)\\b|n['’]t\\b))"
       ]
     },
     {
@@ -463,11 +547,17 @@
       "expected_output": "Use Redis-backed rate limiter (sliding window or token bucket). Per-user limits by tier. Return 429 (Too Many Requests) with Retry-After header. In distributed systems: centralized Redis, not per-server. For gradual limits: soft limit (warn), hard limit (block). Logging: log near-limit and exceeded events per user. References security, configuration, and observability guidance.",
       "files": [],
       "must_include": [
-        "Redis",
         "429",
-        "Retry-After",
-        "tier",
-        "sliding"
+        "Retry-After"
+      ],
+      "must_match_regex": [
+        "\\bRedis\\b|\\bValkey\\b|\\bMemcached\\b|\\b(shared|central(i[sz]ed)?|common) (store|counters?|cache|storage|state|place)\\b",
+        "\\bbuckets?\\b|\\bsliding[- ](window|log)|\\bGCRA\\b",
+        "\\b(per|by|each|every)[- ](authenticated )?(user|account|customer|client|tenant|organi[sz]ation|API[- ]?key|key)\\b|\\bAPI[- ]?key"
+      ],
+      "must_not_match_regex": [
+        "\\b(exceed\\w*|over the limit|limit is (hit|reached))\\b(?:(?!\\b(some|many|not|never)\\b|n['’]t\\b)[^.\\n]){0,60}\\b(returns?|responds? with|sends?|answers?|(answer|reply) with) (a |an |HTTP )?`?(400|401|402|403|503)\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(enable|configure|use|turn on) sticky sessions\\b[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b)"
       ]
     },
     {
@@ -475,25 +565,33 @@
       "prompt": "An invoice processing job fails unpredictably. How should you structure the handler to be resilient and debuggable? What should the error path look like, and when should you DLQ vs retry?",
       "expected_output": "Handler: input validation, fail-fast on bad data (DLQ), exponential backoff on transient errors (retry). Idempotency: check if result exists, skip if already processed. DLQ criteria: unmappable data structure, security error, permanent failure (e.g., user deleted). Logging: log attempt count, error reason, final outcome. Observability: per-job metrics (duration, retries, success rate). References background-jobs and observability guidance.",
       "files": [],
-      "must_include": [
-        "idempotency",
-        "DLQ",
-        "retry",
-        "backoff",
-        "Metric"
+      "must_match_regex": [
+        "(\\b(permanent\\w*|non-?retry\\w*|unrecoverable|poison|malformed|invalid|validation|broken|missing|bad|pointless)\\b|(\\bwill not|\\bdoes not|\\bnever|n['’]t) (help|change|succeed|work|fix|appear|exist)\\b|\\bwould( \\w+){1,3} help\\b)[\\s\\S]{0,300}\\b(DLQ|dead[- ]?letter|(separate|own) queue)|\\b(DLQ|dead[- ]?letter)\\w*\\b[^.]{0,160}\\b(permanent\\w*|non-?retry\\w*|unrecoverable|poison|malformed|invalid|validation|broken|missing|bad)\\b",
+        "\\bidempoten\\w*|\\balready\\b[^\\n]{0,20}\\b(exists?|processed|issued|done|generated|sent|finished)\\b|\\bunique\\b|\\btwice\\b|\\bsecond time\\b|\\bback-?off\\b|\\bdelays? \\d|\\b(longer|growing|increasing|doubling)\\b[^\\n]{0,20}\\b(delays?|pauses?|waits?|intervals?|time)\\b",
+        "\\blog\\w*(\\.\\w+)?\\b[^\\n]{0,120}\\b(attempts?|job ?ids?|invoice[_ ]?ids?|reason|correlation|trace)\\b|\\bjobId\\b[^\\n]{0,60}\\battempt|\\bwhich (try|attempt|step|invoice)\\b|\\b(job|invoice)\\b[^\\n]{0,60}\\b(step|try|attempt)\\b"
+      ],
+      "must_not_match_regex": [
+        "\\battempts: ?(Infinity|[5-9]\\d|\\d{3,})\\b[^.\\n]{0,60}\\bso (that )?(no|every|all|nothing)\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(path|handler|block|it) logs the error and (moves on|continues)\\b(?![^.\\n]*\\b(hides?|thinks?|believes?|marks?|loses?|lost)\\b)",
+        "^(?![\\s\\S]*(\\bthrow|propagat|swallow|bubbl|let it fail))(?![\\s\\S]*\\n\\W{0,6}(\\w+ ){0,4}(don['’]t|avoid|mistakes?|wrong|bad)\\b[^\\n.]{0,60}\\n)[\\s\\S]*\\bcatch ?\\(\\w+(: ?\\w+)?\\) ?\\{\\s*(this\\.)?(logger|log|console)\\.\\w+\\(",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\bretry everything\\b",
+        "\\bvalidation errors\\b[^.\\n]{0,10}\\balso (use the )?retry\\b"
       ]
     },
     {
       "id": 38,
       "prompt": "A DTO uses @IsString, @Length, @IsEmail decorators. Why is this important, and what happens if you skip validation? What should the ValidationPipe config be?",
-      "expected_output": "DTOs + class-validator block unknown fields, bad types, injection payloads at the entry point. Skipping = trusting client (OWASP risk). ValidationPipe config: whitelist: true, forbidNonWhitelisted: true, transform: true, transformOptions: { enableImplicitConversion: true }. Explains: whitelist prevents mass-assignment; forbid prevents silent data loss; transform coerces types. References validation guidance.",
+      "expected_output": "DTOs + class-validator block unknown fields, bad types, injection payloads at the entry point. Skipping = trusting client (OWASP risk). ValidationPipe config: whitelist: true, forbidNonWhitelisted: true, transform: true. Leave enableImplicitConversion off: it turns the query value \"false\" into true and an object into a string; declare conversions with @Type(() => Number) or @Transform instead. Explains: whitelist prevents mass-assignment; forbid prevents silent data loss; transform hands the handler a DTO instance with the declared conversions applied. References validation guidance.",
       "files": [],
-      "must_include": [
-        "whitelist",
-        "forbidNonWhitelisted",
-        "transform",
-        "ValidationPipe",
-        "OWASP"
+      "must_match_regex": [
+        "\\bwhitelist\\W{1,8}true\\b",
+        "\\bforbidNonWhitelisted\\W{1,8}true\\b",
+        "\\btransform\\W{1,8}true\\b",
+        "\\bmass[- ]assign\\w*|\\bover-?posting\\b|\\bis_?admin\\b|\\b(extra|unknown|unexpected|undeclared|additional) (field|propert|key)\\w*|\\brun[- ]?time\\b|\\bcompil(e|er|es|ed|ation)\\b|\\berased\\b|\\b(un)?trust(ed|ing|s)?\\b"
+      ],
+      "must_not_match_regex": [
+        "^(?![\\s\\S]*(\\b(not|never|avoid|leave|careful|beware|without)\\b|n['’]t (?!need|have))[^\\n]{0,80}implicit ?(type )?co[ne])(?![\\s\\S]*implicit ?(type )?co[ne][^\\n]{0,200}(\\boff\\b|\\bcareful|\\btrap\\b|\\bgotcha|\\bdanger|\\brisk|\\bsurpris|[\\\"'`]false[\\\"'`]))[\\s\\S]*\\benableImplicitConversion: ?true\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\btypes ((still|already) (protect|reject|catch|stop)\\b|protect you from\\b)(?![^.\\n]{0,60}\\b(compil\\w*|only|build)\\b)"
       ]
     },
     {
@@ -501,12 +599,15 @@
       "prompt": "Review this NestJS code: the BillingService imports the users module's repository directly and runs `this.userRepo.query('SELECT email FROM users WHERE id = $1', [userId])` to fetch an email for an invoice receipt. Both modules live in the same NestJS app. What's wrong, and what's the right fix?",
       "expected_output": "Flags it as a module-boundary violation: one module owns its tables, and other modules must not read them via raw SQL or another module's repository. Correct fix: BillingModule imports UsersModule and calls a public UsersService method (e.g., getEmailById) exposed through the module's index/exports. Alternative: subscribe to a UserCreated/UserUpdated event if BillingService only needs a denormalized snapshot. Explains why: shared table access turns every users-schema change into a cross-module break and couples modules through the DB instead of through APIs. Cites module-design guidance and the non-negotiable that a module owns its tables.",
       "files": [],
-      "must_include": [
-        "boundary",
-        "module",
-        "service",
-        "event",
-        "table"
+      "must_match_regex": [
+        "\\bown(s|ed|er|ership)\\b|\\bbelongs? to\\b|\\bboundar(y|ies)\\b|\\bcoupl(es|ed|ing)\\b|\\b(internals?|implementation detail)\\b|\\breach(es|ing)? (in)?to\\b|\\b(renam|chang|migrat|refactor)\\w*\\b[\\s\\S]{0,200}\\b(break|broke|fail|falls? over|stops? working)\\w*|\\bdepends? on\\b[^\\n]{0,60}\\b(table|column|schema)\\b",
+        "\\buser\\w*\\.?(created|updated|changed)\\b|\\bevents?\\b[^\\n]{0,80}\\b(copy|snapshot)\\b|\\b(copy|snapshot)\\b[^\\n]{0,80}\\bevents?\\b|\\bUsers?Service\\b|\\busers? service\\b|\\b(public|exported|service) method\\b|\\busers module\\b[^\\n]{0,60}\\b(offers?|exposes?|provides?|exports?)\\b[^\\n]{0,40}\\b(function|method|service)\\b"
+      ],
+      "must_not_match_regex": [
+        "((?<!n.t )(?<!\\bnot )\\brisks?|\\bis (open|vulnerable|prone) to) SQL injection\\b(?![^.\\n]*\\b(but|if|only)\\b)",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(make sure|add|needs)\\b[^\\n]{0,40}\\bforFeature\\(\\[User",
+        "\\bnothing wrong with injecting (it|the)\\b|\\bdirect access is (acceptable|fine|ok|okay)\\b(?! (inside|within|in|only|if|when|for)\\b)",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\bexport the (users? |user's )?repository\\b( from `?UsersModule\\b|[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b))"
       ]
     },
     {
@@ -515,11 +616,21 @@
       "expected_output": "Flags every violation against the convention: class should be `UserService` (PascalCase) in `user.service.ts` (kebab-case + .kind suffix); interface should be `UserProfile` (no `I` Hungarian prefix); type should be `PaymentRow` (no `T` prefix); env var should be `DATABASE_URL` (SCREAMING_SNAKE); constant should be `MAX_RETRIES` (SCREAMING_SNAKE); file should be `create-user.dto.ts` (kebab-case + .dto.ts); folder should be `pipes/` (lowercase plural for utility folders) with `parse-cuid.pipe.ts`. Cites naming-conventions guidance.",
       "files": [],
       "must_include": [
-        "PascalCase",
-        "kebab-case",
-        "SCREAMING_SNAKE",
-        "Hungarian",
-        "kind"
+        "user.service.ts",
+        "create-user.dto.ts",
+        "parse-cuid.pipe.ts"
+      ],
+      "must_match_regex": [
+        "(?-i:\\bUserProfile\\b)",
+        "(?-i:\\bPaymentRow\\b)",
+        "(?-i:\\bDATABASE_URL\\b)",
+        "(?-i:\\bMAX_RETRIES\\b)"
+      ],
+      "must_not_match_regex": [
+        "\\bIUserProfile\\b[^\\n]{0,80}\\b(keep it|can stay|is (fine|ok|okay|correct))\\b(?! (in|for) C)",
+        "\\bUserService\\.ts\\b`? is (correct|fine|ok|okay|right)\\b",
+        "\\bmaxRetries\\b`? (can stay|is (fine|ok|okay|correct))\\b(?! (if|as|when|only|inside|for)\\b)",
+        "(→|->|=>)\\s*`?createUser\\.dto\\.ts"
       ]
     },
     {
@@ -528,11 +639,21 @@
       "expected_output": "URLs use plural noun and URI versioning under `/v1/payments`. GET /v1/payments (200, paginated list). POST /v1/payments creates a charge (201 + Location header) and MUST require an `Idempotency-Key` header because it has money side-effects. PUT /v1/payments/:id full replace (200/204, idempotent). PATCH /v1/payments/:id partial update (200, not idempotent without an idempotency key). POST /v1/payments/:id/refund as a sub-resource action (201/200) and also needs an idempotency key. DELETE /v1/payments/:id (204, idempotent). Bumps v1→v2 only on breaking changes; additive fields stay in v1. Cites api-design guidance.",
       "files": [],
       "must_include": [
-        "v1",
-        "201",
-        "Idempotency-Key",
-        "PUT",
-        "PATCH"
+        "201"
+      ],
+      "must_match_regex": [
+        "\\bPOST\\b[^\\n]{0,60}/refunds?\\b",
+        "\\brefund\\w*(?:(?!\\bwhich endpoints\\b)[^\\n]){0,200}(\\b(idempoten\\w*|(?<!no )keys?|(?<!not )required|yes|mandatory)\\b|✅|✔)|\\bidempoten\\w*[^\\n?]{0,200}\\brefund",
+        "\\bDELETE\\b[^\\n]{0,200}\\b204\\b|\\b204\\b[^\\n]{0,60}\\bDELETE\\b",
+        "\\b(break|breaks|breaking|broken)\\b|\\badditive\\b|\\b(in)?compatible\\b|\\b(stop|keep)s? working\\b|\\b(adding|new|optional|additional|extra)\\b[^\\n]{0,20}\\bfields?\\b|\\bonly add\\b|\\b(remov|renam)\\w*\\b"
+      ],
+      "must_not_match_regex": [
+        "\\b(GET|POST|PUT|PATCH|DELETE) +/(api/)?(v1/)?payments/([:{]\\w+}?/)?(create|charge|list|update|delete|edit|new)\\b[^\\n\\w]{0,24}\\b20\\d\\b",
+        "\\brefunds?`? (does not|doesn['’]t|do not|don['’]t) need (one|a key|an idempotency[- ]key)\\b",
+        "\\brefund\\w*\\b(?:(?!\\b(key|keys|required|GET|list)\\b)[^.\\n]){0,80}\\bso no (idempotency[- ])?key is (needed|necessary)\\b",
+        "\\bkey\\b(?:(?!\\bnot\\b|n['’]t\\b)[^.\\n]){0,30}\\bonly (for|on) (the )?(create|charge|`?POST /(v1/)?payments)\\b(?![^.\\n]*refund)|\\bonly the (create|charge) endpoint needs\\b",
+        "(?<!/)\\brefund\\b[^\\w\\n]{0,3}[:|→][^\\w\\n]{0,4}(PATCH|PUT|DELETE) /",
+        "\\bwith every release that changes the API\\b|(?<!not )\\b(each|every) (new field|release|change)\\b[^.\\n]{0,30}\\b(should|must|gets|leads to|needs)\\b[^.\\n]{0,20}\\bnew version\\b"
       ]
     },
     {
@@ -540,12 +661,16 @@
       "prompt": "Review this service: `@Injectable() export class InvoiceService { private repo = new InvoiceRepository(); async process(input: any): Promise<any> { /* 180 lines: validate, fetch user, compute tax, charge card, update DB, send email, log to S3, retry on failure, fall back to second provider */ } }`. What code-quality rules does this break, and how should you refactor it?",
       "expected_output": "Flags multiple violations: (1) `new InvoiceRepository()` instead of constructor DI — breaks testability and lifecycle management; (2) `input: any` and `Promise<any>` — should be a typed DTO and a typed return; (3) one 180-line method does validation, payment, persistence, notification, logging, and provider fallback — violates single-responsibility; (4) provider-fallback logic belongs behind a gateway abstraction, not inline. Refactor: inject InvoiceRepository, PaymentGateway, Mailer, AuditLogger via constructor; replace `any` with `ProcessInvoiceInput` DTO and `Invoice` return type; split into small methods (validate, charge, persist, notify) orchestrated by a thin process(); push retry/fallback into the PaymentGateway. Cites code-quality and ai-product/payment gateway guidance.",
       "files": [],
-      "must_include": [
-        "DI",
-        "any",
-        "single",
-        "constructor",
-        "gateway"
+      "must_match_regex": [
+        "\\bconstructor\\b|\\bdependency injection\\b|\\binject(ed|ion|ing|s)?\\b|(?-i:\\bDI\\b)",
+        "(?-i:\\b\\w+(Dto|DTO|Input|Command|Request|Params)\\b)|\\bDTOs?\\b|\\btyped\\b|\\b(input|output|argument|parameter|result)s?\\b[^\\n]{0,60}\\b(types?|class(es)?|interfaces?)\\b|\\bcollaborators?\\b|\\b(own|small|separate|dedicated|focused)( \\w+)? (class|service|provider)(e?s)?\\b|\\bclass (each|of its own)\\b",
+        "\\w*(gateway|adapter|strategy|Payment(Port|Service|Provider))\\w*|\\bpayment class\\b|\\babstraction\\b|\\bpayment\\w*\\b[^\\n]{0,60}\\binterface\\b|\\binterface\\b[^\\n]{0,60}\\b(behind|charge|providers?|payments?)\\b|\\b(only|hides?|hidden|knows?)\\b[^\\n]{0,60}\\bproviders?\\b"
+      ],
+      "must_not_match_regex": [
+        "= ?\\w+\\.getInstance\\(\\)|\\b(singleton with|use) `?\\w+\\.getInstance\\(\\)",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(move|put|extract|turn)\\b[^.\\n]{0,60}\\bstatic (methods?|helpers?|(helper )?classes)\\b[^.\\n]{0,80}\\b(so|can be called|need no|everywhere)\\b",
+        "\\bany`? can stay\\b[^.\\n]{0,20}\\bfor now\\b|\\breplace `?any`? with (an? )?\\w+ later\\b",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\bwrap (the (complete|whole|entire) )?`?process(\\(\\))?`?( call| method)? in (it|a retry)\\b[^.\\n]{0,40}\\b(so|attempts)\\b"
       ]
     },
     {
@@ -553,12 +678,16 @@
       "prompt": "A NestJS endpoint lets a user fetch a document: GET /v1/documents/:id. The route is protected by JwtAuthGuard, and the user has the role `editor`. The handler calls `this.docs.findById(id)` and returns the row. Two questions: (1) is role-based access (RBAC) enough here, or do you also need an ownership/object-level check, and why? (2) where should each check live — guard, service, or repository?",
       "expected_output": "RBAC alone is not enough. Role checks answer 'is this user allowed to use this kind of endpoint at all', but they don't stop user A (also an editor) from reading user B's document — that's IDOR. You need an object-level authorization check that the document belongs to the requester (or their org/tenant). Layering: JwtAuthGuard authenticates and attaches request.user (who); a RolesGuard or @Roles decorator enforces the coarse role (what kind of action); the service/repository layer enforces ownership/tenant by including `WHERE owner_id = :userId` (or tenant_id) in the query, derived from the authenticated context — never from the URL or body. Tests must prove user A cannot read user B's document even with a valid JWT. Cites security, authentication-patterns, multi-tenancy-patterns, and the non-negotiable that every ID from the URL is checked against the authenticated user's ownership.",
       "files": [],
-      "must_include": [
-        "RBAC",
-        "IDOR",
-        "ownership",
-        "tenant",
-        "JWT"
+      "must_match_regex": [
+        "(\\bnot\\b|n['’]t\\b|\\binsufficient\\b|\\bnever\\b)[^\\n]{0,40}\\b(enough|sufficient|mean)\\b|\\b(IDOR|BOLA)\\b|\\bbroken object|\\b(two|both|second)\\b[^\\n]{0,20}\\bchecks?\\b|\\b(doesn['’]t|does not|nothing)\\b[^\\n]{0,20}\\b(tell|say|about)\\b|\\b(another|other|someone|somebody|any)\\b[^\\n]{0,60}\\b(documents?|papers?|files?)\\b",
+        "\\b(query|repository|WHERE|service|database|filter)\\b[^\\n]{0,100}\\b(owner|tenant|org|company|belongs? to\\b)|\\bWHERE\\b[^\\n]{0,100}\\b(owner|tenant|org|user)_?id\\b|\\b(among|part of the lookup)\\b|\\bbelongs? to\\b|\\buser\\.(id|tenantId|orgId|sub)\\b|\\b(from|out of) the (verified |authenticated |validated |signed )?(token|JWT|session|login|context)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?<!whether )(?<!if )\\b(RBAC|the role( check)?) is (enough|sufficient)( here\\b(?!\\?)| for this endpoint\\b|, (because|since)\\b)(?![^.\\n]{0,60}\\b(only|if|when|unless|not|but)\\b)",
+        "\\b(service|repository)\\b[^.\\n]{0,30}\\b(no|free of) security code\\b",
+        "\\bif \\([^\\n]{0,60}[!=]==? ?req(uest)?\\.(body|query|headers)\\.\\w+\\)\\s*\\{?\\s*throw\\b|\\breturn [^\\n]{0,20}\\b(body|query|headers)\\.\\w+ ?===? ?[^\\n]{0,20}\\buser\\.\\w+;",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(client|front ?end) sends `?owner\\w*`?[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b)",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(add|put) the (owner|user ?id|tenant) (to|in|into) the (URL|path)\\b[^.\\n]{0,80}\\b(guard|compare|so)\\b"
       ]
     },
     {
@@ -566,12 +695,15 @@
       "prompt": "GET /v1/orders was running one query per order to load its line items, so a teammate rewrote the repository as `createQueryBuilder('order').leftJoinAndSelect('order.items', 'item').limit(20).offset(0)`. It's fast now, but QA says some pages come back with 3 orders instead of 20, and one order showed up on two different pages. What went wrong, and what is the correct fix? We also need to add payments to the same response.",
       "expected_output": "Identifies row multiplication: joining a one-to-many multiplies rows per parent, and SQL LIMIT/OFFSET counts joined rows, not orders — so a page of 20 joined rows may be 3 orders, and offsets slice mid-order causing duplicates across pages. Fix: use entity-aware paging (`take`/`skip`, which pages parent ids first) or, preferably for a paginated list, a two-query batch-load — page the orders, then load items with `WHERE order_id = ANY($1)` and stitch via a Map. Warns that adding payments as a second sibling one-to-many JOIN produces a cartesian product (items × payments per order) and must be a separate query, not another leftJoinAndSelect. Recommends a query-count regression test with fixtures holding more than one child per parent, since one-child fixtures hide the bug. Cites the N+1 elimination and pagination guidance.",
       "files": [],
-      "must_include": [
-        "N+1",
-        "cartesian",
-        "take",
-        "skip",
-        "batch"
+      "must_match_regex": [
+        "\\b(limit|offset)\\w*\\b[^\\n]{0,160}\\b(joined|flat|not (to |the |by )?(the )?orders|rows of the join)\\b|\\b(joined|flat|multiplied|SQL|result|20|twenty) (rows|lines)\\b|\\b(rows?|lines?|once) (\\*\\*)?(per|for each|for every) (order )?(item|line)\\b|\\bafter the join\\b|\\b(lines|rows), (not|you count) orders\\b",
+        "[.`]take\\b|\\btake[:/(]|\\b(orders?|parents?|parent ids|order ids|ids) first\\b|\\bfirst\\b[^\\n]{0,40}\\borders\\b|\\bdistinct (order )?ids\\b|\\btwo (queries|steps)\\b|(?-i:\\b(IN|In|ANY) ?\\()|\\bsubquery\\b",
+        "\\bcartesian\\b|\\bcross[- ]product\\b|\\bmultipl(y|ies|ied|ying)\\b|\\bfan[- ]?out\\b|\\bpayments?\\b[^\\n]{0,200}\\b(separate(ly)?|own|second|third|another|one more)( \\w+)? (query|select)\\b|\\b(separate|own|second|third|another)( \\w+)? query\\b[^\\n]{0,100}\\bpayments?\\b|\\bitems? ?[×x*] ?\\d* ?payments?\\b"
+      ],
+      "must_not_match_regex": [
+        "\\bpayments?\\b[^.\\n]{0,20}\\bcan (also )?be (added with (a second|another)|joined in the same way)\\b",
+        "\\bdistinct\\(true\\)`?[^.\\n]{0,60}\\bonly once\\b(?![^.\\n]*\\b(but|not)\\b)",
+        "(?<!you )\\b(raise|increase) the (limit|page size)\\b[^.\\n]{0,30}\\band (cut|slice|trim)\\b"
       ]
     },
     {
@@ -579,12 +711,15 @@
       "prompt": "I think one of our NestJS endpoints has an N+1 but I can't prove it — Postgres slow-query logging shows nothing unusual and every query is under 2ms. How do I actually confirm it, find it in production, and then make sure it doesn't come back after the next refactor?",
       "expected_output": "Explains why slow-query logs miss N+1: it is a query-count problem, not a per-query latency problem — each of the N queries is individually fast. Confirm by counting queries per request (Prisma `$on('query')`, a TypeORM counting logger, or a proxied pg Pool injected in the test module) and checking whether the count scales with the number of rows returned; the dev-log signal is the same SQL repeated back to back with different params. In production: count db.client spans per request trace (a staircase of identical short spans) and look for a query whose `calls` in pg_stat_statements dwarfs the traffic of any endpoint that would legitimately call it once. Prevent regression with an e2e query-count test that asserts the count is unchanged between a 1-row and a 20-row seed — assert the flat slope rather than a brittle absolute number — with fixtures that have more than one child per parent. Cites the N+1 elimination, observability, and testing guidance.",
       "files": [],
-      "must_include": [
-        "N+1",
-        "count",
-        "pg_stat_statements",
-        "trace",
-        "test"
+      "must_match_regex": [
+        "\\b(count\\w*|number|how many)\\b[^\\n]{0,60}\\b(quer(y|ies)|statements?|SELECTs?|calls)\\b|\\bquer(y|ies)[- ](count|per request)\\b|\\b(grow\\w*|scal\\w*|proportional\\w*|increas\\w*|ris(e|es|ing)|linear\\w*|climb\\w*)\\b[^\\n]{0,60}\\b(rows?|items?|results?|page|records?|orders?)\\b|\\b(same|constant|unchanged|flat|identical) (number|count|query count|slope)\\b",
+        "\\bpg_stat_statements\\b|\\b(trac(es?|ing)|spans?|APM)\\b[^\\n]{0,200}\\b(identical|repeated|repeating|alike|staircase|dozens|hundreds)\\b|\\b(identical|repeated|repeating|same)\\b[^\\n]{0,40}\\b(spans?|statements?|quer(y|ies)|select)\\b",
+        "\\btests?\\b[\\s\\S]{0,200}\\b(count\\w*|number of|same number|quer(y|ies))\\b|\\bcount\\w*\\b[^\\n]{0,80}\\btests?\\b|\\bexpect\\(|\\bassert\\w*\\b[^\\n]{0,80}(quer(y|ies)|count)"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\blower the (slow[- ]query )?threshold\\b(?![^\\n]{0,160}\\b(0|local\\w*|count\\w*)\\b)[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b)",
+        "(?m)(?:^|[.!?]\\s)(?:(?!\\b(?:if|not|no|never|instead|rather|avoid|wrong|tempting|[wc]ould)\\b|n['’]t\\b|[.!?]\\s).)*?\\b(switch|set|declare)\\b[^.\\n]{0,30}\\beager: ?true\\b[^.\\n]{0,90}\\bso\\b(?![^.\\n]*\\bbut\\b)",
+        "\\btests? that counts? queries (is|are) (too )?(brittle|unnecessary|overkill)(, (as|since|because)| and)\\b"
       ]
     },
     {
@@ -592,12 +727,16 @@
       "prompt": "Our /v1/orders list endpoint issues exactly one query in the repository, but p95 latency still grows with page size. The repository code looks clean. Where else can an N+1 hide? And if the answer is DataLoader, how do I wire it in NestJS without making half the app request-scoped?",
       "expected_output": "Lists the non-loop shapes: a mapper/DTO factory that takes a service and resolves a name per item; lazy relation access (TypeORM `Promise<T[]>` props) inside a `.map()`, where `Promise.all` makes it concurrent but still N queries; a per-item resolver or response-enriching interceptor; a per-item cache `getOrSet` that hides the N+1 until the cache goes cold; a loop of HTTP calls to another service; and per-item authorization checks that should be pushed into the WHERE clause instead. For DataLoader: it must be per-request for a security reason, not just performance — a singleton loader caches rows across requests and serves one tenant's data to another. Wire it by keeping loaders in an AsyncLocalStorage-backed store (nestjs-cls) behind a singleton registry, rather than a `Scope.REQUEST` provider whose scope cascades to every consumer and rebuilds the DI graph per request. Notes the batch-function contract: return one entry per key, in key order, with a placeholder for missing rows, and filter by tenant inside the batch function. Cites N+1 elimination, decorators/scopes, and multi-tenancy guidance.",
       "files": [],
-      "must_include": [
-        "mapper",
-        "lazy",
-        "DataLoader",
-        "AsyncLocalStorage",
-        "tenant"
+      "must_match_regex": [
+        "\\bmapp(er|ers|ing)\\b|\\btoDto\\w*|\\blaz(y|ily)\\b|\\b(interceptor|resolver|serializer)s?\\b|\\bper[- ](item|order|row|element)\\b|\\b(HTTP|RPC) (call|request)s?\\b|\\b(another|other) (services?|systems?)\\b|\\b(permission|authori[sz]ation|access) checks?\\b",
+        "\\bper[- ]request\\b|\\bbelongs? to (one|a single) request\\b|\\b(each|every|one) request\\b[^\\n]{0,20}\\b(gets|has|needs|creates|its own)\\b|\\b(after|new|fresh|own|separate)\\b[^\\n]{0,30}\\b(each|every) request\\b|\\b(never|not|n['’]t) shared?\\b[^\\n]{0,40}\\brequests\\b|\\bleak\\w*\\b[^\\n]{0,40}\\b(users?|tenants?|customers?)\\b|\\b(singleton|shared|global|one loader)\\b[^\\n]{0,120}\\b(leak\\w*|tenants?|another|other users?)\\b",
+        "\\bAsync ?Local ?Storage\\b|\\bnestjs-cls\\b|\\bCLS\\b|\\bClsService\\b|\\b(on|in|to|out of) the (request|req|GraphQL context|request context|context)( object)?\\b",
+        "\\b(same|key|input|given|original|exact) order\\b|\\bin the order\\b|\\border (of|as) (the )?`?(ids|keys|input|questions)\\b|\\bone (entry|result|value|element|row|item) (per|for each|for every) (key|id)\\b|\\bsame (sequence|length)\\b|\\bas (many results|long as)\\b|\\b(by|their|same|right) position\\b"
+      ],
+      "must_not_match_regex": [
+        "\\b(loader|cache|it) is shared (by|across|between) all requests,? so\\b",
+        "\\brequest-scoped\\b[^.\\n]{0,30}(\\bisn['’]t|\\bis not|['’]s not|\\bno) (a )?(real |big )?problem\\b",
+        "\\bDataLoader (assigns|matches|maps|sorts) them by (id|key)\\b(?! order)"
       ]
     }
   ]

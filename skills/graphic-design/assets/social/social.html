@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+  Starter: a social set in Burmese with four real layouts (portrait, square, story, wide) in one file. The shop is invented.
+
+  The idea: a noodle shop that opens at 6. The Burmese 6 is the steam over the bowl. It came from the type sheet: the numeral
+  already looks like it. Another job needs another idea.
+  Worth keeping: every shape has its own rules under [data-shape], and each leaves out what cannot be read there; words that
+  belong together sit in a span that does not break; the ornament is data-decor, so the checks look at the words only.
+
+  Copy this folder into the work folder, then:
+    node <this skill>/scripts/type-sheet.mjs --words "မနက် ၆ နာရီကတည်းက" --get "Noto Sans Myanmar:900, Noto Sans Myanmar:600"
+    node <this skill>/scripts/render.mjs social.html --for social,og,youtube --copy copy.txt --review
+-->
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<title>Social set: since 6 in the morning</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 1080px; --h: 1350px; --safe-top: 0px; --safe-right: 0px; --safe-bottom: 0px; --safe-left: 0px; }
+  :root { --ground: #1c3c91; --steam: #fff; --bowl: #ffb81c; --u: calc(var(--w) / 100); --edge: calc(var(--u) * 6.4); }
+  html, body { margin: 0; background: var(--ground); }
+  main { box-sizing: border-box; display: grid; width: var(--w); height: var(--h); overflow: hidden; color: var(--steam); font: 600 calc(var(--u) * 3.3)/1.65 "Noto Sans Myanmar"; font-synthesis: none;
+    padding: max(var(--edge), var(--safe-top)) max(var(--edge), var(--safe-right)) max(var(--edge), var(--safe-bottom)) max(var(--edge), var(--safe-left)); }
+  h1, p { margin: 0; }
+  h1 { grid-area: line; font-size: calc(var(--u) * 8.3); font-weight: 900; line-height: 1.5; }
+  .what { grid-area: what; color: var(--bowl); font-size: calc(var(--u) * 5.6); font-weight: 900; line-height: 1.6; padding-top: calc(var(--u) * 1.2); }
+  .where { grid-area: where; }
+  span { white-space: nowrap; }
+  .six { grid-area: six; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+  .six text { font: 900 1000px "Noto Sans Myanmar"; fill: var(--steam); }
+
+  /* 4:5 and 3:4: picture above, the line below it at full width. */
+  main { grid: "where six" 1fr "line line" auto "what what" auto / 36% 1fr; }
+  [data-shape="portrait"] h1 { padding-top: calc(var(--u) * 1.6); }
+
+  /* 1:1 has no height to give away: only the line stays below, everything else moves beside the picture. */
+  [data-shape="square"] main { grid: "where six" 1fr "what six" auto "line line" auto / 37% 1fr; }
+  [data-shape="square"] .what { padding-bottom: calc(var(--u) * 4); }
+  [data-shape="square"] .what span { display: block; }
+
+  /* Wide: the numeral takes the whole height, the words two lines beside it. Link cards and thumbnails stand next to a
+     title and are seen small, so there is no small print; an ad is seen just as small. */
+  [data-shape="landscape"] main { grid: "line six" 1fr "what six" auto / 1fr auto; column-gap: calc(var(--u) * 4); padding-block: calc(var(--u) * 4); }
+  [data-shape="landscape"] .six { width: auto; height: min(var(--h) - var(--u) * 8, var(--u) * 49); align-self: end; }
+  [data-shape="landscape"] h1 { font-size: calc(var(--u) * 8.4); align-self: end; }
+  [data-shape="landscape"] h1 span:last-child { display: block; }
+  [data-shape="landscape"] .what { font-size: calc(var(--u) * 4.5); padding-top: calc(var(--u) * 2.4); }
+  [data-shape="landscape"] .where, [data-format^="display"] .where { display: none; }
+
+  /* 9:16 is read from the top. The bowl may go where the app puts its buttons, the words may not. */
+  [data-shape="tall"] main { position: relative; grid: "line" auto "what" auto "where" auto / 1fr; align-content: start; box-sizing: border-box; padding-top: calc(var(--safe-top) + var(--u) * 1.4); }
+  [data-shape="tall"] .where { padding-top: calc(var(--u) * 1.6); }
+  [data-shape="tall"] .six { grid-area: auto; position: absolute; right: var(--edge); bottom: 3.6%; width: auto; height: 57%; }
+
+  /* Google puts its own headline and button beside the picture of a responsive ad: here only the picture stays. */
+  [data-format^="gads"] main { grid: 1fr / 1fr; place-items: center; align-content: stretch; }
+  [data-format^="gads"] :is(h1, p) { display: none; }
+  [data-format^="gads"] .six { grid-area: auto; position: static; align-self: center; width: auto; height: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <p class="where"><span>နမူနာ မုန့်ဟင်းခါးဆိုင်</span><br><span>အမှတ် ၁၂၊ နမူနာလမ်း</span><br><span>နေ့တိုင်း ၁၁ နာရီအထိ</span></p>
+  <svg class="six" viewBox="0 -1052 786 1092" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+    <clipPath id="steam"><path d="M0-1200H900V-250H0Z"/></clipPath>
+    <clipPath id="bowl"><path d="M0-206H900V200H0Z"/></clipPath>
+    <text data-decor clip-path="url(#steam)">၆</text>
+    <g fill="var(--bowl)">
+      <text data-decor clip-path="url(#bowl)" style="fill:var(--bowl)">၆</text>
+      <path d="M240-206H560V-100H240Z"/>
+      <rect x="24" y="-224" width="738" height="34" rx="17"/>
+      <rect x="270" y="0" width="246" height="34" rx="6"/>
+    </g>
+  </svg>
+  <h1><span>မနက်</span> <span>၆ နာရီ</span><span>ကတည်းက</span></h1>
+  <p class="what"><span>မုန့်ဟင်းခါး</span> <span>ပူပူနွေးနွေး</span></p>
+</main>
+</body>
+</html>

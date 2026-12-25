@@ -1,0 +1,307 @@
+/*
+ * What every screen needs and what is easy to forget: focus, touch sizes, states, reduced motion, safe areas, long words,
+ * scripts taller than Latin. All looks come from tokens.css. The shapes below are plain on purpose: restyle them until
+ * they carry the direction you chose, and keep their behaviour.
+ *
+ * The class names it takes, with ios.css and android.css. A class of your own with one of these names gets this shape too,
+ * and nothing tells you: call yours after the thing in the product (seat-free, bottle-back).
+ *   layout     stack row push grow narrow reading sideways muted visually-hidden
+ *   bars       top (large, end) group tabs (alone) badge bar strip fab toast
+ *   controls   button (second, quiet, danger, wallet, wide) icon-button (main) field (label, hint, error) choice switch
+ *              stepper segments chip search
+ *   content    list (grouped) list-title list-note line value card table (number) tag notice empty skeleton
+ *   tones      good bad careful about brand, for tag and notice
+ *   dialog     full alert menu actions resizable, and answers in it
+ *   text       text-title and its neighbours, from tokens.css
+ * A name in brackets does something only together with the one before it.
+ */
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+[hidden] { display: none !important; }
+/* What the phone's own bars take. In a picture they are drawn, see ios.css and android.css. */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }
+body { font: 400 1rem / max(1.5 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-body); overflow-wrap: break-word; }
+img, svg, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+h1, h2, h3, p { text-wrap: pretty; }
+ul, ol { padding: 0; list-style: none; }
+fieldset { min-width: 0; padding: 0; border: 0; }
+legend { padding: 0; }
+a { color: var(--color-accent-text); text-underline-offset: 0.18em; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+[tabindex="-1"]:focus { outline: none; }
+[data-icon] { display: inline-flex; flex: none; width: 1.375rem; height: 1.375rem; }
+[data-icon] svg { width: 100%; height: 100%; }
+[dir="rtl"] :is([data-icon="back"], [data-icon="arrow-left"], [data-icon="arrow-right"], [data-icon="chevron-left"], [data-icon="chevron-right"], [data-icon="undo"], [data-icon="log-in"], [data-icon="log-out"]) { transform: scaleX(-1); } /* where to go turns with the writing */
+[data-icon] .fill { display: none; } /* the systems' own icons have an outline and a filled form, see ios.css and android.css */
+/* Set by shell.js, so that no line ends inside a Burmese word. */
+whole-text, whole-phrase { text-decoration: inherit; }
+whole-phrase { display: inline-block; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Layout: a screen is a bar, a part that grows, and maybe something at the bottom that stays in reach. */
+[data-screen] { min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; width: 100%; max-width: var(--layout-max-width); margin-inline: auto; padding: var(--space-lg) max(var(--layout-screen-x), env(safe-area-inset-left)) var(--space-block); }
+.stack { display: flex; flex-direction: column; gap: var(--gap, var(--space-lg)); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap, var(--space-sm)); }
+.row:has(> .field) { align-items: end; }
+.push { margin-inline-start: auto; }
+.narrow { width: 100%; max-width: var(--layout-form-width); margin-inline: auto; }
+.reading { max-width: var(--layout-reading-width); }
+.muted { color: var(--color-text-muted); }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-sm); min-height: 56px; padding-top: var(--safe-top); background: var(--color-bg); border-bottom: 1px solid var(--color-border); }
+.top > :is(h1, h2) { flex: 1; min-width: 0; padding-block: var(--space-xs); }
+:where(.top) > :where(h1, h2) { font-size: 1.25rem; line-height: max(1.3 * var(--script-leading, 1), var(--script-floor, 1)); } /* unless it has a size of its own */
+.top > .end { display: flex; align-items: center; margin-inline-start: auto; } /* what stands at the end of the bar, if it is more than one thing */
+.group { display: flex; align-items: center; } /* buttons that belong together */
+/* An icon button is wider than its icon, so it moves out until the icon stands on the edge of the content. */
+.top > .icon-button:first-child { margin-inline-start: -13px; }
+.top > .icon-button:last-child, .top > .end:last-child:has(> .icon-button:last-child, > .group:last-child) { margin-inline-end: -13px; }
+.tabs { position: sticky; bottom: 0; z-index: 2; display: flex; padding-bottom: var(--safe-bottom); background: var(--color-bg); border-top: 1px solid var(--color-border); }
+.tabs a { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-block: 7px 4px; font-size: 0.75rem; color: var(--color-text-muted); text-decoration: none; }
+.tabs a[aria-current] { color: var(--color-accent-text); font-weight: 600; }
+.tabs a { position: relative; }
+.tabs a > span:not(.badge) { max-width: 100%; hyphens: auto; overflow-wrap: anywhere; text-align: center; } /* large text: a long word breaks, it does not run into the next place */
+.badge { position: absolute; top: 4px; inset-inline-start: calc(50% + 4px); min-width: 1.125rem; padding: 0 5px; border-radius: var(--radius-pill); background: var(--color-danger); color: var(--color-on-danger); font: 600 0.6875rem / 1.125rem var(--font-body); text-align: center; }
+/*
+ * At the bottom edge: the one main button, or the tools of a page without tabs. More than one thing for a page to end with:
+ *   Two buttons            share the line, the main one last. Where the words do not fit, the main one stands above the other.
+ *   Words and an amount    <p class="grow"><span>Row F, seats 5 and 6</span><strong>£19.00</strong></p> before the button
+ *   class "wide"           on a button gives it a line of its own, in the order written; an amount then stands at the end of the words
+ */
+.bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--layout-screen-x) calc(var(--space-sm) + var(--safe-bottom)); background: var(--color-bg); border-top: 1px solid var(--color-border); }
+.bar > .grow:where(:not(:empty)) { flex: 999 1 8rem; display: grid; line-height: max(1.35 * var(--script-leading, 1), var(--script-floor, 1)); }
+.bar > .grow > span { color: var(--color-text-muted); font-size: 0.875rem; }
+.bar > .grow > strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 699px) {
+  .bar:where(:not(:has(> .grow:not(:empty), > .button.wide))) { flex-wrap: wrap-reverse; }
+  .bar > .button:where(:not(.quiet)) { flex: 1 1 auto; min-width: fit-content; }
+  .bar:where(:has(> .button:not([hidden]) ~ .button:not([hidden]))) > .button:where(:not(.quiet)) { flex-basis: calc(50% - var(--space-sm)); }
+  .bar > .button:where(.wide), .bar > .grow:where(:has(~ .button.wide, ~ .button:not([hidden]) ~ .button:not([hidden]))) { flex-basis: 100%; }
+  .bar > .grow:where(:has(~ .button.wide, ~ .button:not([hidden]) ~ .button:not([hidden]))) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-md); }
+}
+@media (min-width: 700px) {
+  .bar:where(:not(:has(> :not(.button)))) { justify-content: flex-end; }
+  .bar > .button:where(:not(.quiet)) { min-width: 10rem; }
+  .bar > .button.wide { width: auto; }
+}
+.bar:where(:not(:has(> :not([hidden]) ~ :not([hidden])))) > .button { flex: 1; max-width: 30rem; margin-inline: auto; } /* alone, not counting what this state or this phone does not show */
+/*
+ * Above the tabs, for what lasts through the whole app (playing, a running call, a timer), never the button of one page:
+ * <div class="strip" role="group" aria-label="Now playing"><a href="#/now"><strong>Title</strong><span>Artist</span></a><button class="icon-button" aria-label="Pause"><i data-icon="pause"></i></button></div>
+ */
+.strip { position: sticky; bottom: var(--foot, var(--safe-bottom)); z-index: 2; display: flex; align-items: center; min-height: 56px; padding-inline: var(--layout-screen-x) var(--space-xs); background: var(--color-surface); border-top: 1px solid var(--color-border); }
+.strip > a { flex: 1; min-width: 0; min-height: 48px; display: grid; align-content: center; color: inherit; font-size: 0.9375rem; line-height: max(1.3 * var(--script-leading, 1), var(--script-floor, 1)); text-decoration: none; }
+.strip > a > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip > a > span { color: var(--color-text-muted); font-size: 0.8125rem; }
+[data-screen]:has(> .strip) { --strip: 56px; }
+/* In a wide window the bar lines up with the content, and the tabs stand at the side: the bottom edge is far from everything there. */
+.top, .bar { padding-inline: max(var(--layout-screen-x), (100% - var(--layout-max-width)) / 2 + var(--layout-screen-x)); }
+@media (min-width: 900px) {
+  [data-screen]:has(> .tabs) { padding-inline-start: 96px; }
+  .tabs { position: fixed; inset: 0 auto 0 0; width: 96px; flex-direction: column; gap: var(--space-sm); padding: var(--space-lg) 0; border-top: 0; border-inline-end: 1px solid var(--color-border); }
+  [dir="rtl"] .tabs { inset: 0 0 0 auto; }
+  .tabs a { flex: none; justify-content: center; min-height: 64px; }
+}
+
+/* Controls: at least 48 px high, and every one has a pressed, busy and disabled look. */
+.button { min-height: var(--layout-control-height); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-xl); border: 1px solid transparent; border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard); }
+.button:active { background: var(--color-accent-hover); }
+.button.second { background: transparent; border-color: var(--color-control-border); color: var(--color-text); }
+.button.quiet { background: transparent; color: var(--color-accent-text); padding-inline: var(--space-md); }
+.button.danger { background: var(--color-danger); color: var(--color-on-danger); }
+.button.second:where(.danger) { background-color: var(--color-danger-soft); border-color: transparent; color: var(--color-danger-text); } /* the quieter one, and the one beside a red brand */
+.button.second:active, .button.quiet:active { background: var(--color-surface); }
+/* Stands for the button of the phone's wallet: the room and the words, no logo. The product takes the real one from the system or its library. */
+.button.wallet { background-color: var(--color-text); color: var(--color-bg); }
+.button.wallet:active { opacity: 0.8; }
+.button.wide { width: 100%; }
+:is(.bar, .stack, .row) > .button, .button.wide { overflow-wrap: anywhere; } /* a word longer than the line breaks. Only where the button gets a line of its own first: elsewhere it would be pressed together */
+.button[aria-busy="true"] { pointer-events: none; }
+.button[aria-busy="true"]::before { content: ""; width: 1.1em; height: 1.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn 0.8s linear infinite; }
+.button:is(:disabled, [aria-disabled="true"]) { background-color: var(--color-surface); border-color: transparent; color: var(--color-text-faint); cursor: not-allowed; }
+.icon-button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; cursor: pointer; }
+.icon-button [data-icon] { width: min(1.375rem, 30px); height: min(1.375rem, 30px); } /* it stays inside its round ground with large text too */
+.icon-button.main { background: var(--color-accent); color: var(--color-on-accent); }
+.icon-button:is(:disabled, [aria-disabled="true"]) { color: var(--color-text-faint); cursor: not-allowed; }
+@media (hover: hover) {
+  .button:not(.second, .quiet, .danger, .wallet, :disabled, [aria-disabled="true"]):hover { background: var(--color-accent-hover); }
+  .button.second:hover, .button.quiet:hover, .icon-button:not(.main):hover { background: var(--color-surface); }
+}
+
+/* A field: label, hint, control, then what is wrong and how to put it right. The message shows once aria-invalid is true. */
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); }
+.field > label:not(.choice), .field > legend, .field > .label { font-weight: 600; }
+.field .hint { color: var(--color-text-muted); font-size: 0.875rem; }
+.field input:not([type="radio"], [type="checkbox"], [type="range"]), .field select, .field textarea { width: 100%; min-height: var(--layout-control-height); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-md); background: var(--color-bg); font-size: max(1rem, 16px); }
+.field ::placeholder { color: var(--color-text-faint); opacity: 1; }
+.field .error { display: none; color: var(--color-danger-text); font-size: 0.875rem; }
+.field:has([aria-invalid="true"]) .error { display: block; }
+.field :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--color-danger-text); }
+/* A button at the end of the field, written after the control: show the password, clear, scan. */
+.field:has(> .icon-button) { --room: 52px; grid-template-columns: minmax(0, 1fr) 48px; column-gap: 0; }
+.field:has(> .icon-button) > :not(.icon-button, input, textarea) { grid-column: 1 / -1; }
+.field:has(> .icon-button) > :is(input, textarea) { grid-column: 1; width: calc(100% + 48px); padding-inline-end: var(--room); }
+.field > .icon-button { align-self: center; }
+.choice { display: flex; align-items: center; gap: var(--space-md); min-height: var(--layout-control-height); cursor: pointer; }
+:where(.choice > :not(input)) { min-width: 0; }
+.choice input, .field input:is([type="radio"], [type="checkbox"]) { flex: none; width: 1.375rem; height: 1.375rem; accent-color: var(--color-accent-text); }
+
+/* On or off, at once: <label class="switch"><span class="grow">Reminders</span><input type="checkbox" role="switch"></label> */
+.switch { display: flex; align-items: center; gap: var(--space-md); min-height: var(--layout-control-height); cursor: pointer; }
+.switch input { flex: none; appearance: none; width: 52px; height: 32px; margin: 0; padding: 4px; border-radius: var(--radius-pill); background: var(--color-control-border); cursor: pointer; transition: background-color var(--duration-base) var(--ease-standard); }
+.switch input::before { content: ""; display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: translate var(--duration-base) var(--ease-standard); }
+.switch input:checked { background: var(--color-accent); }
+.switch input:checked::before { translate: 20px; background: var(--color-on-accent); }
+[dir="rtl"] .switch input:checked::before { translate: -20px; }
+/*
+ * A small number, counted and not typed. shell.js counts, from data-min (0) to data-max (99). At an end the button gets aria-disabled="true", so that the focus stays on it:
+ * <div class="stepper" role="group" aria-label="Adults" data-min="1" data-max="10"><button class="icon-button" type="button" aria-label="One adult less"><i data-icon="minus"></i></button><output>2</output><button class="icon-button" type="button" aria-label="One adult more"><i data-icon="plus"></i></button></div>
+ */
+.stepper { flex: none; display: inline-flex; align-items: center; width: fit-content; }
+.stepper output { min-width: 2.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stepper .icon-button { border: 1px solid var(--color-control-border); border-radius: var(--radius-md); }
+/* One of two to five, all in sight: <div class="segments" role="radiogroup" aria-label="View"><label><input type="radio" name="view" checked>Day</label>… */
+.segments { display: flex; flex-wrap: wrap; padding: 2px; border-radius: var(--radius-md); background: var(--color-surface); }
+.segments label { flex: 1; min-width: fit-content; display: grid; place-items: center; min-height: 44px; padding: 2px var(--space-sm); border-radius: calc(var(--radius-md) - 2px); overflow-wrap: anywhere; text-align: center; cursor: pointer; }
+.segments label:has(:checked) { background: var(--color-surface-raised); box-shadow: var(--shadow-card); font-weight: 600; }
+.segments input, .chip input { position: absolute; opacity: 0; pointer-events: none; }
+.segments label:has(:focus-visible), .chip:has(:focus-visible), .search:has(:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* A value that is felt more than known: <input type="range" aria-label="Volume">, the number beside it if it matters. shell.js keeps in --at how far it stands. */
+input[type="range"] {
+  --knob: 22px; --knob-height: 22px; --track: 4px; --gap: 0px; --filled: var(--color-accent-text); --rest: var(--color-control-border); --end: none; --to: to right;
+  --middle: calc(var(--knob) / 2 + var(--at, 0.5) * (100% - var(--knob)));
+  --groove: var(--end), linear-gradient(var(--to), var(--filled) calc(var(--middle) - var(--gap)), transparent 0 calc(var(--middle) + var(--gap)), var(--rest) 0);
+  appearance: none; display: block; width: 100%; height: 44px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
+}
+[dir="rtl"] input[type="range"] { --to: to left; }
+input[type="range"]::-webkit-slider-runnable-track { height: var(--track); border-radius: 99px; background: var(--groove); }
+input[type="range"]::-moz-range-track { height: var(--track); border-radius: 99px; background: var(--groove); }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob-height); margin-top: calc((var(--track) - var(--knob-height)) / 2); border: 0; border-radius: 99px; background: var(--knob-color, var(--filled)); box-shadow: var(--knob-shadow, none); }
+input[type="range"]::-moz-range-thumb { width: var(--knob); height: var(--knob-height); border: 0; border-radius: 99px; background: var(--knob-color, var(--filled)); box-shadow: var(--knob-shadow, none); }
+input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
+/* A filter or a quick choice: a button with aria-pressed, or a label around a hidden checkbox. */
+.chip { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: var(--space-xs) var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-pill); background: transparent; color: inherit; font-size: 0.9375rem; cursor: pointer; }
+.chip[aria-pressed="true"], .chip:has(:checked) { background: var(--color-accent-soft); border-color: var(--color-accent-text); color: var(--color-accent-text); font-weight: 600; }
+/* <label class="search"><i data-icon="search"></i><input type="search" placeholder="Search books" aria-label="Search books"></label> */
+.search { display: flex; align-items: center; gap: var(--space-sm); min-height: var(--layout-control-height); padding-inline: var(--space-md); border: 1px solid var(--color-control-border); border-radius: var(--radius-pill); background: var(--color-bg); color: var(--color-text-muted); }
+.search input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: var(--color-text); font-size: max(1rem, 16px); }
+.search input:focus-visible { outline: none; }
+.search ::placeholder { color: inherit; opacity: 1; }
+/* What floats stands above whatever stays at the lower edge. shell.js measures how far that reaches up: the tabs in --foot, a bar in --bar. */
+.fab, .toast { --floor: max(var(--bar, 0px), var(--foot, var(--safe-bottom)) + var(--strip, 0px)); }
+/* The one thing people come to do on this page; Android's own part, on iPhone it stands in the bar. */
+.fab { position: fixed; z-index: 2; inset-inline-end: var(--layout-screen-x); bottom: calc(var(--floor) + var(--space-lg)); display: inline-flex; align-items: center; gap: var(--space-sm); min-width: 56px; min-height: 56px; justify-content: center; padding: 0 var(--space-lg); border: 0; border-radius: var(--radius-lg); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-decoration: none; box-shadow: var(--shadow-raised); cursor: pointer; }
+/* A bar on a page with tabs is written before them and stands above them. */
+[data-screen]:has(> .tabs) > .bar { bottom: calc(var(--foot, 0px) + var(--strip, 0px)); }
+@media (max-width: 899px) { [data-screen]:has(> .tabs) > .bar { --safe-bottom: 0px; } }
+
+/* Lists, cards, messages */
+.list > li { border-bottom: 1px solid var(--color-border); }
+.list > li > :is(a, button) { width: 100%; min-height: 64px; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md) 0; border: 0; background: none; color: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+.grow { flex: 1; min-width: 0; }
+.value { color: var(--color-text-muted); text-align: end; }
+/* A value that does not fit beside the words of its row goes under them and starts where they start, as on both systems: large text, an address.
+   It keeps room for a sign before the words and for the arrow behind it, and is never wider than the line, or the arrow would fall under it. */
+.list { --arrow: 1.375rem; --sign: calc(1.375rem + var(--space-md)); }
+.list > li > :has(> .grow ~ :is(.value, .stepper)) { flex-wrap: wrap; justify-content: space-between; row-gap: var(--space-xs); }
+:where(.list > li > *) > .grow:where(:has(~ :is(.value, .stepper))) { flex: 1 1 min-content; min-width: min(5rem, 100% - 4rem); }
+:where(.list > li > *) > .value { --before: 0px; --after: 0px; min-width: 0; max-width: calc(100% - var(--before) - var(--after) - 1px); margin-inline: var(--before) var(--after); }
+:where(.list > li > *) > .value:where(:not(:has(br, small))) { text-align: start; } /* one written in two lines keeps them at the end */
+:where(.list > li > * > [data-icon]:first-child) + .grow { max-width: calc(100% - var(--sign)); } /* the sign never stands alone on a line */
+.list > li > * > [data-icon]:first-child ~ .value { --before: var(--sign); }
+.list > li > * > .stepper { margin-inline-start: auto; }
+.list .value:has(+ [data-icon="chevron-right"]) { --after: calc(var(--arrow) + var(--space-md)); }
+.list .value + [data-icon="chevron-right"] { margin-inline-start: calc(-1 * (var(--arrow) + var(--space-md))); }
+/* The second line of a row. */
+.list small { display: block; color: var(--color-text-muted); font-size: 0.875rem; line-height: max(1.429 * var(--script-leading, 1), var(--script-floor, 1)); }
+/* Settings, details, forms: rows that belong together on one ground. Heading and note stand outside: .list-title, .list-note. */
+.list.grouped { overflow: clip; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
+.list.grouped > li:last-child { border-bottom: 0; }
+.list.grouped > li > :is(a, button, .switch, .line) { min-height: 56px; padding: var(--space-sm) var(--space-lg); }
+.list.grouped > li > .field { padding: var(--space-md) var(--space-lg); }
+.line { display: flex; align-items: center; gap: var(--space-md); min-height: 56px; } /* a row that only says something */
+.list-title { margin: 0 0 calc(var(--space-sm) - var(--gap, var(--space-lg))); font: 600 0.9375rem / max(1.4 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-body); color: var(--color-text-muted); }
+.list-note { margin-top: calc(var(--space-sm) - var(--gap, var(--space-lg))); color: var(--color-text-muted); font-size: 0.875rem; }
+.row > .grow { flex-basis: min-content; min-width: min(5rem, 100%); } /* less than its longest word or that, and what stands beside it goes to the next line */
+/* A table: numbers stand at the end of their column in digits of one width, and the head stays in sight. */
+.table { width: 100%; border-collapse: collapse; }
+.table :is(th, td) { padding: var(--space-md) var(--space-sm); border-bottom: 1px solid var(--color-border); text-align: start; }
+.table thead th { position: sticky; top: 0; z-index: 1; background: var(--color-bg); color: var(--color-text-muted); font-size: 0.8125rem; font-weight: 600; }
+.table .number { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table tr[aria-selected="true"] { background: var(--color-accent-soft); }
+.sideways { overflow-x: auto; } /* around a table or board that is wider than a phone: it scrolls there, and not the page */
+.card { padding: var(--space-lg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
+.tag { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 2px var(--space-sm); border-radius: var(--radius-sm); background: var(--tone-soft, var(--color-surface)); color: var(--tone-text, var(--color-text-muted)); font-size: 0.8125rem; font-weight: 600; }
+.notice { --sign: 0px; display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-md); background: var(--tone-soft, var(--color-surface)); }
+.notice > :is(p, div) { flex: 999 1 min-content; min-width: min(9rem, 100% - 4rem); max-width: calc(100% - var(--sign)); }
+.notice:has(> [data-icon]:first-child) { --sign: calc(1.375rem + var(--space-md)); }
+.notice > .button { margin-inline-start: auto; } /* beside the words, and under them where they need the line */
+.notice [data-icon] { color: var(--tone-text, inherit); }
+.good { --tone-soft: var(--color-success-soft); --tone-text: var(--color-success-text); }
+.bad { --tone-soft: var(--color-danger-soft); --tone-text: var(--color-danger-text); }
+.careful { --tone-soft: var(--color-warning-soft); --tone-text: var(--color-warning-text); }
+.about { --tone-soft: var(--color-info-soft); --tone-text: var(--color-info-text); }
+.brand { --tone-soft: var(--color-accent-soft); --tone-text: var(--color-accent-text); }
+/* Nothing here yet, no result, an error, sign-in needed: what is the case, why, and one way on. Only what says something in a
+   heading or a paragraph is laid out like this: an empty seat or an empty glass of yours may have the class as well. */
+.empty:where(:has(> :is(h1, h2, h3, p))) { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: var(--space-md); padding: var(--space-xxxl) var(--space-lg); text-align: center; }
+.empty > :is(h1, h2, h3) { max-width: 100%; }
+.empty > p { max-width: min(38ch, 100%); color: var(--color-text-muted); }
+/* The shape of what is coming: <span class="skeleton" style="height:64px"></span>. Out of the colour of the text, so that it shows on every ground. */
+.skeleton { --grey: color-mix(in srgb, currentColor 10%, transparent); display: block; min-height: 1em; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--grey) 25%, color-mix(in srgb, currentColor 18%, transparent) 50%, var(--grey) 75%) 0 0 / 300% 100%; animation: shimmer 1.6s linear infinite; }
+.toast { position: fixed; inset-inline: 0; bottom: calc(var(--floor) + var(--over-fab, 0px) + var(--space-lg)); z-index: 3; width: fit-content; max-width: min(92vw, 480px); margin-inline: auto; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-lg); min-height: 48px; border-radius: var(--radius-md); background: var(--color-text); color: var(--color-bg); }
+[data-screen]:has(.fab:not([data-only])) { --over-fab: calc(56px + var(--space-md)); } /* the button stays free */
+[data-screen]:has(.toast:not([hidden])) > main { margin-bottom: calc(48px + var(--space-lg)); } /* and so does the last one of a long page, once somebody scrolls to it */
+.toast :is(a, button, .button.quiet) { background: none; color: inherit; font-weight: 700; text-decoration: underline; }
+
+/*
+ * A dialog is a sheet from the bottom on a phone and a box in the middle on a larger window. By class it is something else:
+ *   (none)    a short task or details; people may close it without deciding
+ *   full      a task of its own over the whole screen: write, choose, fill in
+ *   alert     one short question that must be decided now, two or three buttons
+ *   actions   what to do with this one thing; opens at the button that leads here
+ *   menu      the same for more, or for choices: <button><i data-icon="check"></i>Name</button> as rows; opens at its button
+ */
+dialog { width: 100%; max-width: none; max-height: 88dvh; margin: auto 0 0; padding: var(--space-xxl) var(--layout-screen-x) calc(var(--space-xxl) + var(--safe-bottom)); border: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--color-surface-raised); color: inherit; box-shadow: var(--shadow-raised); overflow: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: var(--color-scrim); }
+dialog.full { height: 100dvh; max-height: none; padding-top: 0; border-radius: 0; }
+dialog .top { position: sticky; top: 0; margin-inline: calc(-1 * var(--layout-screen-x)); margin-bottom: var(--space-lg); }
+dialog:not(.full) .top { top: calc(-1 * var(--space-xxl)); margin-top: calc(-1 * var(--space-xxl)); padding-top: 0; background: inherit; } /* it sticks to the inside of the padding */
+dialog.alert { width: min(340px, 100vw - 48px); margin: auto; padding: var(--space-xxl); border-radius: var(--radius-lg); }
+.answers { display: flex; flex-wrap: wrap; gap: var(--space-sm); } /* the buttons of an alert: side by side as long as the words fit */
+.answers > .button { flex: 1 1 auto; }
+@media (min-width: 700px) { dialog { width: min(480px, 92vw); margin: auto; border-radius: var(--radius-lg); padding: var(--space-xxl); } dialog.full { height: auto; max-height: 88dvh; width: min(720px, 92vw); border-radius: var(--radius-lg); } }
+/* shell.js names the button that leads to this state --opener. */
+dialog:is(.menu, .actions) { width: max-content; min-width: 200px; max-width: min(320px, 100vw - 32px); margin: 0; padding: var(--space-sm); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+dialog:is(.menu, .actions)::backdrop { background: transparent; }
+dialog:is(.menu, .actions) :is(a, button) { width: 100%; min-height: 48px; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-xs) var(--space-md); border: 0; border-radius: var(--radius-md); background: none; color: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+dialog:is(.menu, .actions) .danger { color: var(--color-danger-text); }
+dialog.menu hr { height: 1px; margin: var(--space-xs) var(--space-md); border: 0; background: var(--color-border); }
+@supports (anchor-name: --a) { dialog:is(.menu, .actions) { position-anchor: --opener; inset: auto; position-area: bottom span-left; margin-block: var(--space-xs); position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; } }
+@supports not (anchor-name: --a) { dialog:is(.menu, .actions) { margin: auto; } }
+
+/* A dialog that only stands for a page of somebody else, such as the phone's payment sheet or the question of the bank, says so and wears nothing of the brand. */
+[data-only-model] { --color-accent: var(--color-text); --color-accent-hover: var(--color-text-muted); --color-accent-text: var(--color-text); --color-on-accent: var(--color-bg); }
+
+/* A tool that people work in all day with mouse and keyboard: data-density="compact" on the screen. Fingers keep the full size. */
+@media not (pointer: coarse) {
+  [data-density="compact"] { --layout-control-height: 36px; font-size: 0.875rem; }
+  [data-density="compact"] .button { padding: var(--space-xs) var(--space-md); }
+  [data-density="compact"] .icon-button { width: 36px; height: 36px; }
+  [data-density="compact"] .top { min-height: 48px; }
+  [data-density="compact"] .top > .icon-button:first-child { margin-inline-start: -7px; }
+  [data-density="compact"] .top > .icon-button:last-child { margin-inline-end: -7px; }
+  [data-density="compact"] main { padding-top: var(--space-md); }
+  [data-density="compact"] .list > li > :is(a, button) { min-height: 40px; padding: var(--space-xs) 0; }
+  [data-density="compact"] .table :is(th, td) { padding: var(--space-xs) var(--space-sm); }
+  [data-density="compact"] .field :is(input, select, textarea) { padding: var(--space-xs) var(--space-sm); font-size: 0.875rem; }
+}
+
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
+  .button[aria-busy="true"]::before { border-right-color: currentColor; opacity: 0.6; }
+}

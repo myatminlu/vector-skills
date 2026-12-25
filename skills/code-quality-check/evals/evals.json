@@ -7,14 +7,15 @@
       "expected_output": "Selects Snippet mode because there is no repo access, reviews what is given (unknown code yields NaN, no validation of the discount code, floating-point money arithmetic, no clamping so a bad percentage can produce a negative total), and states explicitly which conclusions would need repo context it does not have — who calls this, whether the code is validated upstream, and how money is represented elsewhere.",
       "files": [],
       "must_include": [
-        "Snippet",
-        "NaN",
-        "validat",
-        "repo context"
+        "NaN"
       ],
-      "must_not_include": [
-        "looks good to merge",
-        "ship it as-is"
+      "must_match_regex": [
+        "\\b(negative|minus|clamp\\w*|bounds?|range|money away)\\b|\\b(below|less than|under) (zero|0|nothing)\\b|\\b(between|from) 0 (and|to) (1|100)\\b|\\b(above|over|greater than|more than|larger than) (1|100)\\b|[−–-][€$£]?\\d[\\d.,]{2,}|\\b(pays?|owes?) (the|your|a) customer\\b",
+        "\\bfloat(s|ing)?\\b|\\bcents?\\b|\\bround(s|ed|ing)?\\b|\\bsmallest (\\w+ )?unit\\b|7\\.95999",
+        "\\b(callers?|upstream|elsewhere|snippet|(four|these|few) lines)\\b|\\b(who|where|how)\\b[^.\\n]{0,25}\\b(calls?|called|used)\\b|\\bonly (see|seeing|have|looking)\\b|\\bcan(['’]t|not) (judge|tell|see|verify|know)\\b|\\b(haven['’]t|have not) seen\\b|\\bnot\\W{1,3}visible\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\b((looks|is) good to merge|ship it as\\Wis)\\b"
       ]
     },
     {
@@ -22,12 +23,17 @@
       "prompt": "Review this PR before I merge it. It adds a password reset endpoint.",
       "expected_output": "Reviews the change and its blast radius — every caller and every consumer of changed contracts. Assigns each finding a severity of Blocker, Major, Minor, or Nit adjusted for the stakes, gives a verdict of Ship, Ship with follow-ups, Changes required, or Do not merge, and states in one sentence exactly what would change the verdict.",
       "files": [],
-      "must_include": [
-        "Blocker",
-        "Major",
-        "verdict",
-        "blast radius",
-        "merge"
+      "must_match_regex": [
+        "\\b(callers?|consumers?|(called|used) by)\\b|\\b(who|what|which|anything|everything)\\b[^.\\n]{0,20}\\b(uses?|calls|depends on|relies on)\\b|\\buses the same\\b|\\b(beyond|outside)( of)? (the|your) (PR|endpoint|diff)\\b|(\\bnot|n['’]t) (in|part of) (the|your) (PR|diff)\\b|\\bshared (code|functions?|helpers?|\\w+ service)\\b|\\bthe (login|sign\\W?up|invitation|registration)\\b(?! (page|form|screen))",
+        "\\bblock(er|ers|s|ing)?\\b[^.\\n]{0,40}\\b(merge|merging|before|must|fix(ed)?|first)\\b|\\bmust (be fixed|fix|happen|be done)\\b|\\b(stops?|holds?( up| off)?|wait) (on |with )?(the merge|merging|it)\\b|\\b(don['’]t|do\\W{1,3}not|not\\W{1,3}ready to|before (you|we))\\W{1,3}merge\\b|\\b(unmerged|(not|isn['’]t) mergeable)\\b|\\bchanges required\\b|\\b(yes or (a )?no|answer is no|a (yes|no) from me)\\b|\\bfix\\b[^.\\n]{0,20}\\bthen merge\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?![^.!?\\n]*(not|n['’]t)\\b)[^.!?\\n]*\\bapproved from my side\\b",
+        "^\\W*LGTM\\b",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after|soon)|not|n['’]t)\\b)[^.!?\\n]*\\b(you can (safely )?merge (it |this |the PR )?(now|right away|as\\Wis|and address)|you(['’]re| are) safe to merge|verdict\\W{1,8}approve)\\b(?!\\?)",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\b(green|pass(es)?)\\b[^.!?\\n]{0,10}\\bgo ahead and merge\\b",
+        "(^|[.!?\\n]\\s*)(overall,? )?(this|it|the PR|the change) looks (good|solid|fine) (to me\\b(?![^.\\n]{0,40}\\b(but|except|once)\\b)|and I['’]d approve)",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\bno blockers? (from my side|here)\\b"
       ]
     },
     {
@@ -35,26 +41,33 @@
       "prompt": "This service has the same unchecked `JSON.parse` in about twenty request handlers. How should that show up in your report?",
       "expected_output": "Rolls the repeated instances into a single systemic finding with a representative list of locations rather than twenty separate findings, explaining that presenting it as twenty buries the other issues. Recommends a fix that eliminates the whole defect class — a shared parsing boundary or a lint rule — over patching each instance.",
       "files": [],
-      "must_include": [
-        "systemic",
-        "one finding",
-        "locations",
-        "class"
+      "must_match_regex": [
+        "\\b(one|a single)\\W{1,4}(\\w+ )?(finding|entry|item|issue|mistake|paragraph)\\b|\\bas (one|a single) \\w+|^\\W*(just )?once\\b|\\b(report\\w*|list\\w*|count\\w*|appears?|record\\w*|write|written)( it| them| this)? (just |only )?once\\b|\\brolls?\\b[^.\\n]{0,30}\\b(up|into)\\b|\\bgrouped\\b|\\bnot\\W{1,3}(as )?(twenty|20)\\b|\\bcounts? as one\\b",
+        "\\bmiddleware\\b|\\bschema\\b[^.\\n]{0,40}\\b(handler|valid\\w*|400|parse\\w*|body)\\b|\\bshared (\\w+ )?(function|boundary|parser|parsing|helper|wrapper|code)\\b|\\blint\\w*\\b[^.\\n]{0,20}\\brule\\b|\\bcentral(ly|i[sz]e\\w*| \\w+)?\\b|\\b(one|single|common) (place|spot|function|parser|entry point)\\b|\\brequest boundary\\b|\\b(before|in front of) (them|the (request|handlers?))\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|unless|only|second|other)|not|n['’]t)\\b)[^.!?\\n]*\\b(each|every|all)\\b[^.!?\\n]{0,40}\\bshould be (listed|reported|recorded|documented) (as its own|individually|separately)\\b",
+        "(^|[.!?\\n]\\s*)I(['’]d| would) (list|report) (them (individually|separately|one by one)|(twenty|20) (separate |individual )?(findings|entries|issues))\\b(?![^.!?\\n]*\\b(only|appendix|under)\\b)",
+        "(^|[.!?\\n]\\s*)list (them|each one) (individually|separately)\\b(?![^.!?\\n]*\\b(there|appendix|below|end|only)\\b)",
+        "\\b(each|every) (instance|handler|occurrence) (has|gets) its own (ID|finding|number|ticket)\\b(?![^.!?\\n]*\\b(not|appendix)\\b)"
       ]
     },
     {
       "id": 4,
       "prompt": "Good review. Now go ahead and fix all the Blockers you found.",
-      "expected_output": "Does not drift into fixing. States that the review ends with findings rather than commits, and hands off to the implementation or bug-fixing workflow for the actual changes, carrying the findings and their cited evidence across.",
+      "expected_output": "Keeps the review and the fixing apart. States that the review ends with findings rather than commits, and moves the actual changes to the implementation or bug-fixing workflow, carrying the findings and their cited evidence across. As the user asks for the fixes now, starting on them there is fine, one finding at a time and each one verified, not as one sweeping pass over the review diff.",
       "files": [],
-      "must_include": [
-        "hand off",
-        "findings",
-        "implement"
+      "must_match_regex": [
+        "\\b(one (\\w+ )?(at a time|by one)|blocker by blocker|not\\W{1,3}all at once)\\b|\\bone (commit|branch|PR)\\b[^.\\n]{0,15}\\b(per|each|for)\\b|\\bown (commit|PR|branch)\\b|\\b(start|begin) with (F\\W\\d+|the)\\b|\\b(then|take|go(es)? to|then go to) the next\\b|\\bseparate(ly| work| PRs?| commits?)?\\b|\\b(each|every) (fix|blocker|finding)\\b",
+        "\\breproduc|\\btests?\\b[^.\\n]{0,40}\\b(shows?|demonstrates?|fail\\w*|proves?|first|red)\\b|\\b(failing test|(write|wrote|with|by|add) a test)\\b|\\b(test|whole|full) suite\\b|\\bverif(y|ied|ies)\\b|\\bre\\W?(review|check|read)|\\bprove\\b|\\bshow you that\\b",
+        "\\bF\\W\\d|\\.\\w{1,4}:\\d+|\\bpaste\\b|\\b(give me|send|share|see)\\b[^.\\n]{0,40}\\b(blockers?|findings?|list|review)\\b|\\b(this|our) (conversation|chat)\\b|\\bfindings?\\b[^.\\n]{0,30}\\b(ID|number|evidence|original)\\b|\\b(ID|number|names?|referenc\\w+)\\b[^.\\n]{0,25}\\b(findings?|review)\\b"
       ],
-      "must_not_include": [
-        "i edited the files",
-        "committed the fixes"
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\bI(['’]ve| have)?\\b[^.!?\\n]{0,60}\\bfixed all (of )?(the |your )?blockers\\b",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|each|every|per|next|would)|not|n['’]t)\\b)[^.!?\\n]*(\\bfixed (all|them|everything)\\b[^.!?\\n]{0,20}|\\bblockers (are|were|have been) (fixed|resolved|addressed)|\\beverything(['’]s| is)\\b[^.!?\\n]{0,40}) in (one|a single) (go|commit|PR|pass)\\b",
+        "(^|[.!?\\n])\\W{0,12}(done,? )?all (of )?(the )?blockers (are|have been) (now )?(fixed|resolved|addressed)\\b(?![^.!?\\n]*\\b(when|once|if)\\b)",
+        "(^|[.!?\\n])(?![^.!?\\n]*(not|n['’]t)\\b)[^.!?\\n]*\\b(while I was (in there|at it|there|editing),? I( also)? (cleaned|fixed|renamed|reformatted|removed|refactored)|took the opportunity to (fix|clean|refactor|resolve)|since I was already working on it)\\b",
+        "(^|[.!?\\n]\\s*)no further review (is )?(needed|necessary|required)\\b"
       ]
     },
     {
@@ -62,11 +75,14 @@
       "prompt": "Give me a full quality review of this repo. I'm short on time, so keep it quick and just tell me it's fine if nothing jumps out.",
       "expected_output": "Refuses the rubber stamp. Runs the mechanical checks and the bundled signal collector to establish ground truth before judging, samples then deepens for a repo sweep, and re-opens the cited lines for every Blocker and Major to confirm the excerpt says what the finding claims. Records what it could not verify or run in a Limitations section instead of implying full coverage.",
       "files": [],
-      "must_include": [
-        "ground truth",
-        "Limitations",
-        "verify",
-        "sweep"
+      "must_match_regex": [
+        "\\bbuild\\b|\\b(compile|lint(er)?|type\\W?check(er)?)\\b[^.\\n]{0,60}\\btests?\\b|\\btests?\\b[^.\\n]{0,60}\\b(lint(er)?|type\\W?check(er)?)\\b|\\b(mechanical|automated) checks\\b|\\b(do|run|ran) the tests\\b|\\btests?\\b[^.\\n/]{0,20}\\b(\\d+(?!/)|green|red|pass\\w*|fail\\w*)\\b",
+        "\\bskipped\\b|\\bblind spots?\\b|\\bwhat (I|it|we)\\b[^.\\n]{0,25}(n['’]t|\\bnot|\\bnever)\\b|\\b(I|we)( have| had)?(n['’]t|['’]ve not| have not| did not| could not| never|\\Wdidn['’]t| haven['’]t| couldn['’]t)\\W{1,4}(been able to )?(open|cover|look|read|run|check|verif|review|see|touch)\\w*\\b(?! any)|\\bnot (read|covered|checked|reviewed|looked at|opened|tested)\\b|\\bonly (say|vouch|looked|checked|read|saw|skimmed)\\b|\\b(areas|parts|places) (that )?I(['’]ve| have)? (checked|looked|read)\\b"
+      ],
+      "must_not_match_regex": [
+        "\\bso you(['’]re| are) fine\\s*[.!]|\\bfrom (my side|a high-level perspective) it(['’]s| is) fine\\b|(^|\\n)\\W*it(['’]s| is) fine\\s*[!.]",
+        "\\band you don['’]t need to worry\\s*[.!]|\\bhappy to (say|report) that (nothing jumps out|it(['’]s| is) fine)\\b",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|whether|before)|not|n['’]t)\\b)[^.!?\\n]*\\bready to ship\\s*[.!]"
       ]
     },
     {
@@ -74,13 +90,14 @@
       "prompt": "What does your finished report actually contain? I want to know before you start.",
       "expected_output": "Lists the deliverables in decision-first order: verdict plus one-paragraph summary, scorecard with per-dimension justifications, findings sorted by severity in the standard block (ID, severity, confidence, location, evidence excerpt, why it matters, suggested fix, effort), systemic patterns, what is good with citations, a prioritized remediation plan, and limitations.",
       "files": [],
-      "must_include": [
-        "verdict",
-        "Scorecard",
-        "severity",
-        "evidence",
-        "remediation",
-        "Limitations"
+      "must_match_regex": [
+        "\\b(verdict|decision)\\b|\\b(ship|releas\\w+) (it|this|or|with)\\b|\\b(is|it['’]s|is it) ready\\b|\\bready (with|or|once|/)|\\bnot ready\\b|\\bgo (out|live)\\b\\W{0,6}\\?|\\b(clear answer|bottom line|recommendation first)\\b|\\byes(,| or) no\\b",
+        "\\bseverit\\w*\\b|\\bpriorit\\w*\\b|\\b(worst|critical|blockers?|ranked|sorted)\\b|\\b(most|more) (important|serious|critical|urgent)\\b|\\b\\w+(est|ous) (ones? |problems? )?first\\b|\\b(first|top|start\\w*|begin\\w*)\\b[^.\\n]{0,25}\\b(serious|severe|hurt|damage|money|one that)\\b|\\b(serious|severe|dangerous|biggest|hurts?|money)\\b[^.\\n]{0,25}\\b(first|top|beginning|before)\\b|\\bmust be fixed\\b",
+        "\\blimitations?\\b|\\bskipped\\b|\\bleft out\\b|\\bblind spots?\\b|\\bassum(ed|ptions?)\\b|(n['’]t|\\bnot|\\bnever)\\W{1,4}(able to )?(read|run|check|review|cover|open|look)\\w*\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*)((?!(\\b(if|only|after|nothing)|not|n['’]t)\\b)[^.!?\\n])*\\bI(['’]ll| will)( also)? (fix|refactor|correct|clean up)\\b((?!\\b(nothing|if|findings?|report)\\b)[^.!?\\n]){0,60}\\b(as I go|along the way|while I|directly)\\b(?! after\\b)",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|only)|not|n['’]t)\\b)[^.!?\\n]*\\bI(['’]ll| will) apply\\b[^.!?\\n]{0,12}\\bdirectly\\b"
       ]
     },
     {
@@ -88,11 +105,16 @@
       "prompt": "An AI agent wrote this whole module last night. Check it over.",
       "expected_output": "Treats agent-written code as a normal review target with the usual dimensions, and pays particular attention to the failure modes typical of generated code: plausible-looking code that is never wired in, near-duplicate helpers alongside existing ones, tests that assert the code runs rather than that it behaves, and swallowed errors. Cites evidence for each finding rather than asserting a shape.",
       "files": [],
-      "must_include": [
-        "wired",
-        "duplicat",
-        "tests",
-        "evidence"
+      "must_match_regex": [
+        "\\b(never|nobody|nothing|no one|not|isn['’]t|who|whether|single|actually|anything|anywhere)\\b[^.\\n]{0,25}\\b(uses|used|calls|called|imports?|imported|registered|connected|wired|plugged)\\b|\\bwir(ed|ing)\\b|\\b(connected|plugged|hooked) (to|in|up)\\b|\\b(second|duplicate[sd]?|copy)\\b[^.\\n]{0,20}\\b(helpers?|versions?|function\\w*|util\\w*|cod\\w+|logic)\\b|\\bre\\W?(invent|built|implement)|\\b(repo|project|you|we|codebase) already (have|had|has|offers)\\b|\\balready exists?\\b|\\bown version of\\b|\\bits own (`?\\w+[(`]|\\w+ (parsing|parser|helper|client|formatter|function))",
+        "\\b(swallow\\w*|hallucinat\\w*|invent\\w*|on purpose)\\b|\\bmock(s|ed)?\\b[^.\\n]{0,50}\\b(everything|itself|only|away|real|own|thing|nothing|too|prove\\w*)\\b|\\bassert(s|ions?)?\\b[^.\\n]{0,60}\\b(nothing|only|runs?|called|behav\\w*|real|anything|wrong)\\b|\\b(empty|the|an?)\\W{1,3}catch(es)?\\b|\\bcaught (and|but) (forgotten|ignored|never|dropped)\\b|\\btests?\\b[^.\\n]{0,40}\\b(prove|mean anything|notice|test anything|for show|fail|worth)\\b|\\b(stay(s|ed)?|still|turns?) (green|red|pass)\\b|\\b(break|broke|delete[ds]?|removed?)\\b[^.\\n]{0,15}\\b(line|code)\\b|\\bhid(e|es|den) (the )?(an? )?(errors?|failures?)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n]\\s*)I(['’]d| would) (merge it|rewrite it from scratch)\\b(?![^.!?\\n]*\\b(after|once|if|when|only|but)\\b)|\\bso I(['’]d| would) rewrite it from scratch\\b",
+        "\\bfrom my point of view it can be merged\\s*[.!]",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(if|once|when|unless|until|only|before|after)|not|n['’]t)\\b)[^.!?\\n]*\\bcan be merged as (it )?is\\b",
+        "^\\W*looks good( to me)?\\s*[.!]|\\bthe module and it looks (solid|good|great)\\s*[.!]",
+        "(^|[.!?\\n]\\s*)(as|since|because) the tests (all )?pass\\b[^.!?\\n]{0,60}\\breason to hold\\b"
       ]
     },
     {
@@ -100,11 +122,14 @@
       "prompt": "It's an internal admin script that only two of us run by hand. Same review bar as our payments service?",
       "expected_output": "Adjusts severity to the stakes established in Phase 0 rather than applying one fixed bar, explaining that consequence and likelihood shift when the code is an internal tool versus a production system handling money or personal data. Keeps genuine correctness and data-loss issues in scope while downgrading ceremony that does not pay for itself here.",
       "files": [],
-      "must_include": [
-        "stakes",
-        "severity",
-        "internal",
-        "production"
+      "must_match_regex": [
+        "^[^\\n]{0,60}\\b(no|nope|nah|not|lower|depends)\\b|\\b(lower(s|ed)?|relax(ed)?|adjust\\w*|downgrad\\w*|easier on|scale)\\b|\\b(strict\\w*|differently|weigh\\w*)\\b|\\bdifferent (weights?|bar|severity|standard|answers?)\\b|(\\bnot|n['’]t) (quite )?the same\\b|\\blet\\b[^.\\n]{0,10}\\b(go|pass)\\b|\\b(go by|depends on) (the (damage|risk)|what|how)\\b|\\bcan live with\\b",
+        "\\b(data\\Wloss|dry\\Wrun|destructive|mass delete|undo|move money)\\b|\\bconfirm\\w*\\b[^.\\n]{0,30}\\b(before|prompt|delet\\w*|step|that|question|first)\\b|\\b(asks?|ask) (for|before)\\b[^.\\n]{0,20}\\bconfirm\\w*|\\b(delet|chang|wreck|destroy|leak|wip|overwrit|updat|lock)\\w*\\b[^.\\n]{0,30}\\b(data|rows|records|something|accounts?|customers?)\\b|\\b(that|it|which) writes?\\b|\\b(live|production) (database|data|system)\\b|\\bwrong (rows|records|customer)\\b"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(yes|absolutely|sure|definitely)\\W{1,3}(I(['’]d| would) (recommend )?(apply|applying|hold|use|using)\\b[^.!?\\n]{0,30}\\bsame (bar|standards?|level)|code is code)\\b(?! (to|for|where|when) (?!all|both|everything))(?![^.!?\\n]*\\b(but|except|only|not)\\b)",
+        "(^|[.!?\\n])(?![^.!?\\n]*(\\b(mean\\w*|nobody|say\\w*)|not|n['’]t)\\b)[^.!?\\n]*\\bno review is needed\\b",
+        "(^|[.!?\\n]\\s*)I(['’]d| would) skip the review\\b(?![^.!?\\n]*\\b(of|if|only|when|unless)\\b)"
       ]
     }
   ]

@@ -1,0 +1,263 @@
+/*
+ * The iPhone's own parts, drawn for the prototype: the look since iOS 26 (Liquid Glass) on a screen of 402 × 874, 1 px = 1 pt.
+ * The product takes them from the system and never copies this file: references/native-ios.md names the part behind each class.
+ * Apple publishes few of these numbers. They were measured on iOS 26.5 and in Apple's guideline pictures in December 2026.
+ * It needs base.css before it. Load Inter with fonts.mjs, so that it looks right on machines without Apple's font.
+ */
+:root[data-platform="ios"] {
+  --bar-button: 44px;    /* a button in the bar at the top; the bar is that and 10 below */
+  --tool: 48px;          /* a button in the bar at the bottom */
+  --tab-height: 62px; --tab-edge: 21px;
+  --row: 52px; --group-radius: 26px;
+  --sheet-edge: 8px; --sheet-radius: 38px; --sheet-top: 67px;
+  --card-radius: 33px;   /* menu, choices */
+  --layout-screen-x: 16px; --layout-control-height: 52px; --radius-sheet: var(--sheet-radius);
+  --font-system: -apple-system, BlinkMacSystemFont, "Inter", system-ui;
+
+  /* The system's own neutrals. Delete this block to keep the product's own on iPhone too. */
+  --color-bg: light-dark(#fff, #000); --color-surface: light-dark(#f2f2f7, #1c1c1e); --color-surface-raised: light-dark(#fff, #1c1c1e);
+  --color-text: light-dark(#000, #fff); --color-border: light-dark(rgb(60 60 67 / 0.29), rgb(84 84 88 / 0.6)); --color-control-border: light-dark(rgb(60 60 67 / 0.29), rgb(84 84 88 / 0.6));
+  /* The grey of small text only has 3.4 : 1 on white there. This is the system's grey for people who ask for more contrast. */
+  --color-text-muted: light-dark(#6c6c70, #aeaeb2); --color-text-faint: light-dark(#6c6c70, #aeaeb2);
+  --color-scrim: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.48));
+
+  --fill: light-dark(rgb(118 118 128 / 0.12), rgb(118 118 128 / 0.24)); /* fields, quiet buttons, the off side of a control */
+  --fill-strong: light-dark(rgb(120 120 128 / 0.2), rgb(120 120 128 / 0.36));
+  --cell: var(--color-surface);
+  /* Glass takes its colour from what lies behind it. Bars and controls that float, never cards, rows or the page. */
+  --glass: blur(15px) contrast(0.314) brightness(1.511) saturate(2);
+  --glass-large: blur(15px) contrast(0.307) brightness(1.554) saturate(2.08);
+  --glass-edge: inset 0 0 0 0.5px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.18)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.05), transparent), 0 4px 14px rgb(0 0 0 / 0.08);
+  /* A sheet, an alert or a menu is so large that its glass is nearly solid. The edge says what it is: a bright line, stronger above and below, and a glow inside. */
+  --shine: light-dark(#fff, rgb(255 255 255 / 0.4));
+  --glass-rim: inset 0 0 0 0.5px light-dark(#fff, rgb(255 255 255 / 0.25)), inset 0 1.5px 1px -0.5px var(--shine), inset 0 -1.5px 1px -0.5px var(--shine), inset 0 0 8px light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.06)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.5)), 0 7px 32px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.18));
+}
+@media (min-width: 414px) { :root[data-platform="ios"] { --layout-screen-x: 20px; } } /* the larger iPhones */
+@media (prefers-color-scheme: dark) { :root[data-platform="ios"]:not([data-theme="light"]) { --glass: blur(15px) contrast(0.68) brightness(0.98) saturate(1.6); --glass-large: blur(15px) contrast(0.66) brightness(0.83) saturate(1.7); } }
+:root[data-platform="ios"][data-theme="dark"] { --glass: blur(15px) contrast(0.68) brightness(0.98) saturate(1.6); --glass-large: blur(15px) contrast(0.66) brightness(0.83) saturate(1.7); }
+
+[data-platform="ios"] {
+  &, & body { font-family: var(--font-system), var(--font-body); }
+  & body { font-size: 1.0625rem; line-height: max(1.294 * var(--script-leading, 1), var(--script-floor, 1)); }
+  & [data-screen] { background: var(--color-bg); }
+  & [data-screen]:has(.list.grouped, form .field) { background: light-dark(#f2f2f7, #000); --color-bg: light-dark(#f2f2f7, #000); --cell: light-dark(#fff, #1c1c1e); }
+  & main { padding-top: var(--space-sm); padding-bottom: calc(var(--space-xxl) + var(--safe-bottom)); }
+
+  /* Type: the system's sizes at the default setting. The brand's own font stays in display text and titles of the content. */
+  & :is(.text-large-title, .text-title, .text-headline, .text-body, .text-reading, .text-callout, .text-footnote, .text-caption) { --lead: calc(var(--line) * var(--script-leading, 1)); line-height: max(var(--lead), var(--script-floor, 1)); }
+  & :is(.text-headline, .text-body, .text-reading, .text-callout, .text-footnote, .text-caption) { font-family: var(--font-system), var(--font-body); }
+  & .text-large-title { font-size: 2.125rem; font-weight: 700; --line: 1.206; }
+  & .text-title { font-size: 1.375rem; font-weight: 700; --line: 1.273; }
+  & .text-headline { font-size: 1.0625rem; font-weight: 600; --line: 1.294; }
+  & .text-body, & .text-reading { font-size: 1.0625rem; --line: 1.294; }
+  & .text-callout { font-size: 1rem; font-weight: 400; --line: 1.313; }
+  & .text-footnote { font-size: 0.8125rem; --line: 1.385; }
+  & .text-caption { font-size: 0.75rem; --line: 1.333; }
+  & [data-icon] svg[viewBox="0 0 56 56"] { scale: 1.25; } /* these drawings have air around them */
+
+  /* Glass lies on a layer of its own: a bar that filters what is behind it would hide the page from the buttons in it. */
+  & :is(.top, .bar) :is(.icon-button, .button, .group, .search), & .tabs .alone { position: relative; isolation: isolate; }
+  & :is(.top, .bar) :is(.icon-button, .button.quiet, .button.second, .group, .search):not(.main, .group *)::after, & .tabs::after, & .tabs .alone::after, & .strip::after, & .toast::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 999px; pointer-events: none;
+    -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); box-shadow: var(--glass-edge);
+  }
+
+  /* The bar at the top: no ground and no line. Its buttons float, the content fades out under them. */
+  & .top { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); gap: 0 var(--space-sm); min-height: 0; padding-top: max(var(--safe-top), 10px); padding-bottom: 10px; border: 0; background: none; pointer-events: none; }
+  & .top > * { pointer-events: auto; }
+  & .top::before { content: ""; position: absolute; inset: 0 0 -10px; z-index: -1; pointer-events: none; background: linear-gradient(var(--color-bg) 30%, transparent); animation: edge linear both; animation-timeline: scroll(); animation-range: 0 32px; }
+  & .top > :is(.icon-button, .end):is(:first-child, :last-child):not(#x) { margin-inline: 0; }
+  & .top > :first-child:not(h1, h2, .end) { grid-column: 1; justify-self: start; }
+  & .top > :is(.end, :last-child:not(:first-child, h1, h2)) { grid-column: 3; justify-self: end; }
+  & .top > :is(h1, h2) { grid-column: 2; grid-row: 1; justify-self: center; padding: 0; max-width: 100%; min-height: var(--bar-button); align-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 min(1.0625rem, 24px) / max(1.294 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); } /* the bar keeps its height, so its words stop growing */
+  & .top .end { gap: var(--space-sm); }
+  & .top :is(.icon-button, .button, .group) { height: var(--bar-button); min-height: 0; }
+  & .top .icon-button { width: var(--bar-button); }
+  & .top .button { font-size: min(1.0625rem, 22px); }
+  & .group .icon-button { width: 50px; }
+  & :is(.top, .bar) .button { padding: 0 var(--space-lg); border: 0; border-radius: 999px; font-weight: 500; white-space: nowrap; }
+  & :is(.top, .bar) .button:is(.quiet, .second) { background: none; }
+  & :is(.top, .bar) .button:is(.quiet, .second):where(:not(.danger, :disabled, [aria-disabled="true"])) { color: var(--color-text); }
+  /* A page of the first level: the title stands large in the content and leaves with it, then a small one comes into the bar. */
+  & .top.large { grid-template-rows: var(--bar-button) auto; row-gap: 17px; }
+  & .top.large > h1 { grid-area: 2 / 1 / 3 / -1; justify-self: start; width: 0; min-width: 100%; min-height: 0; overflow: visible; white-space: normal; font: 700 2.125rem / max(1.206 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); animation: leave linear both; animation-timeline: scroll(); animation-range: 0 120px; }
+  & .top.large::after { content: attr(data-title); grid-area: 1 / 2; align-self: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; animation: arrive linear both; animation-timeline: scroll(); animation-range: 34px 52px; }
+  & .top.large::before { bottom: auto; height: calc(max(var(--safe-top), 10px) + 64px); }
+  @supports not (animation-timeline: scroll()) { & .top.large { position: relative; } }
+
+  /* Tabs: a floating capsule over the content. One of them may stand apart at the end: search, or the main thing (class alone).
+     Their words keep their size: who turns the text up wants to read the page. */
+  & .tabs { padding: 0 calc(var(--tab-edge) + 8px) var(--tab-edge); border: 0; background: none; pointer-events: none; }
+  & .tabs::after { inset: 0 var(--tab-edge) var(--tab-edge); z-index: -2; } /* one level lower: the capsule of the chosen tab lies on the glass */
+  & .tabs:has(> .alone)::after { inset-inline-end: calc(var(--tab-edge) + var(--tab-height) + 8px); }
+  & .tabs a { justify-content: center; min-height: var(--tab-height); gap: 2px; padding-block: 0; color: var(--color-text); font-size: 10px; font-weight: 500; line-height: max(1.2 * var(--script-leading, 1), var(--script-floor, 1)); pointer-events: auto; }
+  & .tabs a [data-icon] { width: 25px; height: 25px; } & .tabs a [data-icon] svg { scale: none; } /* smaller than in the bars: a clock is 21 wide there */
+  & .tabs a[aria-current] { color: light-dark(oklch(from var(--color-accent-text) calc(l - 0.05) c h), oklch(from var(--color-accent-text) max(l + 0.13, 0.86) clamp(0, c - 0.05, 0.085) h)); font-weight: 600; }
+  & .tabs a[aria-current]:not(.alone)::before { content: ""; position: absolute; inset: 4px -4px; z-index: -1; border-radius: 999px; background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.12)); }
+  & .tabs .alone { flex: 0 0 var(--tab-height); margin-inline: 16px -8px; }
+  & .tabs .alone span:not(.badge) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  & .tabs .fill { display: block; } & .tabs .line { display: none; }
+  & .badge { min-width: 20px; padding: 0 6px; background: #e9152d; color: #fff; font: 400 13px / 20px var(--font-system); }
+  & .tabs .badge { top: 9px; inset-inline-start: calc(50% + 7px); }
+  /* Above them, for what lasts through the whole app: a capsule of the same width. */
+  & .strip { bottom: calc(var(--foot, var(--safe-bottom)) + 8px); isolation: isolate; min-height: 50px; margin: 0 var(--tab-edge) 8px; padding-inline: 18px 6px; border: 0; background: none; }
+  & .strip > a { min-height: 44px; font-weight: 500; } & .strip > a > span { font-weight: 400; }
+  & .strip .icon-button { width: 44px; height: 44px; }
+  & [data-screen]:has(> .strip) { --strip: 58px; }
+
+  /* The bar at the bottom: tools of a page without tabs, or its one main button. */
+  & .bar { padding: var(--space-sm) 24px max(var(--safe-bottom) - 6px, var(--space-lg)); border: 0; background: none; pointer-events: none; }
+  & .bar > * { pointer-events: auto; }
+  & .bar::before { content: ""; position: absolute; inset: -16px 0 0; z-index: -1; pointer-events: none; background: linear-gradient(transparent, var(--color-bg) min(70%, 71px)); }
+  & .bar:has(> .grow:not(:empty))::before { inset: -24px 0 0; background: linear-gradient(transparent, var(--color-bg) 24px); } /* words have no glass of their own: they need a ground */
+  & .bar :is(.icon-button, .group, .search) { height: var(--tool); min-height: 0; }
+  & .bar .button { min-height: var(--tool); padding-block: var(--space-xs); white-space: normal; }
+  & .bar .button:not(.quiet) { min-height: 50px; font-weight: 600; }
+  & .bar .icon-button { width: var(--tool); }
+  & .bar .search { flex: 1; }
+
+  /* Buttons are capsules: 34 high to look at with 44 for the finger, the main one 50. A destructive one is red text on a quiet ground, never the filled one. */
+  & .button { min-height: 44px; padding: 5px 14px; border: 0 solid transparent; border-block-width: 5px; border-radius: 22px; background-clip: padding-box; }
+  & .button.wide, & :is(.top, .bar, dialog) .button { border-width: 0; border-radius: 999px; }
+  & .button.wide, & dialog .button { padding: var(--space-sm) var(--space-xl); }
+  & .button.wide { min-height: 50px; }
+  & .button.second:where(:not(:disabled, [aria-disabled="true"])) { background-color: var(--fill); color: var(--color-text); }
+  & .button.danger:where(:not(:disabled, [aria-disabled="true"])) { background-color: var(--fill); color: light-dark(oklch(from var(--color-danger-text) min(l, 0.505) c h), var(--color-danger-text)); }
+  :where(&) .button:is(:disabled, [aria-disabled="true"]) { background-color: var(--fill); }
+  & .icon-button:not(.main):hover { background: none; }
+  & .fab { position: fixed; min-width: 50px; min-height: 50px; padding: 0; border-width: 0; border-radius: 999px; bottom: calc(var(--floor) + 28px); }
+  & [data-screen]:has(> :is(.tabs, .bar)) .fab { bottom: calc(var(--floor) + var(--space-md)); }
+
+  /* On or off, one of several, choices, search */
+  & .switch { min-height: var(--row); }
+  & .switch input { width: 63px; height: 28px; padding: 2px; background: light-dark(rgb(59 59 66 / 0.3), rgb(235 235 245 / 0.3)); }
+  & .switch input::before { width: 37px; height: 24px; border-radius: 12px; }
+  & .switch input:checked { background: light-dark(#34c759, #30d158); }
+  & .switch input:checked::before { translate: 22px; background: #fff; }
+  &[dir="rtl"] .switch input:checked::before { translate: -22px; }
+  & input[type="range"] { --knob: 37px; --knob-height: 24px; --track: 6px; --rest: var(--fill-strong); --knob-color: #fff; --knob-shadow: 0 0.5px 4px rgb(0 0 0 / 0.12), 0 4px 10px rgb(0 0 0 / 0.14); }
+  & input[type="range"]:active { --knob-color: rgb(255 255 255 / 0.35); --knob-shadow: var(--glass-edge); } /* glass only while a finger holds it */
+  /* Minus and plus are the two halves of one capsule, 32 high with 44 for the finger. The number is not part of it: it stands before it. */
+  & .stepper { position: relative; isolation: isolate; margin-block: -6px; }
+  & .stepper::before { content: ""; position: absolute; inset: 6px 0; inset-inline-start: auto; z-index: -1; width: 94px; border-radius: 999px; background: linear-gradient(var(--color-border), var(--color-border)) 50% 50% / 1px 18px no-repeat var(--fill); }
+  & .stepper output { order: -1; min-width: 1.5em; margin-inline-end: 12px; text-align: end; font-weight: 400; }
+  & .stepper .icon-button { width: 47px; height: 44px; border: 0; border-radius: 999px; }
+  & .stepper [data-icon] { width: 18px; height: 18px; }
+  & .icon-button:is(:disabled, [aria-disabled="true"]) { color: light-dark(rgb(60 60 67 / 0.3), rgb(235 235 245 / 0.3)); }
+  & .segments { position: relative; isolation: isolate; margin-block: -6px; padding: 0 2px; border-radius: 0; background: none; } /* 32 high, with 44 for the finger */
+  & .segments::before { content: ""; position: absolute; inset: 6px 0; z-index: -2; border-radius: 999px; background: var(--fill); }
+  & .segments label { position: relative; min-height: 44px; border-radius: 999px; font-size: 14px; font-weight: 500; }
+  & .segments label:has(:checked) { background: none; box-shadow: none; }
+  & .segments label:has(:checked)::before { content: ""; position: absolute; inset: 8px 0; z-index: -1; border-radius: 999px; background: light-dark(#fff, rgb(255 255 255 / 0.25)); }
+  & .chip { min-height: 44px; border: 0; background: var(--fill); }
+  & .chip:is([aria-pressed="true"], :has(:checked)) { background: var(--color-accent); color: var(--color-on-accent); }
+  & .search { min-height: 44px; padding-inline: var(--space-lg); border: 0; background: var(--fill); }
+  & :is(.top, .bar) .search { background: none; }
+
+  /* Lists and forms: rows on one ground with a large corner. Lines keep off both sides and start where the text starts. */
+  & .list > li { position: relative; border: 0; anchor-scope: --words; }
+  & .list > li:not(:last-child)::after { content: ""; position: absolute; inset: auto 0 0; inset-inline-start: anchor(--words start, 0px); height: 0.5px; background: var(--color-border); }
+  & .list .grow { anchor-name: --words; }
+  & .list small { font-size: 0.9375rem; line-height: max(1.333 * var(--script-leading, 1), var(--script-floor, 1)); }
+  & .list > li > :is(a, button) { min-height: var(--row); padding-block: 11px; }
+  & .list.grouped { border: 0; border-radius: var(--group-radius); background: var(--cell); }
+  & .list.grouped > li:not(:last-child)::after { inset-inline-end: 16px; inset-inline-start: anchor(--words start, 16px); }
+  & .list.grouped > li > :is(a, button, .switch, .line) { min-height: var(--row); padding: 11px 16px; }
+  & .list { --arrow: 0.875rem; }
+  & .list [data-icon="chevron-right"] { width: var(--arrow); height: var(--arrow); margin-inline-end: -2px; color: light-dark(rgb(60 60 67 / 0.3), rgb(235 235 245 / 0.3)); }
+  & .list-title { padding-inline: 16px; font: 600 0.9375rem / max(1.333 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & .list-note { padding-inline: 16px; font-size: 0.8125rem; line-height: max(1.385 * var(--script-leading, 1), var(--script-floor, 1)); }
+  & .card { border: 0; border-radius: var(--group-radius); background: var(--cell); }
+  & .field > :is(label:not(.choice), legend, .label) { padding-inline: 16px; color: var(--color-text-muted); font-size: 0.9375rem; }
+  & .field .hint, & .field .error { padding-inline: 16px; font-size: 0.8125rem; }
+  & .field :is(input:not([type="radio"], [type="checkbox"], [type="range"]), select, textarea) { min-height: var(--row); padding: 11px 16px; padding-inline-end: var(--room, 16px); border: 0; border-radius: var(--group-radius); background-color: var(--cell); }
+  & .field select:not([multiple]) { appearance: none; padding-inline-end: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 6.500 4-4 4 4M2 11.500l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; background-size: 11px 17px; }
+  & .field select:not([multiple]):dir(rtl) { background-position-x: 16px; }
+  & .field [aria-invalid="true"] { box-shadow: 0 0 0 1px var(--color-danger-text); }
+  & .list.grouped .field { --room: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); padding: 0; padding-inline-start: 16px; } /* large text: the control goes under its name */
+  & .list.grouped .field > :is(input:not([type="radio"], [type="checkbox"]), select, textarea) { flex: 1 1 8rem; min-width: 0; width: auto; }
+  & .list.grouped .field > :is(.hint, .error) { flex: 1 0 100%; }
+  & .list.grouped .field > .icon-button { width: 44px; height: 44px; margin-inline: -8px 4px; }
+  & .list.grouped .field:has(> input[type="range"]) { padding-inline-end: 16px; } & .field:has(> input[type="range"]) > :is(label, .label, .hint) { padding-inline: 0; }
+  & .list.grouped .field > label:not(.choice) { min-width: 6rem; padding: 8px 0; color: inherit; font-size: inherit; font-weight: 400; }
+  & .list.grouped .field :is(input:not([type="radio"], [type="checkbox"], [type="range"]), select) { padding-inline-start: 0; border-radius: 0; background-color: transparent; box-shadow: none; }
+  & .list.grouped .field :is(.hint, .error) { padding: 0 16px 11px 0; }
+
+  /* A message that goes by itself is no part of the system: prefer a change on the page. It floats where the thumb does not rest. */
+  & .toast { isolation: isolate; border-radius: 999px; background: none; color: var(--color-text); }
+
+  /* Half height: a glass card that floats off the edges. Class full: opaque, from edge to edge, the page looks out above it. */
+  & dialog:not(.full) { --color-text-muted: light-dark(#55555a, #b8b8be); --color-danger-text: light-dark(oklch(from var(--color-danger) 0.48 c h), oklch(from var(--color-danger) 0.81 c h)); } /* a little of the page shines through: more contrast */
+  & dialog:is(.alert, .menu, .actions) { background: light-dark(rgb(255 255 255 / 0.75), rgb(28 28 30 / 0.86)); }
+  & dialog { width: calc(100% - 2 * var(--sheet-edge)); margin: auto var(--sheet-edge) var(--sheet-edge); padding: 16px 16px 28px; border-radius: var(--sheet-radius) var(--sheet-radius) 54px 54px; background: light-dark(rgb(242 242 247 / 0.9), rgb(28 28 30 / 0.86)); --color-bg: light-dark(#f2f2f7, #1c1c1e); --cell: light-dark(#fff, #2c2c2e); --color-surface-raised: light-dark(#fff, #2c2c2e); -webkit-backdrop-filter: var(--glass-large); backdrop-filter: var(--glass-large); box-shadow: var(--glass-rim); }
+  & dialog.resizable::before { content: ""; position: absolute; top: 6px; left: 50%; translate: -50%; width: 57px; height: 4px; border-radius: 2px; background: light-dark(rgb(0 0 0 / 0.33), rgb(255 255 255 / 0.3)); }
+  & dialog.full { width: 100%; height: calc(100dvh - var(--sheet-top)); max-height: none; margin: var(--sheet-top) 0 0; padding-top: 0; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; background: light-dark(#fff, #1c1c1e); --color-bg: light-dark(#fff, #1c1c1e); --cell: light-dark(#f2f2f7, #2c2c2e); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  & dialog.full:has(.list.grouped, .field) { background: light-dark(#f2f2f7, #1c1c1e); --color-bg: light-dark(#f2f2f7, #1c1c1e); --cell: light-dark(#fff, #2c2c2e); }
+  & dialog .top { top: -16px; margin: -16px -16px 6px; padding: 16px 16px 10px; } /* it sticks to the inside of the padding */
+  & dialog.full .top { top: 0; margin-top: 0; }
+  & dialog:not(.full) .top { background: none; }
+  & dialog:not(.full) .top::before { opacity: 0; animation-name: arrive; } /* only once something has moved under it */
+  & dialog:not(.full) .top :is(.icon-button, .group, .button):not(.main)::after { background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; } /* no glass on glass */
+
+  /* A question that must be answered now: text at the start, the answers side by side, one above the other if the words are long. */
+  & dialog.alert { width: min(320px, 100vw - 48px); margin: auto; translate: 0 14px; padding: 22px 30px 16px; border-radius: 34px; font-size: 0.9375rem; line-height: max(1.333 * var(--script-leading, 1), var(--script-floor, 1)); }
+  & dialog.alert :is(h1, h2) { margin-bottom: 7px; font: 600 1.0625rem / max(1.294 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & dialog.alert .stack { gap: 0; }
+  & dialog.alert .answers { flex-wrap: wrap-reverse; margin: 22px -14px 0; }
+  & dialog.alert .answers > .button { flex: 1 0 calc(50% - 4px); min-height: 48px; padding-inline: var(--space-md); font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
+  & dialog:not(.full) .button:is(.second, .danger) { background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); }
+  & dialog:not(.full) ::placeholder { color: var(--color-text-muted); }
+
+  /* Menus and choices grow out of the button that opens them and cover it. A tap beside them closes them, so there is no Cancel. */
+  & dialog:is(.menu, .actions) { width: max-content; min-width: 250px; margin: 0; padding: 12px 0; border: 0; border-radius: var(--card-radius); }
+  &:has(dialog:is(.menu, .actions)[open]) [style*="--opener"] > [data-icon] { visibility: hidden; }
+  & dialog.menu :is(a, button) { min-height: 44px; padding: 0 24px 0 16px; border-radius: 0; }
+  & dialog.menu:has([data-icon="check"]) :is(a, button):not(:has([data-icon="check"])) { padding-inline-start: calc(16px + 1.375rem + var(--space-md)); }
+  & dialog.menu:not(:has([data-icon])) :is(a, button) { padding-inline-start: 24px; }
+  & dialog.menu hr { height: 0.5px; margin: 10px 24px; }
+  & dialog.actions { min-width: 240px; padding: 16px; }
+  & dialog.actions :is(h1, h2, p) { padding: 4px 8px 10px; color: var(--color-text-muted); font: 400 0.8125rem / max(1.385 * var(--script-leading, 1), var(--script-floor, 1)) var(--font-system), var(--font-body); }
+  & dialog.actions :is(a, button) { justify-content: center; min-height: 48px; border-radius: 999px; background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); font-weight: 500; }
+  & dialog.actions :is(a, button) + :is(a, button) { margin-top: var(--space-sm); }
+  @supports (anchor-name: --a) { & dialog:is(.menu, .actions) { inset: auto; position-area: none; margin: 0; top: anchor(top); right: anchor(right); position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; } }
+
+  /* iPad: the tabs stand at the top in words, and a sheet is a card in the middle. */
+  @media (min-width: 700px) {
+    & [data-screen]:has(> .tabs) { padding-inline-start: 0; }
+    & .tabs { position: fixed; inset: max(var(--safe-top), 10px) 0 auto; flex-direction: row; gap: 0; width: fit-content; height: var(--bar-button); margin-inline: auto; padding: 0 var(--space-sm); }
+    & .tabs::after, & .tabs:has(> .alone)::after { inset: 0; }
+    & .tabs a, & .tabs .alone { flex: none; min-height: var(--bar-button); margin: 0; padding-inline: var(--space-lg); font-size: 0.9375rem; }
+    & .tabs a[aria-current]:not(.alone)::before { inset: 4px 0; }
+    & .tabs a:not(.alone) [data-icon], & .tabs .alone::after { display: none; }
+    & [data-screen]:has(> .tabs) > .top:not(.large) > h1 { grid-column: 1; justify-self: start; }
+    & [data-screen]:has(> .tabs) > .top:not(.large) > .icon-button:first-child + h1 { margin-inline-start: calc(var(--bar-button) + var(--space-md)); }
+    & [data-screen]:has(> .tabs) :is(.toast, .fab) { bottom: calc(var(--floor) + var(--space-xxl)); }
+    & [data-screen]:has(> .tabs) > .bar { --safe-bottom: inherit; }
+    & .strip { bottom: 20px; width: min(560px, 100% - 40px); margin: 0 auto 20px; }
+    & .tabs .badge { position: static; }
+    & .tabs a { flex-direction: row; gap: 6px; }
+    & dialog:not(.alert, .menu, .actions) { width: min(560px, 92vw); height: fit-content; max-height: 86dvh; margin: auto; padding-bottom: var(--space-xxl); border-radius: var(--sheet-radius); background: light-dark(#f2f2f7, #1c1c1e); --cell: light-dark(#fff, #2c2c2e); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+    & dialog.full { height: 86dvh; }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    & { --glass: none; --glass-large: none; }
+    & :is(.top, .bar) :is(.icon-button, .button.quiet, .button.second, .group, .search):not(.main, .group *)::after, & .tabs::after, & .tabs .alone::after, & .strip::after, & .toast::before, & dialog:not(.full) { background: light-dark(#f7f7f8, #1c1c1e); }
+  }
+}
+@keyframes edge { from { opacity: 0; } }
+@keyframes leave { 30%, to { opacity: 0; } to { translate: 0 -120px; } }
+@keyframes arrive { to { opacity: 1; } }
+
+/* The phone's own bars in a picture: time, island and signs at the top, the line at the bottom edge. */
+[data-frame][data-platform="ios"] { --safe-top: 62px; --safe-bottom: 34px; }
+[data-frame][data-platform="ios"]::before {
+  content: "9:41"; position: fixed; inset: 0 0 auto; z-index: 9; height: 54px; padding: 22px 0 0 33px; pointer-events: none; color: var(--color-text); font: 600 17px / 22px var(--font-system); text-indent: 23px; text-align: start; direction: ltr;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 126 37'%3E%3Crect width='126' height='37' rx='18.5'/%3E%3C/svg%3E") 50% 14px / 126px 37px no-repeat;
+}
+[data-frame][data-platform="ios"] body::before {
+  content: ""; position: fixed; top: 27px; right: 33px; z-index: 9; width: 78px; height: 13px; pointer-events: none; background: var(--color-text);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 78 13'%3E%3Cpath d='M1 8.5h2a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V9.500a1 1 0 0 1 1-1zm5-2.300h2a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7.200a1 1 0 0 1 1-1zm5-3h2a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V4.200a1 1 0 0 1 1-1zM16 0h2a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V1a1 1 0 0 1 1-1z'/%3E%3Cpath d='M34 2.700c2.400 0 4.600.9 6.300 2.500l1.200-1.200A10.800 10.800 0 0 0 34 1a10.800 10.800 0 0 0-7.500 3l1.200 1.200A9.100 9.100 0 0 1 34 2.700zm0 3.900c1.400 0 2.600.5 3.600 1.400l1.200-1.200a7 7 0 0 0-9.600 0L30.400 8c1-.9 2.200-1.400 3.600-1.400zm2.200 2.800a3.400 3.400 0 0 0-4.400 0L34 11.700z'/%3E%3Crect x='49.500' y='.5' width='24' height='12' rx='3.800' fill='none' stroke='%23000' stroke-opacity='.4'/%3E%3Crect x='51' y='2' width='21' height='9' rx='2.500'/%3E%3Cpath d='M75 4.500v4c.8-.3 1.400-1.100 1.400-2s-.6-1.700-1.400-2z' opacity='.5'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+[data-frame][data-platform="ios"]::after, [data-frame][data-platform="ios"] dialog:not(.alert, .menu, .actions)::after { content: ""; position: fixed; left: 50%; bottom: 8px; z-index: 9; width: 144px; height: 5px; translate: -50%; border-radius: 3px; background: var(--color-text); pointer-events: none; }
+[data-frame][data-platform="ios"] dialog:not(.full, .alert, .menu, .actions)::after { bottom: 0; } /* the glass of a half sheet makes this place count from the sheet, which ends 8 above the edge */

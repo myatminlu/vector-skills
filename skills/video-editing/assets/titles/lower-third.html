@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lower third: who is speaking</title>
+<!--
+  Copy this file next to edit.json, set the brand colours and the font, then:
+    { "piece": 1, "at": 0.8, "for": 4.5, "html": "lower-third.html", "words": { "name": "…", "role": "…" }, "fade": [0, 0.3] }
+  render-edit.mjs fills data-word, steps the animations picture by picture and holds the last one. The page is transparent.
+  html[data-tall] is set when the words are Burmese, Thai, Khmer or another script with tall stacked letters.
+  One plate in one colour, readable on every picture. For a dark plate change the three colours. Without a plate, only on
+  calm dark pictures: paper transparent, ink and quiet white, --shadow: 0 0 0.5em rgb(0 0 0 / 0.5).
+-->
+<style>
+  :root {
+    --paper: #ffffff; --ink: #14171c; --quiet: #4a515c; --shadow: none;
+    --low: 26vh; /* above two lines of captions, burned in or drawn by a player. A film without captions: 9vh */
+    --font: "Inter", "Segoe UI", system-ui, "Noto Sans Myanmar", "Padauk", "Myanmar Text", "Myanmar Sangam MN", sans-serif;
+  }
+  body { margin: 0; height: 100vh; font-family: var(--font); overflow: hidden; }
+  main { position: absolute; left: 5vw; bottom: var(--low); max-width: 60vw; background: var(--paper); padding: 1.05vw 1.9vw 1.15vw; text-shadow: var(--shadow); animation: open 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  p { margin: 0; text-wrap: balance; }
+  [data-word="name"] { color: var(--ink); font-size: 2.85vw; font-weight: 650; line-height: 1.25; letter-spacing: -0.01em; }
+  [data-word="role"] { color: var(--quiet); font-size: 1.9vw; line-height: 1.35; }
+  html[data-tall] p { line-height: 1.7; letter-spacing: 0; }
+  /* Vertical video: the name stands above the head, because the app covers the lower part. There is room for a name or for
+     captions, not for both: with captions in the picture the name comes on the closing card (title-card.html). */
+  @media (orientation: portrait) {
+    main { left: 11vw; bottom: auto; top: 15vh; max-width: 66vw; padding: 2vw 3.4vw 2.2vw; }
+    [data-word="name"] { font-size: 5.2vw; }
+    [data-word="role"] { font-size: 3.7vw; }
+  }
+  @keyframes open { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+</style>
+<main>
+  <p data-word="name">Name</p>
+  <p data-word="role">What this person does here</p>
+</main>
+</html>

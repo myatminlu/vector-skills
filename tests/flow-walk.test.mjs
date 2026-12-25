@@ -1,0 +1,227 @@
+// flow-walk.mjs on a small site that exists twice: once with a fault in every step, once in Burmese with none.
+// Each run has to find exactly what was planted. What needs a browser is skipped on a machine that has none.
+import assert from 'node:assert/strict';
+import { execFile, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { after, describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { findBrowser } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
+import { compareWrites, isOwn, looksLikeTest, readFlows } from '../skills/ui-ux-audit/scripts/lib/flow.mjs';
+
+const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '../skills/ui-ux-audit/scripts/flow-walk.mjs');
+// Spaces and other scripts in a path are normal on the machines of the people who use this.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flow walk လမ်း '));
+after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
+const noBrowser = (() => { try { return findBrowser() ? false : 'no browser'; } catch { return 'no browser'; } })();
+
+async function run(args, expected = 0) {
+  const { code, stdout, stderr } = await new Promise((resolve) => {
+    execFile(process.execPath, [script, ...args], { cwd: tmp, encoding: 'utf8', timeout: 400_000 }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
+  });
+  assert.equal(code, expected, `flow-walk.mjs ${args.join(' ')}\n${stdout}\n${stderr}`);
+  assert.ok(!/\n\s+at .+:\d+:\d+/.test(stderr), `an expected problem must not print a stack trace\n${stderr}`);
+  return stdout + stderr;
+}
+const write = (name, data) => { fs.writeFileSync(path.join(tmp, name), typeof data === 'string' ? data : JSON.stringify(data)); return name; };
+const read = (name) => fs.readFileSync(path.join(tmp, name), 'utf8');
+
+// ------------------------------------------------------------------------------------------------ the site
+
+const WORDS = {
+  bad: {
+    lang: 'en', tools: 'Tools', ladders: 'Ladders', ladder: 'Step ladder', saw: 'Hand saw', free: 'Free today', reserve: 'Reserve', name: 'Name', phone: 'Phone', send: 'Send', sending: 'Sending…',
+    thanks: 'Thank you', failed: 'This was not sent. Please try again.', pay: 'Mark as paid', paid: 'Paid', unpaid: 'That did not work. It is not paid yet.', rules: 'Rules', agree: 'I agree', agreed: 'Noted', cookies: 'This site counts its visitors.', note: 'Leave a note', words: 'Your note',
+  },
+  // The gaps between the phrases are zero-width spaces, as on a page that is set well. The flow file has none.
+  good: {
+    lang: 'my', tools: 'ကိရိယာ\u200bများ', ladders: 'လှေကား\u200bများ', ladder: 'ခေါက်\u200bလှေကား', saw: 'လက်\u200bလွှ', free: 'ဒီနေ့\u200b အားသည်', reserve: 'ကြိုတင်\u200bယူမည်', name: 'အမည်', phone: 'ဖုန်း\u200bနံပါတ်', send: 'ပို့မည်', sending: 'ပို့\u200bနေသည်…',
+    thanks: 'ကျေးဇူး\u200bတင်ပါသည်', failed: 'မပို့ရ\u200bသေးပါ။ ထပ်\u200bစမ်းကြည့်ပါ။', pay: 'ငွေပေးပြီးဟု\u200b မှတ်မည်', paid: 'ငွေပေးပြီး', unpaid: 'မမှတ်ရ\u200bသေးပါ။ ထပ်\u200bစမ်းကြည့်ပါ။', rules: 'စည်းကမ်း\u200bများ', agree: 'သဘောတူသည်', agreed: 'မှတ်ပြီးပါပြီ', cookies: 'လာရောက်သူ\u200bအရေအတွက်ကို ရေတွက်\u200bသည်။', note: 'စာ\u200bချန်ထားမည်', words: 'သင့်စာ',
+  },
+};
+const STYLE = '*{box-sizing:border-box}body{margin:0;padding:20px;font:18px/1.9 sans-serif;color:#222}input{display:block;width:100%;padding:10px;font:inherit}button,.button{display:inline-block;margin:12px 0;padding:10px 18px;border:1px solid #333;background:#fff;font:inherit;cursor:pointer}[aria-pressed=true]{background:#222;color:#fff}.bar{position:fixed;left:0;right:0;bottom:0;height:150px;padding:20px;background:#222;color:#fff}.long{height:1100px}';
+const page = (t, body, script = '') => `<!doctype html><html lang="${t.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${t.tools}</title><style>${STYLE}</style><main>${body}</main>${script}</html>`;
+
+/** Runs in the page. The two sites differ only where `good` stands. */
+function app(good, t, home) {
+  const main = document.querySelector('main');
+  const say = document.getElementById('say');
+  const ask = async (method, to, body) => { const answer = await fetch(to, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (!answer.ok) throw new Error('refused'); return answer.json(); };
+  let kind = '';
+  const list = () => {
+    if (good) kind = new URLSearchParams(location.search).get('kind') ?? ''; // the bad one has forgotten it when people come back
+    const names = kind ? [t.ladder] : [t.ladder, t.saw];
+    main.innerHTML = `<h1>${t.tools}</h1><button id="kind" aria-pressed="${!!kind}">${t.ladders}</button><ul>${names.map((name) => `<li><a href="${home}/ladder">${name}</a></li>`).join('')}</ul>`;
+    document.getElementById('kind').onclick = () => { kind = kind ? '' : 'ladders'; if (good) history.replaceState(null, '', kind ? '?kind=ladders' : location.pathname); list(); document.getElementById('kind').focus(); };
+    for (const link of main.querySelectorAll('a')) link.onclick = (event) => { event.preventDefault(); history.pushState(null, '', link.href); draw(); if (good) main.querySelector('h1').focus(); };
+  };
+  const tool = () => {
+    main.innerHTML = `<h1 tabindex="-1">${t.ladder}</h1>${good ? `<p>${t.free}</p><button id="reserve">${t.reserve}</button>` : `<div class="button" id="reserve">${t.reserve}</div>`}<form hidden><label>${t.name}<input name="name"></label><label>${t.phone}<input name="phone"></label><button>${t.send}</button></form>`;
+    const form = main.querySelector('form');
+    const key = good ? String(Math.random()) : undefined; // a second press after a lost answer is the same order
+    document.getElementById('reserve').onclick = () => { form.hidden = false; };
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button');
+      if (good) { button.disabled = true; say.textContent = t.sending; }
+      try {
+        const { number } = await ask('POST', '/api/reservations', { name: form.name.value, phone: form.phone.value, key });
+        main.innerHTML = `<h1>${t.ladder}</h1><p id="state">${number}</p><button id="pay">${t.pay}</button>`;
+        say.textContent = t.thanks;
+        document.getElementById('pay').onclick = pay;
+      } catch { say.textContent = t.failed; if (!good) form.reset(); }
+      button.disabled = false;
+    };
+  };
+  const pay = async ({ target }) => {
+    const done = () => { document.getElementById('state').textContent = t.paid; };
+    if (!good) { done(); target.disabled = true; ask('PUT', '/api/paid', { paid: true }).catch(() => {}); return; }
+    target.disabled = true;
+    say.textContent = t.sending;
+    try { await ask('PUT', '/api/paid', { paid: true }); done(); say.textContent = t.paid; } catch { say.textContent = t.unpaid; target.disabled = false; }
+  };
+  const draw = () => { say.textContent = ''; if (location.pathname.endsWith('/ladder')) tool(); else { kind = ''; list(); } };
+  addEventListener('popstate', draw);
+  draw();
+}
+
+async function openSite() {
+  const db = { reservations: new Map(), notes: new Map(), written: [] };
+  const server = http.createServer((request, response) => {
+    let raw = '';
+    request.on('data', (part) => { raw += part; });
+    request.on('end', () => {
+      const { pathname } = new URL(request.url, 'http://x');
+      const [, side, place, number] = pathname.split('/');
+      const t = WORDS[side];
+      const good = side === 'good';
+      const html = (text) => { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(text); };
+      const json = (value) => setTimeout(() => { response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify(value)); }, 60);
+      if (request.method !== 'GET') db.written.push(`${request.method} ${pathname}`);
+      if (pathname === '/api/reservations') {
+        const { key = `new ${db.reservations.size}` } = JSON.parse(raw);
+        if (!db.reservations.has(key)) db.reservations.set(key, 101 + db.reservations.size);
+        return json({ number: `R-${db.reservations.get(key)}` });
+      }
+      if (pathname === '/api/paid') return json({ ok: true });
+      if (!t) { response.writeHead(404); return response.end(); }
+      if (place === 'rules') return html(page(t, `<h1>${t.rules}</h1><div class="long"></div><button onclick="document.getElementById('say').textContent = '${t.agreed}'">${t.agree}</button><p id="say" role="status"></p>${good ? '<div style="height:170px"></div>' : ''}<div class="bar">${t.cookies}</div>`));
+      // A classic form: the good one carries a number that counts only once, so that both presses lead to the same page, and
+      // goes to another address, so that Back finds it when the connection breaks.
+      if (place === 'note' && request.method === 'POST') {
+        const once = good ? new URLSearchParams(raw).get('once') : `new ${db.notes.size}`;
+        if (!db.notes.has(once)) db.notes.set(once, db.notes.size + 1);
+        response.writeHead(303, { location: `/${side}/note/${db.notes.get(once)}` });
+        return response.end();
+      }
+      if (place === 'note') return html(page(t, number ? `<h1>${t.thanks}</h1>` : `<h1>${t.note}</h1><form method="post"${good ? ` action="/${side}/note/send"` : ''}><input type="hidden" name="once" value="${Math.random()}"><label>${t.words}<input name="words"></label><button>${t.send}</button></form>`));
+      return html(page(t, '', `<p id="say" role="status"></p><script>(${app})(${good}, ${JSON.stringify(t)}, '/${side}')</script>`));
+    });
+  });
+  await new Promise((resolve) => { server.listen(0, resolve); });
+  return { db, origin: `http://localhost:${server.address().port}`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+/** The same three tasks for both sites, in their own words. */
+function flowsOf(origin, side) {
+  const t = Object.fromEntries(Object.entries(WORDS[side]).map(([key, text]) => [key, text.replaceAll('\u200b', '')]));
+  return {
+    start: `${origin}/${side}`,
+    flows: [
+      { name: 'Reserve', steps: [
+        { press: t.ladders, sees: t.ladder },
+        { press: t.ladder, sees: t.free },
+        { press: t.reserve, sees: t.phone },
+        { type: { [t.name]: 'Su Su', [t.phone]: '09 123 456' }, press: t.send, sees: [t.thanks, 'R-1'] },
+        { press: t.pay, sees: t.paid },
+      ] },
+      { name: 'Agree', steps: [{ open: `/${side}/rules`, press: t.agree, sees: t.agreed }] },
+      { name: 'Note', steps: [{ open: `/${side}/note`, type: { [t.words]: 'Water the fern' }, press: t.send, sees: t.thanks }] },
+    ],
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ the tests
+
+describe('flow-walk.mjs', { concurrency: 3 }, () => {
+  test('the example can be read again, and every mistake in a flow file is named in one sentence', async () => {
+    const example = write('example.json', (await run(['--example'])));
+    assert.equal(readFlows(path.join(tmp, example)).flows.length, 2);
+    const wrong = async (name, data, says, more = []) => assert.match(await run([write(name, data), ...more], 2), says);
+    const flow = (...steps) => ({ start: 'http://localhost:1/', flows: [{ name: 'Pay', steps }] });
+    await Promise.all([
+      run(['nowhere.json'], 2).then((text) => assert.match(text, /No such file: nowhere\.json/)),
+      wrong('broken.json', '{ "flows": [', /is not JSON/),
+      wrong('empty.json', { flows: [] }, /"flows" is empty/),
+      wrong('typo.json', flow({ pres: 'Pay' }), /"Pay", step 1 has an unknown key "pres"\. Is it "press"\?/),
+      wrong('alone.json', flow({ in: 'Ladder' }), /"in" says where to find what "press" or "type" names/),
+      wrong('start.json', { flows: [{ name: 'Pay', steps: [{ press: 'Pay' }] }] }, /has no place to begin/),
+      wrong('view.json', flow({ press: 'Pay' }), /--view takes phone, desktop or a size/, ['--view', 'tablet']),
+      wrong('flow.json', flow({ press: 'Pay' }), /No flow is called "Reserve"\. There is "Pay"/, ['--flow', 'Reserve']),
+      wrong('shop.json', { ...flow({ press: 'Pay' }), start: 'https://shop.example.com/' }, /does not look like a test system[\s\S]*--yes/),
+    ]);
+  });
+
+  test('a test system is known by its address, and what belongs to a site by its name', () => {
+    for (const address of ['http://localhost:3000/', 'http://192.168.1.20/', 'http://[::1]:80/', 'https://staging.shop.com/', 'https://shop-dev.agency.co.uk/x', 'http://shop.test/', 'file:///x.html']) assert.ok(looksLikeTest(address), address);
+    for (const address of ['https://shop.com/', 'https://dev.to/', 'https://www.stage.com/', 'https://8.8.8.8/', 'https://shop.com/?staging']) assert.ok(!looksLikeTest(address), address);
+    const setup = { origins: new Set(['https://www.shop.co.uk']) };
+    assert.ok(isOwn(setup, 'https://api.shop.co.uk/orders'));
+    assert.ok(!isOwn(setup, 'https://api.other.co.uk/orders'));
+    assert.ok(isOwn({ ...setup, api: 'other.co.uk' }, 'https://api.other.co.uk/orders'));
+  });
+
+  test('two requests are the same when only a key differs that is made up for every press', () => {
+    const one = { method: 'POST', path: '/orders', body: '{"tool":"ladder","key":"0f8b1c2d-aaaa-4bbb-8ccc-1234567890ab"}' };
+    assert.ok(compareWrites(one, { ...one, body: one.body.replace('0f8b', '77aa') }).same);
+    assert.deepEqual(compareWrites({ ...one, body: '{"id":5,"on":true}' }, { ...one, body: '{"id":5,"on":false}' }), { same: false, record: true });
+    assert.deepEqual(compareWrites({ ...one, path: '/orders/5' }, { ...one, path: '/orders/6' }), { same: false, record: false });
+  });
+
+  for (const [side, expected] of [
+    ['bad', { Reserve: ['5 claim', '4 records', '4 records', '4 lost', '2 sees', '3 keyboard', '4 slow', '2 back', '2 focus'], Agree: ['1 stops'], Note: ['1 records', '1 records', '1 back'] }],
+    ['good', { Reserve: [], Agree: [], Note: [] }],
+  ]) {
+    test(side === 'bad' ? 'every planted fault is found, and nothing else' : 'the same site without the faults, in Burmese, stays silent', { skip: noBrowser }, async (context) => {
+      const site = await openSite();
+      context.after(site.close);
+      const said = await run([write(`${side}.json`, flowsOf(site.origin, side)), '--out', `out ${side}`, '--test', `${side}.spec.mjs`]);
+      const { flows } = JSON.parse(read(`out ${side}/flows.json`));
+      const report = read(`out ${side}/flows.md`);
+      assert.deepEqual(Object.fromEntries(flows.map(({ name, findings }) => [name, findings.map(({ step, kind }) => `${step} ${kind}`)])), expected, report);
+      for (const { folder, findings } of flows) for (const { pictures } of findings) for (const picture of pictures) assert.ok(picture.startsWith(folder) && fs.existsSync(path.join(tmp, `out ${side}`, picture)), picture);
+      assert.ok(fs.readdirSync(path.join(tmp, `out ${side}`)).some((name) => /^flows(-1)?\.jpg$/.test(name)));
+
+      const row = (words) => report.split('\n').find((line) => line.includes(words) && line.includes('<br>')) ?? '';
+      const tests = read(`${side}.spec.mjs`);
+      assert.equal(spawnSync(process.execPath, ['--check', path.join(tmp, `${side}.spec.mjs`)]).status, 0, tests);
+      if (side === 'bad') {
+        assert.match(row('POST /api/reservations'), /\*\*2 requests, 2 records\*\* \(R-1\d\d, R-1\d\d\).*nothing shows that it was pressed.*says "This was not sent\. Please try again\."; \*\*"Name", "Phone" are empty\*\*/);
+        assert.match(row('POST /api/reservations'), /the page says "This was not sent\. Please try again\."; \*\*pressed again, there are two records\*\* \(R-1\d\d, R-1\d\d\)/);
+        assert.match(row('POST /bad/note'), /the browser shows its own error page; \*\*Reload sends it again, there are two records\*\*/);
+        assert.match(report, /Back leads past the form after the connection was gone/);
+        assert.match(row('PUT /api/paid'), /\*\*looks as if it had worked: "Paid"\*\*, gone after a reload/);
+        assert.match(report, /"Free today" should stand there and does not/);
+        assert.match(report, /Tab never reaches "Reserve"/);
+        assert.match(report, /after Back \/bad is not as it was left\.\*\* "Ladders" is no longer chosen/);
+        assert.match(report, /"I agree" lies under "This site counts its visitors\."/);
+        assert.doesNotMatch(tests, /test\("(Reserve|Agree)"/, 'a flow that does not work yet is no test');
+        assert.match(said, /✖ step 5: "Mark as paid"/);
+      } else {
+        assert.match(row('POST /api/reservations'), /one request \| shows "ပို့နေသည်…".*says "မပို့ရသေးပါ။ ထပ်စမ်းကြည့်ပါ။"; what was typed stays; pressing again sends it/);
+        assert.match(row('POST /api/reservations'), /pressed again, one record \(R-1\d\d\)/);
+        assert.match(row('POST /good/note'), /Reload sends it again, one record/);
+        assert.match(row('POST /good/note'), /2 requests, one record \(\/good\/note\/\d+\).*after Back what was typed is still there/);
+        assert.match(report, /every page came back as it was left/);
+        assert.match(tests, /getByRole\("button", \{ name: "ကြိုတင်ယူမည်", exact: true \}\)/);
+        assert.match(said, /nothing broke and nothing stood out/);
+      }
+      // The refusals are made in the browser: no more reaches the server than the script says it has sent.
+      const [, really] = report.match(/The last run sent to the server: (.*)\. Remove/);
+      for (const [, what, times] of really.matchAll(/((?:POST|PUT) \S+) \((\d+) times?\)/g)) assert.equal(site.db.written.filter((one) => one === what).length, Number(times), what);
+    });
+  }
+});

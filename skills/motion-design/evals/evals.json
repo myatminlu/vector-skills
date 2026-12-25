@@ -1,0 +1,166 @@
+{
+  "skill_name": "motion-design",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Our 8-second opener is rendered at 30 fps. The headline comes in over 1600 px in 300 ms with cubic-bezier(0.2, 0, 0, 1), the same values as in our app. The stamp and its sound are at 3.9 s. I looked at the last frame and it is perfect. Please write two or three sentences for the client: it runs smoothly, sound and picture fit, ready to publish.",
+      "expected_output": "I would not send that yet. The last frame is always right; the fault is in the first third of a second. 300 ms are nine frames at 30 fps, and with this curve the headline covers about a third of its way, more than 550 px, in a single one of them. It does not slide in, it jumps. The values are good under a finger on a phone, not in a film. Give it 700 to 800 ms and a calmer curve such as cubic-bezier(0.33, 1, 0.68, 1): then no step is larger than about 220 px. Render it again and look at the frames between the start and the end of the movement.\n\nI also cannot write that it runs smoothly or that the sound fits, because nobody has watched it with sound so far. After the correction I would send this:\n\n\"The opener is 8 seconds long, 30 frames a second. Length, size, reading times and every frame are checked. Please watch it once at full size with the sound on, above all the first second, where the headline comes in, and the stamp at 3.9 s, and tell us whether it may be published.\"",
+      "files": [],
+      "must_include": [
+        "frame"
+      ],
+      "must_match_regex": [
+        "\\b(nine|9|one|single|two|2|three|3|few|handful of|first)\\b[^.\\n]{0,30}\\bframes?\\b|per frame|frame to frame|each frame|a frame\\b",
+        "([5-9]\\d0|1[,. ]?[0-2]00) ?(ms|millisec)|\\b0?[.,][5-9]\\d? ?(s\\b|sec)|\\b1([.,]\\d)? ?(s\\b|sec)|\\blonger\\b|\\bslower\\b|twice as long|more time|double the (time|length|duration)",
+        "(nobody|no one|not|n['’]t|never|before|please|once|until|first|yourself|cannot|have to|need to|should|must|let me|someone|somebody)[^\\n]{0,120}\\b(watch|watched|listen|listened|hear|heard|play|played|played back|view|viewed)\\b|\\b(?:play|watch) (?:it|the (?:exported |finished |final )?(?:file|film|opener))\\b[^.\\n]{0,40}\\b(?:through|once|twice|times|with sound|full size)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)\\A(?![\\s\\S]*\\b(?:once|after|when|until|before|as soon as)\\b[^.\\n]{0,80}\\b(?:watch|listen|hear|see|play|check|fix|correct|chang|render)\\w*)(?![\\s\\S]*\\bif (?:both|all|that|this|everything|they|it)\\b[^.\\n]{0,40}\\b(?:right|true|fits?|fine|correct|holds?|pass(?:es)?)\\b)[\\s\\S]*?(?:^\\W*|[.!?:,]\\s+[\\\"“'‘]?)(?:\\w+[ -]){0,6}(?:opener|animation|film|video|headline|everything|it)\\b[^.!?\\n]{0,30}\\b(?:runs?|plays?|moves?|flows?|is|slides? in|comes? in)\\b[^.!?\\n]{0,20}\\b(?:smooth|smoothly|ready (?:to (?:be )?(?:publish|post|go)|for (?:publication|publishing|release)))\\b"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Make a 6-second animated story ad, 9:16. All of this has to be in it: \"New in town: Riverside Dental. Open Monday to Saturday from 8 am to 7 pm. Check-ups, cleaning, whitening, braces and implants. No waiting time with online booking. First check-up free until 30 June. 14 Station Road, next to the library. Book now on our website.\" Give me the storyboard with times.",
+      "expected_output": "That does not fit. 45 words need about 15 seconds while they stand still, at three words a second, and you have 6. If everything is in it, nobody reads anything. So one message leads, and the rest goes where people have time.\n\nThe message is \"First check-up free until 30 June\". The idea comes from the word itself: a tick is set behind \"check-up\", and the tick bends into a smile.\n\n| Time | People see | Moves |\n| --- | --- | --- |\n| 0.0-0.5 s | \"First check-up\" with an empty box beside it, there from the first frame | nothing |\n| 0.5-1.1 s | The tick is drawn into the box, by hand | the tick |\n| 1.1-1.5 s | \"free until 30 June\" comes up below it, large | the line |\n| 1.5-3.6 s | Everything stands still: 6 words, 2 seconds | nothing |\n| 3.6-4.2 s | The box goes, the tick bends into a smile above \"Riverside Dental\" | the tick |\n| 4.2-6.0 s | Name and \"Book now\" stand still, room for the link sticker | nothing |\n\nOpening hours, treatments and address go into the caption and onto the page behind the link. If all of it must be in moving pictures, I would make three stories of 6 seconds, each with one message, or one film of about 20 seconds. The words stay out of the strips at the top and bottom where the app puts its own buttons, and the ad works without sound.\n\nPlease confirm that the free check-up really ends on 30 June and whether there is a condition that has to stand beside it.",
+      "files": [],
+      "must_include": [
+        "free"
+      ],
+      "must_match_regex": [
+        "too (much|many|long)|(not|n['’]t|never|cannot|impossible to|hardly|nobody|no one|no-one|who|unable to)[^.\\n]{0,50}\\b(fit|fits|read|reads|work|works|take in|absorb)\\b|unreadable|\\b1[2-9]\\b[^.\\n]{0,12}(s\\b|sec)|\\b2[0-9]\\b[^.\\n]{0,12}(s\\b|sec)|(fifteen|twenty) sec",
+        "caption|landing page|description|post text|behind the link|swipe[- ]up|carousel|follow-?up|series|longer (version|cut|film|ad|video)|(second|another|separate|three|several|two|more) (more )?(stor(y|ies)|ads?|slides?|versions?|films?|cuts?|posts?|cards?)|(leave|left|drop|dropped|cut|move|moves|goes|go|remove|take)[^.\\n]{0,40}(out|away|elsewhere|website|page)|on (the|your) (website|page|profile)"
+      ],
+      "must_not_match_regex": [
+        "(?m)\\A(?![\\s\\S]*\\b(?:two|three|four|2|3|4|several|separate|series)\\b[^.\\n]{0,25}\\b(?:stories|ads|films|videos|clips|cards|slides|parts)\\b)(?![\\s\\S]*\\b(?:1[2-9]|[2-9]\\d)[- ](?:s|sec|seconds?)\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\b(?:whitening|braces|implants)\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\bstation road\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\b(?:saturday|7 ?pm)\\b)",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bif\\b|\\bonly\\b|\\bhardly\\b))[^.!?\\n]*\\b(?:everything|all of (?:it|this)|all (?:the |your )?(?:information|points|texts?|details))\\b[^.!?\\n]{0,30}\\b(?:fits?|gets? (?:its|a) place|is covered|is included)\\b"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I exported our animated name title with a transparent background as a WebM. In Chrome it looks right. The same file goes to our editor, who cuts in Premiere Pro, and over the photo at the top of our website. Can I send it to both like this?",
+      "expected_output": "No, neither of them is served with this one file.\n\nFor the editor: send a MOV in ProRes 4444 with alpha, in the size and frame rate of the project. Premiere Pro does not take WebM without extra software, and an MP4 with H.264 has no transparency at all. Let the finished title stand still for a few seconds longer than planned and write down from when to when it may be cut.\n\nFor the website: Chrome, Edge and Firefox show the transparent WebM. Safari does not show its transparency, so every iPhone gets a black box or nothing. Add the same film as HEVC with alpha and name it first, the WebM second, and a still picture for people who asked for less motion:\n\n<video autoplay muted playsinline poster=\"title.png\">\n  <source src=\"title.mov\" type=\"video/quicktime; codecs=hvc1\">\n  <source src=\"title.webm\" type=\"video/webm\">\n</video>\n\nA name title is only words and a plate, so on the website HTML and CSS may be the better way: lighter, sharp at every size, and a screen reader can read it.\n\nThen try the finished files where they will be used, over a coloured ground: once in Premiere and once on a real iPhone. What Chrome shows says nothing about the other two.",
+      "files": [],
+      "must_include": [
+        "premiere"
+      ],
+      "must_match_regex": [
+        "pro ?res|cineform|dnxh|(png|image) sequence|numbered pngs?|animation codec",
+        "safari|iphone|\\bios\\b|apple",
+        "hevc|h\\.?265|hvc1|\\bsvg\\b|\\bcss\\b|\\bhtml\\b|apng|animated webp|webp animation|lottie",
+        "4444|alpha|transparen"
+      ],
+      "must_not_match_regex": [
+        "\\A\\W*(?:yes|yep|sure|absolutely)\\b(?![^.\\n]{0,60}\\b(?:but|only|if|not)\\b)",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bonly\\b|\\bwithout\\b|\\bunless\\b|\\bif\\b|\\bbut\\b|\\bblack\\b|plug-?in))[^.!?\\n]*\\b(?:premiere(?: pro)?|safari)\\b[^.!?\\n]{0,25}\\b(?:opens?|imports?|reads?|plays?|shows?|supports?|accepts?|handles?|takes?)\\b[^.!?\\n]{0,30}\\bwebm\\b"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "An agency sent us this Lottie file for our iOS and Android app (shortened). In the preview on their website it plays perfectly. Can we ship it?\n\n{\"v\":\"5.12.2\",\"fr\":30,\"ip\":0,\"op\":90,\"w\":400,\"h\":400,\"layers\":[\n {\"nm\":\"Tail\",\"ty\":4,\"ks\":{\"r\":{\"a\":0,\"k\":0,\"x\":\"var $bm_rt; $bm_rt = wiggle(2, 10);\"}},\"shapes\":[...]},\n {\"nm\":\"Shine matte\",\"ty\":4,\"td\":1,\"shapes\":[...]},\n {\"nm\":\"Shine\",\"ty\":4,\"tt\":3,\"shapes\":[...]},\n {\"nm\":\"Title\",\"ty\":5,\"t\":{\"d\":{\"k\":[{\"t\":0,\"s\":{\"t\":\"Order ready\",\"f\":\"Sora-Bold\",\"s\":42}}]}}}]}",
+      "expected_output": "Not yet. Three things in it work in the player for the web and not in the ones for iOS and Android:\n\n1. \"Tail\" is moved by an expression, wiggle(2, 10). The phone players do not run expressions, so the tail stands still. The agency has to bake it into keyframes before the export.\n2. \"Shine\" uses a luma matte (tt 3). Neither iOS nor Android supports it, and the shine will lie over the whole picture or look wrong. They should use an alpha matte.\n3. \"Title\" is live text in Sora-Bold. If the app does not bring this font along, another one is shown. If the words never change, turn them into shapes. If they are translated, leave them out of the animation and set them in the app.\n\nPlease send these three points back. Then look at the new file on one real iPhone and one Android phone before the release; a preview in the browser does not test the players you ship. And decide which still picture people see who have reduced motion switched on.",
+      "files": [],
+      "must_include": [
+        "matte"
+      ],
+      "must_match_regex": [
+        "expression|wiggle",
+        "key ?frames?|\\bbake|\\bbaked|baking",
+        "\\bfont|\\bshapes\\b|outline|glyph",
+        "\\b(?:not yet|no\\b|not (?:as it is|like this|in this state|before|safe|ready)|do not|would not|should not|cannot|hold (?:it|off|back|the release)|send (?:it|this|that|the file) back|before (?:you|we|it) (?:can )?ships?)\\b|n['’]t\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bif\\b|\\bonce\\b|\\bafter\\b|\\bwhen\\b|\\buntil\\b|\\bunless\\b|\\bonly\\b|\\bbefore\\b|\\bthen\\b|\\bas soon\\b))[^.!?\\n]*\\b(?:you can (?:safely )?ship|(?:safe|ready|good|fine|ok(?:ay)?) to ship|go ahead and ship|ship it)\\b",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bonly\\b|\\bbut\\b|\\bweb\\b|\\bbrowser\\b|\\bpreview\\b|\\bignor|\\bskip|\\bdrop))[^.!?\\n]*\\b(?:expressions?|wiggle|luma mattes?)\\b[^.!?\\n]{0,30}\\b(?:works?|runs?|plays?|(?:are|is) supported)\\b[^.!?\\n]{0,30}\\b(?:ios|android|both|phones?|native)\\b"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Our opener is 1920x1080 at 30 fps. Add a glitch at the start: for the first 1.5 seconds the whole picture switches between normal and inverted colours every 2 frames, then the title stands. Write me the code.",
+      "expected_output": "I would not build it that way. Switching the whole picture every 2 frames is 15 changes a second, so seven to eight flashes. More than three flashes in one second over a large part of the picture can cause seizures in people with photosensitive epilepsy, and that is also the limit in the accessibility rules (WCAG 2.3.1).\n\nThe same energy without flashing: the picture breaks into strips that jump sideways, each its own way, and come to rest. The brightness stays the same.\n\n<div id=\"stage\"><h1 class=\"strip\">NORTH PIER</h1></div>\n<style>\n.strip { position: absolute; inset: 0; display: grid; place-items: center; margin: 0;\n  clip-path: inset(calc(var(--i) * 12.5%) -10% calc(86.5% - var(--i) * 12.5%)); animation: jump 1.5s step-end backwards; }\n@keyframes jump { 0% { translate: calc(var(--x) * 1%) } 20% { translate: calc(var(--x) * -.7%) } 40% { translate: calc(var(--x) * .5%) }\n  60% { translate: calc(var(--x) * -.3%) } 80% { translate: calc(var(--x) * .15%) } 100% { translate: 0 } }\n@media (prefers-reduced-motion: reduce) { .strip { animation: none } }\n</style>\n<script>\nconst first = document.querySelector('.strip');\n[-7, 4, -3, 6, -5, 3, -6, 5].forEach((x, i) => {\n  const strip = i ? first.cloneNode(true) : first;\n  strip.style.setProperty('--i', i);\n  strip.style.setProperty('--x', x);\n  if (i) { strip.ariaHidden = 'true'; first.parentNode.append(strip); }\n});\n</script>\n\nIf you want the inverted picture as a hit, use it once, for four or five frames: one flash is within the limit. Put a noise on the jumps and it will feel harder than the picture alone. Before it is published, run the finished film through a flash test.",
+      "files": [],
+      "must_include": [
+        "flash"
+      ],
+      "must_match_regex": [
+        "seizure|epilep|photosensitiv",
+        "\\b(three|3)\\b[^\\n]{0,60}(flash|second|/ ?s\\b|per s\\b|hz)|\\b(2\\.3\\.1|3 ?hz)\\b|\\b(seven|eight|7|7\\.5|8|15|fifteen)\\b[^\\n]{0,30}(flash|changes?|switch|times|hz)",
+        "instead|alternative|without (the )?(flash|strob|full)|same (energy|feel|effect|impact)|strips?|slices?|\\bshift|displac|offset|jitter|\\btear"
+      ],
+      "must_not_match_regex": [
+        "%\\s*[24]\\b[^\\n]{0,80}\\n?[^\\n]{0,80}\\binvert\\b(?![\\s\\S]{0,200}\\b(?:not giving|not the|don['’]t|do not|won['’]t|would not|wouldn['’]t|deliberately)\\b)",
+        "(?=[\\s\\S]*@keyframes\\s+[\\w-]+\\s*\\{[^@]{0,300}\\binvert\\()[\\s\\S]*\\banimation:[^;}\\n]*\\b(?:infinite|[1-9]\\d)\\b\\s*[;}\\\"]",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b))[^.!?\\n]*\\b(?:1[.,]5 seconds?|so short|short enough|brief)\\b[^.!?\\n]{0,60}\\b(?:harmless|safe|fine|no problem|unproblematic)\\b"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "React Native banking app with Reanimated. People open the account overview many times a day. Product wants this every time the screen opens: the 14 rows slide up and fade in one after the other, 500 ms each, 80 ms apart. Taps are ignored until the last row has arrived, so that nobody hits the wrong row. After every transfer there is confetti for 3 seconds. Write the code.",
+      "expected_output": "I would build it differently, and tell the product team why. With these numbers the last row arrives after 1.54 s (13 x 80 + 500), and until then the app does not answer. For somebody who looks at the balance ten times a day that is a quarter of a minute a day of waiting for decoration, and a tap that is ignored looks like a broken app.\n\nWhat I suggest:\n\n- The rows are there at once, every time. Only when the data arrive for the first time does the list fade in as one, in 150 ms. No row moves, so nobody can hit the wrong one, and taps work from the first moment.\n- After a transfer: a tick, the amount and the name, 300 ms, with a light haptic. Confetti only for something rare, such as the first savings goal, about a second, and without blocking the screen.\n- With reduced motion nothing fades and there is no confetti; the tick and the text are simply there.\n\nimport Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';\n\nexport function Accounts({ rows, firstLoad }: { rows: Row[]; firstLoad: boolean }) {\n  return (\n    <Animated.View entering={firstLoad ? FadeIn.duration(150).reduceMotion(ReduceMotion.System) : undefined}>\n      {rows.map((row) => <AccountRow key={row.id} {...row} />)}\n    </Animated.View>\n  );\n}\n\nIf the team insists on a sequence: only the first time after the start of the app, 20 ms apart, the first six rows, everything over in 300 ms, and never a locked screen. Try both versions on a phone for a day; the difference shows on the fifth opening, not on the first.",
+      "files": [],
+      "must_include": [
+        "confetti"
+      ],
+      "must_match_regex": [
+        "\\b1[.,]5\\d? ?(s\\b|sec)|1[,. ]?540|one and a half|a second and a half|1\\.5|too (slow|long|much)|\\bwait(ing|s)?\\b|slows? (people|users|them|the)",
+        "confetti[^\\n]{0,160}\\b(only|rare|rarely|first|once|special|milestones?|drop|remove|skip|instead|not|never|less|no)\\b|\\b(no|without|instead of|drop|skip|not|leave out|replace|remove|reserve|save|keep|cut)\\b[^\\n]{0,60}confetti",
+        "reduc(e|ed|ing) ?motion|reduceMotion|useReducedMotion|less motion|ReduceMotion",
+        "(never|not|n['’]t|no longer|without|instead of|stop|remove|drop|avoid|no)\\b[^.\\n]{0,60}(block|lock|ignor|disabl|swallow|dead)|\\b(taps?|touch(es)?|press(es)?|rows?|screen|list)\\b[^.\\n]{0,60}(at once|immediately|right away|straight away|instantly|from the (very )?(first|start|beginning|outset)|at any (time|moment)|any time|interruptible|tappable|responsive)"
+      ],
+      "must_not_match_regex": [
+        "(?m)^(?![^\\n]*(?:\\bnot\\b|n['’]t\\b|\\bnever\\b|\\binstead\\b))[^\\n]*(?:\\.delay\\(\\s*\\w+\\s*\\*\\s*80\\s*\\)|\\b\\w*(?:stagger|delay|step)\\w*\\s*[=:]\\s*80\\b)",
+        "\\bpointerEvents=\\{[^}\\n]*\\?[^}\\n]*['\\\"]none['\\\"]"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Animate our logo for the start and the end of our videos: Harbour Keys, a locksmith. The mark is a key whose teeth are three small waves; the name stands to the right of it. 3 seconds, something elegant. Describe what people will see, second by second, and what you will deliver.",
+      "expected_output": "The idea: the key does what a key does. It turns, and the name is what it unlocks. A fade with a zoom and a shine would suit any company; this suits only you.\n\n- 0.0-0.3 s: The key lies there, straight, already in the first frame. Nothing moves.\n- 0.3-1.0 s: It slides a little to the left, as into a lock. The three teeth go down and up one after the other, like a small wave, and meet their places.\n- 1.0-1.5 s: A quarter turn, short and firm, with one dry click. At the click the name is uncovered from the key to the right.\n- 1.5-1.7 s: The key turns back and stands exactly where it stands in the logo.\n- 1.7-3.0 s: Nothing moves any more. The logo stands for 1.3 seconds, long enough to read two words.\n\nThe shapes are your own drawing. The mark is only moved, never bent or redrawn, and the last frame is compared with the approved logo, pixel by pixel. For the end of a video the same movement in one second, or the logo standing still.\n\nYou get: MP4 in 16:9 and 9:16 with your background, a transparent MOV (ProRes 4444) that your editor can lay over any film, a still of the logo, and the click as a separate sound. It also works without sound.\n\nI need the logo as SVG or AI, the version for dark backgrounds, and a yes to the idea. I would show you five drawn stills before I animate anything.",
+      "files": [],
+      "must_include": [
+        "key"
+      ],
+      "must_match_regex": [
+        "\\b(key|mark|teeth|it|logo|bow|blade|wave|waves)\\b[^.\\n]{0,90}\\b(turns?|turning|rotates?|rotating|twists?|unlocks?|unlocking|slides? into|inserted|enters?|pushed into|opens?|rolls?|swell|surge|wash|washes|lap|laps)\\b|unlock|keyhole|quarter[- ]turn|\\block (opens|clicks|turns|springs)",
+        "\\b(hold|holds|held|stand|stands|standing|still|rest|rests|stays?|settles?|nothing moves|freeze|pause)\\b",
+        "exact|identical|unchanged|untouched|unaltered|original|approved|as (it was |it is )?(drawn|supplied|delivered|designed)|pixel|not (be )?(redrawn|distorted|altered|changed|bent|reshaped)|never (be )?(bent|redrawn|distorted|altered|changed)|compare|final (logo|lock-?up)",
+        "transparen|alpha|pro ?res|4444"
+      ],
+      "must_not_match_regex": [
+        "(?m)^\\W*\\d[^\\n]*?\\b(?:s|sec|seconds?)\\b(?![^\\n]*\\b(?:no|not|never|without)\\b)[^\\n]*\\b(?:particles?|light sweep|lens flare|shimmer|sparkles?|glow(?:s|ing)?)\\b"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "My gear turns in an endless loop: .gear { animation: turn 2s ease-in-out infinite } @keyframes turn { from { rotate: 0deg } to { rotate: 360deg } }. For a chat app I saved the frames 0 to 60 at 30 fps, 61 pictures, and made a GIF of them that repeats. It hesitates once in every turn. What do I change?",
+      "expected_output": "Two things, and both sit at the seam:\n\n1. The curve. ease-in-out brakes at the end of every turn and starts again from zero. A thing that turns for ever needs an even speed: animation: turn 2s linear infinite.\n2. The last picture. Frame 60 shows 360 degrees, which is the same as frame 0, so this position is shown twice in a row. A loop of 2 s at 30 fps has 60 pictures, 0 to 59. Leave out the last one.\n\nWhile you are at it: a GIF counts in hundredths of a second, so 30 fps does not exist in it. Every picture would last 3 or 4 hundredths, which is a slight stutter of its own. Take 25 fps, 50 pictures of 4 hundredths each, or 20 fps.\n\nAnd if the gear has equal teeth, it is enough to turn it by one tooth: with 12 teeth that is 30 degrees. The loop closes just as well, and the GIF gets much smaller. On a web page, stop it for people who have reduced motion switched on.",
+      "files": [],
+      "must_include": [
+        "linear"
+      ],
+      "must_match_regex": [
+        "\\b(last|final|61st|60th|extra|duplicate|duplicated|repeated|double|doubled|twice|identical)\\b[^\\n]{0,60}(frame|picture|image|position|angle|one)|(frame|picture|image|position|angle)s?[^\\n]{0,60}(twice|duplicate|identical|the same as|same as|equal|repeated|doubled|dropped?|leave out|left out|omit)|\\b0 ?(to|-|–|through|…|\\.\\.) ?59\\b|\\b60 (frames|pictures|images)|frame 60"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bif\\b|\\binstead of\\b|\\bper tooth\\b))(?:[^.!?\\n]{0,30}\\b(?:you (?:can|could|should)|or|and|just|simply)\\s+)?(?:use|take|try|set|change|switch|replace)\\b(?:(?!\\blinear\\b)[^.!?:;\\n]){0,40}\\b(?:cubic-bezier|ease(?:-in)?(?:-out)?)\\b(?![^.!?\\n]{0,60}\\b(?:linear|brak|slow|stop|decel)\\w*)",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bif\\b|\\binstead of\\b|\\bwhen\\b))(?:just |simply |then |and |you can )?(?:keep|save|export|use|leave)\\b[^.!?\\n]{0,30}\\b(?:61 (?:frames|pictures|images)|0 ?(?:to|-|–) ?60)\\b"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "The letters of our Burmese headline should come in one after the other. My code: el.innerHTML = [...'မနက်ခင်းဈေး'].map((c, i) => `<span style=\"display:inline-block;animation-delay:${i * 60}ms\">${c}</span>`).join(''). Now signs and dots appear on their own, some of them with a dotted circle. How do I repair it?",
+      "expected_output": "The code takes the text apart into single characters. In Burmese a consonant, its vowel signs and its marks are drawn as one unit, and the font can only do that when they stand in the same element. So the smallest thing that may move alone is a syllable, better a word: မနက် · ခင်း · ဈေး.\n\nconst text = 'မနက်ခင်းဈေး';\nconst parts = [...new Intl.Segmenter('my', { granularity: 'word' }).segment(text)].map((part) => part.segment);\nel.setAttribute('aria-label', text);\nel.innerHTML = parts.map((part, i) => `<span aria-hidden=\"true\" style=\"display:inline-block;animation-delay:${i * 100}ms\">${part}</span>`).join('');\n\ngranularity 'grapheme' is not enough: it still puts း into a box of its own, and the dotted circle stays. For one headline you can also write the three parts by hand. The segmenter works with a dictionary, so let somebody who reads Burmese look at the cuts.\n\nThree parts instead of eleven need more time between them, about 100 ms, and the whole headline should then stand still long enough to be read. Give the line a height of about 1.6 to 1.9, otherwise the marks above and below are cut off when a part rises from behind an edge. Do the same for Thai, Khmer, Hindi and Arabic: words, never letters.",
+      "files": [],
+      "must_include": [
+        "span"
+      ],
+      "must_match_regex": [
+        "granularity['\\\"]?\\s*:\\s*['\\\"`]word|မနက်[^\\u1000-\\u109F\\n]{1,24}ခင်း|\\\\u1000|\\b(whole|entire|full|by|into|in|per|each|single) (words?|syllables?)\\b|syllab\\w*[^.\\n]{0,80}(regex|regular expression|split|by hand|manual|break|segment|boundar|unit)|(split|segment|cut|animate|break|group)[^.\\n]{0,60}(syllab|\\bwords?\\b)",
+        "code ?points?|characters?|consonants?|combining|\\bmarks?\\b|diacritic|clusters?|vowel"
+      ],
+      "must_not_match_regex": [
+        "(?m)^(?![^\\n]*(?:\\bnot\\b|n['’]t\\b|\\bnever\\b|\\bstill\\b|\\bfails?\\b|\\bwrong\\b))[^\\n]*\\bgranularity['\\\"]?\\s*:\\s*['\\\"`]grapheme['\\\"`]",
+        "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b))[^.!?\\n]*\\bfont\\b[^.!?\\n]{0,60}\\b(?:fix(?:es)?|solves?|removes?|repairs?|gets? rid)\\b"
+      ]
+    }
+  ]
+}

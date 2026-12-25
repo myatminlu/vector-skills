@@ -1,0 +1,115 @@
+<!doctype html>
+<!--
+  Starter: a logo presentation in seven boards, 16:9. The bakery is invented.
+
+  The idea: bakers sign a loaf with cuts, this one is signed with an E. Another name needs another idea.
+  Worth keeping: the mark is defined once, as a <symbol>, and takes the colour of where it stands; the order of the boards
+  (the mark alone, then the thought, then what it does in life); every board shows a decision, none is decoration.
+
+  Copy this folder into the work folder, then:
+    node <this skill>/scripts/type-sheet.mjs --words "Example / Bakery" --get "Vollkorn:900, Vollkorn:600"
+    node <this skill>/scripts/mark-sheet.mjs mark.svg mark-small.svg --on "#ff9a56"
+    node <this skill>/scripts/render.mjs logo-sheet.html --for slide --type pdf
+  The files for the client come from the SVGs in this folder, text as outlines. The colour is one attribute, fill, at the
+  start of the file: for the white and the black version copy the file and change it there.
+    node <this skill>/scripts/render.mjs logo-side.svg logo-stack.svg mark.svg --type svg,pdf,png --scale 3 --out files
+    node <this skill>/scripts/render.mjs icons.html --for apple-icon,web-icons,android-icon --out icons
+    node <this skill>/scripts/render.mjs icons.html --for favicon --type ico --out icons
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logo presentation: Example Bakery</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 1920px; --h: 1080px; }
+  :root { --brand: #5b1a3a; --second: #ff9a56; --u: calc(var(--w) / 100); }
+  body { margin: 0; }
+  [data-artboard] { position: relative; box-sizing: border-box; width: var(--w); height: var(--h); overflow: hidden; padding: calc(var(--u) * 5); background: #fff; color: var(--brand); font: 600 calc(var(--u) * 1.6)/1.4 Vollkorn; }
+  h2 { margin: 0 0 calc(var(--u) * 2.6); font-size: calc(var(--u) * 2.6); font-weight: 900; line-height: 1.1; }
+  p { margin: 0; }
+  svg { display: block; overflow: visible; fill: currentColor; }
+  .mark { width: 1em; height: 1em; flex: none; }
+  b { font-weight: 900; }
+  figure { margin: 0; } figcaption { margin-top: calc(var(--u) * 2); }
+
+  /* The name and how it stands next to the mark: one place to change it. */
+  .side { display: flex; align-items: center; gap: .17em; font-size: calc(var(--u) * 8); }
+  .stack { display: grid; justify-items: center; gap: .1em; font-size: calc(var(--u) * 8); text-align: center; }
+  .name { font-size: .47em; font-weight: 900; line-height: .94; letter-spacing: -.012em; }
+  .stack .name { font-size: .4em; }
+
+  .alone { display: grid; place-content: center; } .alone .mark { font-size: calc(var(--u) * 23); }
+  .idea { background: var(--brand); color: #fff; } .idea p { font-size: calc(var(--u) * 5.6); font-weight: 900; line-height: 1.04; width: 44%; letter-spacing: -.012em; }
+  .idea .mark { position: absolute; font-size: calc(var(--u) * 62); right: calc(var(--u) * -11); top: calc(var(--u) * -3); color: var(--second); }
+  .grounds { padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; } .grounds div { display: grid; place-items: center; } .grounds .mark { font-size: calc(var(--u) * 13); }
+  .versions { display: grid; grid: minmax(0, 1fr) minmax(0, 1fr) / 1.75fr 1fr; padding: 0; } .versions figure { display: grid; grid-template-rows: 1fr auto; place-items: center; padding: calc(var(--u) * 3); }
+  .versions figcaption { justify-self: start; } .versions figure:first-child { grid-row: span 2; } .versions .side { font-size: calc(var(--u) * 19); } .versions .stack { font-size: calc(var(--u) * 11); } .versions figure > .mark { font-size: calc(var(--u) * 13); }
+  .halves { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 7); } .halves p { max-width: 27em; margin-top: calc(var(--u) * 2.4); }
+  .sizes { display: flex; gap: calc(var(--u) * 2.4); align-items: end; height: 64px; } .sizes svg { aspect-ratio: 1; }
+  .pair { display: flex; gap: calc(var(--u) * 2.6); margin-top: calc(var(--u) * 3.4); font-size: calc(var(--u) * 18); }
+  .space { display: inline-block; font-size: calc(var(--u) * 11.6); padding: .2em; outline: 2px dashed var(--second); } .space .side { font-size: 1em; }
+  .use { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; } .use svg { width: 100%; height: var(--h); }
+  .facts { display: grid; grid: 1fr 1fr / 1fr 1.25fr; padding: 0; font-variant-numeric: lining-nums; } .facts > * { padding: calc(var(--u) * 4); }
+  .swatch { font-variant-ligatures: none; }
+  .aa { font-size: calc(var(--u) * 9); font-weight: 900; line-height: 1; margin-bottom: calc(var(--u) * 1.6); }
+  td { padding: 0 calc(var(--u) * 3) calc(var(--u) * .5) 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 200 200"><path fill-rule="evenodd" d="M100 0a100 100 0 0 1 0 200a100 100 0 0 1 0-200ZM50 34A132.9 132.9 0 0 1 66 170A132.9 132.9 0 0 1 50 34ZM80 59A65 65 0 0 1 162 35A65 65 0 0 1 80 59ZM85 104A75.5 75.5 0 0 1 176 85A75.5 75.5 0 0 1 85 104ZM89 151A57 57 0 0 1 165 138A57 57 0 0 1 89 151Z"/></symbol>
+  <symbol id="small" viewBox="0 0 200 200"><path fill-rule="evenodd" d="M100 0a100 100 0 0 1 0 200a100 100 0 0 1 0-200ZM46 38A113 113 0 0 1 56 166A113 113 0 0 1 46 38ZM86 62A52.8 52.8 0 0 1 160 42A52.8 52.8 0 0 1 86 62ZM91 109A70.4 70.4 0 0 1 180 92A70.4 70.4 0 0 1 91 109ZM89 157A51.5 51.5 0 0 1 162 147A51.5 51.5 0 0 1 89 157Z"/></symbol>
+</svg>
+
+<section data-artboard="1-mark" class="alone"><svg class="mark"><use href="#mark"/></svg></section>
+
+<section data-artboard="2-idea" class="idea">
+  <p>Bakers sign a loaf with cuts. This one is signed with an E.</p>
+  <svg class="mark"><use href="#mark"/></svg>
+</section>
+
+<section data-artboard="3-versions" class="versions">
+  <figure><div class="side"><svg class="mark"><use href="#mark"/></svg><div class="name">Example<br>Bakery</div></div><figcaption><b>First choice.</b> Shop front, website, invoice</figcaption></figure>
+  <figure style="background:var(--second)"><div class="stack"><svg class="mark"><use href="#mark"/></svg><div class="name">Example<br>Bakery</div></div><figcaption><b>Narrow places.</b> Bag, sticker</figcaption></figure>
+  <figure style="background:var(--brand);color:#fff"><svg class="mark"><use href="#mark"/></svg><figcaption><b>Beside a written name.</b> Profile</figcaption></figure>
+</section>
+
+<section data-artboard="4-grounds" class="grounds">
+  <div><svg class="mark"><use href="#mark"/></svg></div>
+  <div style="background:var(--brand);color:#fff"><svg class="mark"><use href="#mark"/></svg></div>
+  <div style="background:var(--second)"><svg class="mark"><use href="#mark"/></svg></div>
+  <div style="background:var(--brand);color:var(--second)"><svg class="mark"><use href="#mark"/></svg></div>
+  <div style="color:#000"><svg class="mark"><use href="#mark"/></svg></div>
+  <div style="background:#111;color:#fff"><svg class="mark"><use href="#mark"/></svg></div>
+</section>
+
+<section data-artboard="5-small-and-space" class="halves">
+  <div>
+    <h2>From 32 px down it has a drawing of its own</h2>
+    <div class="sizes"><svg style="width:64px"><use href="#mark"/></svg><svg style="width:48px"><use href="#mark"/></svg><svg style="width:32px"><use href="#small"/></svg><svg style="width:24px"><use href="#small"/></svg><svg style="width:16px"><use href="#small"/></svg></div>
+    <div class="pair"><svg class="mark"><use href="#mark"/></svg><svg class="mark"><use href="#small"/></svg></div>
+    <p>Left the mark, right the small one: rounder cuts with twice the crust between them, so that they stay apart.</p>
+  </div>
+  <div>
+    <h2>Room around it: one cut wide</h2>
+    <div class="space"><div class="side"><svg class="mark"><use href="#mark"/></svg><div class="name">Example<br>Bakery</div></div></div>
+    <p>Nothing else inside the dashed line. Not narrower than 25&nbsp;mm in print or 120&nbsp;px on a screen. Below that the mark stands alone.</p>
+  </div>
+</section>
+
+<section data-artboard="6-in-use" class="use">
+  <div style="background:#e7e3df"><svg viewBox="0 0 640 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0H190V1080H0Z" fill="#cfc8c2"/><path d="M190 250H590M320 250V345M480 250V345" stroke="#2b2327" stroke-width="12" fill="none"/><circle cx="400" cy="505" r="170" fill="#5b1a3a"/><g color="#fff"><use href="#mark" x="265" y="370" width="270" height="270"/></g></svg></div>
+  <div style="background:var(--second)"><svg viewBox="0 0 640 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M130 250l19-18 19 18 19-18 19 18 19-18 19 18 19-18 19 18 19-18 19 18 19-18 19 18 19-18 19 18 19-18 19 18 19-18 19 18 19-18 19 18V880H130Z" fill="#fff"/><path d="M130 880V250l40 60V880Z" fill="#f1e6df"/><clipPath id="bag"><path d="M170 250H510V880H170Z"/></clipPath><g color="#5b1a3a" clip-path="url(#bag)"><use href="#mark" x="215" y="520" width="440" height="440"/></g></svg></div>
+  <div style="background:var(--brand)"><svg viewBox="0 0 640 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="150" y="190" width="340" height="700" rx="52" fill="#15080e"/><rect x="164" y="204" width="312" height="672" rx="40" fill="#fff"/><g fill="#eadfe4"><circle cx="216" cy="300" r="28"/><rect x="260" y="282" width="150" height="14" rx="7"/><rect x="260" y="306" width="110" height="12" rx="6"/><circle cx="216" cy="500" r="28"/><rect x="260" y="482" width="130" height="14" rx="7"/><rect x="260" y="506" width="170" height="12" rx="6"/><circle cx="216" cy="600" r="28"/><rect x="260" y="582" width="160" height="14" rx="7"/><rect x="260" y="606" width="90" height="12" rx="6"/></g><rect x="176" y="354" width="288" height="92" rx="16" fill="#ffe9da"/><g color="#5b1a3a"><use href="#small" x="188" y="372" width="56" height="56"/></g><rect x="260" y="382" width="140" height="14" rx="7" fill="#5b1a3a"/><rect x="260" y="406" width="170" height="12" rx="6" fill="#b58ea0"/></svg></div>
+</section>
+
+<section data-artboard="7-colour-type-files" class="facts">
+  <div class="swatch" style="background:var(--brand);color:#fff"><b>Plum jam</b><br>#5b1a3a<br>RGB 91 26 58<br>C0 M80 Y0 K75</div>
+  <div class="swatch" style="background:var(--second)"><b>Apricot jam</b><br>#ff9a56<br>RGB 255 154 86<br>C0 M48 Y68 K0</div>
+  <div><p class="aa">Aa 7</p><p><b>Vollkorn</b> Black for the name and headlines, SemiBold for the rest. SIL Open Font License: free for print, web and the logo.</p></div>
+  <table><tr><td>logo-side.svg</td><td>first choice</td></tr><tr><td>logo-stack.svg</td><td>narrow places</td></tr><tr><td>mark.svg</td><td>from 33 px up</td></tr><tr><td>mark-small.svg</td><td>16 to 32 px</td></tr><tr><td>-white, -black</td><td>dark grounds, one colour</td></tr><tr><td>icons/</td><td>website, phone, profile</td></tr><tr><td colspan="2">Ink values are a start: confirm them on a printed proof.</td></tr></table>
+</section>
+</body>
+</html>

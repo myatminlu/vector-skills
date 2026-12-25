@@ -1,0 +1,116 @@
+{
+  "title": "Course shop: not ready for the campaign yet. 1 March can still be reached",
+  "language": "en",
+  "summary": [
+    "On a slow line a second tap on `Pay` buys the course twice (1). A guest who opens anything personal loses the whole screen and finds no way back (2).",
+    "Repair these two first. Search, the free lesson and the form for the address work well."
+  ],
+  "answers": [
+    { "question": "Can we send people from the campaign to it on 1 March?", "answer": "Yes, once 1 and 2 are repaired. That needs D1 by 5 February." },
+    { "question": "“It looks cheap somehow”: is it the colours?", "answer": "Not the brand colours. Prices, dates and hints are so pale that they look switched off (3)." }
+  ],
+  "about": [
+    ["Product", "https://demo.example.com, as a guest and as a student"],
+    ["Checked", "390 and 1280 px, keyboard, slow line, no connection, on 25 December 2026"],
+    ["From", "review.mov (20:24), every point tried again on the site"]
+  ],
+  "teams": ["Design", "Front-end", "Back-end"],
+  "order": [
+    { "name": "One tap is one order", "goal": "Nobody pays twice, whatever the line does.", "findings": ["1"], "teams": { "Back-end": "Begins: the button needs the order number." } },
+    { "name": "Nobody gets stuck", "goal": "A guest can look at everything and always knows the way on.", "findings": ["2", "3"] }
+  ],
+  "decisions": [
+    { "id": "D1", "question": "May a guest save courses before signing up?", "options": ["Yes: kept on this device and moved over after sign-up", "No: a dialog asks for the account first"], "advice": "Yes: they come from an advert and do not know you yet.", "by": "2027-02-05", "findings": ["2"] }
+  ],
+  "plan": {
+    "to": "2027-03-01",
+    "steps": [
+      { "what": "Order number for each payment (1)", "from": "2027-02-01", "to": "2027-02-05" },
+      { "what": "The bank tries the new payment", "from": "2027-02-08", "to": "2027-02-17", "wait": true, "after": ["Order number for each payment (1)"] },
+      { "what": "Pages for guests, darker texts (2, 3)", "from": "2027-02-08", "to": "2027-02-16" },
+      { "what": "Going through \"Done when\" on two phones", "from": "2027-02-18", "to": "2027-02-19", "after": ["The bank tries the new payment", "Pages for guests, darker texts (2, 3)"] }
+    ],
+    "note": "One developer, five days a week. Five working days stay in hand."
+  },
+  "rules": [
+    { "title": "Personal pages", "text": "The navigation stays. The page says what it will hold and offers to sign in." }
+  ],
+  "works": [
+    { "title": "Search", "text": "Shows results while typing, and keeps the words when you come back." }
+  ],
+  "findings": [
+    {
+      "id": "1",
+      "title": "A second tap on `Pay` buys the course twice",
+      "where": "`/checkout`",
+      "priority": "critical",
+      "confidence": "tried",
+      "proof": "Three walks with answers after 4 s, two taps each: two orders every time.",
+      "source": "added",
+      "size": "M",
+      "now": [
+        "With a slow line (4 s for each answer) tap `Pay`. Nothing changes on the screen.",
+        "Tap again. `/orders` then lists the same course twice, and two receipts arrive."
+      ],
+      "why": "People tap again when nothing happens. They pay double and have to ask for their money back.",
+      "fix": {
+        "Design": ["The button while it works: `Paying…`, not pressable. After 8 s below it: `Still working. Please keep this page open.`"],
+        "Front-end": ["Lock the button with the first tap. Send the same order number with every repeat."],
+        "Back-end": ["One order number makes one order: a repeat gets the answer of the first."]
+      },
+      "risks": ["Two different courses bought one after the other are two orders."],
+      "accept": ["On a slow line tap `Pay` three times: one order, one receipt.", "Cut the line after the tap, connect again, tap once more: still one order."],
+      "evidence": [
+        { "image": "shots/checkout-390.png", "caption": "Two seconds after the tap: the button looks as before", "mark": "Pay" }
+      ]
+    },
+    {
+      "id": "2",
+      "title": "`My courses` replaces the whole app with the log-in page",
+      "where": "`/my-courses`, `/notifications`",
+      "time": "01:45–04:25",
+      "priority": "high",
+      "confidence": "seen",
+      "source": "said",
+      "quote": { "text": "Now everything is gone, how do I get back?", "time": "02:02" },
+      "size": "M",
+      "now": [
+        "A guest taps `My courses`. The menu disappears and the log-in page fills the screen.",
+        "It has no way back. The browser's back button leads to it once more."
+      ],
+      "why": "People who only wanted to look around think they have left the shop, and leave it.",
+      "fix": {
+        "Design": ["In place of the log-in page a short text in the content area: `Your courses appear here after you log in.`, below it the button `Log in`. The menu stays, `My courses` is marked."],
+        "Front-end": ["Show it inside the layout, without a redirect. Send the address along as `?next=`, and accept only paths of this site."]
+      },
+      "accept": ["As a guest open each personal page: the menu stays, the text says what will be there.", "Log in there: the same page opens with its content."],
+      "evidence": [
+        { "image": "walkthrough/stills/02-02.png", "caption": "`My courses` as a guest: no menu, no way back", "crop": [0.1, 0.1, 0.8, 0.8], "mark": [[0.4, 0.3, 0.2, 0.4]], "hide": [[0.75, 0.02, 0.2, 0.05]] }
+      ]
+    },
+    {
+      "id": "3",
+      "title": "Prices, dates and hints are too pale to read in daylight",
+      "where": "`/courses`, `/search`, every course",
+      "priority": "medium",
+      "confidence": "measured",
+      "size": "S",
+      "now": ["Three greys on white. WCAG 1.4.3 asks for 4.5 : 1."],
+      "places": [
+        { "where": "Price under each title", "now": "#a3a3a3 at 14 px, 2.5 : 1", "fix": "#595959 at 16 px, 7 : 1" },
+        { "where": "Date of the first lesson", "now": "#949494 at 12 px, 3 : 1", "fix": "#595959 at 14 px" },
+        { "where": "Hint in the search field", "now": "#b8b8b8, 2 : 1", "fix": "#6b6b6b, 5.3 : 1" }
+      ],
+      "why": "The price is the first thing people compare, and the one thing here they cannot read outside.",
+      "fix": { "Design": ["The three values of the table, as colours of the design system: `text-muted` and `text-hint`."] },
+      "accept": ["Every text on the two pages reads at least 4.5 : 1, in both themes."],
+      "evidence": [{ "image": "shots/courses-390.png", "caption": "The price under each title", "mark": "$12" }]
+    }
+  ],
+  "small": [{ "where": "`/about`", "text": "`Sing up` in the last line", "fix": "`Sign up`" }],
+  "ideas": [{ "quote": "a list of favourites would be nice", "time": "12:40", "text": "The heart on a course already saves it. What is missing is a page that shows them." }],
+  "leftOut": [{ "quote": "the green is ugly", "time": "15:02", "text": "Taste. Nothing people want to do depends on it." }],
+  "later": ["Signing in with a passkey."],
+  "notChecked": ["Paying with a real card: only the test card was used.", "A screen reader on a real phone."],
+  "sources": [{ "title": "WCAG 2.2, contrast (1.4.3)", "url": "https://www.w3.org/TR/WCAG22/#contrast-minimum" }]
+}

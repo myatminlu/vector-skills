@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Saved books</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="base.css">
+<!-- Flows first: each step is a screen (with its state) and what the person does there to get to the next one. `check` walks them
+     and counts; the budget is what you agreed. -->
+<script type="application/json" id="prototype">
+{
+  "device": "phone",
+  "flows": [
+    { "name": "Remove a book by mistake and get it back", "goal": "Nothing is lost by one wrong tap.", "budget": { "presses": 4 },
+      "steps": [["books", "taps a book"], ["book", "taps Remove"], ["book?state=remove", "confirms"], ["books?state=removed", "taps Undo"], ["books"]] }
+  ]
+}
+</script>
+<!-- The other languages. The first one is what stands in the page; here it says what the guide calls the states of your own. -->
+<script type="application/json" id="strings">
+{
+  "en": { "state.removed": "A book was just removed" },
+  "my": {
+    "state.removed": "စာအုပ်တစ်အုပ် ဖယ်ပြီးပါပြီ",
+    "books.title": "သိမ်းထားသော စာအုပ်များ", "books.empty.title": "သိမ်းထားသော စာအုပ် မရှိသေးပါ", "books.empty.text": "စာအုပ်တစ်အုပ်မှာ ♡ ကို နှိပ်ထားရင် ဒီမှာ ပြန်ရှာလို့ရပါတယ်။", "books.empty.go": "စာအုပ်များ ကြည့်ရန်",
+    "books.error.title": "စာရင်းကို ဖွင့်လို့မရပါ", "books.error.text": "အင်တာနက် မရှိလို့ ဖြစ်နိုင်ပါတယ်။ သိမ်းထားတာတွေ မပျောက်ပါဘူး။", "books.error.go": "ထပ်ကြိုးစားရန်", "books.removed": "ဖယ်ရှားပြီးပါပြီ", "books.undo": "ပြန်ယူရန်",
+    "book.remove": "စာရင်းမှ ဖယ်ရှားရန်", "book.remove.title": "ဒီစာအုပ်ကို ဖယ်ရှားမလား။", "book.remove.text": "မှတ်ထားတဲ့ မှတ်စု ၃ ခုလည်း ပါသွားပါမယ်။", "book.keep": "မဖယ်ရှားတော့ပါ", "back": "နောက်သို့", "loading": "ဖွင့်နေသည်"
+  }
+}
+</script>
+</head>
+<body>
+
+<!-- Shared parts are written once and used on every screen. A bar for two to five places:
+     <template data-part="tabs"><a href="#/books"><i data-icon="bookmark"></i><span data-t="tab.saved">Saved</span></a> …</template>
+     and on each screen, after main: <nav class="tabs" data-use="tabs" aria-label="Main"></nav> -->
+
+<!-- An example of the form. Replace both screens with your own. -->
+<section data-screen="books" data-title="Saved books" data-states="ready, removed, loading, empty, error">
+  <header class="top large"><h1 class="text-title" data-t="books.title">Saved books</h1></header>
+  <main class="stack">
+    <ul class="list" data-when="ready removed">
+      <li data-when="removed"><div class="line"><span class="grow muted" role="status" data-t="books.removed">Removed</span><button class="button quiet" data-go="#/books" data-t="books.undo">Undo</button></div></li>
+      <li data-when="ready"><a href="#/book"><span class="grow"><strong>The Glass Palace</strong><small>Amitav Ghosh</small></span><i data-icon="chevron-right"></i></a></li>
+      <li><a href="#/book"><span class="grow"><strong>Smile as They Bow</strong><small>Nu Nu Yi</small></span><i data-icon="chevron-right"></i></a></li>
+    </ul>
+    <div class="stack" data-when="loading" aria-busy="true"><span class="visually-hidden" data-t="loading">Loading</span><span class="skeleton" style="height:64px"></span><span class="skeleton" style="height:64px"></span><span class="skeleton" style="height:64px"></span></div>
+    <div class="empty" data-when="empty"><h2 class="text-headline" data-t="books.empty.title">No saved books yet</h2><p data-t="books.empty.text">Tap ♡ on a book and you will find it here again.</p><a class="button" href="#/book" data-t="books.empty.go">Look at books</a></div>
+    <div class="empty" data-when="error"><h2 class="text-headline" data-t="books.error.title">The list did not open</h2><p data-t="books.error.text">You may be offline. Nothing you saved is lost.</p><button class="button" data-go="#/books" data-t="books.error.go">Try again</button></div>
+  </main>
+</section>
+
+<section data-screen="book" data-title="Book" data-states="ready, remove">
+  <header class="top"><button class="icon-button" data-go="back" aria-label="Back" data-t-aria-label="back"><i data-icon="back"></i></button></header>
+  <main class="stack reading">
+    <h1 class="text-large-title">The Glass Palace</h1>
+    <p class="muted">Amitav Ghosh, 2000</p>
+    <p class="text-reading">Three generations between Mandalay, Ratnagiri and Rangoon, from the fall of the last king to the present.</p>
+    <button class="button second" data-go="#/book?state=remove"><i data-icon="trash-2"></i><span data-t="book.remove">Remove from saved</span></button>
+  </main>
+  <dialog data-when="remove" aria-labelledby="remove-title">
+    <div class="stack">
+      <h2 class="text-title" id="remove-title" data-t="book.remove.title">Remove this book?</h2>
+      <p data-t="book.remove.text">Your 3 notes in it go with it.</p>
+      <button class="button danger wide" data-go="#/books?state=removed" data-t="book.remove">Remove from saved</button>
+      <button class="button second wide" data-go="#/book" data-t="book.keep" autofocus>Keep it</button>
+    </div>
+  </dialog>
+</section>
+
+<script src="icons.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

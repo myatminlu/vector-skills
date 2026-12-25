@@ -23,6 +23,8 @@ tester, your memory and your release manager.
 - **Test the app yourself** — Maestro on the iOS simulator and the Android emulator, a QA screenshot tour, a hardening matrix.
 - **Hand over a repo another agent can continue** — `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), brief, screen inventory, human-task list.
 - **Ship it** with the companion skill `app-store-play-store-submission` (audit, release builds, rejections).
+- **No design yet?** `ui-ux-designer` makes the flow, every screen and state, and the `theme.ts` this starter uses;
+  `ui-ux-audit` finds out what is wrong with an app that exists.
 
 ## Quick start
 

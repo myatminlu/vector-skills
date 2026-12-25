@@ -1,0 +1,90 @@
+{
+  "checked": "December 2026",
+  "read this": "Platforms change these numbers without notice: the current help page decides. null = no published number found. strength says how a number was found. official = on the platform's own help or developer page (most of them read as a quotation in a search result); measured = other people measured it, the platform does not publish it; house = our own working rule.",
+  "targets": {
+    "youtube": {
+      "name": "YouTube", "size": "1920x1080", "shape": [1.34, 2.4], "fps": [24, 60], "seconds": [1, 43200], "gigabytes": 256,
+      "video": ["h264", "hevc", "vp9", "av1", "prores"], "audio": ["aac", "opus", "pcm"], "editLists": false,
+      "loudness": -14, "peak": -1,
+      "strength": { "file rules": "official (help page 1722171: no edit lists, index at the front, closed group of pictures of half the frame rate, upload at the recorded rate)", "length": "official: 15 minutes until the account is verified, then 12 hours or 256 GB", "loudness": "house: YouTube publishes no target; third parties report that louder videos are turned down to about -14 LUFS and quieter ones are not turned up" },
+      "hints": ["No black bars in the file: the player adds them itself", "End screen: keep the last 5 to 20 seconds free of important picture and words", "Chapters: the first at 00:00, at least three, each 10 seconds or longer", "Wider than square stays out of Shorts"]
+    },
+    "short": {
+      "name": "YouTube Shorts", "size": "1080x1920", "shape": [0.5, 1.0], "fps": [24, 60], "seconds": [1, 180], "gigabytes": 256,
+      "video": ["h264", "hevc", "vp9", "av1"], "audio": ["aac", "opus"], "editLists": false,
+      "covered": { "top": 0.1, "bottom": 0.25, "right": 0.1, "left": 0 }, "loudness": -14, "peak": -1,
+      "strength": { "length": "official: square or vertical, up to 3 minutes", "covered": "official, from a Google page about advertisements", "loudness": "house" },
+      "hints": ["Songs from the Shorts library: mostly up to 90 seconds, some only 60 or 30"]
+    },
+    "reel": {
+      "name": "Instagram Reels", "size": "1080x1920", "shape": [0.5, 1.0], "fps": [23, 60], "fpsFixed": true, "seconds": [3, 900], "gigabytes": 0.3,
+      "video": ["h264", "hevc"], "audio": ["aac"], "editLists": false, "widest": 1920,
+      "covered": { "top": 0.14, "bottom": 0.35, "right": 0.06, "left": 0.06 }, "loudness": -14, "peak": -1,
+      "strength": { "file rules": "official for the publishing interface (23 to 60 fps, 25 Mbit/s, 300 MB, 15 minutes); the app takes up to 20 minutes. An older help page asks for at least 30 fps: a film at 25 is taken, do not convert it", "covered": "official, from the page about Reels advertisements", "loudness": "house" },
+      "hints": ["Only reels of 3 minutes or less are recommended to people who do not follow the account"]
+    },
+    "story": {
+      "name": "Stories", "size": "1080x1920", "shape": [0.5, 0.6], "fps": [23, 60], "fpsFixed": true, "seconds": [3, 60], "gigabytes": 0.1,
+      "video": ["h264", "hevc"], "audio": ["aac"], "editLists": false,
+      "covered": { "top": 0.14, "bottom": 0.35, "right": 0.06, "left": 0.06 }, "loudness": -14, "peak": -1,
+      "strength": { "length": "official: 60 seconds a clip, longer ones are divided; 100 MB for the publishing interface", "covered": "the stricter of two official pages (one says 20 % at the bottom)", "loudness": "house" }
+    },
+    "tiktok": {
+      "name": "TikTok", "size": "1080x1920", "shape": null, "fps": [23, 60], "fpsFixed": true, "seconds": [1, 3600], "gigabytes": 4,
+      "video": ["h264", "hevc", "vp9"], "audio": ["aac"], "editLists": true,
+      "covered": { "top": 0.125, "bottom": 0.344, "right": 0.111, "left": 0.111, "buttons": [0.82, 0.4375, 1, 0.656] }, "loudness": -14, "peak": -1,
+      "strength": { "length": "official: upload up to 60 minutes; the posting interface 10 minutes", "file rules": "official for the posting interface", "covered": "measured by others from TikTok's template for advertisements; a longer text under the video covers more. For ordinary videos nothing is published. buttons (the column on the right, as [left, top, right, bottom]) is house: on tall phones it begins at about 82 % of the width; the template for advertisements keeps free from 72 %", "loudness": "house" }
+    },
+    "vertical": {
+      "name": "Shorts, Reels and TikTok", "size": "1080x1920", "shape": [0.5, 0.6], "fps": [24, 60], "fpsFixed": true, "seconds": [3, 180], "gigabytes": 0.3,
+      "video": ["h264"], "audio": ["aac"], "editLists": false,
+      "covered": { "top": 0.14, "bottom": 0.35, "right": 0.111, "left": 0.111, "buttons": [0.82, 0.4375, 1, 0.656] }, "loudness": -14, "peak": -1,
+      "strength": { "covered": "house: the strictest of the three added up", "loudness": "house" }
+    },
+    "facebook": {
+      "name": "Facebook", "size": "1080x1920", "shape": null, "fps": [24, 60], "seconds": null, "gigabytes": null,
+      "video": ["h264", "hevc"], "audio": ["aac"], "editLists": false,
+      "covered": { "top": 0.14, "bottom": 0.35, "right": 0.06, "left": 0.06 }, "loudness": -14, "peak": -1,
+      "strength": { "length": "official: every video is shared as a reel since a change announced in June 2025, at any length and shape; the publishing interface for reels takes 3 to 90 seconds", "covered": "as for Reels", "loudness": "house" },
+      "hints": ["Subtitles need the language in the file name: film.en_US.srt, film.my_MM.srt"]
+    },
+    "linkedin": {
+      "name": "LinkedIn", "size": "1920x1080", "shape": [0.42, 2.4], "fps": [10, 60], "seconds": [3, 900], "gigabytes": 5,
+      "video": ["h264", "hevc", "vp9"], "audio": ["aac"], "editLists": true, "loudness": -14, "peak": -1,
+      "strength": { "length": "official: 15 minutes from a computer, 10 from a phone", "loudness": "house" },
+      "hints": ["The feed starts videos without sound: burn the captions in, or add an SRT file from a computer"]
+    },
+    "x": {
+      "name": "X", "size": "1920x1080", "shape": [0.33, 3.0], "fps": [24, 60], "seconds": [1, 140], "gigabytes": 0.5,
+      "video": ["h264"], "audio": ["aac"], "editLists": true, "widest": 1920, "loudness": -14, "peak": -1,
+      "strength": { "length": "official for accounts that pay nothing; paying accounts up to 4 hours", "loudness": "house" }
+    },
+    "threads": {
+      "name": "Threads", "size": "1080x1920", "shape": [0.5, 2.4], "fps": [23, 60], "fpsFixed": true, "seconds": [1, 300], "gigabytes": 1,
+      "video": ["h264", "hevc"], "audio": ["aac"], "editLists": false, "widest": 1920, "loudness": -14, "peak": -1,
+      "strength": { "file rules": "official for the publishing interface", "loudness": "house" }
+    },
+    "podcast": {
+      "name": "podcasts", "size": "1920x1080", "shape": null, "fps": [24, 60], "seconds": null, "gigabytes": null,
+      "video": ["h264", "hevc"], "audio": ["aac", "mp3", "alac", "pcm", "flac"], "editLists": true, "loudness": -16, "peak": -1,
+      "strength": { "loudness": "official: Apple Podcasts asks for about -16 LUFS, one more or less, true peak not above -1 dB. Spotify plays everything at -14 LUFS" }
+    },
+    "web": {
+      "name": "a web page", "size": "1920x1080", "shape": null, "fps": [24, 60], "seconds": null, "gigabytes": null,
+      "video": ["h264"], "audio": ["aac"], "editLists": true, "loudness": -16, "peak": -1,
+      "strength": { "loudness": "house" },
+      "hints": ["Starts by itself only without sound: muted and playsinline in the video element", "Captions as WebVTT in a track element: browsers do not read SRT"]
+    },
+    "broadcast": {
+      "name": "European television", "size": "1920x1080", "shape": [1.7, 1.8], "fps": [25, 50], "fpsFixed": true, "seconds": null, "gigabytes": null,
+      "video": ["prores", "dnxhd", "h264", "mpeg2video"], "audio": ["pcm"], "editLists": true, "loudness": -23, "tolerance": 0.5, "peak": -1,
+      "strength": { "loudness": "official (EBU R 128, 2023): -23.0 LUFS, 0.5 LU more or less, 1 LU for live programmes, true peak not above -1 dB, measured as ITU-R BS.1770 says. The station's own delivery sheet decides everything else" }
+    }
+  },
+  "reading": {
+    "strength": "Netflix style guides for adults (read as quotations in search results), which many translators follow. others: 17 stands in the guides for German, Dutch, Portuguese, Slovak and Sámi and is taken for every language that is not named here. For children 13 instead of 17. my: no published figure exists; the Thai one is borrowed as the nearest. ja: characters a second could not be confirmed. Spaces and punctuation are counted, signs above and below a letter are not.",
+    "characters a second": { "en": 20, "hi": 22, "ar": 20, "th": 17, "my": 17, "km": 17, "lo": 17, "ko": 12, "zh": 9, "ja": 4, "others": 17 },
+    "characters a line": { "en": 42, "hi": 42, "ar": 42, "th": 35, "my": 35, "km": 35, "lo": 35, "ko": 16, "zh": 16, "ja": 13, "others": 42 },
+    "shortest": 0.834, "longest": 7, "gap in frames": 2
+  }
+}

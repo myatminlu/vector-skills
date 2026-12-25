@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Moving chart: three times as many mangoes</title>
+<!--
+  Idea      What "three times" means can be seen when the old stack is put against the new one: once, twice, three times. So the
+            old stack itself is the measure, and the sentence is finished only when it has fitted for the third time.
+  Reason    The numbers are things that are stacked: one crate stands for 100, all crates have the same height, and all stacks begin
+            at the same ground. The years and the first stack are there from the first frame. Ripe means this year, and nothing else.
+  Look at   the crates come faster and faster, so one feels that it is much before one can count. Then nothing moves for half a
+            second, and from there only the measure does. The number above a stack makes room for the crate that is just coming.
+  Numbers   Invented. Take real ones, name where they come from, and never cut the axis: a crate is a crate.
+-->
+<link rel="stylesheet" href="../stage/stage.css">
+<style>
+  #stage { --ground: 15cqh; --high: 3.9cqmin; --top: 6cqh; background: #dcebe6; color: #22302b; font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif; }
+  [data-shape=story] #stage { --ground: 32cqh; --high: 5cqmin; --top: 15cqh; }
+  h1 { position: absolute; left: 7cqw; top: var(--top); margin: 0; font-size: 8.4cqmin; line-height: 1.12; font-weight: 800; letter-spacing: -0.03em; }
+  #ground { position: absolute; left: 0; right: 0; bottom: 0; height: var(--ground); border-top: 0.7cqmin solid #22302b; }
+  #key { position: absolute; left: 7cqw; top: 8.2cqmin; font-size: 3.3cqmin; line-height: 1.4; font-weight: 500; }
+
+  .stack { --fruit: #7f9f45; position: absolute; left: var(--left); bottom: var(--ground); width: 17cqw; font-weight: 700; }
+  .stack.ripe { --fruit: #f08c1c; }
+  .crate { position: absolute; left: 0; right: 0; bottom: calc(var(--at) * var(--high)); height: var(--high); border: 0.45cqmin solid #6b4426; border-bottom-width: 0.9cqmin;
+    background: radial-gradient(circle at 50% calc(100% - 1.1cqmin), var(--fruit) 1.42cqmin, #0000 1.47cqmin) 0 0 / 20% 100% #4a2f1b; }
+  .stack b { position: absolute; left: 0; bottom: 0; font-size: 5cqmin; line-height: 1.3; }
+  .stack span { position: absolute; left: 0; top: 1.4cqmin; font-size: 4.2cqmin; line-height: 1.4; white-space: nowrap; }
+  .four { position: absolute; left: 0; bottom: calc(var(--at) * var(--high)); width: 100%; height: calc(4 * var(--high)); transform-origin: 50% 100%; }
+</style>
+
+<div id="stage">
+  <h1><span class="mask"><span>Mangoes sold in May</span></span><span class="mask"><span id="answer">Three times as many</span></span></h1>
+  <div id="ground"><div id="key">One crate stands for 100</div></div>
+</div>
+
+<script src="../stage/stage.js"></script>
+<script>
+  const film = stage({
+    seconds: 9.5, fps: 30,
+    shapes: { square: [1080, 1080], story: [1080, 1920] },
+    beats: {
+      old: [0, 'The first stack stands there, with the first half of the sentence'],
+      next: [0.4, 'The second year is stacked beside it'],
+      now: [1.9, 'This year: crate after crate, faster and faster'],
+      once: [5.45, 'The first stack has gone over to the new one: it fits once'],
+      twice: [6.25, 'It fits twice'],
+      thrice: [7.05, 'And a third time, exactly. The sentence is finished'],
+      read: [7.85, 'Nothing moves. Time to read'],
+    },
+    still: 'read+1',
+  });
+  const box = document.querySelector('#stage');
+  const add = (parent, html) => { parent.insertAdjacentHTML('beforeend', html); return parent.lastElementChild; };
+  const crates = (n) => Array.from({ length: n }, (_, i) => `<div class="crate" style="--at: ${i}"></div>`).join('');
+
+  /** come: the beat at which its crates begin to arrive, one after the other; the time between two of them shrinks from first to last. */
+  function stack({ year, sold, left, ripe, come, first = 0, last = 0 }) {
+    const el = add(box, `<div class="stack${ripe ? ' ripe' : ''}" style="--left: ${left}cqw">${crates(sold / 100)}<b></b><span>${year}</span></div>`);
+    const all = [...el.querySelectorAll('.crate')];
+    const lands = [];
+    let at = come ? film.time(come) : 0;
+    for (const [i, crate] of all.entries()) {
+      if (!come) { lands.push(-1); continue; }
+      film.move(crate, { at, for: 0.5, x: [`${103 - left}cqw`, 0], ease: 'out' });
+      lands.push(at + 0.3); // most of the way is done, and that is when one hears it
+      at += first + ((last - first) * i) / (all.length - 1);
+    }
+    const number = el.querySelector('b');
+    film.draw(({ t }) => {
+      const there = lands.filter((time) => time <= t).length;
+      const room = lands.reduce((sum, time) => sum + Math.min(1, Math.max(0, (t - time) / 0.13 + 1.6)), 0);
+      number.textContent = there ? (there * 100).toLocaleString('en') : '';
+      number.style.bottom = `calc(${room} * var(--high) + 0.6cqmin)`;
+    });
+    return lands.at(-1);
+  }
+  stack({ year: 2024, sold: 400, left: 7 });
+  film.cue('last crate of 2025', { at: stack({ year: 2025, sold: 700, left: 29, come: 'next', first: 0.14, last: 0.14 }) });
+  film.cue('last crate of 2026', { at: stack({ year: 2026, sold: 1200, left: 51, ripe: true, come: 'now', first: 0.22, last: 0.09 }) });
+
+  // The measure: the first stack, three times on top of itself, each time from its own place. It lands on the beat.
+  const measure = add(box, '<div class="stack" style="--left: 76cqw"><span></span></div>');
+  const fits = ['once', 'twice', 'thrice'];
+  for (const [i, beat] of fits.entries()) {
+    const four = add(measure, `<div class="four" style="--at: ${i * 4}">${crates(4)}</div>`);
+    film.move(four, { at: `${beat}-0.8`, for: 0.8, x: ['-69cqw', 0], ease: 'inOut' });
+    film.move(four, { at: `${beat}-0.8`, for: 0.45, y: [`calc(${i * 4} * var(--high))`, 'calc(-3 * var(--high))'], ease: 'rise' });
+    film.move(four, { at: `${beat}-0.35`, for: 0.35, y: ['calc(-3 * var(--high))', 0], ease: 'fall' });
+    film.move(four, { at: beat, for: 0.06, scaleY: [1, 0.97], ease: 'rise' }); // heavy: it gives way for a moment
+    film.move(four, { at: `${beat}+0.06`, for: 0.14, scaleY: [0.97, 1], ease: 'inOut' });
+    film.cue(`fits ${beat}`, { at: beat });
+  }
+  film.draw(({ t }) => {
+    const times = fits.filter((beat) => film.time(beat) <= t).length;
+    measure.querySelector('span').textContent = times ? `2024 × ${times}` : '';
+  });
+
+  film.move('#answer', { at: 'thrice+0.25', for: 0.55, y: ['140%', 0], ease: 'out' });
+</script>
+</html>

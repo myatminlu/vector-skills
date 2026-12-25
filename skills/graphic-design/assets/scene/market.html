@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+  Starter: a drawn scene for poster, post and story, in Burmese and English. The market, its hours and its street are invented.
+
+  The idea: people come by motorbike and go home with a forest. The number plate, the one thing on a bike that carries
+  letters anyway, says when; the wheel stands in the gap of the headline. Another job needs another idea.
+  Worth keeping: the drawing is a list of short calls in load.js, so it can be moved, cropped and grown for each format; the
+  lamps of the scene choose the colours; picture and words touch in one place; words are text and can be corrected.
+
+  Copy this folder into the work folder, then:
+    node <this skill>/scripts/type-sheet.mjs --words "အပင်ညဈေး / Plant night market" --get "Noto Sans Myanmar:900, Noto Sans Myanmar:700, Gabarito:900, Gabarito:700"
+    node <this skill>/scripts/render.mjs market.html --for a3,ig-portrait,story --copy brief.md --ink brief.md --review
+    node <this skill>/scripts/preflight.mjs artwork/market-a3.pdf --print
+-->
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<title>Plant night market</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  /* The size a plain browser shows. render.mjs puts the real one, the bleed and the covered edges in its place. */
+  :root { --w: 1080px; --h: 1350px; --bleed: 0px; }
+  :root { --ground: #2c1033; --dark: #12041a; --tread: #56305f; --light: #ffeec2; --lit-green: #a8cf4b; --green: #3f9a4e; --night-green: #1d6147;
+    --red: #d93a2b; --night-red: #93252f; --lamp: #ff5a38; --amber: #ffa62b; --skin: #d98d5a; }
+  body { margin: 0; }
+  main { width: var(--w); height: var(--h); padding: var(--bleed); overflow: hidden; background: var(--ground); }
+  svg { display: block; width: 100%; height: 100%; overflow: visible; } /* as large as the cut piece; what runs over its edge fills the bleed */
+  text { font: 900 42px "Noto Sans Myanmar"; fill: var(--light); font-synthesis: none; }
+  .en { font-family: "Gabarito"; } .fact { font-size: 12px; } .fact.en { font-size: 11px; } .fact:not(.name) { font-weight: 700; }
+  .plate { fill: var(--dark); text-anchor: middle; } .end { text-anchor: end; }
+  .cut { stroke: var(--ground); stroke-width: 1.8; stroke-linejoin: round; } .flat { stroke: none; }
+  .line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .ground { fill: var(--ground); } .dark { fill: var(--dark); } .light { fill: var(--light); } .lit-green { fill: var(--lit-green); } .green { fill: var(--green); } .night-green { fill: var(--night-green); }
+  .red { fill: var(--red); } .night-red { fill: var(--night-red); } .lamp { fill: var(--lamp); } .amber { fill: var(--amber); } .skin { fill: var(--skin); } .road { fill: var(--tread); }
+</style>
+</head>
+<body>
+<main></main>
+<script src="load.js"></script>
+<script>
+  const { shape: form, print } = document.documentElement.dataset; // tall, portrait …; print only on paper
+  const text = (x, y, words, look = '') => `<text x="${x}" y="${y}" class="${look}">${words}</text>`;
+  const bike = (x, y, size, more) => `<g transform="translate(${x} ${y}) rotate(6) scale(${size})">${load({ plate: ['MDY', 'စနေ ၇–၁၀'], ...more })}</g>`;
+  // The two halves of the name leave room for the wheel. Burmese stacks marks below its letters: 20 units from line to line.
+  const name = (x, y) => text(x, y, 'အပင်') + text(297 - x, y, 'ညဈေး', 'end');
+  // Both languages say everything: the plate alone would tell the hours only to those who read Burmese.
+  const lines = [['စနေနေ့တိုင်း', 'ည ၇ နာရီမှ ၁၀ နာရီ', 'နမူနာလမ်း၊ မန္တလေး'], ['Plant night market', 'Every Saturday, 7 to 10 pm', 'Example Street, Mandalay']];
+  const facts = (x, y, step) => lines[0].map((words, i) => text(x, y + i * step, words, 'fact')).join('') + lines[1].map((words, i) => text(150, y + i * step, words, `fact en${i ? '' : ' name'}`)).join('');
+
+  // Every sheet is 297 units wide. What differs is its height and what an app covers.
+  const [high, art] = print !== undefined
+    ? [420, bike(133, 319, 0.93) + name(16, 328) + facts(16, 363.5, 20)]
+    : form === 'tall'
+      ? [528, bike(133, 329, 0.97, { grow: 1.12 }) + name(18.5, 338) + facts(18.5, 374, 20) + '<path class="road" d="M136 440H164L167 462H133ZM131 478H169L173 506H127ZM125 520H175L176 528H124Z"/>']
+      : [371.25, bike(133, 269, 0.93) + name(16, 278) + facts(16, 314.5, 19.5)];
+  document.querySelector('main').innerHTML = `<svg viewBox="0 0 297 ${high}">${art}</svg>`;
+</script>
+</body>
+</html>

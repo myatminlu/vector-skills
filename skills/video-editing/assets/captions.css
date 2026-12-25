@@ -1,0 +1,29 @@
+/*
+  Looks for burned-in captions. captions.mjs draws every caption as <div class="cap LOOK"><p><span>line</span></p>…</div>;
+  with --mark the word that is being spoken is a <mark>. The script sets --size, the size of the letters.
+  For a brand copy this file next to edit.json, change colours and font there, and pass --css.
+*/
+.cap { --ink: #fff; --ground: rgb(12 14 18 / 0.82); --mark: #ffd60a;
+  --font: "Inter", "Segoe UI", "Helvetica Neue", Arial, "Noto Sans Myanmar", "Myanmar Text", "Myanmar Sangam MN", "Padauk", "Noto Sans Thai", "Noto Sans Khmer", sans-serif;
+  font: 600 var(--size)/1.32 var(--font); color: var(--ink); text-align: center; isolation: isolate; }
+.cap p { width: fit-content; margin: 0 auto; white-space: pre; }
+.cap span { position: relative; z-index: 1; } /* above the ground of the next line, which would cut the signs below a letter */
+.cap mark { background: none; color: var(--mark); }
+/* Burmese, Thai, Khmer, Lao, Tibetan and the Indic scripts put signs above and below the letters: they need the room. */
+.cap.tall { line-height: 1.62; }
+
+/* box: white on dark, readable on every picture. captions.mjs takes it for wide films. */
+.box p { background: var(--ground); padding: 0 0.4em; }
+.box p:first-child { padding-top: 0.06em; }
+.box p:last-child { padding-bottom: 0.1em; }
+.box.tall p:first-child, .card.tall p:first-child { padding-top: 0.16em; }
+
+/* outline: white letters with a thin dark edge and a soft shadow, only for a calm and even picture. */
+.outline { font-weight: 700; }
+.outline span { -webkit-text-stroke: 0.12em #0b0d10; paint-order: stroke fill; text-shadow: 0 0 0.3em rgb(0 0 0 / 0.55), 0 0.04em 0.1em rgb(0 0 0 / 0.45); }
+
+/* card: dark words on a plain light card. captions.mjs takes it for upright films. A brand puts its own colour here. */
+.card { --ink: #14171c; --ground: #fff; --mark: #c4005f; }
+.card p { background: var(--ground); padding: 0 0.44em; border-radius: 0.2em; }
+.card p:first-child { padding-top: 0.06em; }
+.card p:last-child { padding-bottom: 0.1em; }

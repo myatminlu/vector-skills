@@ -1,0 +1,30 @@
+/* The ground every scene stands on. Give sizes inside #stage in cqw, cqh and cqmin (hundredths of its width, height and shorter
+   side): then the picture fits every shape. What must stand differently: @container (orientation: portrait) { h1 { … } }, or for
+   one named shape [data-shape=story] h1 { … } */
+html, body { margin: 0; height: 100%; }
+body { overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; width: calc(var(--w, 1920) * 1px); height: calc(var(--h, 1080) * 1px); overflow: hidden; container-type: size; transform-origin: 0 0; }
+#stage * { box-sizing: border-box; }
+/* A film without a ground, to be laid over something else. */
+[data-transparent] #stage { background: none !important; }
+
+/* Something comes up from behind an edge: put it into a .mask and move it by y: ['140%', 0]. The little room above and below keeps
+   accents, tails and stacked marks whole when the lines are tight; to the left and right nothing is cut. */
+.mask { --room: max(0.08em, (1.5em - 1lh) / 2); display: block; overflow-y: clip; padding-block: var(--room); margin-block: calc(-1 * var(--room)); }
+.mask > * { display: inline-block; }
+
+/* Letters of these scripts join, stack or change places: no spacing, capitals or slanting, and lines so high that a mask cuts no
+   mark (measured with real words, December 2026). The script's own font stands first, because the first one sets the line.
+   This is stronger than h1 { … } and weaker than .title { … }. A span or b without a lang takes what the element around it has. */
+:lang(my) { --script: 'Noto Sans Myanmar', 'Myanmar Text', 'Myanmar MN', Padauk, sans-serif; --line: 1.65; }
+:lang(km) { --script: 'Noto Sans Khmer', 'Khmer UI', 'Khmer MN', sans-serif; --line: 1.95; }
+:lang(lo) { --script: 'Noto Sans Lao', 'Lao UI', 'Lao MN', sans-serif; --line: 1.6; }
+:lang(th) { --script: 'Noto Sans Thai', 'Leelawadee UI', Thonburi, sans-serif; --line: 1.5; }
+:is(:lang(hi), :lang(mr), :lang(ne)) { --script: 'Noto Sans Devanagari', 'Nirmala UI', 'Kohinoor Devanagari', sans-serif; --line: 1.4; }
+:lang(bn) { --script: 'Noto Sans Bengali', 'Nirmala UI', 'Bangla MN', sans-serif; --line: 1.4; }
+:is(:lang(ar), :lang(fa), :lang(ps)) { --script: 'Noto Sans Arabic', 'Segoe UI', 'Geeza Pro', sans-serif; --line: 1.75; }
+:lang(ur) { --script: 'Noto Nastaliq Urdu', 'Urdu Typesetting', serif; --line: 2.9; }
+:lang(bo) { --script: 'Noto Serif Tibetan', 'Microsoft Himalaya', Kailasa, serif; --line: 2.4; }
+:where([lang], :not(span, b, strong, i, em, small, mark, a)):is(:lang(my), :lang(km), :lang(lo), :lang(th), :lang(bo), :lang(ar), :lang(fa), :lang(ps), :lang(ur), :lang(hi), :lang(mr), :lang(ne), :lang(bn), :lang(ta), :lang(te), :lang(kn), :lang(ml), :lang(si), :lang(gu), :lang(pa)) {
+  font-family: var(--script); line-height: var(--line, 1.5); letter-spacing: 0; text-transform: none; font-style: normal;
+}

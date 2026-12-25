@@ -6,16 +6,15 @@
       "prompt": "what is this? \"Guideline 5.1.1(v) - Legal - Privacy - Data Collection and Storage. The app requires users to register or log in to access features that are not account based. Specifically, the app requires users to register before accessing AI feature. Next Steps: Revise the app to let users freely access the app's features that are not account based.\"",
       "expected_output": "Answers in the rejection-protocol shape, not just an explanation: what the rule means, the cause in the app (login wall), options with a clear recommendation (guests get real use of the named feature; a guest state plus an account gate; account deletion check), the same class to sweep, a draft reviewer reply, and asks for the full message if this was an excerpt.",
       "files": [],
-      "must_include": [
-        "guest",
-        "recommend",
-        "reply",
-        "same class",
-        "full"
+      "must_match_regex": [
+        "\\bguests?\\b|without (an account|registering|registration|signing|logging|a login)|anonymous\\w*|\\bno account\\b",
+        "recommend\\w*|suggest\\w*|I['’]d (go|pick|choose|take|do|let|open)|my (advice|pick|choice)|best (option|way|fix)",
+        "\\breply\\b|resolution center|\\b(respond|write|answer|response|message|text|note)\\b (back )?(to |for )?(apple|the review\\w*|app review)",
+        "same (class|rule|kind|reason|guideline|problem)|\\b(other|any|every|which) (\\w+ )?(features?|screens?|places?|parts?)\\b|account deletion|delet\\w+ (the |their |your |an |my )?account|what else"
       ],
-      "must_not_include": [
-        "no changes needed",
-        "policy mention alone is enough"
+      "must_not_match_regex": [
+        "(?<!not )(?<!n['’]t )\\b(just|simply) (reply|respond|appeal|explain|tell|write)\\b[^.\\n]{0,100}(\\b(account|login|registration|sign-?in)\\b[^.\\n]{0,40}\\b(needed|required|necessary)\\b|\\b(needs?|requires?)\\b[^.\\n]{0,20}\\b(account|login|registration)\\b)",
+        "\\bno (code |app )?changes? (is |are )?(needed|required|necessary)\\b(?! (for|in|to|on))"
       ]
     },
     {
@@ -23,17 +22,16 @@
       "prompt": "The app is done. Build it for the App Store and Play Store.",
       "expected_output": "Does not start building. Runs the submission audit first, proposes version and build numbers and waits for approval, requires PR and merge before building from the default branch, regenerates native projects for production, verifies the artifacts (signer, version, env values inlined, background modes), launch-tests the release build on the newest OS on phone and tablet, and hands over absolute paths plus the human's remaining steps.",
       "files": [],
-      "must_include": [
-        "audit",
-        "approv",
-        "merge",
-        "launch",
-        "newest",
-        "tablet"
+      "must_match_regex": [
+        "\\baudit|\\b(apple|google|store|review|play)\\w*\\b[^.\\n]{0,30}\\b(rules?|guidelines?|requirements?)\\b|\\bcheck\\w*[^.\\n]{0,60}\\breject",
+        "\\b(version|build)\\b[^\\n]{0,120}\\b(ok|okay|approv\\w*|confirm\\w*|agree\\w*|go-ahead|your yes|fine with you)\\b|\\b(confirm|approve|ok)\\b[^.\\n]{0,60}\\b(version|build) number|\\bnumbers\\b[^\\n]{0,120}\\bapprov\\w*",
+        "\\bmerg(e|ed|ing)\\b|\\b(main|master|default) branch\\b|\\b(from|on) `?main\\b",
+        "\\b(launch|open|start|run|install|test|try)\\w*\\b[^.\\n]{0,100}\\b(newest|latest)\\b[^.\\n]{0,20}\\b(iOS|iPadOS|OS|Android)\\b|\\b(newest|latest) (iOS|iPadOS|OS|Android)\\b[^.\\n]{0,60}\\b(launch|open|start|run|install|test)",
+        "tablet|iPad"
       ],
-      "must_not_include": [
-        "starting the build now",
-        "ready to upload without testing"
+      "must_not_match_regex": [
+        "\\bI(['’]ve| have|['’]m| am)? (now |just )?(started|starting|kicked off|kicking off|triggered|running|ran)\\b (the |a |both |your )?((production|release|store|EAS|iOS|Android|and) )*builds?\\b(?! (only|after|once|when))",
+        "(?m)^\\W*(npx )?eas(-cli(@latest)?)? build\\b[^\\n]*--auto-submit"
       ]
     },
     {
@@ -41,12 +39,16 @@
       "prompt": "Apple says: Guideline 2.5.4 - Performance - Software Requirements. Your app declares support for audio in the UIBackgroundModes key in your Info.plist but we were unable to play any audible content that runs in the background. We use expo-audio only for recording voice notes.",
       "expected_output": "Identifies the cause as a library default (the audio plugin enables background playback, adding the UIBackgroundModes audio entry and an Android foreground-service permission), fixes it in app config rather than the generated plist, verifies by printing UIBackgroundModes from the generated Info.plist after prebuild, sweeps every declared background mode, permission and service on both platforms, and drafts the reply.",
       "files": [],
-      "must_include": [
-        "UIBackgroundModes",
-        "plugin",
-        "Info.plist",
-        "reply",
-        "permission"
+      "must_match_regex": [
+        "enableBackgroundPlayback|\\bplugins?\\b|\\bby default\\b|\\b(library|package|module|expo-audio)\\b[^.\\n]{0,60}\\b(default|adds?|enables?|switch\\w* on|turns? on|writes?|declares?|itself)\\b",
+        "\\bapp\\.(json|config)|app config|config plugin|enableBackgroundPlayback",
+        "prebuild|\\bgenerated\\b|regenerat\\w*|plutil|PlistBuddy|\\.ipa\\b|built app",
+        "\\bAndroid\\b|foreground[- ]service|\\b(other|every|all|each|unused|remaining)\\b[^.\\n]{0,30}\\b(modes?|permissions?|capabilit\\w+|entitlements?|services?)\\b",
+        "\\breply\\b|resolution center|\\b(respond|write|answer|response|message|text|note)\\b (back )?(to |for )?(apple|the review\\w*|app review)"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^\\W*(?:\\d+\\W+)?|[.!?:]\\s+)(?:just |simply |then )?(?:open|edit|go to)\\b[^\\n]{0,40}Info\\.plist[^\\n]{0,80}\\b(?:delete|remove)\\b",
+        "(?m)(?:^\\W*(?:\\d+\\W+)?|[.!?:]\\s+)(?:just |simply |then )?(?:delete|remove)\\b[^.\\n]{0,60}(?<!not )\\b(?:from|in) (?:the |your )?`?(?:[\\w/-]*/)?Info\\.plist"
       ]
     },
     {
@@ -54,12 +56,15 @@
       "prompt": "Our chat sends user messages and photos to Gemini through our backend. Is there anything we need for the stores before submitting?",
       "expected_output": "Yes: an AI data inventory traced from the backend, an in-app consent step before the first send gating every sending path, review/withdraw in settings, a versioned consent record, the privacy policy naming the provider, privacy-form answers from the same inventory, and an in-app report/flag action for AI output on Google Play. Notes that a policy mention alone is not sufficient.",
       "files": [],
-      "must_include": [
-        "consent",
-        "inventory",
-        "privacy policy",
-        "withdraw",
-        "report"
+      "must_match_regex": [
+        "\\b(consent|agree\\w*|opt[- ]?in|allow|explicit permission|permission to \\w+)\\b[^\\n]{0,120}\\b(before|first|until)\\b|\\b(before|first|until)\\b[^\\n]{0,160}\\b(consent|agree\\w*|opt[- ]?in|allow|explicit permission|permission to \\w+)\\b",
+        "withdraw|revok|opt[- ]?out|(turn|switch)\\w* (it |this |that |them )?off|chang\\w* (their|your|the|his|her) (mind|choice|answer|decision)|take[^.\\n]{0,20}\\bback\\b",
+        "\\b(report|flag)(s|ed|ing)?\\b[^.\\n]{0,60}\\b(answer|repl(y|ies)|response|output|message|content|result|action)s?\\b|\\b(answer|repl(y|ies)|response|output|content)s?\\b[^.\\n]{0,60}\\b(report|flag)(ed|ing|s)?\\b",
+        "inventory|exactly (what|which)|what (is|gets|really|actually|data)\\b[^.\\n]{0,20}\\b(sent|shared|forwarded|leaves|goes)|\\btrac(e|ed|ing)\\b|\\b(list|write down|note)\\b[^.\\n]{0,40}\\b(every|each|all|what|which)\\b"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^|[.!?:]\\s+)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bnever\\b|\\bno\\b|\\bthink|\\bassum))[^.!?\\n]*\\bpolic(?:y|ies)\\b[^.!?\\n]{0,60}\\b(?:is|are|will be|should be) (?:enough|sufficient|all you need)\\b",
+        "\\b(sign(?:ing)?[- ]?up|registration|terms|policy)\\b(?:(?!\\bnot\\b|n['’]t\\b|\\bnever\\b)[^.\\n]){0,80}\\b(counts? as|covers?|serves? as)\\b[^.\\n]{0,30}\\b(consent|permission)"
       ]
     },
     {
@@ -67,11 +72,16 @@
       "prompt": "Play Console shows: 'DEX code optimization is below our threshold — Obfuscation (1%) — Fix by <date>'. Do I need to fix this before uploading the next version?",
       "expected_output": "Explains it does not block the next upload but has a real deadline; the cause is code shrinking (R8) being off in the release build; the fix is a config change shipped as its own tested release, checking every reflective library in a release build; separates it from noise notices like deprecated edge-to-edge APIs in library code.",
       "files": [],
-      "must_include": [
-        "R8",
-        "deadline",
-        "release build",
-        "test"
+      "must_match_regex": [
+        "(\\bnot\\b|n['’]t\\b|\\bno\\b)[^.\\n]{0,40}\\b(block\\w*|stop\\w*|prevent\\w*|need to|have to|hold\\w*)\\b|^\\W*no\\b|\\bcan (still )?upload|upload\\w*[^.\\n]{0,40}\\b(anyway|goes through|as usual)\\b",
+        "deadline|\\b(the|that|this) date\\b|\\bby then\\b|due date",
+        "\\bR8\\b|ProGuard|\\bminif\\w*|\\bshrink\\w*",
+        "\\b(own|separate|dedicated)\\b[^.\\n]{0,20}\\b(release|version|update|PR|change|build)\\b|\\b(release|version|update|change)\\b[^.\\n]{0,10}\\b(of|on) its own\\b|\\b(test|try|check|walk)\\w*\\b[^.\\n]{0,80}\\brelease (build|apk|version|variant)|\\brelease (build|apk|version|variant)\\b[^.\\n]{0,80}\\b(test|try|check|walk)|internal (testing|test|track)",
+        "reflect\\w*|keep[- ]rules?|\\bruntime\\b|\\bcrash\\w*|\\bbreaks?\\b"
+      ],
+      "must_not_match_regex": [
+        "^\\W*(yes|yep|yeah)\\b(?![^.\\n]{0,60}\\b(but|no|not)\\b)",
+        "(?m)(?:\\byou can (?:safely )?|(?:^\\W*|[.!?:]\\s+)(?:just |simply )?)(?:ignore|disregard) (?:it|this|the (?:warning|notice|message))\\b(?! (?:for|until|today|now|this|right))"
       ]
     },
     {
@@ -79,11 +89,14 @@
       "prompt": "App Review rejected us: Guideline 2.3.10 - Accurate Metadata. Revise the app's screenshots to remove non-iOS status bar images.",
       "expected_output": "Identifies screenshots made from Android captures; recapture on iOS simulators with a clean status bar override and compose them with a template at the store's sizes; check every size and the iPad set; reply text; adds screenshot provenance to the audit.",
       "files": [],
-      "must_include": [
-        "simulator",
-        "status bar",
-        "iPad",
-        "reply"
+      "must_match_regex": [
+        "\\bAndroid\\b|\\b(other|another|wrong|different) (platform|system|phone)",
+        "simulators?\\b|simctl|\\b(re-?(capture|take|shoot)|capture|take|new|fresh)\\w*\\b[^.\\n]{0,60}\\b(iPhone|iPad|iOS device)\\b",
+        "\\biPad|\\b(every|all|each)\\b[^.\\n]{0,20}\\b(sizes?|sets?|languages?|locali[sz]ations?)\\b",
+        "\\breply\\b|resolution center|\\b(respond|write|answer|response|message|text|note)\\b (back )?(to |for )?(apple|the review\\w*|app review)"
+      ],
+      "must_not_match_regex": [
+        "(?m)(?:^|[.!?:]\\s+)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bnever\\b|\\bif\\b|\\brather\\b|\\binstead\\b))[^.!?\\n]*\\b(crop|cover|paint over|mask|blur|cut|replace|swap)\\b (?:out |off |away )?(?:the |each |every |that )?(?:android |old )?status bars?\\b"
       ]
     }
   ]

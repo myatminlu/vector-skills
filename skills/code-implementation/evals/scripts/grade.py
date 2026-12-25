@@ -3,7 +3,8 @@
 
 Checks that an agent's response to each eval prompt contains the
 must_include keyphrases (and optional must_match_regex patterns) while
-excluding any must_not_include anti-pattern phrases declared in evals.json.
+excluding any must_not_include phrases and must_not_match_regex patterns
+declared in evals.json.
 This is a coarse deterministic check, not an LLM judge — it catches gross
 misses (wrong topic, missing required terms, or blatant anti-patterns)
 rather than subtle correctness issues.
@@ -39,6 +40,7 @@ def grade_one(
     must_include: list[str],
     must_not_include: list[str] | None = None,
     must_match_regex: list[str] | None = None,
+    must_not_match_regex: list[str] | None = None,
 ) -> tuple[list[str], list[str], list[str]]:
     """Return (hits, misses, forbidden_hits) — case-insensitive matching."""
     hay = response.lower()
@@ -60,6 +62,9 @@ def grade_one(
     for forbidden in must_not_include or []:
         if forbidden.lower() in hay:
             forbidden_hits.append(forbidden)
+    for pattern in must_not_match_regex or []:
+        if re.search(pattern, response, re.IGNORECASE):
+            forbidden_hits.append(f"/{pattern}/")
 
     return hits, misses, forbidden_hits
 
@@ -95,11 +100,12 @@ def main() -> int:
         must = ev.get("must_include", [])
         must_regex = ev.get("must_match_regex", [])
         must_not = ev.get("must_not_include", [])
+        must_not_regex = ev.get("must_not_match_regex", [])
         total_required = len(must) + len(must_regex)
-        if total_required == 0 and not must_not:
+        if total_required == 0 and not must_not and not must_not_regex:
             skipped += 1
             continue
-        hits, misses, forbidden_hits = grade_one(resp, must, must_not, must_regex)
+        hits, misses, forbidden_hits = grade_one(resp, must, must_not, must_regex, must_not_regex)
         ratio = (len(hits) / total_required) if total_required else 1.0
         ok = (ratio >= args.threshold) and not forbidden_hits
         if ok:
