@@ -356,7 +356,7 @@ async function auditPage(browser, lens, target, options) {
       if (stop.stuck) add('focus-trap', base, stop, 'the next Tab stayed here');
       else if (!stop.visible || !stop.inView) add('focus-lost', base, stop, stop.visible ? 'outside the visible area' : 'not visible');
       else if (stop.coveredBy) add('focus-covered', base, stop, `behind ${stop.coveredBy}${stop.backwards ? ', on the way back with Shift+Tab' : ''}`);
-      else if (stop.torn) add('focus-lost', base, stop, 'a script draws it anew when it gets the focus, and the focus is gone');
+      else if (stop.torn) add('focus-trap', base, stop, 'a script draws it anew each time it gets the focus: nobody can press it by keyboard or get past it');
       else if (stop.changed < 12 && !stop.types) add('focus-invisible', base, stop, 'no visible change on focus');
     }
     facts.cursorOnly = stops.filter((stop) => stop.types && stop.changed < 12 && !stop.torn && !stop.coveredBy).map((stop) => stop.selector);

@@ -385,21 +385,30 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.deepEqual(signals.map(({ check, text }) => `${check} ${text}`), ['focus-invisible Nothing shows'], read('calm/signals.md'));
   });
 
-  test('page-audit.mjs asks a control again when a script has just drawn it anew, and names one that loses the focus each time', { skip: needs.browser }, async () => {
+  test('page-audit.mjs asks a control again when a script has just drawn it anew, and names those that are drawn anew each time', { skip: needs.browser }, async () => {
     write('anew.html', `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Books</title><style>
       body{margin:16px;font:16px/1.5 sans-serif;color:#222;background:#fff}a,button{display:inline-block;min-height:48px;padding:12px;font:inherit;color:#114;background:#fff;border:1px solid #555}:focus-visible{outline:3px solid #1a4fa0}</style>
-      <h1>Books</h1><nav></nav><p id="mine"></p><button>Pay now</button><script>
-      const menu = document.querySelector('nav'), mine = document.querySelector('#mine');
+      <h1>Books</h1><nav></nav><p id="mine"></p><p id="ends"></p><p id="help"></p><button>Pay now</button><script>
+      const [menu, mine, ends, help] = ['nav', '#mine', '#ends', '#help'].map((name) => document.querySelector(name));
       const draw = () => { menu.innerHTML = '<a href="#a">All books</a> <a href="#b">Log in</a>'; };
       const own = () => { mine.innerHTML = '<button>My shelf</button>'; };
-      draw(); own();
-      menu.addEventListener('focusin', ({ target }) => { if (target.textContent === 'Log in' && !window.told) { window.told = true; setTimeout(draw, 5); } });
-      mine.addEventListener('focusin', () => setTimeout(own, 5));</script></html>`);
-    await run(path.join(audit, 'scripts/page-audit.mjs'), ['anew.html', '--out', 'anew', '--widths', '390,1280']);
-    const [{ signals, facts }] = JSON.parse(read('anew/signals.json')).pages;
-    assert.deepEqual(signals.map(({ check, text }) => `${check} ${text}`), ['focus-lost My shelf'], read('anew/signals.md'));
-    assert.match(read('anew/signals.md'), /a script draws it anew when it gets the focus, and the focus is gone/);
-    assert.deepEqual(facts.focusOrder, ['All books', 'Log in', 'My shelf', 'Pay now']);
+      const end = () => { ends.innerHTML = '<button>Terms</button> <button>Sign out</button>'; };
+      const helps = () => { help.innerHTML = '<button>Call us</button> <button>Write to us</button>'; };
+      draw(); own(); end(); helps();
+      menu.addEventListener('focusin', ({ target }) => { if (target.textContent === 'Log in' && !window.told) { window.told = true; setTimeout(draw, Number(new URLSearchParams(location.search).get('after'))); } });
+      mine.addEventListener('focusin', () => queueMicrotask(own));
+      ends.addEventListener('focusin', ({ target }) => { if (target.textContent === 'Sign out') setTimeout(end, 5); });
+      help.addEventListener('focusin', ({ target }) => { if (target.textContent === 'Write to us') helps(); });</script></html>`);
+    // At once, before anybody can ask; while the pictures are taken; and when the next Tab is due.
+    const waits = [0, 40, 150];
+    await run(path.join(audit, 'scripts/page-audit.mjs'), ['--out', 'anew', '--widths', '1280', ...waits.map((ms) => `${pathToFileURL(path.join(tmp, 'anew.html'))}?after=${ms}`)]);
+    const { pages } = JSON.parse(read('anew/signals.json'));
+    assert.equal(pages.length, waits.length);
+    for (const { signals, facts } of pages) {
+      assert.deepEqual(signals.map(({ check, text }) => `${check} ${text}`), ['focus-trap My shelf', 'focus-trap Sign out', 'focus-trap Write to us'], read('anew/signals.md'));
+      assert.deepEqual(facts.focusOrder, ['All books', 'Log in', 'My shelf', 'Terms', 'Sign out', 'Call us', 'Write to us', 'Pay now']);
+    }
+    assert.match(read('anew/signals.md'), /a script draws it anew each time it gets the focus: nobody can press it by keyboard or get past it/);
   });
 
   test('page-audit.mjs says each fault once, takes no hidden line, text cursor or name in a sentence for one, and tells a refused page from the product', { skip: needs.browser }, async () => {

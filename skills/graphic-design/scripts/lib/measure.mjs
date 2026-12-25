@@ -901,14 +901,34 @@ function install() {
     while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
     return el && el !== document.body && el !== document.documentElement ? el : null;
   };
+  /** The control that got the focus last, with its name and place: a script may take it away before anybody asks for it. */
+  let got = null;
+  document.addEventListener('focusin', (event) => { const [el] = event.composedPath(); got = { el, told: false, stop: { selector: nameOf(el), text: words(el), tag: el.localName, ...round(boxOf(el)) } }; }, true);
+  /** That control, or the one that stands in its place now that a script has drawn it anew. */
+  const heir = () => {
+    if (!got || got.el.isConnected) return got?.el;
+    const at = center(got.stop);
+    const away = (el) => { const [x, y] = center(boxOf(el)); return Math.hypot(x - at[0], y - at[1]); };
+    try { return [...document.querySelectorAll(got.stop.selector)].sort((a, b) => away(a) - away(b))[0]; } catch { return null; /* the name of a control inside a component is no selector */ }
+  };
+  /** Gives the focus to the new one when a script has drawn anew what had it. */
+  const follow = () => { if (got && !got.el.isConnected) heir()?.focus({ preventScroll: true, focusVisible: true }); };
+  /** Takes the control that had the focus last out of the way of the Tab key, without touching it: it would be drawn anew again. */
+  const skip = () => { const el = heir(); if (el) el.inert = true; };
   let held = null; // the control that was asked last
   /** Takes the focus away without moving the page, and gives it back. False when the control does not have it then. */
   const release = () => { const at = [scrollX, scrollY]; held.blur(); scrollTo(...at); };
   const giveBack = () => { const at = [scrollX, scrollY]; held.focus({ preventScroll: true, focusVisible: true }); scrollTo(...at); return inFocus() === held; };
 
+  /** The control that has the focus. Null: none has it. With `gone`: this one got it, and a script took it away at once. */
   const focused = () => {
+    follow();
     const el = inFocus();
-    if (!el) return null;
+    if (!el) {
+      if (!got || got.told || got.el.isConnected) return null;
+      got.told = true;
+      return { gone: true, visible: true, inView: true, coveredBy: null, changed: 0, ...got.stop };
+    }
     const same = held === el;
     held = el;
     // A visually hidden checkbox or radio is drawn by its label, and so is its focus ring.
@@ -940,7 +960,7 @@ function install() {
     }
   };
 
-  window.__measure = { hideText, floating, liftFloating, putBack, sight, reveal, rest, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, spill, overflow, clipped, outside, splits, torn, cutAway, noRoom, spaceOut, enlarge, outline, scripts, fields, moving, focused, release, giveBack, places, habits };
+  window.__measure = { hideText, floating, liftFloating, putBack, sight, reveal, rest, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, spill, overflow, clipped, outside, splits, torn, cutAway, noRoom, spaceOut, enlarge, outline, scripts, fields, moving, focused, follow, skip, release, giveBack, places, habits };
 }
 
 export async function prepare(page) {
@@ -1202,8 +1222,9 @@ const differ = (lens, one, other) => lens.evaluate(async (first, second) => {
 /**
  * Walks the page with the Tab key. For each stop: is anything drawn when it gets focus, is it on screen, is it covered?
  * Ends when focus leaves the page, comes back to the first stop, or after `limit` stops, and then walks back up.
- * A script may draw a control anew while it is looked at: then the new one is asked. `torn` is one that loses the focus
- * that way each time it gets it.
+ * A script may draw a control anew while it is looked at: then the new one is asked. `torn` is one that is drawn anew each
+ * time it gets the focus. Whoever presses Tab never gets past it: they are thrown back to where its part of the page
+ * begins. The walk switches it off and goes on, so give it a page that nothing else is asked of afterwards.
  */
 export async function focusWalk(page, lens, limit = 40) {
   await prepare(page);
@@ -1222,31 +1243,38 @@ export async function focusWalk(page, lens, limit = 40) {
   };
   const look = async (stop) => { const near = await compare(stop); return near.changed < 12 && near.kept ? compare(stop.around) : near; };
   const stops = [];
-  let [gone, twice] = [false, false];
-  for (let step = 0; step < limit; step += 1) {
+  const isAt = (stop) => (other) => other?.selector === stop.selector && other.x === stop.x && other.y === stop.y;
+  const pass = () => page.evaluate(() => window.__measure.skip());
+  let [lost, back, twice] = [null, false, false];
+  for (let step = 0; stops.length < limit && step < limit * 3; step += 1) {
+    await page.evaluate(() => window.__measure.follow());
     await page.press('Tab');
     const stop = await page.evaluate(() => window.__measure.focused());
-    // Nothing has the focus: the page is at its end, or what had it was drawn anew. The next Tab tells.
-    if (!stop) { if (gone) break; gone = true; continue; }
-    gone = false;
-    if (stops.length && stop.selector === stops[0].selector && stop.x === stops[0].x && stop.y === stops[0].y) break;
-    const previous = stops.at(-1);
-    const again = !!previous && previous.selector === stop.selector && previous.x === stop.x && previous.y === stop.y;
+    if (!stop) break;
+    if (stop.gone) {
+      // The first time it may only have been drawn anew. The second time nobody gets past it.
+      if (isAt(stop)(lost)) { stops.push({ ...stop, torn: true }); await pass(); }
+      [lost, back] = [stop, true];
+      continue;
+    }
+    const known = stops.findIndex(isAt(stop));
+    if (back && known >= 0) { if (stops[known].torn) await pass(); continue; }
+    back = false;
+    if (known === 0) break;
+    const again = known >= 0 && known === stops.length - 1;
     if (again && !stop.same && !twice) { twice = true; continue; }
     stop.stuck = again;
     twice = false;
     if (stop.inView && stop.visible) {
       let seen = await look(stop);
       for (let turn = 0; seen.changed < 12 && !seen.kept && turn < 2; turn += 1) {
-        const anew = await page.evaluate((selector) => {
-          try { document.querySelector(selector)?.focus({ preventScroll: true, focusVisible: true }); } catch { /* the name of a control inside a component is no selector */ }
-          return window.__measure.focused();
-        }, stop.selector);
-        if (anew?.selector !== stop.selector) break;
+        const anew = await page.evaluate(() => window.__measure.focused());
+        if (anew?.selector !== stop.selector || anew.gone) break;
         seen = await look(anew);
       }
       stop.changed = seen.changed;
       stop.torn = seen.changed < 12 && !seen.kept;
+      if (stop.torn) { await pass(); back = true; }
     }
     delete stop.around;
     delete stop.same;
@@ -1255,7 +1283,7 @@ export async function focusWalk(page, lens, limit = 40) {
   }
   // A bar at the top hides what is focused on the way back up, never on the way down.
   if (!stops.at(-1)?.stuck && await page.evaluate(() => document.scrollingElement.scrollHeight > innerHeight * 1.2)) {
-    for (let step = stops.length + 2; step > 0; step -= 1) {
+    for (let step = stops.length; step > 0; step -= 1) {
       const stop = await page.evaluate(() => window.__measure.focused());
       const same = stop?.coveredBy && stops.find((item) => item.selector === stop.selector && !item.coveredBy);
       if (same) Object.assign(same, { coveredBy: stop.coveredBy, backwards: true });
