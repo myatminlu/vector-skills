@@ -63,11 +63,16 @@ too:
     `text.replace(/(?<=[\u1000-\u109f])(?<!\u1039)(?=[\u1000-\u102a\u103f](?!\u1037?[\u1039\u103a]))/g, '\u2060')`. Do
     it only at the moment of showing, never in what is stored, searched, copied, sent as an SMS or read aloud
     (`accessibilityLabel`), and not together with `overflow-wrap: anywhere`, which would then tear syllables apart.
-- **Leave long paragraphs to the browser, and do not split words by program:** automatic word splitting cuts common
-  words in the wrong place. A name that is longer than its column needs a decision: smaller, two lines, or a wider
-  column. For one single place, U+200B (zero-width space) allows a break.
+- **In long paragraphs keep the syllables whole.** Chrome 159 ends lines before the letter that closes one (ဒေါင်းလု / ဒ်),
+  and no CSS rule prevents it: seven settings of `word-break` and `line-break` were tried. A word joiner before that letter
+  does, `text.replace(/(?<=[\u1000-\u109f])(?=[\u1000-\u1021]\u1037?[\u103a\u1039])/g, '\u2060')`, and changes nothing in
+  the look (420 words in four fonts compared). The limits are the same: only while showing, and taken out again when
+  somebody copies the text. `shell.js` does both, and `page-audit.mjs` finds the torn ones.
+- **Do not split words by program:** automatic word splitting cuts common words in the wrong place. A name that is longer
+  than its column needs a decision: smaller, two lines, or a wider column. For one single place, U+200B (zero-width space)
+  allows a break.
 - **Never** `word-break: break-all` or `line-break: anywhere`: they tear syllables apart and show dotted circles.
-  `overflow-wrap: anywhere` is safe as long as the text holds no word joiners.
+  `overflow-wrap: anywhere` is safe as long as the text holds no word joiners; with them use `break-word`.
 - **Search has to work without spaces** and with different spellings of the same name; test it with half a word.
 - **Sort on the server.** Chrome 159 has no sorting order for Burmese or Khmer (`Intl.Collator.supportedLocalesOf('my')`
   is empty there), and sorting by the codes of the letters gets only the first consonant right. Node has the order

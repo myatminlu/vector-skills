@@ -214,7 +214,7 @@ function describe(curve, distance, wanted) {
   if (curve.spring) lines.push(`  feels like ${round(curve.spring.length, 2)} s with bounce ${round(curve.spring.bounce, 2)} · stiffness ${round(curve.spring.stiffness, 1)}, damping ${round(curve.spring.damping, 2)} (ratio ${round(curve.spring.ratio, 2)}, mass 1)`, `  nearly there (1 %) after ${curve.near} ms, at rest (0.1 %) after ${curve.ms} ms`);
   else lines.push(`  ${curve.ms} ms · half of the way after ${Math.round([...Array(1001).keys()].find((i) => curve.place(i / 1000) >= 0.5) / 10)} % of the time`);
   if (by > 0.0005) lines.push(`  goes ${round(by * 100, 1)} % too far${distance ? ` (${round(by * distance, 1)} px)` : ''} at ${Math.round(at)} ms`);
-  lines.push(`  largest step in one frame: ${[24, 30, 60, 120].map((fps) => { const step = largestStep(curve, fps); return `${Math.round(step * 100)} %${distance ? ` = ${Math.round(step * distance)} px` : ''} at ${fps} fps`; }).join(', ')}`);
+  lines.push(`  largest step in one frame: ${[24, 25, 30, 60, 120].map((fps) => { const step = largestStep(curve, fps); return `${Math.round(step * 100)} %${distance ? ` = ${Math.round(step * distance)} px` : ''} at ${fps} fps`; }).join(', ')}`);
   for (const [name, text] of Object.entries(code(curve, distance))) if (!wanted || wanted.includes(name)) {
     lines.push(`  ${name.padEnd(11)}${text}`);
     if (name === 'css' && curve.spring) lines.push(`  ${''.padEnd(11)}(interrupted, this starts again from standing still; for what a finger holds take assets/spring.js)`);

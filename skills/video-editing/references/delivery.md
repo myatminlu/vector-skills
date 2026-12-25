@@ -42,12 +42,23 @@ The clean film is for caption files and for other languages. The master (ProRes 
 | Shorts, Reels, TikTok, Stories, Facebook | The vertical film with captions burned in. One file for all of them: `"for": "vertical"` in `output`, which keeps clear of what any of them covers |
 | Podcast apps | The sound alone; the film with `--for podcast` |
 | A hall or a fair | The film with captions, copied to the machine itself and tried there. Halls are loud |
-| Television, cinema, an agency | The master. Their delivery sheet decides everything: ask for it before the first cut |
+| Television, cinema, an agency | The master. Their delivery sheet decides everything: ask for it before the first cut (below) |
 | A chat, an e-mail | A small copy "to look at": `ffmpeg -i edit/final.mp4 -vf scale=1280:-2 -c:v libx264 -crf 25 -c:a aac -b:a 128k -movflags +faststart edit/small.mp4` |
 
 `deliver-check.mjs` ends with "Ready" or "Not ready". "Must be fixed" is fixed, whatever the deadline says. "Look at it, or
 decide" is looked at in the picture it writes, and each point is either corrected or explained to the person. Then somebody
 watches the whole film once, with sound, on the kind of device the audience uses. No measurement replaces that.
+
+**A station asks for more than a film.** These questions go to it before the first cut, because each of them can cost a day later:
+
+- Pictures: how many a second, and stored how (25 whole pictures, or as 50 half ones)? Which start time code? Exactly how long?
+- Sound: the mix, and what beside it? For another language they need music and noises **without any speech**. That is more than
+  muting a track: the room goes with the voice, so steps, doors and the sound of the place are put back.
+- Text: a picture without burned-in captions and names, or these places once more without them behind the end.
+- Loudness: −23 LUFS in Europe (`references/sound.md`). Rights: for which countries and until when, above all for music.
+
+A film in 23.976 or 24 goes to a station with 25 by running 4 % faster: every picture is shown once, an hour becomes 57:33, and
+the voices keep their pitch (`references/ffmpeg.md`). Leaving out or doubling pictures instead makes every pan stutter.
 
 **Chapters for YouTube** come from the caption file, which has the times of the film: the first at 00:00, at least three,
 each at least 10 seconds. Take the words people would search for, not "Part 2".
@@ -64,7 +75,7 @@ result, surround sound. These scripts do none of that.
 | DaVinci Resolve | `fcpxml`; when it refuses, `otio` (from version 18.5) | File > Import > Timeline |
 | Premiere | `premiere-xml`; `otio` from version 26.5. It does not read .fcpxml | File > Import |
 | Something old | `edl`: the cuts of one picture track, nothing more | |
-| CapCut | Nothing: it opens no project of another program | The clean film and the `.srt` (desktop and web only). For single clips render them with `--from` and `--to` |
+| CapCut | Nothing: it opens no project of another program | The clean film and the `.srt`. The phone app takes no `.srt` (December 2026): burn the captions in, or make them there. For single clips render them with `--from` and `--to` |
 
 ```bash
 node <this skill>/scripts/export-edit.mjs edit/edit.json --to premiere-xml,fcpxml --media "E:/Shoot 12"
@@ -72,6 +83,7 @@ node <this skill>/scripts/export-edit.mjs edit/edit.json --to premiere-xml,fcpxm
 
 - `--media` is the folder on the other computer in which all files lie: the recordings, and what stands in
   `handover/media/`. Without it the project looks for them where they lie on this one.
+- A film that somebody will cut again goes to them without its music, or the song jumps at every cut. The music travels as a file.
 - `notes.txt` lists what did not travel, for each program, with the values to set by hand: noise reduction, colour, ducking
   and fades of the music, slow moves inside a picture, loudness, and in Premiere the positions of enlarged pictures. It also
   lists the licences. Send it along, together with the preview.
@@ -111,6 +123,7 @@ The law differs from country to country. These are the questions to ask, not leg
   writing?
 - Children: the parents' yes, in writing. Staff: a yes counts only when a no would have had no consequences.
 - Somebody who only walks past and can be recognised in a close shot: take another shot.
+- Somebody who is only talked about has agreed to nothing. An illness, a debt, a quarrel with a name in it: ask them, or cut the name.
 - A person who tells something private or painful sees the finished film before it goes out.
 - A voice that a computer imitates needs that person's written yes, also for one corrected word.
 - Sentences that were shortened inside go to the speaker or the client with the source times
@@ -124,7 +137,8 @@ December 2026, mostly read as quotations in search results: open the page before
 |---|---|---|---|
 | A real person seems to say or do something that never happened; a real event or place was changed; a realistic scene is invented | Declare it as altered or synthetic | Label every realistic picture, film or sound made with AI | Declare photorealistic pictures and films and realistic sound made or clearly changed with AI |
 | Colour, blurred background, noise reduction, enlarging, captions | No label | No rule found for this | No label for small corrections |
-| Paid, sponsored, or the product was a gift | Tick paid promotion | Switch on "Disclose commercial content" | Their label for paid partnerships |
+| Paid, sponsored, or the product was a gift | Tick paid promotion | "Disclose commercial content", then "Branded content" | Their label for paid partnerships |
+| Your own shop or product | No rule found for this | "Disclose commercial content", then "Your brand" | No rule found for this |
 
 Advertisements on TikTok need their own switch. In the European Union whoever publishes a deepfake has had to say so since 2
 August 2026 (AI Act, Article 50). What the scripts of this skill do to a recording needs no such label at YouTube. A
@@ -156,6 +170,8 @@ Short, in the language of the person, with everything they have to do:
 - **Shortened inside**: piece 7 leaves out "…" (recording 04:12–04:15).
 - **Open**: nobody who reads Burmese has read `my.srt`. There is no licence on record for `track.mp3`.
 - **When you upload**: tick paid promotion; the chapters are in `chapters.txt`; there is no cover picture yet.
+- **Where people tap**, if they are to call or to order: under an Instagram post an address is plain text for most accounts (paying
+  ones tested links in March 2026), so it stands in the profile, and in the film long enough to be copied.
 
 ## Checklist
 

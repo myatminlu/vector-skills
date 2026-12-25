@@ -56,7 +56,7 @@ Messages that are not in this table say themselves what helps.
 
 | Message of `motion-check.mjs` | Usually the reason | What helps |
 | --- | --- | --- |
-| Does more than a quarter of its way in one frame, so it pops | 300 ms and a steep curve, fine at 120 Hz, at 30 fps three pictures | 600 to 900 ms, `out` or `inOut`, or 60 fps. Wanted for a hit |
+| Does more than a quarter of its way in one frame, so it pops | 300 ms and a steep curve, fine at 120 Hz, at 30 fps three pictures | 500 to 900 ms, right across the picture up to 1.4 s; `out` or `inOut`; or 60 fps. Wanted for a hit |
 | Jumps farther than its own size | something small and fast on a long way | slower, larger, or `--blur 12`, or leave a trail that you draw |
 | … can be read for 0.8 s and needs about 2.3 s | text arrives late, or leaves too early | fewer words first; then more time. Never smaller type |
 | Too much to read in the time | several texts at once | take away, or one after the other |
@@ -96,11 +96,18 @@ frames before you believe the number.
 
 ## 5. Safety, in this order of importance
 
-1. **Flashes can cause seizures.** No more than three in any second (WCAG 2.3.1, level A). A flash is a change in brightness and back: a tenth of
-   the full brightness, where the darker state is below 0.8. It counts from a quarter of any 341 x 256 field when the film is shown at 1024 x 768, so
-   from 21,824 pixels. Strong red has a rule of its own. The checker measures both, for a film as large as the screen. Each
-   place of the picture counts for itself, and only changes that a large field makes at the same moment: a cut here, a flicker there and
-   letters that pass by do not add up. Loops are counted across the seam. Strobe, glitch, flicker, quick cuts between dark and light, lightning: plan them out, do not slow them down until they just pass.
+1. **Flashes can cause seizures.** No more than three in any second (WCAG 2.3.1, level A). A flash is a change in brightness and back: a tenth of the
+   full brightness, where the darker state is below 0.8. It counts from a quarter of any 341 x 256 field when the film is shown at 1024 x 768, so from
+   21,824 pixels. A change to or from strong red (red at least 0.8 of red, green and blue together) counts also when the brightness hardly changes.
+   The checker measures both, for a film as large as the screen. Each place of the picture counts for itself, and only changes that a large field
+   makes at the same moment: a cut here, a flicker there and letters that pass by do not add up. Loops are counted across the seam. Strobe, glitch,
+   flicker, quick cuts between dark and light, lightning: plan them out, do not slow them down until they just pass. A glitch that keeps its
+   brightness is in `references/stage-and-render.md`.
+
+   **On an LED wall, on a projection, in a dark hall** the same film is worse, not better, than on the laptop where it looks tame: it fills the eye.
+   Count in metres there: a field larger than 0.006 x (distance of the nearest seat)² square metres must not flash more than three times a second.
+   That is 0.15 at 5 m and 0.6 at 10 m (WCAG names 0.006 steradians). Force comes from one white flash and then the dark, from light that swells
+   within half a second, from a bolt that runs across a wall that stays dark, and from the sound. A notice at the door replaces none of this.
 2. **Stripes and tight patterns that move** can harm as well, and the checker does not judge them. As a second opinion there is IRIS, an open analyser
    by Electronic Arts: it counts eight stripes and more. For broadcast, the station has a test of its own (in Britain by the rules of Ofcom).
 3. **Large movement makes some people sick:** zooms through the whole picture, turning the horizon, layers at different speeds, a camera that swings. In a film make
@@ -131,7 +138,8 @@ node motion-check.mjs their-loop.gif --loop       also the seam
 node motion-check.mjs phone.mp4                   a screen recording: its frames come unevenly, and it is read on an even grid
 ```
 
-A film knows nothing about its layers, so texts, contrast and spacing are missing. Read the texts in the overview and count yourself: words divided by 3.
+A film knows nothing about its layers, so texts, contrast and spacing are missing. Read the texts in the overview and count yourself: words divided by 3,
+for prices, dates and conditions 0.2 s a word and 2 s.
 Say first what works, then the one change that would do the most, with its time: "At 0:12 four things come in together. Let the price come alone."
 
 ## Before you call it good

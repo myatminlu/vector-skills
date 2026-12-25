@@ -36,7 +36,7 @@ Our own working rules. A mark that people see every day needs a short version, n
 
 | Job | Length | Remarks |
 | --- | --- | --- |
-| Opening of a video | 1 to 2 s, a studio's own up to 3.5 | shorter is better, the content waits. Transparent, over the first picture, it begins with nothing |
+| Opening of a video | 1 to 2 s, a studio's own up to 3.5; in a series the short one | shorter is better, the content waits. Laid over the first picture as a transparent film it begins with nothing |
 | End card | 2 to 4 s | stands for at least 1.5 s; room for address or button |
 | Start of an app | under 1 s | it ends as soon as the app is ready and never makes anybody wait; first picture = the system's launch screen |
 | Waiting | loop of 1 to 2 s | only for waits of more than a second; with words after about ten |
@@ -44,8 +44,8 @@ Our own working rules. A mark that people see every day needs a short version, n
 | Under the pointer, pressed | 0.15 to 0.3 s | one part answers |
 | Sticker | 1 to 3 s | loop, clear at 100 px, transparent |
 
-Anatomy of 2.5 s: something is there from the first frame (0 to 0.2 s), the action (0.2 to 1.2), the answer of the other parts
-(1.2 to 1.5), standing still (from 1.5). One main hit, and sound only there.
+Anatomy of 2.5 s on a ground of its own: something is there from the first frame (0 to 0.2 s), the action (0.2 to 1.2), the answer of the
+other parts (1.2 to 1.5), standing still (from 1.5). One main hit, and sound only there. For 1.5 s halve the action, not the rest.
 
 An opener and a loop for the same logo are two scenes in one folder. They share the idea, not the beats: in the opener the boat tows
 its name into the picture, in the header one swell passes under the finished logo.

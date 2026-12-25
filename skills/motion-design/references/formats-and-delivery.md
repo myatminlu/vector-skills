@@ -44,8 +44,9 @@ The renderer avoids them and reads every file back. Whoever encodes the frames i
   source). The decoder in Apple's chips then shows everything as solid. Render with ffmpeg 7 or newer; the renderer says so. If it
   still happens in Premiere 26, switch off hardware decoding in its settings (reports in Adobe's forum, autumn 2026), or send `--to frames`.
 - **Safari shows no transparent WebM** (its release notes up to 27.3, December 2026). It needs HEVC.
-- **GIF knows only "there" and "not there".** Soft shadows and glows on nothing get hard edges. It counts in hundredths of a second: 50,
-  25, 20 and 10 frames a second are exact, and one at 60 plays in slow motion, because browsers show such frames for 100 ms.
+- **GIF knows only "there" and "not there".** Soft shadows and glows on nothing get hard edges, and a white seam where the drawing was cut out on
+  white. It counts in hundredths of a second: 50, 25, 20 and 10 frames a second are exact. 30 becomes 0.03, 0.04, 0.03 s: right in total, a little
+  uneven, so the renderer takes 25. One at 60 plays in slow motion, because browsers show such frames for 100 ms.
 - **WebP and APNG play once** unless told otherwise. The renderer lets them repeat when the scene is a loop.
 - **Some places do not repeat a film.** `--times 3` puts three rounds into one file.
 - **An encoder is missing.** Transparent HEVC needs ffmpeg 8 or newer, or a Mac; Homebrew's ordinary ffmpeg writes no WebP (its formula,
@@ -59,7 +60,7 @@ A loop that starts by itself needs a button, and must not start for people who a
 
 ```html
 <figure>
-  <video id="lock" muted loop playsinline poster="lock-still.png" width="640" height="640" aria-label="A boat goes through a lock">
+  <video id="lock" muted loop playsinline poster="lock-first.png" width="640" height="640" aria-label="A boat goes through a lock">
     <source src="lock-safari.mov" type="video/quicktime; codecs=hvc1">
     <source src="lock.webm" type="video/webm; codecs=vp9">
   </video>
@@ -69,12 +70,16 @@ A loop that starts by itself needs a button, and must not start for people who a
   const film = document.querySelector('#lock');
   const button = document.querySelector('[aria-controls=lock]');
   const tell = () => { button.textContent = film.paused ? 'Play' : 'Pause'; };
+  const rest = () => { film.poster = 'lock-still.png'; tell(); }; // the finished picture for everybody for whom it does not play
   film.addEventListener('play', tell);
   film.addEventListener('pause', tell);
   button.addEventListener('click', () => (film.paused ? film.play() : film.pause()));
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) film.play().catch(tell); // refused in battery saving, for example
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) rest(); else film.play().catch(rest); // refused in battery saving, for example
 </script>
 ```
+
+Two pictures, because the one before the film must not jump when it starts, and the one that stays must say everything: `--to still --from 0` makes the
+first, `--to still` the finished one. A film that looks finished in every picture needs only one.
 
 A logo in a header has no room for a button. It plays one round of less than 5 seconds, rests on its last picture, and plays again when somebody
 comes to it. The same video, without `loop`:
@@ -116,9 +121,11 @@ node motion-check.mjs icon.json --for web,ios,android
 
 It names every layer that a player will not show, and what to do instead. The usual ones: expressions, animated letters, luma mattes and the
 effects tint, fill and stroke work on the web only; blur not on iOS; merge paths neither there nor on the web; soft mask edges and layer
-styles nowhere; live text needs its font in the app. On the web a drop shadow is cut off unless the page sets `filterSize`, and the light
+styles nowhere; live text needs its font in the app, or another one appears without a word. On the web a drop shadow is cut off unless the page sets `filterSize`, and the light
 player leaves out all effects.
-With `lottie-web` in the project it also draws the frames. Phones have players of their own, so look at it there as well.
+With `lottie-web` in the project it also draws the frames. Phones have players of their own, so look at it there as well. What cannot be shown is not
+simply missing: on iOS the picture under a luma matte stands there whole, and in some files the matte lies on top of it as a visible shape (read in the
+source of lottie-ios 4.6.1).
 
 Reduced motion: put a marker `reduced motion` on the picture people should see. The iOS player plays that marker, the Android player jumps to its
 first frame (without one, to the last frame), and the web player knows nothing of it:
@@ -141,8 +148,20 @@ curves, and later the code around it. Its web player weighs 1.2 to 1.4 MB gzippe
 
 **After Effects, from you to them.** ProRes 4444 at the size and frame rate of their composition, or `--to frames`. Together with the list of
 beats, and `node easing.mjs 0.33,1,0.68,1 --ms 600 --distance 640 --for ae`: influence and speed for the two keyframes, and for a spring an
-expression. (Computed and checked against the exact curve; it has not run in After Effects here.) **From them to you:** ProRes 4444 or
-numbered PNGs with RGB and alpha. H.264 from the Render Queue has no transparency.
+expression. (Computed and checked against the exact curve; it has not run in After Effects here.) A path with more than two points brakes at
+every one of them, unless those between are set to "Rove Across Time": then the curve of the first and the last carries the whole way.
+
+**After Effects, from them to you.** ProRes 4444 or numbered PNGs with RGB and alpha, "Straight (Unmatted)", or the ground of the
+composition stays as a thin seam. H.264 from the Render Queue has no transparency. Out of it a sticker, or a transparent film for a page:
+
+```
+ffmpeg -i export.mov -t 3 -an -vf "fps=30,format=gbrap,premultiply=inplace=1,scale=512:512:flags=lanczos,unpremultiply=inplace=1,format=yuva420p" -c:v libvpx-vp9 -b:v 0 -crf 40 sticker.webm
+ffprobe -v error -show_entries stream_tags=alpha_mode sticker.webm   # 1: the transparency is in it. Then look at it on a light and a dark ground
+```
+
+The two `premultiply` steps keep a light figure from getting a grey seam when it is made smaller. Too heavy for a limit? Raise `-crf` step by
+step, up to about 55. A target rate misses the weight: the transparency is a second picture that gets the same rate again (334 KB instead of
+210 in our test). Grain, confetti and shadows cost most: take them out of the sticker, not out of the film.
 
 **Figma, from them to you.** A screenshot of an animated frame shows only its resting state. Ask for the prototype's durations and curves, or with
 a connection to Figma read the motion data of the frame (keyframes, curves, loops). Smart Animate and transitions between variants do not come out as
@@ -175,6 +194,8 @@ One folder: the films, a cover, the source scene with its fonts, and a line for 
 - what is in which file and where it is meant to go,
 - at which second to look, and what you could not judge from still frames (`references/judging-motion.md`),
 - what is not theirs: fonts, music, libraries with conditions,
+- where people tap: nothing in a film can be tapped, and under an Instagram post an address is plain text for most accounts. The link goes
+  into the profile, and what people should copy stays on the picture long enough,
 - how to change a word or a colour, and which command renders it again.
 
 ## 8. Limits of the platforms

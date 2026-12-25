@@ -52,6 +52,7 @@ const CHECKS = {
   'tiny-text': ['', 'Text under 12 px', 'Fine for a legal mark, not for anything people must read.'],
   'tight-lines': ['', 'Line height too small for this script', 'Look at the stacked vowels and marks between two lines.'],
   'spaced-letters': ['', 'Letter spacing on a script that must not have it', 'It breaks clusters apart in Burmese, Khmer, Thai, Indic and Arabic text.'],
+  'torn-syllable': ['', 'Burmese syllables torn apart at the end of a line', 'The browser does it, and no CSS rule prevents it. `references/languages.md` has the remedy.'],
   'headings': ['1.3.1', 'Heading order', 'Does the outline still describe the page?'],
   'language': ['3.1.1', 'Page language missing or wrong', 'Screen readers pick the voice from it.'],
   'page-title': ['2.4.2', 'Page without a title', ''],
@@ -198,6 +199,7 @@ async function auditPage(browser, lens, target, options) {
       else if (touch && (item.width < 43.5 || item.height < 43.5)) add('target-small-for-touch', width, item, size);
     }
     for (const item of await measure(page, 'clipped')) add('clipped-text', width, item, item.how);
+    for (const item of await measure(page, 'splits')) if (item.torn) add('torn-syllable', width, item, `the line ends in "${item.text}"`);
     if (touch) for (const field of await measure(page, 'fields')) if (field.px < 16 && !/checkbox|radio|range|color|file/.test(field.type)) add('small-field', width, { ...field, text: field.label || field.placeholder }, `${field.px} px`);
     await measureText(page, width);
     if (width === base) facts.habits = await measure(page, 'habits');

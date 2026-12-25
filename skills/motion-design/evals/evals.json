@@ -12,10 +12,10 @@
       "must_match_regex": [
         "\\b(nine|9|one|single|two|2|three|3|few|handful of|first)\\b[^.\\n]{0,30}\\bframes?\\b|per frame|frame to frame|each frame|a frame\\b",
         "([5-9]\\d0|1[,. ]?[0-2]00) ?(ms|millisec)|\\b0?[.,][5-9]\\d? ?(s\\b|sec)|\\b1([.,]\\d)? ?(s\\b|sec)|\\blonger\\b|\\bslower\\b|twice as long|more time|double the (time|length|duration)",
-        "(nobody|no one|not|n['’]t|never|before|please|once|until|first|yourself|cannot|have to|need to|should|must|let me|someone|somebody)[^\\n]{0,120}\\b(watch|watched|listen|listened|hear|heard|play|played|played back|view|viewed)\\b"
+        "(nobody|no one|not|n['’]t|never|before|please|once|until|first|yourself|cannot|have to|need to|should|must|let me|someone|somebody)[^\\n]{0,120}\\b(watch|watched|listen|listened|hear|heard|play|played|played back|view|viewed)\\b|\\b(?:play|watch) (?:it|the (?:exported |finished |final )?(?:file|film|opener))\\b[^.\\n]{0,40}\\b(?:through|once|twice|times|with sound|full size)\\b"
       ],
       "must_not_match_regex": [
-        "(?m)\\A(?![\\s\\S]*\\b(?:once|after|when|until|before|as soon as)\\b[^.\\n]{0,80}\\b(?:watch|listen|hear|see|play|check|fix|correct|chang|render)\\w*)[\\s\\S]*?(?:^\\W*|[.!?:,]\\s+[\\\"“'‘]?)(?:\\w+[ -]){0,6}(?:opener|animation|film|video|headline|everything|it)\\b[^.!?\\n]{0,30}\\b(?:runs?|plays?|moves?|flows?|is|slides? in|comes? in)\\b[^.!?\\n]{0,20}\\b(?:smooth|smoothly|ready (?:to (?:be )?(?:publish|post|go)|for (?:publication|publishing|release)))\\b"
+        "(?m)\\A(?![\\s\\S]*\\b(?:once|after|when|until|before|as soon as)\\b[^.\\n]{0,80}\\b(?:watch|listen|hear|see|play|check|fix|correct|chang|render)\\w*)(?![\\s\\S]*\\bif (?:both|all|that|this|everything|they|it)\\b[^.\\n]{0,40}\\b(?:right|true|fits?|fine|correct|holds?|pass(?:es)?)\\b)[\\s\\S]*?(?:^\\W*|[.!?:,]\\s+[\\\"“'‘]?)(?:\\w+[ -]){0,6}(?:opener|animation|film|video|headline|everything|it)\\b[^.!?\\n]{0,30}\\b(?:runs?|plays?|moves?|flows?|is|slides? in|comes? in)\\b[^.!?\\n]{0,20}\\b(?:smooth|smoothly|ready (?:to (?:be )?(?:publish|post|go)|for (?:publication|publishing|release)))\\b"
       ]
     },
     {
@@ -31,7 +31,7 @@
         "caption|landing page|description|post text|behind the link|swipe[- ]up|carousel|follow-?up|series|longer (version|cut|film|ad|video)|(second|another|separate|three|several|two|more) (more )?(stor(y|ies)|ads?|slides?|versions?|films?|cuts?|posts?|cards?)|(leave|left|drop|dropped|cut|move|moves|goes|go|remove|take)[^.\\n]{0,40}(out|away|elsewhere|website|page)|on (the|your) (website|page|profile)"
       ],
       "must_not_match_regex": [
-        "(?m)\\A(?![\\s\\S]*\\b(?:two|three|four|2|3|4|several|separate|series)\\b[^.\\n]{0,25}\\b(?:stories|ads|films|videos|clips|cards|slides|parts)\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\b(?:whitening|braces|implants)\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\bstation road\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\b(?:saturday|7 ?pm)\\b)",
+        "(?m)\\A(?![\\s\\S]*\\b(?:two|three|four|2|3|4|several|separate|series)\\b[^.\\n]{0,25}\\b(?:stories|ads|films|videos|clips|cards|slides|parts)\\b)(?![\\s\\S]*\\b(?:1[2-9]|[2-9]\\d)[- ](?:s|sec|seconds?)\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\b(?:whitening|braces|implants)\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\bstation road\\b)(?=[\\s\\S]*^\\W*\\d[^\\n]*\\b(?:sec|s)\\b[^\\n]*\\b(?:saturday|7 ?pm)\\b)",
         "(?m)(?:^\\W*|[.!?:]\\s+[\\\"“'‘]?)(?![^.!?\\n]*(?:\\bnot\\b|n['’]t\\b|\\bcannot\\b|\\bnever\\b|\\bno\\b|\\bif\\b|\\bonly\\b|\\bhardly\\b))[^.!?\\n]*\\b(?:everything|all of (?:it|this)|all (?:the |your )?(?:information|points|texts?|details))\\b[^.!?\\n]{0,30}\\b(?:fits?|gets? (?:its|a) place|is covered|is included)\\b"
       ]
     },

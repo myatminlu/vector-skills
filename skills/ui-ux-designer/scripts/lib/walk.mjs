@@ -27,6 +27,14 @@ function install() {
     }
     return null;
   };
+  const left = [];
+  // A telephone number, a mail, another website: the browser would ask which program takes it and answer no press until
+  // somebody says so, or it would leave the prototype.
+  window.navigation?.addEventListener('navigate', (event) => {
+    if (event.destination.sameDocument || event.navigationType === 'reload' || !event.cancelable) return;
+    event.preventDefault();
+    left.push(event.destination.url);
+  });
   const placeOf = (route) => { const { screen, state } = parse(route); return `${screen} ${state ?? screens.find((item) => item.name === screen)?.states[0]}`; };
   const here = () => `${window.prototype.view.screen} ${window.prototype.view.state}`;
   /** What can be used now: the open dialog alone, or the whole screen. */
@@ -103,7 +111,7 @@ function install() {
     /** The control that leads to `wanted`, or the one that is named. */
     way(wanted, press) {
       const el = press ? label(press) : [...scope().querySelectorAll('a[href^="#/"],[data-go]:not(form),button,input[type=submit]')].filter(usable).find((node) => goal(node) && goal(node) !== 'back' && arrives(goal(node), wanted));
-      if (el) return { ...spot(el), form: !!el.form && (el.type === 'submit' || !!press) };
+      if (el) return { ...spot(el), form: !!el.form && (el.type === 'submit' || !!press), href: el.getAttribute('href') };
       const alone = after(here());
       return alone && (alone.place === wanted || arrives(alone.place.replace(' ', '?state='), wanted)) ? { wait: alone.wait } : null;
     },
@@ -121,6 +129,8 @@ function install() {
       return { ...spot(next.field), words: next.words, value: next.field.localName === 'select' ? next.field.selectedOptions[0].text.trim() : String(next.value), set: next.field.localName === 'select' ? 'list' : 'picker' };
     },
     forget() { for (const el of document.querySelectorAll('[data-walked]')) delete el.dataset.walked; },
+    /** The address the last press wanted to open outside of the prototype. */
+    left() { return left.splice(0).at(-1) ?? null; },
     /** Which of these words cannot be read here, in a text or in a field? */
     misses(words) {
       const shown = clean([scope().innerText, ...[...scope().querySelectorAll('input,textarea,select')].filter(usable).map((el) => el.selectedOptions?.[0]?.text ?? el.value)].join(' ')).toLowerCase();
@@ -262,6 +272,7 @@ async function walkFlow(browser, { url, flow, view, lang, platform, keyboard }) 
           await page.press('Enter');
         } else await press(target);
         await sleep(30);
+        if (await page.evaluate(() => window.__walk.left())) entry.pressed.at(-1).opens = target.href || true;
       }
       const place = lost ? await at() : await arrive(wanted);
       if (!lost && place !== wanted) broken(`"${entry.pressed.at(-1)?.name ?? 'waiting'}" led to "${place}", not to "${wanted}"`);

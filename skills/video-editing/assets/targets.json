@@ -77,14 +77,14 @@
     },
     "broadcast": {
       "name": "European television", "size": "1920x1080", "shape": [1.7, 1.8], "fps": [25, 50], "fpsFixed": true, "seconds": null, "gigabytes": null,
-      "video": ["prores", "dnxhd", "h264", "mpeg2video"], "audio": ["pcm"], "editLists": true, "loudness": -23, "peak": -1,
-      "strength": { "loudness": "official (EBU R 128, 2023). The station's own delivery sheet decides everything else" }
+      "video": ["prores", "dnxhd", "h264", "mpeg2video"], "audio": ["pcm"], "editLists": true, "loudness": -23, "tolerance": 0.5, "peak": -1,
+      "strength": { "loudness": "official (EBU R 128, 2023): -23.0 LUFS, 0.5 LU more or less, 1 LU for live programmes, true peak not above -1 dB, measured as ITU-R BS.1770 says. The station's own delivery sheet decides everything else" }
     }
   },
   "reading": {
-    "strength": "Netflix style guides (read as quotations in search results), which many translators follow. my: no published figure exists; the Thai one is borrowed as the nearest. ja: characters a second could not be confirmed. Signs above and below a letter do not count.",
-    "characters a second": { "en": 20, "hi": 22, "ar": 20, "th": 17, "my": 17, "km": 17, "lo": 17, "ko": 12, "zh": 9, "ja": 4 },
-    "characters a line": { "en": 42, "hi": 42, "ar": 42, "th": 35, "my": 35, "km": 35, "lo": 35, "ko": 16, "zh": 16, "ja": 13 },
+    "strength": "Netflix style guides for adults (read as quotations in search results), which many translators follow. others: 17 stands in the guides for German, Dutch, Portuguese, Slovak and Sámi and is taken for every language that is not named here. For children 13 instead of 17. my: no published figure exists; the Thai one is borrowed as the nearest. ja: characters a second could not be confirmed. Spaces and punctuation are counted, signs above and below a letter are not.",
+    "characters a second": { "en": 20, "hi": 22, "ar": 20, "th": 17, "my": 17, "km": 17, "lo": 17, "ko": 12, "zh": 9, "ja": 4, "others": 17 },
+    "characters a line": { "en": 42, "hi": 42, "ar": 42, "th": 35, "my": 35, "km": 35, "lo": 35, "ko": 16, "zh": 16, "ja": 13, "others": 42 },
     "shortest": 0.834, "longest": 7, "gap in frames": 2
   }
 }

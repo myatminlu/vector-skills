@@ -55,9 +55,11 @@ Without a browser or without ffmpeg you can still write the scene or the interfa
    people read.
 4. **You have not seen it until you have opened the pictures.** After every render open the overview, the moves and the timing, and
    `motion-check.mjs` with its spacing. "The code is correct" says nothing about how it moves.
-5. **Text gets its time.** Words divided by 3 in seconds, counted from the moment when they stand still. Too many words are cut, not hurried.
+5. **Text gets its time.** Words divided by 3 in seconds, counted from the moment when they stand still; for a price, a date, a condition or an
+   address 0.2 s a word and 2 s on top. Too many words are cut, not hurried.
 6. **Films and interfaces need different curves.** 300 ms with a steep start is right under a finger at 120 Hz and a jump in a film with 30
-   frames. In films take 600 to 900 ms and calmer curves, in interfaces 150 to 400 ms, interruptible, and leaving faster than coming.
+   frames. In films take 500 to 900 ms, up to 1.4 s right across the picture, and calmer curves; in interfaces 150 to 400 ms, interruptible,
+   and leaving faster than coming.
 7. **Without the movement everything is still there.** The finished state is the normal state. With reduced motion nothing travels, and
    nothing is missing. No meaning is carried by movement alone.
 8. **Nothing flashes more than three times a second,** and what moves by itself for more than 5 seconds next to other content can be
@@ -141,7 +143,7 @@ hour:
 | --- | --- |
 | `assets/stage/scene.html` | The smallest whole film: one dot that starts as the picture and ends as the full stop |
 | `assets/examples/logo.html` | A mark put together by what the business does, for wide, square and story |
-| `assets/examples/title-burmese.html` | A title that rises behind the scene, whole syllables instead of letters, light instead of a fade |
+| `assets/examples/title-burmese.html` | A title that rises behind the scene, whole words instead of letters, light instead of a fade |
 | `assets/examples/lower-third.html` | The name of a speaker, transparent. One scene for a whole list of names, long and short, in any script |
 | `assets/examples/explainer.html` | Three steps in 15 seconds, square and upright, in Burmese: one object goes through all of them, and no two things arrive in the same way |
 | `assets/examples/chart.html` | A moving chart: crates that are stacked instead of bars, and the first stack is the measure that proves "three times" |
@@ -202,7 +204,7 @@ look or listen because only they can judge them, and what is still open (words, 
 - **A film made with a screen recorder or with `setInterval`.** Other frames in every run. Use the renderer.
 - **A spring copied with its numbers from another library.** The same numbers mean something else there. `easing.mjs` converts them.
 - **`ease` in a loop, or its first frame drawn twice.** It limps at the seam.
-- **Letters of Burmese, Thai, Khmer or Hindi moved one by one.** Vowels fly off. Words or syllables: `split()` does it right.
+- **Letters of Burmese, Thai, Khmer or Hindi moved one by one.** Vowels fly off. `split()` gives syllables for Burmese and words for the others.
 - **`* { animation: none }` as reduced motion.** What waited for its entrance never appears.
 - **A transparent WebM alone.** In Safari there is a black box or nothing. Add HEVC and a still.
 - **A Lottie file sent after a look in the web preview.** Expressions and effects are missing on phones.

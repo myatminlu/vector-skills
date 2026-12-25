@@ -182,6 +182,7 @@ async function tests(folder, values) {
     const out = path.resolve(values.out ?? path.join(folder, '..', 'tests'));
     const quote = (text) => JSON.stringify(text);
     const outside = 'Nobody presses anything here: bring it into this state with test data.';
+    const elsewhere = 'This opens another program, so it is not pressed here.';
     const start = (flow) => (flow.record[0].from === flows[0].record[0].from ? [] : [`Starts at "${flow.record[0].from}": get there with a link, a signed-in account or test data.`]);
     const site = values.url ?? (values.app ? null : 'http://localhost:3000');
     if (values.app) {
@@ -192,7 +193,7 @@ async function tests(folder, values) {
         const lines = [`appId: ${values.app}`, `name: ${quote(flow.name)}`, '---', '- launchApp:', '    clearState: true', ...start(flow).map((text) => `# ${text}`), ...flow.record.flatMap((step) => [
           ...(step.action ? [`# ${step.action}`] : []), ...(step.outside ? [`# ${outside}`] : []),
           ...(step.typed ?? []).flatMap(type), ...(step.typed?.some(({ value, set }) => value !== null && !set) ? ['- hideKeyboard'] : []),
-          ...(step.pressed ?? []).map(({ name, first }) => `- tapOn: ${first === name ? words(name) : `${words(first).slice(0, -1)}.*"`}`), ...(step.sign ? [`- assertVisible: ${words(step.sign.text)}`] : []),
+          ...(step.pressed ?? []).flatMap(({ name, first, opens }) => { const seen = first === name ? words(name) : `${words(first).slice(0, -1)}.*"`; return opens ? [`# ${elsewhere}`, `- assertVisible: ${seen}`] : [`- tapOn: ${seen}`]; }), ...(step.sign ? [`- assertVisible: ${words(step.sign.text)}`] : []),
           ...(step.sees ?? []).map((text) => `- assertVisible: ".*${words(text).slice(1, -1)}.*"`),
         ])];
         write(path.join(out, `${String(i + 1).padStart(2, '0')}-${flow.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'flow'}.yaml`), `${lines.join('\n')}\n`);
@@ -202,7 +203,10 @@ async function tests(folder, values) {
       const type = ({ field, value, set }) => `  await page.getByLabel(${quote(field)}).${value === null ? 'check()' : set === 'list' ? `selectOption(${quote(value)})` : `fill(${quote(value)})`};`;
       const step = ({ action, typed = [], pressed = [], sign, sees = [], outside: alone }) => [
         ...(action ? [`  // ${action}`] : []), ...(alone ? [`  // ${outside}`] : []), ...typed.map(type),
-        ...pressed.map(({ first, role }) => `  await page.getByRole(${quote(role)}, { name: ${quote(first)} }).first().click();`),
+        ...pressed.flatMap(({ first, role, opens }) => {
+          const control = `page.getByRole(${quote(role)}, { name: ${quote(first)} }).first()`;
+          return opens ? [`  // ${elsewhere}`, `  await expect(${control}).${opens === true ? 'toBeVisible()' : `toHaveAttribute('href', ${quote(opens)})`};`] : [`  await ${control}.click();`];
+        }),
         ...(sign ? [`  await expect(page.${sign.heading ? `getByRole('heading', { name: ${quote(sign.text)} })` : `getByText(${quote(sign.text)})`}.first()).toBeVisible();`] : []),
         ...sees.map((text) => `  await expect(page.getByText(${quote(text)}).first()).toBeVisible();`),
       ];

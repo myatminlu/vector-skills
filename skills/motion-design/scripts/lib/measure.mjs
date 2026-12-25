@@ -423,19 +423,26 @@ function install() {
     return [...found.values()];
   };
 
-  /** Short Burmese texts of controls and headings in which a line ends inside a phrase. Spaces stand between phrases there, not between words, and the browser breaks where it can. */
-  const splits = () => all('h1,h2,h3,h4,[role=heading],button,a,label,legend,th,summary,[role=tab],[role=button]').filter(shown).flatMap((el) => {
+  /**
+   * Burmese has spaces between phrases, not between words, and the browser ends a line where it can: `torn` when the next
+   * one begins with the letter that closes a syllable, which is wrong everywhere. The others are lines that end inside a
+   * phrase, in short texts of controls and headings only.
+   */
+  const splits = () => {
     const found = [];
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (node.data.trim().length > 70 || !/[\u1000-\u109f\ua9e0-\ua9fe\uaa60-\uaa7f]/.test(node.data) || !shown(parentOf(node))) continue;
+      const el = parentOf(node);
+      if (!/[\u1000-\u109f\ua9e0-\ua9fe\uaa60-\uaa7f]/.test(node.data) || !el || el.closest('script,style,noscript,textarea') || !shown(el)) continue;
+      const short = node.data.trim().length <= 70 && el.closest('h1,h2,h3,h4,[role=heading],button,a,label,legend,th,summary,[role=tab],[role=button]');
       const lines = linesOf(node).map(({ text }) => text.replace(/[\u2060\u200b]/g, ''));
       lines.slice(1).forEach((line, i) => {
-        if (!/[\s\u104a\u104b,.:;!?/)\u2013\u2014-]$/.test(lines[i]) && !/^\s/.test(line)) found.push({ selector: nameOf(el), text: `${lines[i].slice(-14)}|${line.slice(0, 14)}`, ...round(boxOf(el)) });
+        const torn = /^[\u1000-\u1021]\u1037?[\u103a\u1039]/.test(line) && /[\u1000-\u109f]$/.test(lines[i]);
+        if (torn || (short && !/[\s\u104a\u104b,.:;!?/)\u2013\u2014-]$/.test(lines[i]) && !/^\s/.test(line))) found.push({ selector: nameOf(short || el), text: `${lines[i].slice(-14)}|${line.slice(0, 14)}`, torn, ...round(boxOf(short || el)) });
       });
     }
     return found;
-  });
+  };
 
   /** Gives the text the spacing a reader may set (WCAG 1.4.12). It says "at least", so nothing is made tighter. */
   const spaceOut = () => {

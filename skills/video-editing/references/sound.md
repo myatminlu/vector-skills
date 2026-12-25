@@ -52,6 +52,10 @@ names these lines and the command that lets them be heard through the camera. A 
 find a moment that is seen and heard, and set `offset` by hand. Sound needs 3 ms for a metre, so a camera 30 m from the
 stage hears everything 0.09 s late: then subtract that from `offset`.
 
+**A recording of many hours** often comes in several files: a plain WAV file cannot be larger than 4 GB, which is about four
+hours of stereo at 48 kHz and 24 bits. Join them before anything is compared, in the order of their numbers:
+`ffmpeg -f concat -safe 0 -i list.txt -c copy -rf64 auto night.wav`, with `file 'one.wav'` in each line of the list.
+
 **Two people, a microphone each.** Both open at the same time sound hollow, because each hears the other person a little
 later. Use one at a time. `rough-cut.mjs` does that by itself when the two microphones are the left and the right side of
 one recording: it gives every line to the side that is louder in it, and with it to the camera of that person.
@@ -101,8 +105,8 @@ Do not send a voice to a cleaning service on the internet without the person's y
 
 - **Choose it before the fine cut**, because it decides the pace, and ask for the licence in the same moment
   (`references/delivery.md`).
-- **`"below": 20, "duck": 5`** is a good start: 20 LU under the voices while somebody speaks (WCAG names 20 dB for speech
-  without pictures), 5 dB louder in real pauses. With a quiet or foreign voice 22 to 24. A `duck` over 8 pumps.
+- **`"below": 20, "duck": 6`** is a good start: 20 LU under the voices while somebody speaks (WCAG names 20 dB for speech
+  without pictures), 6 dB louder in real pauses. With a quiet or foreign voice 22 to 24. A `duck` over 8 pumps.
 - It does not have to play all the time. Let it end before the strongest sentence: silence makes people listen.
 - **End on its own ending.** A song that fades out in the middle sounds like a mistake. Let the end of the file lie on the
   end of the film: `from` = length of the music − length of the film (+ `at`), without `for` and `loop`.
@@ -121,6 +125,8 @@ last line says what came out. The targets stand in `assets/targets.json` with da
 `references/delivery.md` says where they come from. Most platforms publish none, so call −14 LUFS our working target, never
 "the rule of YouTube".
 
+- **European television** wants −23 LUFS, half a LU more or less, in a live programme a whole one, and no true peak above −1 dB
+  (EBU R 128). `--for broadcast` checks that.
 - A film for the web and the same talk as a podcast want different loudness:
   `render-edit.mjs edit/edit.json --sound --for podcast --out edit/episode.mp3` writes the sound alone.
 - "The limiter works hard" means that single loud moments (a laugh, a clap) hold everything down. Give those pieces −4 to −8

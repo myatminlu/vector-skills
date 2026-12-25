@@ -43,6 +43,7 @@ ffmpeg 6.1 swallows the rest of the list, and only the first film is made.
 | `alimiter=limit=0.84` | It lifts the whole sound back up to the ceiling: true peak +0.1 instead of −1.5 dB | `alimiter=limit=0.84:level=false` |
 | `-ac 1` for a voice that is only on the left | The silent side is mixed in: 6 dB lost | `-af "pan=stereo\|c0=c0\|c1=c0"` |
 | no `-map` with several tracks | ffmpeg chooses, and not always the one people mean | `-map 0:v:0 -map 0:a:1` |
+| `scale` before `yadif` or `bwdif`, or neither, with a tape or an old camera | Half pictures, two in one. Scaling mixes their lines, and then no filter can part them: combs at every movement | First deinterlace, then scale (below) |
 | HEVC into MP4 for an iPhone or a Mac | The label `hev1`, which Apple's players do not open | `-tag:v hvc1` |
 | RGB or screen pictures into HD video | Colours come out a little wrong, because the file does not say which matrix was used | The chain under "for the upload" |
 
@@ -113,14 +114,35 @@ ffmpeg -i film.mp4 -i music.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k o
 
 **A recorder that runs away from the camera** has a clock that is a little faster or slower. One shift does not cure it,
 a proportion does. Measure the distance between the same two claps in both files, for example 3600.4 s in the recorder
-and 3600 s in the camera, then `-af "asetrate=48000*3600.4/3600,aresample=48000"`. The rate is rounded to a whole
-number, which leaves at most 0.04 s in an hour. `sync.mjs` finds both, shift and proportion, by itself.
+and 3600 s in the camera, then `-af "aresample=192000,asetrate=192000*3600.4/3600,aresample=48000"`. Is the recorder the
+shorter one, 3599.6 s, it stands in the same place: `192000*3599.6/3600`. At most 0.01 s an hour is left. In an editing
+program change the speed by the same proportion with "keep the pitch" switched off: the clock was wrong, so the pitch is wrong
+by the same tiny part. `sync.mjs` finds both, shift and proportion, by itself.
 
 **Upright out of wide.** The crop is `ih*9/16` wide, that is 608 of 1920 pixels. To put a face that stands at 35 % of
 the width into the middle, its left edge lies at 0.35 × 1920 − 304 = 368:
 
 ```bash
 ffmpeg -i in.mp4 -vf "crop=608:1080:368:0,scale=1080:1920:flags=lanczos,setsar=1" -c:v libx264 -crf 18 -c:a copy out.mp4
+```
+
+**Old tapes and television recordings** (interlaced: DV, 1080i). `bwdif` with `send_field` makes 50 pictures out of 50 half ones, so
+movement stays as smooth as it was. The width comes from the shape that the file names (`display_aspect_ratio`): 768 for 4:3,
+1024 for widescreen, both from 720 × 576; from 720 × 480 it is 640 and 854. HD needs no `scale`.
+
+```bash
+ffmpeg -i tape.avi -vf "bwdif=mode=send_field,scale=768:576,setsar=1,format=yuv420p" -r 50 -c:v libx264 -crf 18 -c:a aac out.mp4
+```
+
+`-r 50` (from 720 × 480: `-r 60000/1001`) belongs to it: without it 9.0 leaves pictures out.
+Movement that trembles back and forth has its halves in the wrong order: `bwdif=mode=send_field:parity=bff` for DV, `tff` for HD.
+Before a borrowed tape is played, protect it from being recorded over (on MiniDV the tab goes to SAVE). A script for many tapes
+writes into another folder and deletes nothing.
+
+**A film in 23.976 for a station with 25** runs 4 % faster, the voices keep their pitch. From 24 it is `atempo=25/24`:
+
+```bash
+ffmpeg -i film.mov -filter_complex "[0:v]setpts=N/25/TB,fps=25[v];[0:a]atempo=25025/24000[a]" -map "[v]" -map "[a]" -r 25 -c:v prores_ks -profile:v hq -c:a pcm_s24le film-25.mov
 ```
 
 **For the upload**
@@ -154,6 +176,6 @@ HDR) are there.
 ## Checklist
 
 - [ ] The answer says what the old command did, with a number, and gives back a whole one.
-- [ ] Every command was run, or the answer says that it was not.
+- [ ] Every command was run, or the answer says that it could not be.
 - [ ] Pictures and seconds were counted; picture and sound end together.
 - [ ] The originals are still there: no output has the name of an input.

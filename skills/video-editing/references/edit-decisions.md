@@ -83,6 +83,9 @@ word, after a hard sentence, when somebody searches for an answer, before a laug
 speaker sounds out of breath, and nobody can say why the film is tiring. A cut that would save less than 0.15 s is not made:
 the jump costs more than the pause.
 
+**Somebody who bears witness, mourns or remembers keeps every silence.** There the pause is the sentence. `rough-cut.mjs talk.mov
+--whole` divides the recording into lines and cuts nothing; what goes is decided line by line, never by a length of pause.
+
 Take out "um" only where it stands free; the script leaves the others in and lists them. `--fillers "um,uh"` also works later
 on a cut that has pieces, and leaves the ends that you set. Two or three per minute disturb nobody.
 
@@ -127,6 +130,8 @@ An editor can make a person say anything. This is the one place where a mistake 
   answers, also when it would "say the same, only shorter".
 - **Never cut away what limits a statement**: not, if, almost, some, in my case, back then, I think, the unit of a number.
 - **Never put an answer under another question.** A question may be shortened on a card; its sense stays.
+- **What the speaker asked to leave out stays out**: of the film, the captions, the transcript that is handed over and the cover,
+  also when it is the strongest passage. Offer another opening of the same strength, and say that this one is gone.
 - **Listening faces come from the same moment.** A nod from ten minutes later is an agreement that never took place.
 - **Nothing is invented**: no generated voice to finish a sentence, no quote on a card that was not said that way, no
   captions that say it better than the person did.

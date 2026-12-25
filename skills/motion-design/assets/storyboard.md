@@ -12,7 +12,7 @@
 | 2 | | | | | | | |
 | 3 | | | | | | | |
 
-**Time to read.** Words ÷ 3 seconds, at least 0.8 s for each text, counted from the moment it stands still.
+**Time to read.** Words ÷ 3 seconds, at least 0.8 s for each text, counted from the moment it stands still. Price, date, condition, address: 0.2 s a word + 2 s.
 **Not in it.** <what was left out on purpose>
 **Open.** <words, prices, dates, rights that somebody still has to confirm>
 

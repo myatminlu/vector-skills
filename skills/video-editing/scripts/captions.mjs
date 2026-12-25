@@ -154,7 +154,7 @@ await run(async () => {
         // ---- captions
         const written = k > 0 || (given && !exact); // entries that a person has divided stay as they are
         const room = (right - left) * width - 0.3 * own.size; // the edge of the letters; the padding of a box is measured with the words
-        own.limits = { room, lines: own.most, speed: reading['characters a second'][own.language] ?? 20, most: reading['characters a line'][own.language] ?? 42, words: k ? Infinity : values.words ?? Infinity, shortest: values.words && !k ? 0.35 : reading.shortest, longest: reading.longest + (written ? 0.5 : 0), keep: !!written };
+        own.limits = { room, lines: own.most, speed: reading['characters a second'][own.language] ?? reading['characters a second'].others, most: reading['characters a line'][own.language] ?? reading['characters a line'].others, words: k ? Infinity : values.words ?? Infinity, shortest: values.words && !k ? 0.35 : reading.shortest, longest: reading.longest + (written ? 0.5 : 0), keep: !!written };
         own.cues = timing(divide(own.words, own.limits), { fps, limits: own.limits, gap: reading['gap in frames'], last: film?.frames ?? Infinity, scenes });
       }
       const [{ cues, limits }, below] = tongues;

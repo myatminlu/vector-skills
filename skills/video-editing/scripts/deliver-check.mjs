@@ -152,7 +152,7 @@ await run(async () => {
     const [loudness, peak] = [own?.loudness ?? target.loudness, own?.peak ?? target.peak];
     const off = loud.loudness - loudness;
     const kind = typeof own?.loudness === 'number' ? ', set in edit.json' : target.strength.loudness.startsWith('official') ? '' : ', our working target: this platform publishes none';
-    if (first >= 0 && Math.abs(off) > 1) (off > 2 || off < -3 || !kind.includes('working') ? must : look).push(`${loud.loudness.toFixed(1)} LUFS, ${Math.abs(off).toFixed(1)} LU too ${off > 0 ? 'loud' : 'quiet'} (${loudness} for ${target.name}${kind})`);
+    if (first >= 0 && Math.abs(off) > (target.tolerance ?? 1)) (off > 2 || off < -3 || !kind.includes('working') ? must : look).push(`${loud.loudness.toFixed(1)} LUFS, ${Math.abs(off).toFixed(1)} LU too ${off > 0 ? 'loud' : 'quiet'} (${loudness} for ${target.name}${kind})`);
     if (first >= 0 && loud.peak > peak + 0.3) (loud.peak > 0 ? must : look).push(`true peak ${loud.peak.toFixed(1)} dB; at most ${peak}, or the platform's own encoder distorts it`);
   }
 

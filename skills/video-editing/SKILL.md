@@ -73,7 +73,7 @@ one line, nothing is encoded twice, and the person can read and correct the cut.
 | A film out of recordings | The seven steps below |
 | Vertical clips from a long video | Steps 1 to 3, then one file for each clip, cut closer than the film: `rough-cut.mjs edit/edit.json --order 9,10,7 --size 1080x1920 --for vertical --out edit/clip-1.json --pause 0.25 --before 0.05 --after 0.1`. Then `references/picture.md`, "Another shape", and steps 5 to 7 with `clip-1.json`; everything is called `clip-1-…` |
 | A part cut out, a beginning trimmed, some videos joined | Write a short edit.json with the pieces (`references/edit-file.md` begins with one) and render it. No transcript needed |
-| Subtitles for a finished video | Get the words, `captions.mjs talk.srt`, a person reads them. Burned in: one piece that is the whole video, then steps 6 and 7 |
+| Subtitles for a finished video | Get the words, `captions.mjs talk.srt`, a person reads them. Burned in: one piece that is the whole video, then steps 6 and 7. Nobody has written the words down, or it is Burmese: `rough-cut.mjs talk.mp4 --whole` cuts nothing and gives a person numbered lines to write them behind (`references/captions.md`) |
 | Only the sound repaired | `references/sound.md`, "Only the sound is bad" |
 | "Is this ready to upload?" | `deliver-check.mjs film.mp4 --for reel`, look at its picture, answer with what must change first |
 | To go on in Premiere, Resolve or Final Cut | Steps 1 to 4, then `export-edit.mjs edit/edit.json --to premiere-xml,fcpxml`. Colour, noise reduction and ducking do not travel, so stop early; captions go along as `.srt` |
@@ -92,14 +92,15 @@ usable the same hour:
   piece and the total. Captions stand there as a file, with their line breaks. A command comes back whole and repaired, with
   one sentence on what the old one did. A crop is four numbers.
 - **A repaired command was run** on a short test film before it goes out, and its pictures and seconds were counted
-  (`references/ffmpeg.md`). If there is no ffmpeg, one sentence says so.
+  (`references/ffmpeg.md`). If it could not be run, one sentence says so.
 - **Calculate, and show the sum:** seconds, frames, characters for each second, pixels, LU, megabytes. What people can
   check they believe, and half of the traps are in the sums.
 - **What nobody named and what comes next.** The answer that now belongs to another question, the word that a cut takes
   away, the music that a company's account may not use, the same fault in the next file.
 - **Both cases,** if it hangs on something you were not told: what holds if the recorder ran freely, and what if it did not.
 - **A way out for today,** if there is no time: the smallest change with which it can still go up, and what that gives up.
-- **A check they can do themselves:** the first and the last minute with headphones, once on a phone without sound.
+- **A check they can do themselves,** and that changes nothing: one line to paste that makes ten seconds of the result; the first
+  and the last minute with headphones; once on a phone without sound. Not "change the script, look, and change it back".
 - Our scripts only for people who are going to run them.
 
 ## The work
@@ -199,7 +200,7 @@ When nobody answers, go on with the sensible choice, keep the list of decisions,
 | A chain of ffmpeg commands that cuts, joins, crops and subtitles one file after the other | One edit.json, rendered once from the originals |
 | `silenceremove` or a fixed threshold in dB | `rough-cut.mjs` takes the threshold from the recording; you give back the pauses that mean something |
 | The best halves of two answers joined into one strong quote | One whole answer, or the point on a card in the film's own words |
-| Subtitles burned in with ffmpeg's `subtitles` or `drawtext` | `captions.mjs`: many builds have neither filter, and up to version 8 both can break Burmese |
+| Subtitles burned in with ffmpeg's `subtitles` or `drawtext` | `captions.mjs`: many builds have neither filter, and up to version 8.1 both break Burmese |
 | Whisper's Burmese text used as captions | A person writes the words into `edit/paper.md`; the script does the times |
 | Cropping the middle for the vertical version | `render-edit.mjs edit/clip-1.json --frames`, then a `focus` for every piece |
 | Captions at the bottom edge of a vertical video | `"for": "vertical"` in `output`: the script keeps clear of buttons and text |

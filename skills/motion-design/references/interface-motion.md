@@ -93,6 +93,15 @@ One set of values for the whole product, and the finished state is the base styl
   @keyframes draw { from { stroke-dashoffset: 1; } }
 }
 
+/* A card that turns over: <button class="card" aria-pressed="false"><span><span>front</span><span>back</span></span></button>. A press turns it as well,
+   for fingers and keys: card.addEventListener('click', () => card.setAttribute('aria-pressed', card.ariaPressed !== 'true')). */
+.card { perspective: 900px; }
+.card > span { display: grid; height: 100%; transform-style: preserve-3d; }
+.card > span > span { grid-area: 1 / 1; backface-visibility: hidden; border-radius: 16px; overflow: hidden; }
+.card > span > :last-child, .card[aria-pressed=true] > span { rotate: y 180deg; }
+@media (hover: hover) { .card:hover > span { rotate: y 180deg; } }
+@media (prefers-reduced-motion: no-preference) { .card > span { transition: rotate 400ms var(--move); } }
+
 /* How far one has read. The timeline must stand after the shorthand, which would reset it. */
 .progress { transform-origin: 0 50%; animation: grow linear; animation-timeline: scroll(root); }
 @keyframes grow { from { scale: 0 1; } }
@@ -176,7 +185,10 @@ GSAP: everything that moves goes into `gsap.matchMedia().add('(prefers-reduced-m
 Traps, all measured: with Motion the click at the end of a drag still arrives, so a grip that closes on a click also closes what was only
 pulled a little: `sheet.tsx` shows how to tell them apart. `height: 0` to `auto` does not animate. `animation-fill-mode: forwards` leaves a transform behind, and a
 `position: fixed` child then sits in the wrong place: use `backwards`. The same `view-transition-name` twice, and there is no
-transition at all. A CSS transition that is interrupted starts again from standing still.
+transition at all. A CSS transition that is interrupted starts again from standing still. **A card that trembles** when the pointer comes from the side has
+its `:hover` on the part that turns: that part turns away from under the pointer (22 times in and out in our test, once with the pattern above). `overflow:
+hidden`, `opacity`, `filter` or `clip-path` on the part that turns make it flat, and people see the front in the mirror: round corners belong to the two
+sides. Without `perspective` it is squeezed, not turned.
 
 ## 5. Waiting
 
@@ -189,6 +201,10 @@ transition at all. A CSS transition that is interrupted starts again from standi
 - Never make somebody wait longer so that the animation can finish. A loop is left at the next good place, at most 0.3 s later.
 - A bar that runs without knowing anything is a lie. Say "Checking the file" instead.
 - The success replaces the waiting in the same place and stays until the person goes on. Text beside it, always.
+- **When the app goes on by itself**, back to the list for example, it goes at once. The list then shows what was done: the new row stands on top, lit for a
+  moment, and says "Saved". Nobody is held back for a second so that a tick can be seen; a short message beside it stands for 4 s or more.
+- **What can be finished later is not waited for.** With a network that comes and goes the entry is taken in at once, says "Not sent yet", and sends itself.
+- **The first press locks the button**, which keeps its width while its words change. Two presses with a wet thumb must not become two entries.
 
 ## 6. Reduced motion
 
@@ -204,7 +220,7 @@ People switch this on because movement makes them dizzy or ill. They still need 
 
 Who listens to the setting without your help (sources read in December 2026)? **No:** CSS, `element.animate()`, View Transitions, Motion
 (set `reducedMotion="user"`), GSAP 3, anime.js, lottie-web, dotlottie-web, Rive, the CSS animations of Reanimated. **Yes:** Reanimated
-`withTiming` and `withSpring`, Compose through the system's "remove animations", AutoAnimate.
+`withTiming` and `withSpring`, its `entering`, `exiting` and layout animations, Compose through the system's "remove animations", AutoAnimate.
 
 `* { animation: none !important }` is not a solution: whatever fades in stays invisible for ever.
 

@@ -233,6 +233,38 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(read('strict/signals.md'), /2\.32/);
   });
 
+  test('a Burmese syllable is not torn at the end of a line: the audit finds it, the prototype prevents it', { skip: needs.browser }, async () => {
+    // A space of no width stands in for the browser's own wrong break, which differs from version to version. In a box
+    // of 4 px every possible break is taken.
+    const words = 'စာအုပ်ကို ဒေါင်းလု\u200bဒ်လုပ်ပြီး အကော\u200bင့်ကို ဖွင့်ပါ။';
+    const whole = words.replaceAll('\u200b', '').replace(/(?<=[\u1000-\u109f])(?=[\u1000-\u1021]\u1037?[\u103a\u1039])/g, '\u2060');
+    write('torn.html', `<!doctype html><html lang="my"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Torn</title></head><body style="margin:16px;font:18px/2 sans-serif"><main><h1>စာအုပ်</h1><p id="spoiled" style="width:4px">${words}</p><p id="joined" style="width:4px">${whole}</p></main></body></html>`);
+    await run(path.join(audit, 'scripts/page-audit.mjs'), ['torn.html', '--out', 'torn', '--widths', '390', '--no-focus']);
+    assert.match(read('torn/signals.md'), /Burmese syllables torn apart at the end of a line[\s\S]+#spoiled/);
+    assert.doesNotMatch(read('torn/signals.md'), /#joined/);
+
+    const paragraph = 'ဒေါင်းလုဒ်လုပ်ထားတဲ့စာအုပ်တွေကို အင်တာနက်မရှိတဲ့နေရာမှာလည်း ဖတ်လို့ရပြီး အကောင့်ပရိုဖိုင်စာမျက်နှာကနေ ပြန်အပ်ရမယ့်ရက်ကို ကြည့်နိုင်ပါတယ်။ '.repeat(3);
+    await run(path.join(designer, 'scripts/prototype.mjs'), ['new', 'joined/prototype']);
+    const index = 'joined/prototype/index.html';
+    write(index, read(index).replace('<main class="stack reading">', `<main class="stack reading"><p id="long" lang="my">${paragraph}</p>`));
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 390, height: 844 });
+      await page.goto(`${pathToFileURL(path.join(tmp, index))}?raw#/book`, { settle: 150 });
+      const seen = await page.evaluate(() => {
+        const text = document.querySelector('#long');
+        getSelection().selectAllChildren(text);
+        const clipboardData = new DataTransfer();
+        document.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }));
+        return { shown: text.textContent, copied: clipboardData.getData('text/plain') };
+      });
+      assert.match(seen.shown, /ဒေါ\u2060င်းလု\u2060ဒ်လု\u2060ပ်/);
+      assert.equal(seen.copied.trim(), paragraph.trim(), 'the joiners are not copied along');
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('prototype.mjs starts, checks and bundles a prototype, and fails on a link to nowhere', { skip: needs.browser }, async () => {
     const script = path.join(designer, 'scripts/prototype.mjs');
     await run(script, ['new', 'design/prototype']);
@@ -254,6 +286,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       { name: 'Pay for a table', budget: { presses: bad(8, 1) }, steps: [['table', 'chooses a time'], ['guest', 'writes, goes on'], ['pay', 'pays'], ['pay?state=busy', 'waits'], ['done']] },
       { name: 'Leave a note', steps: [['done', 'opens the note'], ['done?state=note', 'saves', { type: { Note: 'By the window' } }], ['done?state=saved']] },
       { name: 'By an own script', steps: [['table', 'opens the map', { press: 'Show the map' }], ['table?state=map', 'somebody calls', { outside: true }], ['guest']] },
+      { name: 'Call the house', steps: [['done', 'calls', { press: 'Call us' }], ['done']] },
       { name: 'Only pictures', walk: false, steps: [['table'], ['pay']] },
     ];
     const screens = `
@@ -264,7 +297,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
         ${bad('<button class="button">Go on</button>', '<div class="button" data-go="#/pay">Go on</div>')}</form></main></section>
       <section data-screen="pay" data-title="Pay" data-states="ready busy"><main class="stack"><h1>Pay</h1><div style="height:900px">The rules of the house</div><button type="button" class="button" data-when="ready" data-go="#/pay?state=busy">Pay now</button><p data-when="busy" data-after="300 #/done">Paying …</p>
         ${bad('', '<div style="position:fixed;inset:auto 0 0;height:140px;background:#fff">We use cookies</div>')}</main></section>
-      <section data-screen="done" data-title="Booked" data-states="ready note saved"><main class="stack"><h1>Your table is booked</h1><a class="button" href="#/table">Another table</a><button type="button" class="button second" data-go="#/done?state=note">Write a note</button><p data-when="saved" role="status">The note is saved.</p></main>
+      <section data-screen="done" data-title="Booked" data-states="ready note saved"><main class="stack"><h1>Your table is booked</h1><a class="button" href="#/table">Another table</a><a class="button quiet" href="tel:+959000111222">Call us</a><button type="button" class="button second" data-go="#/done?state=note">Write a note</button><p data-when="saved" role="status">The note is saved.</p></main>
         <dialog data-when="note" aria-labelledby="dn" ${bad('', 'oncancel="event.preventDefault()"')}><h2 id="dn">Note for the house</h2><form data-go="#/done?state=saved"><div class="field"><label for="note">Note</label><input id="note"></div><button class="button">Save</button></form></dialog></section>`;
     const block = (html, id, value) => html.replace(new RegExp(`(<script type="application/json" id="${id}">)[\\s\\S]*?(</script>)`), (all, open, close) => `${open}${JSON.stringify(value)}${close}`);
     let html = block(block(read(index), 'prototype', { device: 'phone', flows }), 'strings', {});
@@ -277,11 +310,14 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     const script = path.join(designer, 'scripts/prototype.mjs');
     await shop('walk-good', false);
     const out = await run(script, ['check', 'walk-good/prototype', '--fast']);
-    assert.match(out, /3 flows walked\. Must be fixed: nothing found/, `${out}${read('walk-good/review/check.md')}`);
+    assert.match(out, /4 flows walked\. Must be fixed: nothing found/, `${out}${read('walk-good/review/check.md')}`);
     assert.match(read('walk-good/review/check.md'), /\| Pay for a table \| 4 \| 5 \| 2 \| \d+ \| \d+ s \| 8 presses \|/);
     await run(script, ['tests', 'walk-good/prototype', '--app', 'com.example.table', '--url', 'http://localhost:3000']);
     assert.match(read('walk-good/tests/01-pay-for-a-table.yaml'), /- tapOn: "Phone"\n- inputText: "09/);
     assert.match(read('walk-good/tests/flows.spec.ts'), /getByRole\("button", \{ name: "Pay now" \}\)/);
+    // A press that opens the telephone would end the test there, so only the number is compared.
+    assert.match(read('walk-good/tests/flows.spec.ts'), /name: "Call us"[^\n]+toHaveAttribute\('href', "tel:\+959000111222"\)/);
+    assert.doesNotMatch(read('walk-good/tests/flows.spec.ts'), /name: "Call us"[^\n]+\.click\(/);
   });
 
   test('prototype.mjs finds what breaks a flow', { skip: needs.browser }, async () => {
@@ -457,7 +493,7 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     try {
       const page = await browser.newPage({ width: 200, height: 600 });
       await page.goto(`${pathToFileURL(path.join(tmp, 'burmese/prototype/index.html'))}?raw#/books`, { settle: 100 });
-      const phrases = await page.evaluate(() => [...document.querySelectorAll('[data-screen=books] h1 whole-phrase')].map((el) => [el.textContent, el.getClientRects().length]));
+      const phrases = await page.evaluate(() => [...document.querySelectorAll('[data-screen=books] h1 whole-phrase')].map((el) => [el.textContent.replaceAll('\u2060', ''), el.getClientRects().length]));
       assert.deepEqual(phrases, [['သိမ်းထားသော', 1], ['စာအုပ်များ', 1]]);
     } finally {
       await browser.close();

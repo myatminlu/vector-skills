@@ -10,14 +10,14 @@ curve that feels right in an app can look broken in a film.
 
 The number that tells is the **largest step**: how much of its whole way a thing does between two pictures.
 
-| Curve and length | 24 fps | 30 fps | 60 fps | 120 fps | Good for |
-| --- | --- | --- | --- | --- | --- |
-| Interface: `0, 0, 0, 1` in 250 ms | 58 % | 52 % | 36 % | 24 % | comes in, 60 fps and more only |
-| Interface: `0.2, 0, 0, 1` in 300 ms | 34 % | 35 % | 21 % | 11 % | changes its place |
-| Spring 0.35 s without bounce | 27 % | 21 % | 11 % | 5 % | interface, whatever a finger holds |
-| Film: `out` in 600 ms | 20 % | 16 % | 8 % | 4 % | arrives |
-| Film: `inOut` in 800 ms | 15 % | 12 % | 6 % | 3 % | goes from here to there |
-| Film: `snap` in 800 ms | 29 % | 24 % | 13 % | 6 % | arrives with a jerk, short ways only |
+| Curve and length | 24 fps | 25 fps | 30 fps | 60 fps | 120 fps | Good for |
+| --- | --- | --- | --- | --- | --- | --- |
+| Interface: `0, 0, 0, 1` in 250 ms | 58 % | 56 % | 52 % | 36 % | 24 % | comes in, 60 fps and more only |
+| Interface: `0.2, 0, 0, 1` in 300 ms | 34 % | 35 % | 35 % | 21 % | 11 % | changes its place |
+| Spring 0.35 s without bounce | 27 % | 26 % | 21 % | 11 % | 5 % | interface, whatever a finger holds |
+| Film: `out` in 600 ms | 20 % | 19 % | 16 % | 8 % | 4 % | arrives |
+| Film: `inOut` in 800 ms | 15 % | 14 % | 12 % | 6 % | 3 % | goes from here to there |
+| Film: `snap` in 800 ms | 29 % | 28 % | 24 % | 13 % | 6 % | arrives with a jerk, short ways only |
 
 Our own working rule for films: **no step larger than a quarter of the way, and none larger than the thing itself.** Beyond that the eye
 sees several of it, or a jump. Then slow it down, choose a calmer start, or render with `--blur 12`. A blow, a stamp, a cut may break
@@ -75,7 +75,7 @@ Our own working rules for 24 to 30 fps:
 | A third of the picture | 0.5 to 0.8 s |
 | The whole picture | 0.9 to 1.4 s |
 | Camera, large background | 1.2 to 3 s |
-| Half a turn of something flat (a page, a card) | 1 to 1.2 s |
+| Half a turn of something flat (a page, a card); under a pointer 0.4 s | 1 to 1.2 s |
 | A hit: down | 0.15 to 0.25 s, then 3 to 5 frames of rest |
 
 - Letters or parts one after the other: 0.03 to 0.1 s apart. When they do not move but appear at once, take whole frames

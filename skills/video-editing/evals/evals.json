@@ -46,7 +46,7 @@
         "LUFS"
       ],
       "must_match_regex": [
-        "youtube[\\s\\S]{0,260}(\\bno\\b|\\bnot\\b|n't|never|nowhere)[^.\\n]{0,90}(publish|official|requir|specif|demand|rule|state|standard|name|set)|(\\bno\\b|\\bnot\\b|n't)[^.\\n]{0,90}(requirement|rule|official|published?|require)[^.\\n]{0,90}youtube",
+        "youtube[\\s\\S]{0,260}(\\bno\\b|\\bnot\\b|n't|never|nowhere)[^.\\n]{0,90}(publish|official|requir|specif|demand|rule|state|standard|name|set)|(\\bno\\b|\\bnot\\b|n't)[^.\\n]{0,90}(requirement|rule|official|published?|require)[^.\\n]{0,90}youtube|youtube[^.\\n]{0,60}\\b(requires?|publishes|names|sets|demands|states|asks for|has)\\b[^.\\n]{0,20}\\b(no|nothing|none)\\b",
         "[-−–‑]\\s?16\\b",
         "[-−–‑]\\s?23\\b",
         "R ?128|\\bEBU\\b",

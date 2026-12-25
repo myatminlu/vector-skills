@@ -110,6 +110,9 @@
     for (const name in v) if (name.startsWith('--')) style.setProperty(name, v[name]);
   }
 
+  /** Where a Burmese syllable begins: a letter that no ် and no ္ turns into the end of the one before it, and that does not hang under another. */
+  const SYLLABLE = /(?<!\u1039)(?=(?=\p{Script=Myanmar})(?![\u104a\u104b])[\p{Lo}\p{Nd}\p{P}](?!\u1037?[\u103a\u1039]))/u;
+
   /**
    * All letters of a logo are often one path. Cuts it into letters, from left to right: a hole stays in its letter, a dot over its i.
    * Where a small m begins depends on the shape before it, so the browser is asked for the place.
@@ -225,8 +228,8 @@
 
       /**
        * Cuts the words of an element into parts that can move alone and returns them. 'letters' works for scripts whose letters stand
-       * alone (Latin, Greek, Cyrillic, Chinese …); Burmese, Thai, Arabic, Hindi and all others are cut into words instead, because
-       * their letters join, stack and change places. An SVG path that holds a whole word gives a path for each letter.
+       * alone (Latin, Greek, Cyrillic, Chinese …). Burmese is cut into syllables instead, Thai, Khmer, Arabic, Hindi and all others into
+       * words, because their letters join, stack and change places. An SVG path that holds a whole word gives a path for each letter.
        */
       split(target, by = 'words') {
         const box = (text) => Object.assign(document.createElement('span'), { textContent: text, style: 'display: inline-block' });
@@ -236,8 +239,10 @@
           const language = el.closest('[lang]')?.lang || undefined;
           const cut = (part, granularity) => [...new Intl.Segmenter(language, { granularity }).segment(part)].map((item) => item.segment);
           const alone = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Armenian}\p{Script=Georgian}\p{Script=Hebrew}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Common}\p{Script=Inherited}]*$/u;
-          // Punctuation stays with the word before it.
-          const words = cut(text, 'word').reduce((all, part) => { if (/^[\p{P}\p{S}]+$/u.test(part) && all.length && all.at(-1).trim()) all[all.length - 1] += part; else all.push(part); return all; }, []);
+          const joined = !alone.test(text);
+          // Punctuation stays with the word before it. The dictionary also tears Burmese syllables (အကော|င့်) and small beginnings of words (အ|ရင်): together again.
+          const belongs = (part, before) => /^[\p{P}\p{S}]+$/u.test(part) || (/^\p{Script=Myanmar}/u.test(part) && (/^[အတမ]$/.test(before) || part.search(SYLLABLE) !== 0));
+          const words = cut(text, 'word').reduce((all, part) => { if (all.length && all.at(-1).trim() && belongs(part, all.at(-1))) all[all.length - 1] += part; else all.push(part); return all; }, []);
           el.setAttribute('aria-label', text);
           el.dataset.text = '';
           // Boxes stand in the direction of the paragraph: without dir="rtl" the words of an Arabic line would change places.
@@ -251,8 +256,9 @@
             if (!word.trim()) return document.createTextNode(word);
             const whole = box(word);
             whole.setAttribute('aria-hidden', 'true');
-            if (by !== 'letters' || !alone.test(text)) { parts.push(whole); return whole; }
-            const letters = cut(word, 'grapheme').map(box);
+            const pieces = by !== 'letters' ? [word] : !joined ? cut(word, 'grapheme') : word.split(SYLLABLE);
+            if (pieces.length < 2) { parts.push(whole); return whole; }
+            const letters = pieces.map(box);
             whole.style.whiteSpace = 'nowrap'; // no new line in the middle of a word
             whole.replaceChildren(...letters);
             parts.push(...letters);

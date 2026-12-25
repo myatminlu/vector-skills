@@ -29,7 +29,7 @@ Lengths that work (our own working rules, the brief wins):
 
 | What | Whole length | Where the time goes |
 | --- | --- | --- |
-| Logo alone | 2 to 4 s | half action, half standing still |
+| Logo alone | opening 1 to 2 s, end card 2 to 4 s | half action, half standing still; `references/logo-and-brand-motion.md`, section 3 |
 | Lower third | 4 to 7 s | 0.5 s in, 0.3 s out, the rest stands |
 | Post, short ad | 6 to 15 s | subject in the first half second, last 2 s for name and what to do |
 | One step of an explanation, as a loop | 6 to 12 s | one change, and a breath before it starts again |
@@ -49,13 +49,14 @@ time for every text of a scene.
 | Text | At least | Where the number comes from |
 | --- | --- | --- |
 | Title or line, alone on the picture | words ÷ 3 seconds, never under 0.83 s | our own working rule: 180 words a minute |
-| Price, date, condition, legal line | 0.2 s a word + 2 s; from 10 words + 3 s | what Clearcast asks of British TV ads (seen in search results, December 2026) |
+| Price, date, condition, legal line; an end card with address, hours, phone | 0.2 s a word + 2 s; from 10 words + 3 s | what Clearcast asks of British TV ads (seen in search results, December 2026), a good measure elsewhere too: people copy these |
 | Three full lines or more | 0.25 s a word + 3 s | the same |
 | Subtitle | 0.83 s, at most 7 s, up to 20 characters a second (children 17) | Netflix timed text guide (seen in search results) |
 
-- Everything that is on the picture at the same time is read one after the other. Three texts of 2 s each need 6 s, not 2.
+- Everything that is on the picture at the same time is read one after the other. Three texts of 2 s each need 6 s, not 2. The one
+  exception is the same text in two languages: each person reads one of them, so count each for itself and take the longer. The checker does.
+- In a phone number every group of digits counts as a word.
 - Add 0.5 to 1 s when the eye must first find the text in a busy picture.
-- Two languages: each person reads one of them, so count each language for itself. The checker does.
 - Burmese, Thai, Khmer and Lao have no spaces between words. The number of words that a script finds is a guess: let somebody who
   reads the language read it aloud twice.
 - While a voice speaks, show the words it says, or none. Two different texts at once are not understood.
@@ -81,8 +82,10 @@ At every moment one thing moves because of the idea. Others support it, a little
   Then the whole sentence stands and gets its time.
 - Cut into words with `film.split()`. Letters only for Latin, Greek, Cyrillic and the like, only for headlines up to about 15
   letters. Letters of Burmese, Khmer, Thai, Arabic and Hindi join, stack and change places: cut apart, they are wrong, not
-  stylish. `split(…, 'letters')` therefore gives words for them. In code of your own, `Intl.Segmenter` with `word` does it;
-  `grapheme` does not: it still tears မနက်ခင်း into မ, န, က်, ခ, င် and a း that stands alone.
+  stylish. `split(…, 'letters')` therefore gives syllables for Burmese and words for the others. In code of your own, `Intl.Segmenter`
+  with `word` does it; `grapheme` does not: it tears မနက်ခင်း into မ, န, က်, ခ, င် and a း that stands alone. In Burmese look at the
+  words all the same: the dictionary cuts အကောင့် into အကော and င့်. A piece that begins with a letter under ် or before ္ belongs to the
+  one before it; `split()` puts them together.
 - Come up from behind an edge with `.mask`, or uncover with `reveal`. Then the eye reads along with the movement. Many letters that
   each fade in at their own time cannot be read at all until the last one has arrived.
 - Nothing turns, wobbles or tracks out while people should read it.

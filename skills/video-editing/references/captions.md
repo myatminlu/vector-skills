@@ -51,6 +51,8 @@ without spaces). Do not show such a transcript to anybody, and do not cut by it.
 - **The person writes, the script does the times.** `rough-cut.mjs talk.mov` works without a transcript: it finds the
   stretches of speech and writes `edit/paper.md` with a line for each. Make a preview, whose strip shows the number of the
   line. The person writes the words in place of `(no words)`, and `--apply` takes them over as captions with their times.
+  **For a film that is finished already add `--whole`**: then no pause goes, the lines only divide it, and the `.srt` that
+  `captions.mjs edit/edit.json` writes has the times of their film.
 - A draft to correct can come from Omnilingual ASR (free, Apache-2.0, needs a graphics card, pieces under 40 s). Its makers
   count about 4 wrong letters in 100 for Burmese, an independent test about 8. That is a draft, not captions.
 - **Old Burmese text may be in the Zawgyi encoding**: it looks right on one computer and falls apart everywhere else. The
@@ -86,9 +88,15 @@ line in the real font, and lists what it could not satisfy:
 | "no words for piece 5" | Music, laughter, or words that are missing in the transcript: `[music]`, `[laughs]`, or write them |
 | "No font on this computer has the letters" | `--font` with the path of a font file. Burmese: Noto Sans Myanmar or Padauk, both free |
 
-The limits stand in `assets/targets.json` under `reading`: for English 42 characters a line and 20 a second, at least 0.8
-and at most 7 s, two lines. They come from the published style guides of Netflix. **For Burmese nobody has published any.**
-We borrow the Thai ones (35 and 17), so let a reader say whether it is too fast.
+The limits stand in `assets/targets.json` under `reading`: for English 42 characters a line and 20 a second, for German,
+Dutch, Portuguese and others 17 a second, at least 0.8 and at most 7 s, two lines. Spaces and punctuation count. They come
+from the published style guides of Netflix, which allow 13 a second where children read. Our own rule: 13 also for older
+people, and in a hall where nobody can stop the film. **For Burmese nobody has published any.** We borrow the Thai ones (35
+and 17), so let a reader say whether it is too fast.
+
+**In an upright film the width decides, not the 42**: about 20 English letters fit into a line, and the script measures them.
+For somebody who sets captions by hand in 1080 × 1920: two lines between 1044 and 1234 pixels from the top and between 194
+and 886 from the left, in letters of 60 pixels, Burmese 53. Shorts, Reels and TikTok cover none of that.
 
 Three looks: `box` (safe on every picture, the default for wide films), `outline` (default for vertical ones), `card` (dark
 on light, for a brand). For your own colours copy `assets/captions.css` beside edit.json and pass `--css`. No italics,

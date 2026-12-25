@@ -89,18 +89,29 @@
     let timers = [];
 
     /**
-     * Burmese writes no spaces between words. They stand between phrases, and a browser may end a line inside a word. In
+     * Burmese writes no spaces between words. They stand between phrases, and a browser may end a line inside a word, even
+     * before the letter that closes a syllable. The word joiner before that letter prevents it (it is not copied along). In
      * texts of up to two or three lines every phrase stays whole here. Tags of their own, so that no rule for spans hits them.
      */
+    const keepSyllables = (words) => words.replace(/(?<=[\u1000-\u109f])(?=[\u1000-\u1021]\u1037?[\u103a\u1039])/g, '\u2060');
+    document.addEventListener('copy', (event) => {
+      const words = String(getSelection());
+      if (!words.includes('\u2060') || !event.clipboardData) return;
+      event.clipboardData.setData('text/plain', words.replaceAll('\u2060', ''));
+      event.preventDefault();
+    });
     const joined = (before, after) => (/[\d\u1040-\u1049]$/.test(before) && /^[\d\u1000-\u102a\u1040-\u1049]/.test(after)) // a number with its unit
       || (/[A-Za-z]$/.test(before) && /^(ကို|က|မှာ|နဲ့|ရဲ့|ထဲ|သို့)/.test(after)); // a Latin word with its particle
     const make = (name, ...content) => { const el = document.createElement(name); el.append(...content); return el; };
     const keepPhrases = (root) => {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       const texts = [];
-      while (walker.nextNode()) if (walker.currentNode.length < 130 && /[\u1000-\u109f]\S* +\S/.test(walker.currentNode.data)) texts.push(walker.currentNode);
+      while (walker.nextNode()) if (/[\u1000-\u109f]/.test(walker.currentNode.data)) texts.push(walker.currentNode);
       for (const text of texts) {
-        if (text.parentElement.closest('whole-phrase,option,textarea,svg,script,style,title')) continue;
+        if (text.parentElement.closest('whole-phrase,option,textarea,svg,script,style,title,template')) continue;
+        const short = text.length < 130 && /[\u1000-\u109f]\S* +\S/.test(text.data);
+        if (!text.data.includes('\u2060')) text.data = keepSyllables(text.data);
+        if (!short) continue;
         const parts = text.data.split(/( +)/); // word, gap, word, gap, word
         for (let i = 2; i < parts.length;) if (joined(parts[i - 2], parts[i])) parts.splice(i - 2, 3, parts.slice(i - 2, i + 1).join('')); else i += 2;
         const whole = make('whole-text', ...parts.map((part) => (/^ *$/.test(part) ? part : make('whole-phrase', part))));

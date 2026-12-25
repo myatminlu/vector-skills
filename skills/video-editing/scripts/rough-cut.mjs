@@ -4,6 +4,8 @@
  *
  *   node rough-cut.mjs footage/talk.mov                      pauses out (a transcript talk.json, .srt or .vtt beside it is found)
  *   node rough-cut.mjs edit/edit.json                        the same for the sources named in an edit.json without pieces
+ *   node rough-cut.mjs talk.mp4 --whole                      nothing is cut out: the film is only divided into lines, behind which
+ *                                                            somebody writes the words (captions for a finished film)
  *   node rough-cut.mjs --apply edit/paper.md                 takes the decisions made in paper.md into edit.json; without a
  *                                                            transcript also the words that a person wrote behind the lines
  *   node rough-cut.mjs edit/edit.json --drop 3,7-9           or decide by number; also --order 12,1-6,10
@@ -52,7 +54,7 @@ await run(async () => {
   try {
     options = parseArgs({ allowPositionals: true, options: {
       apply: { type: 'string' }, paper: { type: 'boolean' }, drop: { type: 'string' }, order: { type: 'string' }, camera: { type: 'string', multiple: true }, out: { type: 'string' }, size: { type: 'string' }, for: { type: 'string' },
-      transcript: { type: 'string', multiple: true }, pause: { type: 'string' }, before: { type: 'string' }, after: { type: 'string' }, fillers: { type: 'string' }, language: { type: 'string' }, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      transcript: { type: 'string', multiple: true }, pause: { type: 'string' }, before: { type: 'string' }, after: { type: 'string' }, fillers: { type: 'string' }, language: { type: 'string' }, whole: { type: 'boolean' }, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     } });
   } catch (error) { throw new UserError(`${error.message}. See --help.`); }
   const { values, positionals } = options;
@@ -65,6 +67,7 @@ await run(async () => {
   const settings = { pause, before, after, language };
   const closer = ['pause', 'before', 'after'].some((key) => values[key] !== undefined);
   const again = closer || values.fillers !== undefined;
+  if (values.whole && ['fillers', 'apply', 'drop', 'order', 'camera', 'paper'].some((key) => values[key] !== undefined)) throw new UserError('--whole makes a first cut from which nothing is missing. Take words or lines out of it afterwards.');
 
   if (values.apply) return applyPaper(path.resolve(values.apply), settings, values);
   const [first] = positionals;
@@ -130,6 +133,11 @@ async function create(inputs, settings, values) {
     const first = keep.indexOf(true);
     if (first > 0 && /^\p{Lu}/u.test(texts[0])) texts[first] = texts[first][0].toUpperCase() + texts[first].slice(1);
     if (first >= 0) take(source, line, keep, (from, to) => textOf(line.words.slice(from, to + 1).map((word, i) => ({ ...word, text: texts[from + i] }))));
+  }
+  if (values.whole && pieces.length) {
+    if (sources.size > 1) throw new UserError(`--whole is for one film, and somebody speaks in ${[...sources.keys()].join(', ')}. Name one of them.`);
+    // Every line runs on until the next one begins, so the film stays as long as it was and no cut is seen or heard.
+    pieces.forEach((piece, i) => Object.assign(piece, { from: i ? piece.from : 0, to: pieces[i + 1]?.from ?? Math.floor(picture.media.duration * 1000) / 1000 }));
   }
   if (!pieces.length) throw new UserError('No speech found. Is there a voice in this recording, and is it louder than the room? Look at the sheet of media-report.mjs.');
   const next = { title: edit.title, note: edit.note, captions: edit.captions, fixes: edit.fixes, output: edit.output, sources: edit.sources, pieces, over: edit.over, sounds: edit.sounds };

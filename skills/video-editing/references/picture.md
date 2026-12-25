@@ -12,7 +12,7 @@ own working rules.
 |---|---|---|
 | Uneven frame rate (phones, screen recorders) | Every picture is taken by its time, so lips and voice stay together | Nothing here. An editing program may drift: give it an even copy (below) |
 | HDR, wide-gamut colours (many phones do this by default) | Turned into ordinary Rec. 709 | Look at skin and sky; `exposure` ±0.3 |
-| Recorded upright, interlaced, pixels not square | Shown as people see it | Nothing |
+| Recorded upright, interlaced, pixels not square | Shown as people see it | Nothing. A command for old tapes: `references/ffmpeg.md` |
 | Sound starts later than the picture | Kept in its place | Nothing |
 | Small picture, few bits, a name like `-WA0012` | It stays soft. Enlarging and sharpening gain nothing | Ask for the original: sent as a document or through a shared folder, not as a video in a chat |
 
@@ -28,7 +28,8 @@ ffmpeg -i walk.mov -r 30 -fps_mode cfr -c:v libx264 -crf 14 -c:a pcm_s16le walk-
 ## Frame rate
 
 **The film gets the rate that most of the footage has.** The scripts choose it, and YouTube asks for the rate of the
-recording (December 2026). Do not convert 25 to 30 or 60 "for better quality": pictures are only shown twice.
+recording (December 2026). Do not convert 25 to 30 or 60 "for better quality": pictures are only shown twice. Instagram takes
+25 as well: its publishing interface asks for 23 to 60, only an older help page for 30.
 
 Footage of another rate stutters a little in every pan: in a film of 25, one of six pictures of a 30 recording is left out.
 For pictures on top there is a way out that nobody notices. Give them `speed` = rate of the film ÷ rate of the recording,
@@ -36,6 +37,7 @@ and every picture is shown exactly once:
 
 | Recorded at | In a film of 25 | In a film of 30 | Looks like |
 |---|---|---|---|
+| 24, 23.976 | 1.0417, 1.0427 | – | a touch faster, nobody sees it |
 | 25 | 1 | – | |
 | 30 | 0.8333 | 1 | slightly calmer |
 | 50 | 0.5 | – | slow motion |
@@ -45,7 +47,8 @@ Below that, pictures stand still and it stutters. Slow motion has to be recorded
 
 ## Another shape
 
-**A film is not made vertical by cropping its middle.** Out of 16:9, a vertical frame keeps a third of the width.
+**A film is not made vertical by cropping its middle.** Out of 16:9, a vertical frame keeps a third of the width: 608 of 1920
+pixels. Where a crop has to be given in numbers, its left edge lies at (place of the face × 1920) − 304.
 
 1. `render-edit.mjs edit/clip-1.json --frames` writes `clip-1-focus.jpg`: the beginning and the end of every cropped piece
    with a grid. What stays is bright. The thin line inside is the part that the app leaves free, and captions stand below
@@ -89,6 +92,8 @@ Below that, pictures stand still and it stutters. Slow motion has to be recorded
 ]
 ```
 
+- *What happens between them* (a duel, a dance, a match) is gone as soon as one is missing, so both stay in the picture from the
+  first second to the last: one above the other, or a film in 4:5, which keeps 45 % of the width and is taken by Reels too.
 - *Everything, small*: `"fit": "blur"`. Right for a slide or a wide view, dull for a talk. `zoom` 1.3 to 1.6 makes it larger
   and cuts the sides. No black bars in a file for upload: players add their own.
 

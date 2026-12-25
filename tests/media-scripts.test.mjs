@@ -6,10 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { findBrowser } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
+import { findBrowser, launch } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
 import { readTranscript } from '../skills/ui-ux-audit/scripts/lib/media.mjs';
+import { unitsOf } from '../skills/video-editing/scripts/lib/words.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skill = (name) => path.join(root, 'skills', name);
@@ -125,6 +126,27 @@ p { position: absolute; left: 120px; margin: 0; } i { position: absolute; inset:
     assert.match(await run(motion('motion-check.mjs'), ['opener/scene.html', '--until', '2.5', '--out', 'opener/check']), /Nothing that must be fixed/);
   });
 
+  test('a price that is gone after a moment is named, and Burmese is taken apart into syllables, never into letters', { skip: both }, async () => {
+    fs.cpSync(path.join(skill('motion-design'), 'assets/stage'), path.join(tmp, 'price'), { recursive: true });
+    const scene = 'price/scene.html';
+    // The price can be read for 2 s: long enough for two words, too short to keep them.
+    write(scene, read(scene).replace('Then give people time to read it.', 'Only € 24.90').replace("film.move('p', { at: 'stop', for: 0.35, opacity: [0, 1] });", "film.move('p', { at: 'stop', for: 0.35, opacity: [0, 1] });\n  film.move('p', { at: 'stop+2.2', for: 0.2, opacity: [1, 0] });"));
+    assert.match(await run(motion('motion-check.mjs'), [scene, '--out', 'price/check']), /24\.90” \(\d words\) can be read for 2\.\d+ s\. People want to keep a price/);
+
+    write(scene, read(scene).replace('<h1><span>Say one thing</span><i id="dot"></i></h1>', '<h1 lang="my"><span>အကောင့်ဖွင့်ပါ တက္ကသိုလ်</span><i id="dot"></i></h1>').replace('</script>\n</html>', "  window.cut = film.split('h1 span', 'letters').length;\n</script>\n</html>"));
+    const page = await launch();
+    try {
+      const tab = await page.newPage({ width: 1280, height: 720 });
+      await tab.goto(pathToFileURL(path.join(tmp, scene)).href, { settle: 200 });
+      const pieces = await tab.evaluate(() => [...document.querySelectorAll('h1 span span')].filter((el) => !el.childElementCount && el.textContent.trim()).map((el) => el.textContent));
+      assert.equal(pieces.join(''), 'အကောင့်ဖွင့်ပါတက္ကသိုလ်');
+      assert.deepEqual(pieces.filter((piece) => /^[\u1000-\u1021]\u1037?[\u103a\u1039]|^[\u102b-\u103e]/.test(piece)), [], 'a piece that cannot stand alone');
+      assert.ok(pieces.length > 4, pieces.join(' | '));
+    } finally {
+      await page.close();
+    }
+  });
+
   test('motion-check.mjs finds flashes, movement that never stops, and what phones do not show of a Lottie file', { skip: both }, async () => {
     make('-f', 'lavfi', '-i', "color=black:s=320x180:r=30:d=2,geq=lum='if(lt(mod(N,6),3),16,235)':cb=128:cr=128", '-pix_fmt', 'yuv420p', 'flash.mp4');
     assert.match(await run(motion('motion-check.mjs'), ['flash.mp4', '--out', 'flash'], 1), /Must be fixed: Flashes: more than three in one second/);
@@ -177,6 +199,36 @@ p { position: absolute; left: 120px; margin: 0; } i { position: absolute; inset:
     assert.equal(read(`talk/edit/handover/${project}`).match(/<(?:asset-)?clip\b/g).length, 2);
 
     assert.match(await run(video('deliver-check.mjs'), ['talk/edit/preview.mp4', '--for', 'reel', '--out', 'talk/check'], 1), /wrong shape for Instagram Reels/);
+  });
+
+  test('a finished Burmese film gets captions without a single cut: a person writes the words behind the lines', { skip: both }, async () => {
+    const voice = '0.25*sin(2*PI*180*t)*(0.6+0.4*sin(2*PI*4*t))*(between(t,1,3)+between(t,4.5,6.5))+0.0008*random(0)';
+    fs.mkdirSync(path.join(tmp, 'whole'), { recursive: true });
+    make('-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25:duration=8', '-f', 'lavfi', '-i', `aevalsrc='${voice}':s=48000:d=8`, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', 'whole/talk.mp4');
+    await run(video('rough-cut.mjs'), ['whole/talk.mp4', '--whole', '--fillers', 'um', '--out', 'whole/no.json'], 2);
+    await run(video('rough-cut.mjs'), ['whole/talk.mp4', '--whole', '--out', 'whole/edit.json']);
+    const { pieces } = JSON.parse(read('whole/edit.json'));
+    assert.equal(pieces.length, 2);
+    assert.equal(pieces[0].from, 0);
+    assert.equal(pieces[0].to, pieces[1].from);
+    assert.ok(Math.abs(pieces[1].to - 8) < 0.05, `the last line ends at ${pieces[1].to}`);
+    const lines = ['မုန့်ဆိုင်ကို ခြောက်နာရီမှာ ဖွင့်ပါတယ်။', 'အကောင့်ဖွင့်ပြီးမှ မှာပါ။'];
+    let line = 0;
+    write('whole/paper.md', read('whole/paper.md').replace(/^(- \[x\].*)\(no words\)$/gm, (_, start) => start + lines[line++]));
+    assert.equal(line, 2);
+    await run(video('rough-cut.mjs'), ['--apply', 'whole/paper.md']);
+    await run(video('captions.mjs'), ['whole/edit.json', '--no-layer']);
+    const cues = readTranscript(path.join(tmp, 'whole/captions/my.srt'));
+    assert.equal(cues.map((cue) => cue.text.replace(/\s+/g, ' ')).join(' '), lines.join(' '));
+    assert.ok(cues[0].start > 0.7 && cues[0].start < 1.3 && cues.at(-1).start > 4.2, JSON.stringify(cues));
+  });
+
+  test('Burmese lines end between words that belong apart, never inside a syllable', () => {
+    for (const text of ['အကောင့်ကို တကယ့်လူ အရင်ဖွင့်ပါ', 'အမြဲတမ်း အကောင်းဆုံး တက္ကသိုလ်ကို သွားတယ်။', 'တနင်္လာနေ့ မနက်မှာ ဥက္ကဋ္ဌ မလာဘူး', 'ဒေါင်းလုဒ်လုပ်ပြီး ပရိုဖိုင်ကို ပြင်ပါ']) {
+      const units = unitsOf(text);
+      assert.equal(units.map((unit, i) => (i ? unit.glue : '') + unit.text).join(''), text);
+      for (const { text: unit } of units) assert.ok(!/^[\u1000-\u1021]\u1037?[\u103a\u1039]|^[\u102b-\u103e]|^[အတမ]$/.test(unit), `"${unit}" in ${units.map((one) => one.text).join(' | ')}`);
+    }
   });
 
   test('sync.mjs finds where a recorder belongs', { skip: ffmpeg }, async () => {

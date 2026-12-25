@@ -243,8 +243,10 @@ function judgeSteps(moves, fps, { width, height }) {
 
 /**
  * Texts of a film: is there time to read them, one after the other? Our own working rule: 3 words a second (180 a minute) and at
- * least 0.83 s are comfortable, more than 5 words a second cannot be read by anyone who did not write them.
+ * least 0.83 s are comfortable, more than 5 words a second cannot be read by anyone who did not write them. What people want to keep
+ * (a price, a date, an hour, a number to call, an address on the web) takes longer: 0.2 s a word and 2 s on top.
  */
+const KEPT = /\p{Sc}\s?\d|\d\s?\p{Sc}|(?<![\d.,:])\d{1,2}[:.]\d{2}(?![\d.,:]|\s?%)|\b\d{1,2}[./]\d{1,2}[./]\d|(?:\d[\s()/.-]{0,2}){7,}|\b\d{1,2}(?:st|nd|rd|th|\.)? (?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sep|Oct|Nov|Dec)[a-z]*\b|\b(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}\b|\bwww\.|[a-z0-9-]\.(?:com|org|net|app)\b/u;
 function judgeTexts(texts, { seconds, loops, width, height }) {
   const shorter = Math.min(width, height);
   const readers = {}; // one for each language: whoever reads the Burmese line does not need the English one
@@ -270,6 +272,7 @@ function judgeTexts(texts, { seconds, loops, width, height }) {
       const done = readers[text.lang] = Math.max(free, (chance ?? text).from) + takes;
       if (text.seconds < Math.max(0.25, text.words / 5)) found.wrong.push(line);
       else if (text.seconds < needs - 0.05) found.look.push(`${line} Less is possible only for one to three words in a place where the eye already is.`);
+      else if (KEPT.test(text.text) && text.seconds < 1.95 + text.words * 0.2) found.look.push(`${words} can be read for ${at(text.seconds)}. People want to keep a price, a date, an hour, a number or an address: 0.2 s a word and 2 s on top, here ${at(2 + text.words * 0.2)}.`);
       else if (!chance) late.push(`${words} at ${at(done)}, and it leaves at ${at(text.from + text.seconds)}`);
     }
     if (text.size < shorter * 0.026) small.push(`${words} is ${Math.round(text.size)} px high`);

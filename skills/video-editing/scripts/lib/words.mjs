@@ -26,9 +26,11 @@ const TAIL = {
   th: /^(ๆ|ฯ|ครับ|ค่ะ|คะ|นะ|นี้|นั้น|แล้ว|ได้|อยู่|ไป|มา)$/, lo: /^(ໆ|ນີ້|ນັ້ນ|ແລ້ວ|ໄດ້)$/, km: /^(ៗ|ទេ|នេះ|នោះ|ហើយ)$/,
   ja: /^[\u3040-\u309fー]+$/, zh: /^[的了着过吗呢吧啊们地得]$/,
 };
-/** Never at the end of a line: "not" stands before the Burmese verb, a number before what it counts, and the Thai, Lao and Khmer words for "and", "with", "of" or "that" before what they open. */
-const HEAD = { my: /^(?:မ|တစ်|နှစ်|သုံး|လေး|ငါး|ခြောက်|ခုနစ်|ခုနှစ်|ရှစ်|ကိုး|ဆယ်|ရာ|ထောင်|သောင်း|သိန်း|သန်း|[၀-၉]+)$/, zh: /^[不没]$/,
+/** Never at the end of a line: "not" stands before the Burmese verb, a number before what it counts, what the dictionary tears off a Burmese word (အ|ရင်, တ|ကယ့်) before the rest of it, and the Thai, Lao and Khmer words for "and", "with", "of" or "that" before what they open. */
+const HEAD = { my: /^(?:မ|အ|တ|တစ်|နှစ်|သုံး|လေး|ငါး|ခြောက်|ခုနစ်|ခုနှစ်|ရှစ်|ကိုး|ဆယ်|ရာ|ထောင်|သောင်း|သိန်း|သန်း|[၀-၉]+)$/, zh: /^[不没]$/,
   th: /^(ไม่|จะ|และ|กับ|พร้อม|พร้อมกับ|หรือ|ที่|ของ|ใน|จาก|โดย|เพื่อ|แต่|ซึ่ง|เพราะ|ถ้า|เมื่อ|การ|ความ)$/, lo: /^(ບໍ່|ຈະ|ແລະ|ກັບ|ຫຼື|ທີ່|ຂອງ|ໃນ|ຈາກ|ເພື່ອ)$/, km: /^(មិន|និង|ឬ|នៅ|ក្នុង|ដែល|ពី|របស់|ជាមួយ|ដើម្បី)$/ };
+/** Here a Burmese syllable begins. The dictionary also cuts where none does: အကော|င့်. */
+const SYLLABLE = /^(?=\p{Script=Myanmar})[\p{Lo}\p{Nd}\p{P}](?!\u1037?[\u103a\u1039])/u;
 /** Good places to stop: the phrase is complete after these. */
 const CLOSED = { my: /(က|ကို|မှာ|တွင်|မှ|သို့|နှင့်|နဲ့|ဖြင့်|အတွက်|ကြောင့်|လည်း|ရင်|လျှင်|ပြီး|လို့|ဖို့|ရန်|တယ်|မယ်|ဘူး|တော့)$/, ja: /(は|が|を|に|で|と|も|へ|から|まで|て|ます|です|た)$/ };
 /** Never at the end of a line: the next word belongs to them. Other languages in Latin letters: every very short word. */
@@ -128,9 +130,10 @@ export function unitsOf(text, language = languageOf(text), keep = []) {
     const last = units.at(-1);
     const inside = held.some(([from, to]) => index > from && index < to);
     const sign = /^[\p{P}\p{S}\p{M}]+$/u.test(segment) && !/^[(\["“‘«「『（]/.test(segment);
+    const torn = /^\p{Script=Myanmar}/u.test(segment) && (!SYLLABLE.test(segment) || text[index - 1] === '\u1039');
     const latin = last && /[A-Za-z0-9.%/-]$/.test(last.text) && /^[A-Za-z0-9.%/-]/.test(segment);
     const opened = last && /[(\["“‘«「『（]$/.test(last.text);
-    if (last && !glue && (head || inside || sign || latin || opened || TAIL[language]?.test(segment))) last.text += segment;
+    if (last && !glue && (head || inside || sign || torn || latin || opened || TAIL[language]?.test(segment))) last.text += segment;
     else units.push({ text: segment, glue: units.length ? glue : '', at: index });
     [glue, head] = ['', HEAD[language]?.test(segment) ?? false];
   }

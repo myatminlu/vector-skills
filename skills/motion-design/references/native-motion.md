@@ -21,6 +21,9 @@ thing is part of what makes this product, and then build all of that too.
 | Rows close up | `List` does it, inside `withAnimation` | `Modifier.animateItem()` | `Animated.FlatList` with `itemLayoutAnimation`; elsewhere `layout={LinearTransition}` |
 | Several steps, one after the other | `phaseAnimator`, `keyframeAnimator`, iOS 17 | `Animatable` in a coroutine | `withSequence` |
 
+`animateItem()` moves only what changes while the list stands there (read in the source of Foundation 1.13.1). A row that is there when
+the list opens does not move, also when it was saved a moment ago on the page before. To show it, light it with an animation of its own.
+
 ## 2. One movement, three languages
 
 Agree on one line with a length as felt and a bounce, and convert it: `node easing.mjs spring:0.35,0 --for swiftui,compose,reanimated`
@@ -264,7 +267,7 @@ const calm = useReducedMotion(); // read once, when the app starts
 | SwiftUI | `@Environment(\.accessibilityReduceMotion)` | system sheets and pages, not your `withAnimation` |
 | UIKit | `UIAccessibility.isReduceMotionEnabled`, `prefersCrossFadeTransitions` | the same |
 | Compose | `ValueAnimator.areAnimatorsEnabled()` | all animations of Compose: they end at once |
-| React Native | `useReducedMotion()` | `withTiming`, `withSpring`; not its CSS transitions |
+| React Native | `useReducedMotion()` | in Reanimated `withTiming`, `withSpring`, and with them `entering`, `exiting` and layout animations; not its CSS transitions |
 
 Instead of the way: a fade of 0.1 to 0.2 s. Springs lose their bounce. What the finger holds still follows it.
 
