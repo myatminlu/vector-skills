@@ -8,6 +8,7 @@ Thank you for contributing! Whether you are fixing an Expo SDK compatibility qui
 - `skills/<skill-name>/references/` — modular deep-dive docs. Rule references (NestJS, project structure): `TL;DR → rules → anti-patterns → review checklist`. Workflow references: free form, each for one moment of the work, with a line of contents when longer than about 100 lines. `SKILL.md` names every reference file and says when to read it.
 - `skills/<skill-name>/evals/evals.json` — substantive evaluation prompts with `must_include` or `must_match_regex` (and optional `must_not_include` / `must_not_match_regex`) assertions. The reference answer (`expected_output`) has to pass its own checks.
 - `scripts/validate-skills.py` — repo-wide validator and shared-asset syncer.
+- `scripts/bench.py` — compares answers written with a skill and without any, blind (see "Does a skill help?"). Its test is `tests/bench.test.mjs`.
 - `tests/starter-scripts.test.mjs` — Node unit/integration tests for starter scripts, build guards, and repo signals.
 - `tests/design-scripts.test.mjs`, `tests/native-parts.test.mjs` and `tests/media-scripts.test.mjs` — Node tests for the scripts of the design, graphic, motion and video skills. What needs a browser or ffmpeg is skipped on a machine without them.
 
@@ -28,6 +29,28 @@ Thank you for contributing! Whether you are fixing an Expo SDK compatibility qui
 
 4. **Release hygiene:** Every tracked file ships to users (skills.sh, plugin installs, `npx github:`). Never commit backups, as files or folders (`*.bak`, `* copy`, `-old`, `.backup-<date>`), local agent settings (`.claude/`, `.conductor/`), eval run output (`evals/responses*.json`), skill-creator workspaces (`*-workspace/`), benchmark runs, logs, archives, `.env` files (only `.env.example`), signing keys, personal machine paths, or tokens. Keep backups outside the repository. `.gitignore` blocks them and `scripts/validate-skills.py` fails CI if one is tracked anyway.
 5. **Adding a starter language module:** Copy `skills/react-native-expo-app-builder/assets/starter/modules/lang-my/` to `lang-<code>/` and set `"language": { "code": "<code>", "exportName": "<export>", "stringsExport": "<export>" }` in `module.json`. Both `create-app.mjs` and `add-module.mjs` discover and wire it automatically.
+
+## Evals that mean something
+
+- **Check the idea, not the wording.** One regular expression for one idea, with the ways in which different people would say it. Before you keep it, try it on two or three good answers that were written without knowing the check: most checks fail one of them at first.
+- **Check the wrong action.** Every eval has at least one check that a careless answer fails. It must not fire on a good answer that warns against the same thing ("do not delete it yet"), nor on words that the request itself contains.
+- **No check that only the skill can pass,** such as the name of a script or a file. It shows that the skill was opened, not that the answer is good.
+- **The request is a message of a real person:** who they are, what is wrong now, the facts that are needed, sometimes a wrong assumption. Nothing in it hints at the answer.
+
+## Does a skill help?
+
+The fixed checks catch what must never be missing. Whether people are better off with the skill, only a comparison shows: the same requests, answered once with the skill and once without any, then judged by somebody who does not know which is which.
+
+```bash
+python3 scripts/bench.py prep ../bench <skill>    # material and TASKS.md, which says what each helper does
+python3 scripts/bench.py blind ../bench <skill>   # after both answers are written
+python3 scripts/bench.py score ../bench <skill>   # after the judges are done
+```
+
+- Start every helper fresh, and read afterwards which files it opened. If somebody without the skill has seen it, the run is worth nothing.
+- `score.json` holds every request that was lost, with the reason. Write what it teaches into the skill as a general rule, not as an answer to that request.
+- Then test again with **new** requests. The old ones have become training material.
+- One run is one sample, and judges that are models share the taste of the model that wrote the answers. Say so beside the numbers: how many requests, how many judges, what kind.
 
 ## Before opening a PR
 

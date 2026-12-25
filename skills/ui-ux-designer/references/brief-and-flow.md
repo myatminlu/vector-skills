@@ -23,6 +23,12 @@ write it down as an assumption.
 | Real content: names, prices, pictures, numbers? | invented content hides the hard cases | believable content, marked as sample |
 | What is fixed: date, technology, law, store rules? | what cannot be drawn | nothing |
 
+**Then ask what only their trade knows.** It changes the flow, and nobody mentions it unasked. Does somebody have to
+approve? Then the last page says "requested", not "done". Is something paid, lent or promised already? What belongs
+together and has to move together: the lab test with the visit, the empty bottles with the delivery? Who is about to
+give up at this point (somebody who presses Cancel), and what could they get instead? What is different the very first
+time, without a customer, a category or any history?
+
 Save it as `design/BRIEF.md` (`assets/templates/BRIEF.md`). One page is enough. It ends with a sentence that can turn
 out to be wrong: "People can book a second appointment in under a minute without calling."
 

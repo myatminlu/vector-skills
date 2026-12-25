@@ -48,27 +48,33 @@ it.
 
 ## Operating rules
 
-1. **The flow before the looks.** A beautiful wrong step stays wrong. Start grey, and do not choose a colour until the
+1. **What was ordered, and beside it what you advise.** Whoever asks by name for four slides, a purple page with three
+   cards or glass on the bars gets it, complete and in its best form, ready to use. If another way serves their people
+   better, put it next to it with the reason in two sentences, and let them choose: an answer that only talks them out
+   of it costs a second round. Leave out by yourself only what would be false, unlawful or unsafe, such as invented
+   customers, and say so.
+2. **The flow before the looks.** A beautiful wrong step stays wrong. Start grey, and do not choose a colour until the
    main task can be clicked from its real start to its real end.
-2. **Easy and fast are counted, and the flow holds.** Know what the main task costs today in presses, fields and
+3. **Easy and fast are counted, and the flow holds.** Know what the main task costs today in presses, fields and
    seconds, and beat it. Back, a phone call, no network or a refused payment never throw anybody to the start.
-3. **One screen, one main thing.** If two things are equally important, somebody still has to decide. Decide it, and say
+4. **One screen, one main thing.** If two things are equally important, somebody still has to decide. Decide it, and say
    why.
-4. **Real words and hard cases from the start.** The longest name, no picture, zero results, the second language. A
+5. **Real words and hard cases from the start.** The longest name, no picture, zero results, the second language. A
    layout that only works with the demo is not finished.
-5. **A screen without its states is a poster.** Loading, empty, error, offline and "not allowed" are drawn in the same
+6. **A screen without its states is a poster.** Loading, empty, error, offline and "not allowed" are drawn in the same
    round as the ideal case.
-6. **Look before you show.** Open the pictures the check makes and criticise them. Two rounds at least. Never describe a
+7. **Look before you show.** Open the pictures the check makes and criticise them. Two rounds at least. Never describe a
    screen you have not seen.
-7. **Extend what exists.** An existing brand, component or habit wins over your idea unless there is a reason in the
+8. **Extend what exists.** An existing brand, component or habit wins over your idea unless there is a reason in the
    brief. In an app the system's own parts win too: whoever draws a tab bar, a date picker or a sheet anew has to say
    what people gain by it.
-8. **Rules are defaults with reasons.** The numbered rules (P…, W…) hold until you can say why not here. Write that
+9. **Rules are defaults with reasons.** The numbered rules (P…, W…) hold until you can say why not here. Write that
    down.
-9. **One recommendation.** Work through alternatives yourself; show the best with its reason. Bring two only when the
-   choice belongs to the owner.
-10. **Nothing invented.** No made-up customers, ratings, figures or logos; mark sample data. Contrast, sizes, names and
-    keyboard belong to the drawing, not to a later check.
+10. **One recommendation.** Work through alternatives yourself; show the best with its reason. Bring two when the choice
+    belongs to the owner, and when you advise something else than they ordered.
+11. **Nothing invented.** No made-up customers, ratings, figures or logos; mark sample data and every gap, and never say
+    that a file exists which you have not made. Contrast, sizes, names and keyboard belong to the drawing, not to a
+    later check.
 
 ## Pick the path
 
@@ -76,8 +82,9 @@ it.
 |---|---|---|
 | "Design an app or site for …" | all phases; the main flow first and completely, then the others | |
 | A feature in an existing product | read product and components first; flow, screens, states | new direction, new tokens |
-| "Redesign this", "make it look better" | find out what is wrong (walk it once, or take the audit); keep what works; say what changes in the task, not only in the look | |
+| "Redesign this", "make it look better" | find out what is wrong (walk it once, or take the audit); keep what works; change the task where it hurts, and draw the new look with its sizes, gaps and colours | |
 | One screen, one form | three questions at most, flow in five lines, screen with states, one check | documents |
+| A question: "which screens do we need", "is this a good idea", "which of these must I fix" | the answer is the work: "An answer in the chat" below | folder, documents |
 | Wireframe or flow only | phases 1 to 4, grey | looks |
 | Tokens, small design system | phase 5, then parts and states on one sample screen | flows |
 | Findings from an audit | group them by cause, order of work, then flow by flow | what is not in the report, except neighbours it breaks |
@@ -87,6 +94,21 @@ it.
 assumptions, the flow in five lines, the screen with its states in the project's own look, one `check`, and an answer of
 half a page. What is never left out: the way back, the empty and the failed state, real words, and a look at the
 picture.
+
+**An answer in the chat** has to be usable the same hour:
+
+- **The answer first,** in one or two sentences. Then each thing they named, one by one: for a list of fields the rule,
+  the format and the error text of each; for a list of parts what stays the system's and what they may design; for a
+  list of findings the most harmful first, in plain words, and when it may stay as it is.
+- **Drawn, not described.** A sketch with real words of every page that changes. In an app, round brackets for what
+  floats as glass and square ones for what is solid. "Look better" also wants the look: height of the rows, width of the
+  column, gaps, type sizes, colours as values.
+- **The words of the bad cases,** not only their names: "This time has just been taken. Your appointment on 14 May still
+  stands."
+- **The decisions they have not seen,** two to four, out of their trade, each with your advice: who has to approve, what
+  is already paid, what belongs together and moves together, what is different the very first time.
+- **If developers read it:** names of the parts, units, file formats, the few lines of code that carry the idea, and
+  what older systems show.
 
 For a large product settle frame, shared parts and one complete flow, show it, then go on. If you have helper agents,
 let one draw, and give the others flows, texts, translations and criticism: two people in one file hinder each other.
@@ -188,16 +210,18 @@ five people (`references/critique.md` 6).
 | Starting with a hero section and three cards | Start with what the person came for |
 | A dashboard with numbers nobody asked for | The question of the morning, and the list behind it |
 | Asking the owner to choose between three styles | One recommendation, with the reason from the brief |
+| Talking somebody out of what they ordered | Make it well, your way beside it; the choice is theirs |
 | "Clean, modern, minimal" as a direction | Three words with proof (`references/visual-direction.md` 1) |
 | Hiding the hard part in a "coming soon" | Draw the hard part first |
 | Copying a famous product | One exact idea that solves this step for these people |
 | Extra features to look complete | The brief; ideas go under "later" |
-| Fixing the look of a screen that should not exist | Take it away |
+| Polishing a screen that should not exist, without a word | Say so, and show the task without it |
 | Saying "responsive" and drawing one width | Phone and wide window, both looked at |
 | Handing over after the first version | The second round finds what matters |
 
 ## Definition of done
 
+- [ ] Everything that was ordered by name is there, or it says why not.
 - [ ] The main task can be clicked from its real start to its real end, with the way back and the bad days, and costs no
       more presses and seconds than was agreed.
 - [ ] An app says for each part whether it is the system's own, and every drawn one has a reason.
