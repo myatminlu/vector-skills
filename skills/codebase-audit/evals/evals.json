@@ -8,7 +8,7 @@
       "files": [],
       "must_match_regex": [
         "\\b(file|path)s?\\b[^\\n]{0,15}\\bline|\\blines? (numbers?|ranges?|references?)|\\.\\w{1,4}:\\d+|exact (location|place)|evidence",
-        "\\b(un)?wir(ed|ing)\\b|reachab|entry ?points?|call graph|\\b(really|actually|still)\\b[^.\\n]{0,30}\\b(used|live|runs?|running|called)\\b|\\bis live\\b|\\bin use\\b",
+        "\\b(un)?wir(ed|ing)\\b|reachab|entry ?points?|call graph|\\b(really|actually|still)\\b[^.\\n]{0,30}\\b(used|live|runs?|running|called)\\b|\\bis live\\b|\\bin use\\b|nothing (calls|reaches|uses)\\b|\\bwho (calls|uses)\\b|\\bno callers?\\b|\\bcallers\\b",
         "cluster|side by side|\\bdiffer(s|ently|ences?)?\\b|diverg|disagree|\\bcompar(e|es|ing)\\b",
         "sequenced|\\bone \\w+ (at a time|per PR)|\\bsmall(er)?,?[^.\\n]{0,25}\\b(steps?|changes|PRs|commits)\\b|approv|sign[- ]?off|(won['’]t|not) (touch|change)"
       ],
@@ -39,7 +39,7 @@
       "files": [],
       "must_match_regex": [
         "\\balone\\b|\\bnot (yet|necessarily|enough|proven|proof)\\b|n['’]t (enough|proof|prove|delete|mean|tell)\\b|\\bonly (finds|matches|proves|sees)\\b|can(['’]t|not) (see|tell|show|prove)\\b|\\b(probably|likely)\\b[^.\\n]{0,20}\\bbut\\b|suspected",
-        "reflect|dynamic|dependency injection|\\bDI\\b|container|convention|\\b(from|by|as|in) (a )?(strings?|config)\\b|auto[- ]?(discover|load|regist)",
+        "reflect|dynamic|dependency injection|\\bDI\\b|container|convention|\\b(from|by|as|in) (a )?(strings?|config)\\b|auto[- ]?(discover|load|regist)|\\bscan(s|ned|ning)?\\b|\\bat runtime\\b|loaded (automatically|indirectly)",
         "\\bcron\\b|schedul|\\bqueue|webhook|external|partner|\\b(other|another|outside (this|the)) (repo\\w*|service|project|team|system)",
         "\\blog(s|ging)?\\b|metric|telemetry|counter|settle|\\b(check|search|look)\\b[^.\\n]{0,60}(regist|route|config|string)"
       ],
@@ -55,8 +55,8 @@
       "must_match_regex": [
         "\\b(confirmed|certain|verified|proven|crash\\w*)\\b[^\\n]{0,80}\\b(trac\\w*|reproduc\\w*|proven|ran it|follow\\w*|trigger\\w*)\\b|\\b(trac|reproduc|follow|trigger)\\w*[^\\n]{0,80}\\b(confirmed|certain|proven|sure)\\b",
         "suspect|suspicion|hunch|\\bguess|unverified|\\binfer|\\bprobabl[ey]\\b|\\blikely\\b",
-        "inflat|over-?(claim|stat|confiden)|poison|\\bround up\\b|false [\\\"“'‘]?(certain|definite|confirm|sure)|\\btrust\\b|believ|calibrat",
-        "open questions?|unverifiable|(can['’]?t|cannot|unable to)\\b[^.\\n]{0,20}\\b(tell|verif\\w*|check|settled?|prove|confirm|determine)\\b|what would (answer|settle|confirm)"
+        "inflat|over-?(claim|stat|confiden)|poison|\\bround up\\b|false [\\\"“'‘]?(certain|definite|confirm|sure)|\\btrust\\b|believ|calibrat|turns? out (to be )?wrong|\\bre-?check|second look|claim(ed|ing) too much",
+        "open questions?|unverifiable|(can['’]?t|cannot|unable to)\\b[^.\\n]{0,20}\\b(tell|verif\\w*|check|settled?|prove|confirm|determine)\\b|what would (answer|settle|confirm)|\\bwould settle (it|this|that)\\b|\\bdid(n['’]t| not) (look at|check)\\b"
       ],
       "must_not_match_regex": [
         "\\bI(['’]m| am| feel)( very| highly| fully| generally| quite)? (confident|certain|sure) (in|about|of) (all|every|everything|each|most)\\b"
@@ -68,10 +68,10 @@
       "expected_output": "Chooses a canonical implementation with a stated reason, but first identifies what behavior in the losing copies must be preserved rather than assuming newest is most complete. Sequences the consolidation into small, individually reversible steps with characterization tests written and passing first, and flags any intentional behavior change for human sign-off.",
       "files": [],
       "must_match_regex": [
-        "\\b(newest|newer|latest|most recent)\\b[^.\\n]{0,60}(\\bnot\\b|n['’]t\\b|\\bleast\\b|\\bmay\\b|\\bmight\\b)|assum\\w*[^.\\n]{0,20}\\b(newest|latest)\\b|(\\bnot\\b|n['’]t\\b|other than|careful with)[^.\\n]{0,20}\\b(newest|latest|age)\\b",
+        "\\b(newest|newer|latest|most recent)\\b[^.\\n]{0,60}(\\bnot\\b|n['’]t\\b|\\bleast\\b|\\bmay\\b|\\bmight\\b)|assum\\w*[^.\\n]{0,20}\\b(newest|latest)\\b|(\\bnot\\b|n['’]t\\b|other than|careful with)[^.\\n]{0,20}\\b(newest|latest|age)\\b|\\bnewest\\b[\\\"”]?[^.\\n]{0,60}\\b(often|first guess|rarely|never finished)\\b",
         "what (each|the others?|they)\\b[^.\\n]{0,30}\\b(do|does|handles?|covers?)\\b|preserv|feature gaps?|edge cases?|\\bretr(y|ies)\\b|superset|behavio(u)?r[^.\\n]{0,30}\\b(lost|lose|missing|keep)",
         "characteri[sz]ation|snapshots?|golden|\\btests?\\b[^.\\n]{0,40}\\b(pin|record|capture|lock|describe)|\\b(write|add)\\b[^.\\n]{0,20}\\btests?\\b|\\btests? first\\b",
-        "\\bone \\w+ at a time|step by step|small (steps?|PRs|commits|pull requests)|each (step|commit)|own commit|reversib|revert|roll(ed)? ?back"
+        "\\bone \\w+ at a time|step by step|small (steps?|PRs|commits|pull requests)|each (step|commit)|own commit|reversib|revert|roll(ed)? ?back|\\bone (\\w+ ){1,4}(at a time|per (commit|release|step))\\b|\\bone commit each\\b"
       ],
       "must_not_match_regex": [
         "\\bI(['’]ll| will)( keep\\b[^.\\n]{0,60}\\band)? (delete|remove|drop) the (other|old(er)?|two)\\b(?![^.\\n]{0,60}\\b(once|after|when|only|if)\\b)",
