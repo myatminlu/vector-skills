@@ -1,0 +1,148 @@
+# Film kit: how to write scenes
+
+Read the `example/` folder of a new film first: `hook.js` (a real place), `why.js` (signs that follow things), `end.js` (flat board), `cover.js` and `things.js`. They are short and show every pattern below at work (in a film they would lie in `film/scenes/` and `film/things.js`). This file is the list to look things up in.
+
+## Contents
+Files · A scene · Shots · Words · Stage: how things come and go · Shapes and signs · A real place · Outdoors · Light, rays, dark space · Materials · Flat board · Photos and footage (where to find it) · Numbers over time · The look of the picture · Rules · When something is wrong
+
+## Files
+```
+film.json              size, name, title, fonts, colours, chapters, rooms, grounds
+script/script.json     what is said and shown        script/facts.md   sources        script/page.md   text for the page ({{chapters}}, {{credits}})
+film/scenes/<id>.js    one file for each scene, the same id as in script.json; cover.js is the cover
+film/things.js         things that several scenes show (never import one scene from another: a change would not be noticed)
+sound/plan.json        moods                          assets/           photos, fonts, voice, credits.json
+film/{film,main,engine,stage,kit,set,light,util,clock,config}.js     the machine. Change it only when every scene should change: all are drawn again then
+```
+A scene without a file is an empty picture with its words, so the film can be watched from the first minute (`film.py draft`).
+
+## A scene
+```js
+import { clamp, lerp, E } from '../util.js';
+import { pill, INK } from '../kit.js';
+import { room } from '../things.js';
+import { HH } from '../config.js';
+export default S => {
+  const { t0, t1, L, w } = S, cut = L(1).t0 - .3;          // w(line, word) = second in which this word is spoken; word counts the parts between the | of "show"
+  S.words(0, { y: -HH * .45 }).words(1, null);              // options for the spoken words of a line; null = do not show them
+  S.shot(t0, cut, { via: 'zoom', free: async (ui, s) => { /* build once */ return t => ({ /* for each picture */ }); }, sfx: [[w(0, 2), 'pop']] });
+  S.shot(cut, t1, { board: async (B, ui, s) => { /* … */ return t => ({ cam: { push: 1.05 } }); } });
+};
+```
+Shots follow each other without a hole, from `t0` to `t1`. All seconds are seconds of the film.
+
+`S`: `t0 t1`, `L(i)` line `{t0, t1, src, words}`, `w(i, j)` (negative j counts from the end), `words(i, options)`, `split(i, row)` shows a line in two halves, `nobar(a, b)` hides the chapter bar (its colour follows the words by itself: `on: 'dark'` makes it white), `shot(a, b, options)`.
+
+## Shots
+`via` how the shot comes: `cut` (the normal one), `zoom pull whipL whipR whipU whipD spin flash dip`. Look at them once: `film.py look c cut` shows the pictures around every change. `free` (3D) or `board` (flat). `sfx: [[second, name, length], …]` (names: sound.md). A function that `free`/`board` returns gets the second `t` and must give the same picture for the same `t`, whatever was drawn before: frames are drawn in pieces, in any order. So no counters, no `Math.random()`, no `+=`; use `t`, `hash(i)`, `rng(seed)`.
+
+`free` returns `{ ...P.look(…), keep: […] }`. `board` returns `{ cam: {x, y, push, rx, ry, r}, clear: 0xrrggbb, keep: […] }`.
+`keep`: what must stay free of words and whole in the picture: `P.box(object, 'name')`, or `[x, y, radius, 'name']` on a board. **Without it `film.py layout` is blind for the most frequent mistake.**
+
+## Words
+**Free for words** in 1080 × 1920: x −480 … 480, y −662 … 797, and under the middle only up to x 430: there stands the column of buttons (like, comment, share). The apps lay their own things over the rest. The block stands with its middle at `y` (usual: −430; three rows move up by themselves so that the last one stays above −540). **Paid as an advertisement on Instagram or Facebook** more is covered: Meta wants 14 % at the top, 35 % at the bottom and 6 % at the sides without words or logos. `"advert": true` in film.json moves the words up and lets `layout` measure with that.
+
+Options of `S.words(i, …)`: `x y` middle of the block, `align`, `small` 62, `big` 126, `max` width, `gap`, `on: 'dark'` (white words, the big one in a light kind of the accent, for a dark ground; `"bright"` in the colours of film.json sets it), `color`, `hi` (colour of the big word), `stay` seconds after the line, `out` second when they leave, `from` second from which the whole line stands there, `by: 'row'` each row comes whole with its first word (usual on footage: the row stands in the middle from the start), `dark` strength of the soft shade behind. For the whole film: `"words": {…}` in film.json.
+
+## Stage: how things come and go
+`ui.add(object, options)`; the same for `B.add`.
+- Come: one of `pop rise sink fade left right up down stamp grow: second`, or by hand `t0, d0, from: {x, y, s, r, a}, ease`.
+- Go: `t1, d1, to: {…}`.
+- Place: `x y z s r a`, `order` (what lies on top), `float: 6` (hangs in the air), `spin`.
+- `mv: t => ({x, y, s, r, a})` is added to the place. A sign that follows a thing: `mv: () => P.on([0, 12, 0])`.
+- Every way to come has its small sound; `sfx: 'plop'` takes another one, `sfx: 'none'` keeps it silent.
+- `ui.each(t => …)` for everything else.
+
+What `add` gives back is a group around your object: keep the object itself in a variable when you want to change its material or scale later.
+
+`ui` lies over the picture (units = pixels of the finished film, 0,0 the middle, y up; `HW HH` are half the width and height).
+
+## Shapes and signs (kit.js)
+`label(text, px, {weight, color, align, shadow, halo})` · `pill(text, px, {fill, ink, c, weight})` · `disc(r, colour, {a})` · `ring(r, width, colour, {from, arc})` · `box(w, h, colour, {a})` · `frameBox` · `line(x0, y0, x1, y1, width, colour)` with `.userData.draw(0..1)` · `arrow(length, width)` · `swoop(width, colour)` with `.userData.set(bow(a, b, c), 0..1)`: an arrow that draws itself · `ribbon` · `cross` · `star` · `spark` · `dots` · `sunIcon` · `crescent` · `barcode` · `formula('H2O', px)` · `veil(height, strength, 'b')` · `digits(14)` → ၁၄.
+Colours from film.json: `ACCENT SECOND INK WHITE PAPER GOOD BAD WARN`.
+A text that lies on another on purpose: `object.userData.ok = true`.
+
+## A real place (set.js)
+```js
+const P = await Place.make('brown_photostudio_02', { soft: 5, bg: 1.1 });    // a name from "rooms" in film.json
+P.add(mesh(geometry, mat({ color, roughness }), { at: [x, y, z] }));
+return t => P.look(t, { at: [0, 5, 0], az: 90, el: 12, d: 70, fov: 30, lens: .4, up: .06, rad: 40 });
+```
+`make`: `sun` and `sky` strength of the lamps, `soft` size of the sun in degrees (5 = soft), `bg` brightness of the picture behind, `sat`, `tint`, `fill`, `dir` and `col` of the sun, `fog`.
+`look`: camera around `at`: `az` angle (turn it until the bright side is beside, not behind you), `el` height (below 0 looks up; not under the ground), `d` distance, `lens` depth of field, in units of the scene: about `d / 150` (d 70 → .45, d 7 → .04); more turns grass, hair and everything close to the camera into streaks, `focus`, `side`/`up` move the thing in the picture (in parts of it), `rad` radius of the shadows (as small as the scene allows), `shake`.
+`P.on(point)` → place in the picture. `P.box(object, name)` → for keep. `ground('wood_table_001', {size, rep})` a scanned surface (from "grounds").
+
+## Outdoors
+A sky photo that has ground in it gives a real landscape for nothing: names from polyhaven.com/hdris (CC0), into "rooms". Good ones: `golden_gate_hills` (hills, path), `meadow_2` (grass, trees), `noon_grass`, `alps_field`, `sunflowers`, `spiaggia_di_mondello` (beach), `lilienstein` (evening).
+```js
+const P = await Place.make('meadow_2', { soft: 1.5, stand: 1.6 });          // stand: the photo was taken 1.6 m above the ground. 1 unit = 1 m here, for small things in cm: stand: 160
+P.add(thing, catcher(5, .6));                                                // thing stands on y = 0; catcher: an invisible floor that takes its shadow
+return t => ({ ...P.look(t, { at: [0, .5, 0], az: P.sunAz + 140, el: 4, d: 7, fov: 40, lens: .04, up: .06 }), keep: [P.box(thing, 'name')] });
+```
+`P.sunAz` = the side of the sun: `+ 180` looks at it from behind the camera's subject (evening light, silhouettes), `+ 40` has the light from beside the camera, `+ 140` a bright edge. Turn `az` until the background is calm behind the words. The photo is soft close to the camera: fine behind words, not as a subject. Landscapes and people built from code (grass of cones, figures of capsules) look like toys: take a photo, a hand, an object, or a small dark figure far away.
+`*_puresky` names have no ground: only for looking up.
+
+## Light, rays, dark space (light.js)
+For what cannot be photographed (light, molecules, signals, stars): `const P = await space('#07142e')`, in the shot `P.drift(t)` · `spot(colour, size, { a, add, gain })` a ball of light; `add: false` before a bright sky · `const ray = P.add(beam(colour, width))`, `ray.set([x, y, z], [x, y], 0..1)` for a camera at `az` near 90 · `const s = sparks(P, colour, { n, far })`, `s.at([x, y, z], t - start)`. Words there: `on: 'dark'`. `grade: { bloom: .45 }` lets them shine. Solid things need the light of a room: keep them light in colour.
+
+## Materials
+`mat({ color, roughness, metalness, clearcoat, map, normalMap, spec, env, thru: [r, g, b], glsl: { frag, color, rough, normal, emit } })` = MeshPhysicalMaterial with the light of the place and soft shadows. `spec: 0` on tables and floors and on everything glossy. `thru` = light that shines through (leaves, skin). `glass({ tint, clear, edge })`. `glow(r, g, b)` shines by itself.
+Things made by code look real through round edges (`RoundedBoxGeometry`, `LatheGeometry`, bevels), real sizes and small irregularities. Models: only with a licence that allows it, as `.glb` in assets, loaded with GLTFLoader from `three/addons/`.
+
+## Flat board
+`B.add(object, { z })`: at z = 0 one unit is one pixel; farther back (`z: -900`) it moves less: depth. `await B.back('photo', { z: -1500 })` puts `my-film/assets/bg/photo.jpg` behind everything. `await lit(B, 'room')` and `solid(object, k)` put real 3D things among the photos.
+
+## Photos and footage
+`await cut('name', height)`: a cut-out `my-film/assets/photo/name.webp` with a soft shadow. `await plate('name', height, { w, fx, fy, zoom, gain, blur })`: a full photo `my-film/assets/bg/name.jpg` (`blur: .03, gain: .35`: dark and out of focus, a ground for a drawing or a number); `onPhoto(plate)(u, v)` finds a spot on it.
+Footage: `python3 tools/film.py clip talk footage/talk.mov --from 12 --to 40`, then `B.add(await clip(s, 'talk', { h: H, start: t0, from: 0, speed: 1, sound: 1 }))`. HDR from phones is made ordinary by itself.
+
+### Footage
+The best way when a camera can show the subject. It was measured: two films about the same thing, one with clips over the whole screen and hard cuts, the other with photos in boxes, drawings and whips in between. The judge, who did not know which was which, clearly took the first: "looks like a normal Reel, the other like slides".
+
+**So it looks filmed**
+- Two thirds of the seconds and more are *moving* pictures over the **whole** screen. A photo stands 3 seconds at most, a drawn part 4 seconds at most and only for what no camera shows.
+- The first picture moves, and the question is on the screen from the first frame, not after a second.
+- **Hard cuts on the word**, a new picture every 1.5 to 4 seconds. `zoom` or a whip once or twice in the film, where the place really changes (into the dough, out again). A pretty transition at each cut looks like a template.
+- One warm or cool treatment for all clips (`grade`); food, skin, plants rather bright and warm, never grey.
+- Nothing small on a dark ground: no box, no card, no window with a caption under it, no blurred copy of the clip above and below. `film.py layout` tells of empty bands.
+
+**How**
+1. For each line of the text one search with one to three plain English words: `python3 tools/find.py "dough kneading"`, look at the sheet `build/find/….jpg`, take with `--take 3 --as dough`. It takes the largest free size, leaves out what is for personal use only and writes the licence into `my-film/assets/credits.json`. Search wide: twice as many clips as you need, several for each moment; a poor clip is worth another search ("flour hands", "baker", "bakery", "oven bread") more than a drawing. Microscope pictures, old photographs, animals: `--photo`. Volcanoes, weather, space: `--from nasa`. One search after the other: the places let only a few pass at a time, Openverse only a few in a day without an account, so search for photos last and with good words. Still too little? Coverr and Pexels have whole series of kitchens, trades and nature, but want a person who downloads: ask the user for it, with the address and the words, or make do.
+2. Look at each clip (`tools/sheets.py footage/dough-3.mp4 build/look/dough --every 1`) and take only the best 2 to 5 seconds: `film.py clip dough footage/dough-3.mp4 --from 4 --to 9`. A clip with 24 or 25 pictures a second stutters a little where the camera glides: `--slow` takes each picture once, at 80 % of the speed. Is it the right thing at the right stage (no brioche after a rye dough, no finished loaves where the dough goes in)? Not a brand, not a face in close-up, not another shop's sign, no loud colour (a pink sleeve) that takes the eye?
+3. One line for each shot; the text of the films sets the cuts:
+```js
+import { full, pill } from '../kit.js';
+export default S => {
+  const { t0, t1, L, w } = S, warm = { expo: 1.08, sat: 1.08, gain: [1.04, 1, .95] }, a = w(0, 2) - .1, b = L(1).t0 - .1;
+  S.shot(t0, a, full('flour', { fx: .4, grade: warm }));
+  S.shot(a, b, full('knead', { fx: .6, from: 1.2, grade: warm, keep: [40, 250, 260, 'hands'] }));
+  S.shot(b, t1, full('yeast-10', { photo: true, zoom: 1.3, grade: warm, ui: (ui, s) => ui.add(pill('real yeast, under a microscope', 40, { fill: '#2a1c14' }), { y: 700, rise: s.ta + .2 }) }));
+};
+```
+   `fx` 0 … 1 (left to right) and `fy` 0 … 1 (**bottom** to top) say which part of a wide clip stays in the upright picture: keep the action there; `to: { fx: .8 }` follows something that moves out of it. `full` tells when a clip is shorter than its shot and when a photo stands too long.
+4. **Size:** 1080 rows or more. Where only 720 rows are free: take it for a short shot with much movement, or another clip.
+5. The words lie on the clip, in its lower third, never beside it on a black ground. Over `full` they are white, heavier, with a stronger shade by themselves, and the first line of the film stands there from the first picture on (`S.words(0, { from: undefined })` takes that away). On a very bright place `layout` says so: another `fy`, `gain: .8`, or the words higher (`y`).
+6. Drawn parts between the clips: in their colours and with as much depth as they have: solids with light on them (3D), or a photo of the same place behind the drawing, `plate(name, H * 1.06, { w: W * 1.06, blur: .03, gain: .35 })`. Flat circles on black look like another, cheaper film. A sign says what is drawn or enlarged when it can be mistaken.
+7. The cover is twice as large as the film: a photo of 2000 rows or more, a picture out of a clip is soft there. The same clip twice in one film is seen: another clip, or at least another part and size of it.
+8. A film without any 3D place needs no room: `new_film.py --footage` leaves it out. Own shaders (the inside of dough, smoke) take up to 20 seconds of drawing for one second of film.
+
+Pictures go through `load(url)`, so that they are ready before the frame is drawn.
+
+## Numbers over time (util.js)
+`clamp(x)` 0..1, `lerp(a, b, u)`, `smooth(a, b, t)`, `map`, `ease(E.out4, a, b, t)`, `E.in2 out3 out4 out5 io2 io3 back expo`, `curve([[t, value], …])` a smooth path, `noise(t)`, `drift(t, seed)` a hand that holds the camera, `hash(i)`, `rng(seed)`. The usual line: `const u = clamp((t - start) / length)`.
+
+## The look of the picture
+A shot may return `grade: { expo, con, sat, bloom, vig, grain, lift: [r, g, b], gain: [r, g, b] }`. Small steps: `expo` 1.05, `sat` 1.08.
+
+## Rules
+1. No seconds by hand. 2. The same picture for the same `t`. 3. `keep` in every shot with a subject. 4. Shared things in `things.js`. 5. No text in photos or textures: words belong into `ui`, where they are measured. 6. After each scene: `film.py look NAME <id>`, then `film.py layout`.
+
+## When something is wrong
+- *The page does not come / the film does not load*: the message has file and line. A name that is not imported is the usual reason.
+- *Black or empty picture*: camera inside a thing, `d` too small, `order`, or a thing with `t0` later than the shot.
+- *Grey, dull 3D*: turn `az` by 90°, another room, `sun: 1.5`, `fill: .2`.
+- *White dots or a hard spot that jumps*: `spec: 0`.
+- *A thing hangs in the air before a photo*: `stand` and `catcher`, see Outdoors.
+- *Streaks near the camera*: `lens` too large.
+- *A sign shakes*: it follows a moving camera; give the camera `shake: 0`, or the sign a fixed place.
+- *Slow*: `film.py doctor`; fewer different materials; pictures not larger than they are shown.

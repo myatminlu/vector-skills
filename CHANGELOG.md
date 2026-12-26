@@ -2,6 +2,21 @@
 
 All notable changes to `vector-skills` will be documented in this file.
 
+## [1.3.0] - 2026-12-26
+
+### Added
+- `video-maker` skill: a whole video on a subject from nothing, for people who have nothing filmed. Facts with sources, script, voice-over (Gemini, Edge or an own recording, also in Burmese), scenes with free footage, real photographs or in 3D, words that follow the voice, music and effects made by program, cover, subtitles, description and credits. With 12 evals.
+  - It asks first how long the film shall be and recommends a length for the subject and the place. `new_film.py` does not begin without one, and `film.py time` and `check` compare the film with it.
+  - `film.py` has one command for each step and `all` for the rest. Scenes are drawn in pieces of one second: after a crash the same command goes on, and a change draws again only what it touches.
+  - `find.py` looks for free footage and photographs (Mixkit, Wikimedia Commons, Openverse, NASA), shows them on one sheet, takes only licences that also allow advertising and changes, and writes the credit down by itself.
+  - Before a film counts as finished, programs look for words that lie on the subject, on each other or under the buttons of an app, for pale words, black or odd pictures, dangerous flashes, wrong loudness, subtitles too fast to read, chapters that YouTube would ignore, and pictures without a known licence.
+  - `references/release.md`: what each kind of film needs (product, advertisement, how-to, children, a class, a farewell, a screen in a shop and others), what each platform and app store wants, and the standards with their sources.
+  - `edit.py` cuts, tightens, mends, reframes, joins and captions footage where `video-editing` is not installed, makes a film that a screen can play round and round (`loop`), measures and corrects colours that were turned into video with the wrong rule (`color`), `video_check.py` judges any finished video, `tokens.py` tells what a job has cost.
+- `tests/video-maker.test.mjs`: the folder of a new film, which scenes a change makes old, chapters and subtitles, licences of free footage, loops, colours, and editing and checking on small films with planted faults.
+
+### Changed
+- `video-editing` and `motion-design` send narrated films made from nothing to `video-maker`.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added
