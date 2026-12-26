@@ -176,6 +176,15 @@ describe('footage', { skip }, () => {
     assert.match(told('strobe.mp4'), /WRONG[^\n]*flash/i); assert.ok(!/WRONG[^\n]*flash/i.test(told('flour.mp4')));
   });
 
+  test('a picture of another shot between two cuts is refused, light that changes is not', () => {
+    const shots = (name, middle) => make('-f', 'lavfi', '-i', 'testsrc=s=320x180:r=30:d=1.5', '-f', 'lavfi', '-i', middle, '-f', 'lavfi', '-i', 'gradients=s=320x180:r=30:d=1.5:c0=orange:c1=navy:x0=0:y0=0:x1=319:y1=179:speed=0.001',
+      '-filter_complex', '[0]settb=1/30,format=yuv420p,setsar=1[a];[1]settb=1/30,format=yuv420p,setsar=1[b];[2]settb=1/30,format=yuv420p,setsar=1[c];[a][b][c]concat=n=3:v=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', name);
+    shots('left-over.mp4', 'smptebars=s=320x180:r=30:d=0.0333'); shots('clean.mp4', 'smptebars=s=320x180:r=30:d=1.5');
+    make('-f', 'lavfi', '-i', "smptebars=s=320x180:r=30:d=3,eq=brightness='if(between(n,45,46),0.3,0)':eval=frame", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', 'lamp.mp4');
+    const told = (name) => spawnSync(python, [script('video_check.py'), name], { cwd: tmp, encoding: 'utf8', env }).stdout;
+    assert.match(told('left-over.mp4'), /WRONG no shot of only one or two pictures: 1\.50/); assert.match(told('clean.mp4'), /ok +no shot of only/); assert.match(told('lamp.mp4'), /ok +no shot of only/);
+  });
+
   test('a loop has no black, no jump and no hole in the sound where it begins again', () => {
     make('-f', 'lavfi', '-i', 'testsrc2=s=1280x720:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=300:r=44100:d=6', '-vf', "drawbox=c=black:t=fill:enable='lt(n,12)+gt(n,167)',format=yuv420p", '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', 'museum.mp4');
     assert.match(py([script('edit.py'), 'loop', 'museum.mp4', 'round.mp4', '--times', '3']), /0\.40 s at the beginning, 0\.40 s at the end/); assert.ok(Math.abs(seconds('round.mp4') - 3 * 4.2) < 0.05, `${seconds('round.mp4')} s`);

@@ -25,6 +25,8 @@ No real person's face, voice or body is changed or made up; nobody says somethin
 AI voice or generated pictures: always one line in the description ("The voice is AI"), also where no rule asks for it. The platform's switch as well when something looks real and is not (generated scenes, a copied voice); a synthetic narrator who imitates nobody is not on YouTube's list (release.md section 3). Drawn 3D that looks real, too.
 
 ## Claims
+A person who can be recognised in free footage has allowed the film, not advertising for this customer: take clips where the face is turned away, small or behind a mask, never somebody at a doctor's, and when one stays in, say so in the hand-over.
+
 Health, money, law, safety: careful words, a source, one sentence of caution in the description, no promise of healing or profit. Advertising has to be recognisable as such. No comparison with a named competitor without proof.
 
 ## What leaves this computer

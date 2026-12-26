@@ -76,9 +76,19 @@ The row of `video-maker` is its fourth round. The first three it lost: over 29 p
 
 Seven whole jobs were also done twice, from the request to the finished files, and one judge for each opened, pressed and measured both results without knowing which was which. With the skill the result was better in three (an app design for iPhone and Android, a flyer with a sticker and social pictures, a logo animation), without it in four (a website design, two audits, a cut film), each time by a little. What the better side did stands in the skills since; it has not been measured again.
 
+Whole films were made twice too, with `video-maker` and without any skill, and two judges (one for the first pair) looked at them without knowing which was which.
+
+| Film | Time worked, with / without | Better with the skill | Better without |
+|---|---|---|---|
+| Reel about a bakery, first try | not measured | 0 | 1, clearly |
+| The same Reel, after the skill had been corrected on this very subject | not measured | 2, clearly | 0 |
+| Why ears hurt when you dive, 45 s, wide, a subject the skill had never seen | about 32 / 45 minutes | 1, slightly | 1, slightly |
+
+So on a new subject the skill made no better film, only a different one. With it the film showed real divers and the movement that helps, warned of diving with a cold, and came with cover, subtitles, description and credits. Without it the film was calmer, in one style, with the better drawn ear. That comparison was not clean: both were allowed the same time, but the laptop ran hot while both worked at once (they were drawn one after the other from then on), the film without the skill waited for 22 minutes in between, and one command of each was refused by the computer's guard, which one took as a reason to run its parts singly and the other as a stop. The agent with the skill was cut off before its last step, so the tester ran `film.py all` and wrote the message that goes with the film. What the judges named (words over bodies in wide films, a drawn ear in loud colours, a single wrong picture that the check had missed) has been corrected since and not judged again.
+
 The right skill for a request: 84 requests, among them near misses and some that need no skill, and three choosers who saw only names and descriptions. 251 of 252 choices were right.
 
-What this does not show: one run each on 25 December 2026, few requests, and judges that are the same kind of model as the writers. [`scripts/bench.py`](./scripts/bench.py) repeats the comparison for any skill, and [CONTRIBUTING.md](./CONTRIBUTING.md) says how.
+What this does not show: one run each on 25 and 26 December 2026, few requests, fewer films, and judges that are the same kind of model as the writers. [`scripts/bench.py`](./scripts/bench.py) repeats the comparison for any skill, and [CONTRIBUTING.md](./CONTRIBUTING.md) says how.
 
 ## Build a React Native app with an AI agent — FAQ
 

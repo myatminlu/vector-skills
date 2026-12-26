@@ -1,6 +1,6 @@
 """Is a finished video fit to be published? python video_check.py film.mp4 [--black 12.5-13.1 ...] [--mix mix.wav] [--lufs -14] [--any-loudness]      needs ffmpeg and numpy
 
-Looks for: black pictures, one picture that does not fit between its neighbours (a glitch), pictures that stand still for more than a second, flashing that is dangerous for people with photosensitive epilepsy
+Looks for: black pictures, one picture that does not fit between its neighbours (a glitch), a picture of another shot left over between two cuts, pictures that stand still for more than a second, flashing that is dangerous for people with photosensitive epilepsy
 (WCAG 2.3.1, ITU-R BT.1702: more than three flashes in a second), loudness, peaks, holes in the sound, sound that is late, a format that phones do not play, a file that starts late on a website, a dark first picture.
 --black names black moments that are meant (a fade through black). --mix compares the sound with the file it was made from. Prints one line for each check, ends with 1 when something is wrong.
 """
@@ -8,7 +8,7 @@ import argparse, json, pathlib, re, subprocess, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from env import need; need("numpy")
 import numpy as np
-F = 30; bad = []
+F = 30; bad = []; np.seterr(divide="ignore", invalid="ignore")
 def say(ok, what, detail=""):
     if ok is False: bad.append(what)
     print(("ok   " if ok else "look " if ok is None else "WRONG"), what + (": " + detail if detail else ""), flush=True)
@@ -36,11 +36,22 @@ def form(path):
     if a: say(abs(da - dv) < .3, "sound and picture have the same length", f"{da:.2f} and {dv:.2f} s")
     return a is not None, v["width"], v["height"]
 
+def splinters(x, d, known):
+    """Shots so short that nobody sees more than a flicker: two hard cuts next to each other, quiet before, between and after. A picture is left over when a clip begins or ends one picture too late.
+    Light that changes (a lamp, day and night) is no cut: there the picture before and the picture after are alike in form. [1 or 2 pictures], [3 or 4]"""
+    one, few, at = [], [], lambda i: d[i] if 0 <= i < len(d) else 0.; alike = lambda i: np.corrcoef(x[i].mean(2).ravel(), x[i + 1].mean(2).ravel())[0, 1]
+    for a in np.flatnonzero(d > 8):
+        for b in range(a + 1, min(a + 5, len(d))):
+            if d[b] <= 8: continue
+            if max(at(a - 1), at(a - 2), at(b + 1), at(b + 2), *d[a + 1:b]) < min(d[a], d[b]) / 5 and not any(a < k <= b for k in known) and max(alike(a), alike(b)) < .92: (one if b - a <= 2 else few).append(int(a) + 1)
+            break
+    return one, few
 def pictures(path, w, h, black_ok):
     x = frames(path, *((90, 160) if h > w else (160, 90)), "fast_bilinear").astype(np.float32); m = x.mean((1, 2, 3)); d = np.abs(np.diff(x, axis=0)).mean((1, 2, 3)); two = np.abs(x[2:] - x[:-2]).mean((1, 2, 3)); s = lambda i: f"{i / F:.2f}"
     first = m[:3].mean(); say(True if first > 20 else None, "something can be seen in the first picture", "" if first > 20 else "feeds show it before anybody presses: begin with the picture, not with black")
     b = [r for r in runs(np.flatnonzero(m < 6), 1) if not any(p - .05 <= r[0] / F and r[1] / F <= q + .05 for p, q in black_ok)]; say(not b, "no black pictures", ", ".join(f"{s(p)}-{s(q)} s" for p, q in b[:8]) + (" (meant? then --black; short and not meant: edit.py mend --bad)" if b else ""))
     odd = [i + 1 for i in range(len(two)) if min(d[i], d[i + 1]) > 3.0 and min(d[i], d[i + 1]) > 2.2 * two[i]]; say(not odd, "every picture fits between its neighbours", " ".join(s(i) for i in odd[:20]) + (" (look at them: sheets.py FILE x.jpg and these seconds; edit.py mend --bad takes one out)" if odd else ""))
+    n, cut = splinters(x, d, odd); white = [i for i in n if m[i] > 225]; n = [i for i in n if i not in white]; say(not n if n or not (white or cut) else None, "no shot of only one or two pictures", ", ".join([f"{s(i)} a picture of another shot between two cuts (move the cut by a picture, or edit.py mend --bad)" for i in n[:8]] + [f"{s(i)} a white flash (meant?)" for i in white[:8]] + [f"{s(i)} a shot of a tenth of a second (meant?)" for i in cut[:8]]))
     still, run = [], 0
     for i, v in enumerate([*d, 9.]):
         if v < .02: run += 1

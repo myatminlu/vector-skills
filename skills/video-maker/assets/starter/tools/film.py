@@ -60,11 +60,20 @@ def swap():
         m = dict(l.split(":") for l in open("/proc/meminfo")); return (int(m["SwapTotal"].split()[0]) - int(m["SwapFree"].split()[0])) / 1024
 
 
+def on_battery():
+    """An hour of drawing empties a laptop, and a hot one slows itself down."""
+    with contextlib.suppress(Exception):
+        if sys.platform == "darwin": return "Battery Power" in subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout
+        return any(p.read_text().strip() == "Discharging" for p in pathlib.Path("/sys/class/power_supply").glob("BAT*/status"))
+    return False
+
+
 def busy():
     l = os.getloadavg()[0] / (os.cpu_count() or 1); s = swap() or 0; free = shutil.disk_usage(R).free / 1e9; out = []
     if l > 1.2: out.append(f"load {l:.1f} for each core")
     if s > 6000: out.append(f"{s / 1000:.0f} GB swapped to the disk")
     if free < 8: out.append(f"only {free:.0f} GB free on the disk")
+    if on_battery(): out.append("on battery, plug it in")
     return out
 
 
@@ -404,6 +413,7 @@ if __name__ == "__main__":
     for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"takes": 1, "studios": 2}.get(k))
     p.add_argument("--from", type=float); p.add_argument("--black", nargs="*", default=[]); p.add_argument("--fresh", action="store_true"); p.add_argument("--slow", action="store_true"); a = p.parse_args(); sys.stdout.reconfigure(line_buffering=True)
     for k in (signal.SIGTERM, signal.SIGHUP): signal.signal(k, lambda *_: sys.exit(143))
+    with contextlib.suppress(Exception): os.nice(10)   # the user goes on working: everything started from here lets other programs go first
     try: COMMANDS[a.command](a)
     except Stop as e: sys.exit(f"{e}" + ("\nSTOPPED here, the film is not finished: correct this and run `all` again, it goes on" if a.command == "all" else ""))
     except KeyboardInterrupt: sys.exit(130)
