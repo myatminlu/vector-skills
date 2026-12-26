@@ -1,6 +1,6 @@
 # vector-skills
 
-Agent skills for [Claude Code](https://claude.com/claude-code), [Antigravity](https://antigravity.google), [Cursor](https://cursor.com), [Codex](https://openai.com/codex), and any coding agent that reads `SKILL.md` skills: **UI/UX design** and **UX audits** for web and apps, **graphic design**, **motion design** and **video editing**, a **React Native / Expo mobile app builder**, **App Store and Google Play submission and rejection handling**, **NestJS backend guidelines**, engineering workflows for implementing, debugging, reviewing, and refactoring code, and **careful decision making** on someone's behalf. Each skill teaches the agent a domain — how to think, what rules to follow, what mistakes to avoid — distilled from shipping real products, so you don't have to re-explain it every session.
+Agent skills for [Claude Code](https://claude.com/claude-code), [Antigravity](https://antigravity.google), [Cursor](https://cursor.com), [Codex](https://openai.com/codex), and any coding agent that reads `SKILL.md` skills: **UI/UX design** and **UX audits** for web and apps, **graphic design**, **motion design**, **video making** and **video editing**, a **React Native / Expo mobile app builder**, **App Store and Google Play submission and rejection handling**, **NestJS backend guidelines**, engineering workflows for implementing, debugging, reviewing, and refactoring code, and **careful decision making** on someone's behalf. Each skill teaches the agent a domain — how to think, what rules to follow, what mistakes to avoid — distilled from shipping real products, so you don't have to re-explain it every session.
 
 ```bash
 npx skills add myatminlu/vector-skills                                      # all skills (skills.sh)
@@ -18,8 +18,11 @@ npx skills add myatminlu/vector-skills --skill react-native-expo-app-builder  # 
 | [`graphic-design`](./skills/graphic-design/) | Work as the **graphic designer** of a small studio: logo and small identity, poster, flyer, social post, carousel, story, ad set, thumbnail, cover, app icon, store pictures, menu, business card, infographic. One idea first, then the layout in HTML and SVG, rendered at exact size for every format, looked at small, blurred, grey and in several versions, and corrected. Scripts compare every word with the **approved copy**, measure contrast on photos and text size **as people see it**, find words that are cut, covered or set in a replaced font, put a logo through 16 px, one colour and dark ground, and check finished files the way a store, a network or a **printer** will (bleed, trim box, CMYK, black text, the cut line of a round sticker). Sets Burmese, Thai, Khmer, Arabic and Hindi correctly. SKILL.md + 8 reference files + scripts + a dated table of formats + starters + evals. |
 | [`motion-design`](./skills/motion-design/) | Work as the **motion designer** who also writes the code: logo animation, title, lower third, moving type, explainer, animated ad, loop, GIF, chart, and **interface motion** (transitions, sheets, gestures, micro-interactions). An idea that fits the subject, a storyboard in beats, a scene in HTML, SVG or canvas, rendered frame by frame to MP4, GIF, or transparent WebM, HEVC and ProRes. Scripts draw the sheets to judge by and find jumps, **flashes**, stutter, broken loops, text nobody has time to read, movement that ignores **“reduce motion”**, and what a **Lottie** file will not show on a phone. Curves and springs come out as CSS, SwiftUI, Compose, Reanimated or After Effects. SKILL.md + 8 reference files + scripts + stage and examples + evals. |
 | [`video-editing`](./skills/video-editing/) | Work as the **video editor**: from a folder of recordings to a finished, checked film, or to a rough cut for **Premiere Pro, DaVinci Resolve or Final Cut Pro**. Cuts talks, interviews, podcasts, tutorials and events from the transcript (pauses, “um”, second takes), lays b-roll, names, music under speech and colour over it, turns an hour into **Shorts, Reels and TikTok clips**, writes **captions and translated subtitles** (also Burmese, Thai and Arabic), syncs a separate recorder or a second camera, repairs sound, and checks loudness, covered zones and the file before the upload. The whole cut is one readable file (`edit.json`), so every change is one line and the recordings are never touched. A page of ffmpeg commands says which ones end without an error and are wrong. SKILL.md + 7 reference files + scripts + evals. |
+| [`video-maker`](./skills/video-maker/) | Make a **whole video on a subject from nothing**: explainer, knowledge content, brand or product film, story, narrated Reel, Short, TikTok or YouTube video. It **asks first how long the film shall be, with a recommendation** for the subject and the place, then works through facts with sources, script, voice-over (Gemini, Edge or your own recording, also in Burmese), scenes with **free real footage and photos** (found with their licence and credit) or in 3D (three.js), words on the screen that follow the voice, music and effects made by code, cover, subtitles, description and credits. One command draws it frame by frame, **goes on where it was stopped**, draws again only what a change made old, and refuses to call a film finished whose words cover the subject, whose loudness is wrong or whose pictures have no licence. SKILL.md + 8 reference files + film starter + scripts + evals. |
 
 Their scripts are plain Node (20 or newer) without npm packages and use the Chrome, Edge, Brave or Chromium that is already installed; recordings, motion and video also need [ffmpeg](https://ffmpeg.org). Nothing is uploaded anywhere.
+
+`video-maker` is the exception: it also needs Python 3.10 (macOS or Linux, on Windows WSL), and each film gets three.js, a few Python packages, open fonts and CC0 photographs of places from the internet when it is set up. A synthetic voice sends the spoken text to Microsoft (`edge`) or Google (`gemini`); with your own recording nothing leaves the computer.
 
 ### Mobile apps — React Native and Expo
 
@@ -52,7 +55,7 @@ Their scripts are plain Node (20 or newer) without npm packages and use the Chro
 - **Mobile skills (real production app case study):** Distilled from shipping a 39-screen Expo app (AI chat, subscriptions, two languages, phone + tablet) through 4 App Store rejections, 21 PRs, and 165 tagged prompts — moving store compliance, release builds, and verification harnesses into Day 0/1 rather than post-build retrofits.
 - **Weekly Expo SDK canary:** [`.github/workflows/expo-starter-canary.yml`](./.github/workflows/expo-starter-canary.yml) builds the starter on `latest` Expo SDK every week across `none`, `auth`, and `all` module matrices (typecheck, lint, unit tests, iOS + Android bundle export, and contract smoke test).
 - **Backend coverage benchmark (`nestjs-dev-guidelines`):** Evaluated statically against three production NestJS 10/11 microservices (covering BullMQ, webhooks, SSE streaming, file uploads, multi-tenancy, and mixed validation/logging conventions), scoring **94.4–94.9 / 100** feature readiness compared to **57.3–58.0 / 100** for generic baseline checklists.
-- **Deterministic evals & cross-OS CI:** **167 built-in evals** across all 14 skills plus [`.github/workflows/validate.yml`](./.github/workflows/validate.yml) running the validation and all script tests across Ubuntu, macOS, and Windows.
+- **Deterministic evals & cross-OS CI:** **179 built-in evals** across all 15 skills plus [`.github/workflows/validate.yml`](./.github/workflows/validate.yml) running the validation and all script tests across Ubuntu, macOS, and Windows.
 
 ### Does a skill help? The design and media skills, compared blind
 
@@ -65,14 +68,27 @@ Requests that the skills had never seen were answered twice by the same model, o
 | `graphic-design` | 8 | 10 votes | 1 | 5 | 2 / 3 |
 | `motion-design` | 8 | 12 votes | 2 | 2 | 2 / 1 |
 | `video-editing` | 8 | 7 votes | 1 | 8 | 0 / 1 |
+| `video-maker` | 8 | 10 votes | 3 | 3 | 0 / 0 |
 
 These are answers in a chat, where the model does well without help too. The harmful advice and the weaker answers that the judges named have been turned into rules since, so the table describes the versions before.
 
+The row of `video-maker` is its fourth round. The first three it lost: over 29 pairs of answers (21 different requests) 4 votes for those with the skill, 23 for those without, 31 for neither. What the judges named was corrected each time, and the fourth round had only requests that the skill had never seen.
+
 Seven whole jobs were also done twice, from the request to the finished files, and one judge for each opened, pressed and measured both results without knowing which was which. With the skill the result was better in three (an app design for iPhone and Android, a flyer with a sticker and social pictures, a logo animation), without it in four (a website design, two audits, a cut film), each time by a little. What the better side did stands in the skills since; it has not been measured again.
+
+Whole films were made twice too, with `video-maker` and without any skill, and two judges (one for the first pair) looked at them without knowing which was which.
+
+| Film | Time worked, with / without | Better with the skill | Better without |
+|---|---|---|---|
+| Reel about a bakery, first try | not measured | 0 | 1, clearly |
+| The same Reel, after the skill had been corrected on this very subject | not measured | 2, clearly | 0 |
+| Why ears hurt when you dive, 45 s, wide, a subject the skill had never seen | about 32 / 45 minutes | 1, slightly | 1, slightly |
+
+So on a new subject the skill made no better film, only a different one. With it the film showed real divers and the movement that helps, warned of diving with a cold, and came with cover, subtitles, description and credits. Without it the film was calmer, in one style, with the better drawn ear. That comparison was not clean: both were allowed the same time, but the laptop ran hot while both worked at once (they were drawn one after the other from then on), the film without the skill waited for 22 minutes in between, and one command of each was refused by the computer's guard, which one took as a reason to run its parts singly and the other as a stop. The agent with the skill was cut off before its last step, so the tester ran `film.py all` and wrote the message that goes with the film. What the judges named (words over bodies in wide films, a drawn ear in loud colours, a single wrong picture that the check had missed) has been corrected since and not judged again.
 
 The right skill for a request: 84 requests, among them near misses and some that need no skill, and three choosers who saw only names and descriptions. 251 of 252 choices were right.
 
-What this does not show: one run each on 25 December 2026, few requests, and judges that are the same kind of model as the writers. [`scripts/bench.py`](./scripts/bench.py) repeats the comparison for any skill, and [CONTRIBUTING.md](./CONTRIBUTING.md) says how.
+What this does not show: one run each on 25 and 26 December 2026, few requests, fewer films, and judges that are the same kind of model as the writers. [`scripts/bench.py`](./scripts/bench.py) repeats the comparison for any skill, and [CONTRIBUTING.md](./CONTRIBUTING.md) says how.
 
 ## Build a React Native app with an AI agent — FAQ
 

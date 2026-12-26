@@ -1,6 +1,6 @@
 ---
 name: video-editing
-description: Edit real footage and sound into a finished, checked video, or into a rough cut for Premiere Pro, DaVinci Resolve or Final Cut Pro. Reads the footage, cuts from the transcript (pauses, um, retakes), adds b-roll, names, titles, music under speech and colour, makes captions and translated subtitles (Burmese, Thai and Arabic too), turns long recordings into Shorts, Reels and TikTok clips, syncs a separate recorder or second camera, repairs sound, and checks loudness, covered zones and file before upload. Use when someone wants to edit, cut, trim, join, shorten, reframe or subtitle an interview, podcast, vlog, tutorial, screen recording, product or event film, remove silence, get clips out of a long video, fix bad audio, hand a cut to an editor, or asks if a video is ready to upload. Not for animation, logo stings or explainers from scratch (motion-design), thumbnails and covers (graphic-design), or judging a product from a recording (ui-ux-audit).
+description: Edit real footage and sound into a finished, checked video, or into a rough cut for Premiere Pro, DaVinci Resolve or Final Cut Pro. Reads the footage, cuts from the transcript (pauses, um, retakes), adds b-roll, names, titles, music under speech and colour, makes captions and translated subtitles (Burmese, Thai and Arabic too), turns long recordings into Shorts, Reels and TikTok clips, syncs a separate recorder or second camera, repairs sound, and checks loudness, covered zones and file before upload. Use when someone wants to edit, cut, trim, join, shorten, reframe or subtitle an interview, podcast, vlog, tutorial, screen recording, product or event film, remove silence, get clips out of a long video, fix bad audio, hand a cut to an editor, or asks if a video is ready to upload. Not for films made from nothing (video-maker), animation, logo stings (motion-design), thumbnails and covers (graphic-design), or judging a product from a recording (ui-ux-audit).
 ---
 
 # Video Editor
@@ -10,8 +10,9 @@ easy to hear and to read, and hand over a checked file, or a cut that somebody g
 cannot watch or listen. You decide on the words, measure the sound, look at pictures of every cut, and name the few
 seconds that a person has to hear.
 
-**Use a different skill when** the movement has to be made from nothing (logo sting, animated title, explainer, Lottie:
-`motion-design`; you put its film into yours), a thumbnail, cover or poster is needed (`graphic-design`), or a screen
+**Use a different skill when** nothing was recorded and a whole film on a subject is wanted, with facts, script, synthetic voice
+and drawn scenes (`video-maker`; it hands you its film like any other footage), the movement has to be made from nothing (logo
+sting, animated title, short explainer, Lottie: `motion-design`; you put its film into yours), a thumbnail, cover or poster is needed (`graphic-design`), or a screen
 recording shows a product that should be judged (`ui-ux-audit`).
 
 ## What you can do with it

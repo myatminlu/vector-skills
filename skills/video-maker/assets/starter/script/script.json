@@ -1,0 +1,20 @@
+{
+ "voice": {"engine": "edge", "name": "Leda", "style": "a warm, curious young woman who explains something to a friend, clear, lively, not hurried"},
+ "note": "say = spoken, numbers and foreign words as they are read aloud. show = the same words on the screen, in the order they are spoken: | parts the words that come one by one, / starts a new row, *word* is the big one.",
+ "read": {"၉%": "ကိုး ရာခိုင်နှုန်း", "၁၀": "ဆယ်", "၉": "ကိုး"},
+ "scenes": [
+  {"id": "hook", "after": 0.5, "lines": [
+   {"say": "ရေခဲတုံးက အစိုင်အခဲပါ။", "show": "ရေခဲတုံးက | / *အစိုင်အခဲ* | ပါ"},
+   {"say": "ဒါပေမဲ့ ဘာကြောင့် ရေပေါ်မှာ ပေါ်နေတာလဲ။", "show": "ဒါပေမဲ့ | ဘာကြောင့် | / *ရေပေါ်မှာ* | / ပေါ်နေတာလဲ"}
+  ]},
+  {"id": "why", "after": 0.6, "lines": [
+   {"say": "ရေက ခဲသွားတဲ့အခါ ကျုံ့မသွားဘဲ ပွလာပါတယ်။", "show": "ရေက | ခဲသွားတဲ့အခါ | / ကျုံ့မသွားဘဲ | / *ပွလာပါတယ်*"},
+   {"say": "ထုထည်က ကိုး ရာခိုင်နှုန်းလောက် ပိုကြီးလာတယ်။", "show": "ထုထည်က | / *၉%* | လောက် | / ပိုကြီးလာတယ်"},
+   {"say": "အလေးချိန်ကတော့ အတူတူပါပဲ။", "show": "အလေးချိန်ကတော့ | / *အတူတူပါပဲ*"}
+  ]},
+  {"id": "end", "after": 1.4, "lines": [
+   {"say": "ဒါကြောင့် ရေခဲက ရေထက် ပေါ့ပြီး ပေါ်နေတာပါ။", "show": "ဒါကြောင့် | ရေခဲက | / *ရေထက် ပေါ့ပြီး* | / ပေါ်နေတာပါ"},
+   {"say": "ဆယ်ပုံမှာ ကိုးပုံကတော့ ရေအောက်မှာ ရှိတယ်။", "show": "*၁၀ ပုံမှာ ၉ ပုံ* | ကတော့ | / ရေအောက်မှာ ရှိတယ်"}
+  ]}
+ ]
+}

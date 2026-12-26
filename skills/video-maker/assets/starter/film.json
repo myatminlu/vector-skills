@@ -1,0 +1,19 @@
+{
+ "name": "why-ice-floats",
+ "title": "ရေခဲ ဘာကြောင့် ရေပေါ်မှာ ပေါ်နေလဲ",
+ "lang": "my",
+ "size": [1080, 1920],
+ "length": 26,
+ "font": {
+  "files": {"100 900": "assets/fonts/NotoSansMyanmar.ttf"},
+  "latin": {"100 900": "assets/fonts/NotoSans.ttf"},
+  "get": {
+   "assets/fonts/NotoSansMyanmar.ttf": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansmyanmar/NotoSansMyanmar%5Bwdth%2Cwght%5D.ttf",
+   "assets/fonts/NotoSans.ttf": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf"
+  }
+ },
+ "colors": {"accent": "#0f6fb8", "second": "#d14a17", "ink": "#12202b", "paper": "#eaf3f8"},
+ "chapters": {"hook": "မေးခွန်း", "why": "အကြောင်းရင်း", "end": "အနှစ်ချုပ်"},
+ "rooms": ["brown_photostudio_02"],
+ "grounds": []
+}

@@ -1,0 +1,8 @@
+edge-tts>=7.4
+fonttools
+google-auth
+numpy>=2
+opencv-python-headless
+pillow>=11
+requests
+scipy
