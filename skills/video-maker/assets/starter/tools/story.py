@@ -42,6 +42,6 @@ def judge(lines, lang="en", seconds=None):
 
 
 if __name__ == "__main__":
-    R = pathlib.Path(__file__).resolve().parent.parent; j = json.loads(pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else R / "script/script.json").read_text()); f = R / "film.json"; lang = j.get("lang") or (json.loads(f.read_text()).get("lang", "en") if f.exists() else "en")
+    R = pathlib.Path(__file__).resolve().parent.parent; j = json.loads(pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else R / "script/script.json").read_text("utf-8")); f = R / "film.json"; lang = j.get("lang") or (json.loads(f.read_text("utf-8")).get("lang", "en") if f.exists() else "en")
     if len(sys.argv) > 2: lang = sys.argv[2]
-    T = R / "build/timeline.json"; told, look = judge([l for s in j["scenes"] for l in s["lines"]], lang, json.loads(T.read_text())["duration"] if T.exists() and len(sys.argv) < 2 else None); print("\n".join([told, *("look  " + x for x in look)]))
+    T = R / "build/timeline.json"; told, look = judge([l for s in j["scenes"] for l in s["lines"]], lang, json.loads(T.read_text("utf-8"))["duration"] if T.exists() and len(sys.argv) < 2 else None); print("\n".join([told, *("look  " + x for x in look)]))

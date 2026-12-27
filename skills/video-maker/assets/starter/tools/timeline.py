@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import voice
 ROOT = voice.ROOT; S = voice.SCRIPT; SR = 16000; HOP = 160; FPS = 30
-MADE = json.loads(M.read_text())["scenes"] if (M := ROOT / "film/scenes/timeline.json").exists() else []; PHASE = {s["id"]: n["t0"] if n else s["t1"] for s, n in zip(MADE, MADE[1:] + [None])}   # where the scene after each one began when the pictures were made
+MADE = json.loads(M.read_text("utf-8"))["scenes"] if (M := ROOT / "film/scenes/timeline.json").exists() else []; PHASE = {s["id"]: n["t0"] if n else s["t1"] for s, n in zip(MADE, MADE[1:] + [None])}   # where the scene after each one began when the pictures were made
 bare, spoken = voice.bare, voice.spoken; missing = []
 
 def load(path, sr=SR):
@@ -168,6 +168,6 @@ if __name__ == "__main__":
         n = voice.chosen(sc); f = voice.path_of(sc, n); "take" in sc or voice.choose(sc, n)                                        # before the times: film.py knows by the hour of the files what is old
         k = voice.KEPT / f"{f.stem}.flac"; k.parent.mkdir(parents=True, exist_ok=True)
         if not k.exists(): subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-compression_level", "12", str(k)], check=True)
-    (ROOT / "build/timeline.json").write_text(json.dumps({"duration": round(t, 3), "scenes": out}, ensure_ascii=False, indent=1))
+    (ROOT / "build/timeline.json").write_text(json.dumps({"duration": round(t, 3), "scenes": out}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{int(t // 60)}:{t % 60:04.1f}")
     for s in out: print(f"{s['id']:8s} {s['t0']:7.2f} {s['t1']:7.2f}  {s['t1'] - s['t0']:5.1f}")

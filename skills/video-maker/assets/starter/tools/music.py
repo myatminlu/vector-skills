@@ -59,13 +59,13 @@ def ask(vx, text):
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(); a.add_argument("--takes", type=int, default=1); a.add_argument("--say", action="store_true"); a = a.parse_args()
-    f = R / "sound/plan.json"; plan = json.loads(f.read_text()) if f.exists() else {}; T = json.loads((R / "build/timeline.json").read_text()); text = wish(plan, T["scenes"], T["duration"])
+    f = R / "sound/plan.json"; plan = json.loads(f.read_text("utf-8")) if f.exists() else {}; T = json.loads((R / "build/timeline.json").read_text("utf-8")); text = wish(plan, T["scenes"], T["duration"])
     if a.say: print(text); sys.exit()
     from vertex import Google
     vx = Google(); D = R / "assets/music"; D.mkdir(parents=True, exist_ok=True); C = R / "assets/credits.json"; made = []
     for _ in range(a.takes):
         b, m = ask(vx, text); k = 1
         while any(D.glob(f"score-{k}.*")): k += 1
-        g = D / f"score-{k}.{'wav' if b[:4] == b'RIFF' else 'mp3'}"; g.write_bytes(b); made.append(g.relative_to(R).as_posix()); K = json.loads(C.read_text()) if C.exists() else {}
-        K[made[-1]] = {"title": "Music of this film", "author": f"made with Google {m}", "licence": "made for this film", "source": "https://ai.google.dev/gemini-api/terms", "name": False}; C.write_text(json.dumps(K, indent=1, ensure_ascii=False) + "\n"); print(f"{made[-1]}  {len(b) / 1e6:.1f} MB, {m}", flush=True)
-    if not plan.get("file"): plan["file"] = made[0]; f.write_text(json.dumps(plan, indent=1, ensure_ascii=False) + "\n"); print(f'sound/plan.json: "file": "{made[0]}" (take it out again for the music of sound/make.py)')
+        g = D / f"score-{k}.{'wav' if b[:4] == b'RIFF' else 'mp3'}"; g.write_bytes(b); made.append(g.relative_to(R).as_posix()); K = json.loads(C.read_text("utf-8")) if C.exists() else {}
+        K[made[-1]] = {"title": "Music of this film", "author": f"made with Google {m}", "licence": "made for this film", "source": "https://ai.google.dev/gemini-api/terms", "name": False}; C.write_text(json.dumps(K, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"); print(f"{made[-1]}  {len(b) / 1e6:.1f} MB, {m}", flush=True)
+    if not plan.get("file"): plan["file"] = made[0]; f.write_text(json.dumps(plan, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"); print(f'sound/plan.json: "file": "{made[0]}" (take it out again for the music of sound/make.py)')

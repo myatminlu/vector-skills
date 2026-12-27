@@ -83,8 +83,8 @@ def groups(words):
 
 def listen(todo, google):
     """Hears, ranks and chooses. `google` makes the account, and is only called when something has to be asked."""
-    kept = json.loads(OUT.read_text()) if OUT.exists() else {}; heard, ranked = kept.get("heard", {}), kept.get("ranked", {}); vx = None; new = {}; ranks = {}
-    def keep(): OUT.parent.mkdir(parents=True, exist_ok=True); OUT.write_text(json.dumps({"heard": heard, "ranked": ranked}, ensure_ascii=False, indent=1))
+    kept = json.loads(OUT.read_text("utf-8")) if OUT.exists() else {}; heard, ranked = kept.get("heard", {}), kept.get("ranked", {}); vx = None; new = {}; ranks = {}
+    def keep(): OUT.parent.mkdir(parents=True, exist_ok=True); OUT.write_text(json.dumps({"heard": heard, "ranked": ranked}, ensure_ascii=False, indent=1), encoding="utf-8")
     ids = {f: sound(f) for _, fs, _ in todo for f in fs}; key = lambda fs: "+".join(sorted(ids[f] for f in fs))
     ears = {ids[f]: f for _, fs, _ in todo for f in fs if not str(heard.get(ids[f], {}).get("text") or "").strip()}; sets = {key(fs): fs for _, fs, _ in todo if len(fs) > 1 and key(fs) not in ranked}
     with cf.ThreadPoolExecutor(8) as ex:

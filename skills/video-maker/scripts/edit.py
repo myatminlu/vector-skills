@@ -48,7 +48,7 @@ def cube(path, transfer, n=33):
                 k = 1 / 203 if transfer == "smpte2084" else 1000 / 203 * max(.2627 * r + .6780 * g + .0593 * b, 1e-6) ** .2; c = [r * k, g * k, b * k]; m = max(c)
                 if m > knee: f = (knee + (1 - knee) * (1 - math.exp(-(m - knee) / (1 - knee))) / end) / m; c = [x * f for x in c]
                 r2, g2, b2 = c; rows.append("%.5f %.5f %.5f" % tuple(min(1., code(min(1., max(0., v)))) for v in (1.6605 * r2 - .5876 * g2 - .0728 * b2, -.1246 * r2 + 1.1329 * g2 - .0083 * b2, -.0182 * r2 - .1006 * g2 + 1.1187 * b2)))
-    pathlib.Path(path).write_text("\n".join(rows) + "\n")
+    pathlib.Path(path).write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
 TAG = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"                # the labels go along with the pictures: newer ffmpeg forgets two of three when they are only options of the encoder
@@ -95,10 +95,10 @@ def cut_to(f, out, i, keep, srt=None):
         if all(a[1] <= b[0] for a, b in zip(K, K[1:])): sel = "+".join(f"between(n,{a},{b - 1})" for a, b in K); ff("-i", f, *snd, "-filter_complex", f"[0:v:0]{chain(sdr(i, d), f'fps={F}')},select='{sel}',setpts=N/({F}*TB)[v]", "-map", "[v]", "-map", "1:a", *PIC, "-r", F, *SND, "-shortest", out)
         else:                                                                               # another order: piece by piece
             for k, (a, b) in enumerate(K): ff("-ss", max(0, a / F - 1), "-i", f, "-an", "-vf", chain(sdr(i, d), f"fps={F}", f"trim=start={min(1, a / F):.5f}:duration={(b - a) / F:.5f}", "setpts=PTS-STARTPTS"), "-frames:v", b - a, *PIC, f"{d}/{k}.mp4")
-            (pathlib.Path(d) / "j.txt").write_text("".join(f"file '{k}.mp4'\n" for k in range(len(K)))); ff("-f", "concat", "-safe", 0, "-i", f"{d}/j.txt", *snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", *SND, "-shortest", "-movflags", "+faststart", out)
+            (pathlib.Path(d) / "j.txt").write_text("".join(f"file '{k}.mp4'\n" for k in range(len(K))), encoding="utf-8"); ff("-f", "concat", "-safe", 0, "-i", f"{d}/j.txt", *snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", *SND, "-shortest", "-movflags", "+faststart", out)
     at = 0; E = []
     for a, b in K: E.append({"from": a / F, "to": b / F, "at": round(at, 3)}); at += (b - a) / F
-    pathlib.Path(str(out) + ".json").write_text(json.dumps(E)); print(f"{i['duration']:.1f} s -> {at:.1f} s, {len(K)} parts; {out}.json tells where each part went")
+    pathlib.Path(str(out) + ".json").write_text(json.dumps(E), encoding="utf-8"); print(f"{i['duration']:.1f} s -> {at:.1f} s, {len(K)} parts; {out}.json tells where each part went")
     if srt:
         C = []
         for a, b, t in read_srt(srt[0]):
@@ -124,7 +124,7 @@ letters = lambda s: sum(unicodedata.category(c)[0] in "LN" for c in s)
 
 
 def align(a):
-    i = probe(a.file); x = samples(a.file, i); q, _ = quiet_parts(x, .14); L = [l.strip() for l in pathlib.Path(a.more[0]).read_text().splitlines() if l.strip()]; loud = []; p = 0.
+    i = probe(a.file); x = samples(a.file, i); q, _ = quiet_parts(x, .14); L = [l.strip() for l in pathlib.Path(a.more[0]).read_text("utf-8").splitlines() if l.strip()]; loud = []; p = 0.
     for s, e in q + [(len(x) / SR, len(x) / SR)]:
         if s > p + .08: loud.append((p, s))
         p = e
@@ -177,14 +177,14 @@ def captions(a):
     if own and not pathlib.Path(a.font).is_file(): sys.exit(f"{a.font} is not there")
     for k, v in {"FACE": f"@font-face{{font-family:Own;font-weight:100 900;src:url('{pathlib.Path(a.font).resolve().as_uri()}')}}" if own else "", "SIZE": size, "FONT": font + '"Noto Sans Myanmar", "Myanmar Sangam MN", Padauk, "Noto Sans", Arial, sans-serif', "COLOR": a.color, "HI": a.hi, "BACK": a.back, "HIGH": H, "PLACE": y, "CUES": json.dumps([{"words": w, "now": n} for _, _, w, n in P], ensure_ascii=False).replace("<", "\\u003c")}.items(): page = page.replace(k, str(v), 1) if k != "HIGH" else page.replace(k, str(v))
     with tempfile.TemporaryDirectory() as d:
-        d = pathlib.Path(d); (d / "p.html").write_text(page); (d / "s.mjs").write_text(SHOTS); (d / "png").mkdir(); p = subprocess.run(["node", d / "s.mjs", browser(), d / "p.html", d / "png", str(W), str(H), str(len(P)), str(a.rows)])
+        d = pathlib.Path(d); (d / "p.html").write_text(page, encoding="utf-8"); (d / "s.mjs").write_text(SHOTS, encoding="utf-8"); (d / "png").mkdir(); p = subprocess.run(["node", d / "s.mjs", browser(), d / "p.html", d / "png", str(W), str(H), str(len(P)), str(a.rows)])
         if p.returncode == 2: sys.exit(2)
         if p.returncode: sys.exit("a subtitle does not fit into the picture: shorter lines, or a smaller --size")
         ff("-f", "lavfi", "-i", f"color=black@0:s={W}x{H},format=rgba", "-frames:v", 1, d / "png/none.png"); t = 0; l = ["ffconcat version 1.0"]; put = lambda n, long: l.extend([f"file png/{n}.png", f"duration {long:.4f}"])
         for k, (s, e, *_) in enumerate(P):
             if s > t + .001: put("none", s - t); t = s
             if e > t: put(k, e - t); t = e
-        put("none", max(.1, i["duration"] - t)); l.append("file png/none.png"); (d / "l.txt").write_text("\n".join(l)); F = i["out_fps"]
+        put("none", max(.1, i["duration"] - t)); l.append("file png/none.png"); (d / "l.txt").write_text("\n".join(l), encoding="utf-8"); F = i["out_fps"]
         ff("-i", a.file, "-f", "concat", "-safe", 0, "-i", d / "l.txt", "-filter_complex", f"[0:v:0]{chain(sdr(i, d), f'fps={F}')}[a];[1:v]fps={F},format=rgba,scale=out_color_matrix=bt709:out_range=tv,format=yuva420p[b];[a][b]overlay=0:0:eof_action=pass,format=yuv420p[v]", "-map", "[v]", *(["-map", "0:a:0", "-c:a", "copy"] if i["sound"] else []), *PIC, a.out)
     print(f"{a.out}: {len(C)} subtitles. Look at some of them: python3 '{pathlib.Path(__file__).resolve().with_name('sheets.py')}' {a.out} words.jpg " + " ".join(f"{(s + e) / 2:.1f}" for s, e, _ in C[:: max(1, len(C) // 6)]))
 

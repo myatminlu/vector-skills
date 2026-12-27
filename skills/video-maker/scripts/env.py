@@ -14,5 +14,6 @@ def need(*names):
         except (OSError, subprocess.CalledProcessError) as e: print(f"  not there: {e}", file=sys.stderr)
     if not py: sys.exit("no place for numpy and Pillow: python3 -m venv somewhere, install them there and set VIDEO_MAKER_VENV")
     os.environ["VIDEO_MAKER_AGAIN"] = "1"
-    if os.name == "nt": sys.exit(subprocess.run([py, *sys.argv]).returncode)                     # execv of Windows does not wait for the end
-    os.execv(py, [str(py), *sys.argv])
+    again = [str(py), *sys.orig_argv[1:]]                                                        # the whole line as it was called: sys.argv has lost the text of -c, the name of -m and options such as -I
+    if os.name == "nt": sys.exit(subprocess.run(again).returncode)                               # execv of Windows does not wait for the end
+    os.execv(py, again)

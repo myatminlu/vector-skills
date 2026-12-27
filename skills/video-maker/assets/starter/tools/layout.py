@@ -5,7 +5,7 @@ A scene names what must stay free and whole: return { ...P.look(...), keep: [P.b
 A text that lies on another one on purpose: g.userData.ok = true. A cover needs air: there a title may not even come near the subject. Ends with 1 when it finds something.
 """
 import json, pathlib, sys, urllib.request
-R = pathlib.Path(__file__).resolve().parent.parent; a = sys.argv[1:]; PORT = a[0] if a else "8124"; W, H = json.loads((R / "film.json").read_text())["size"]
+R = pathlib.Path(__file__).resolve().parent.parent; a = sys.argv[1:]; PORT = a[0] if a else "8124"; W, H = json.loads((R / "film.json").read_text("utf-8"))["size"]
 ask = lambda q: json.loads(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/cmd/{q}", timeout=400).read())
 def moments():
     E = ask("events"); T = set()
@@ -50,7 +50,7 @@ def hushed(m):
             if min(p["x1"], x1) - max(p["x0"], x0) > 4 and min(p["y1"], y1) - max(p["y0"], y0) > 4: out.append(f'"{p["text"][:30]}" on {n}')
     return out
 if __name__ == "__main__":
-    S = {s["id"]: s for s in json.loads(pathlib.Path("build/timeline.json").read_text())["scenes"]}; T = []; seen = {}
+    S = {s["id"]: s for s in json.loads(pathlib.Path("build/timeline.json").read_text("utf-8"))["scenes"]}; T = []; seen = {}
     for x in a[1:]:                                                                         # as in `look`: 12.4, hook+1.5, or a scene
         k, _, d = x.partition("+")
         if k in S: T += [S[k]["t0"] + float(d)] if d else [t for t in moments() if S[k]["t0"] <= t < S[k]["t1"]]

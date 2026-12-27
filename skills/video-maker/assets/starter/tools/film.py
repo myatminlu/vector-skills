@@ -25,7 +25,7 @@
 import argparse, concurrent.futures as cf, contextlib, hashlib, json, os, pathlib, platform, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 R = pathlib.Path(__file__).resolve().parent.parent; os.chdir(R)
 PY = R / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"); TL = R / "build/timeline.json"
-load = lambda f: json.loads((R / f).read_text())
+load = lambda f: json.loads((R / f).read_text("utf-8"))
 CFG = load("film.json"); W, H = CFG["size"]; NAME = CFG["name"]; FULL = 24                                 # pictures for each frame in the finished film: soft shadows, blur of what moves
 
 
@@ -46,7 +46,7 @@ def clock(t): return f"{int(t) // 60}:{t % 60:04.1f}"
 def timeline():
     if not PY.exists(): raise Stop("this copy is not ready yet: python3 tools/film.py setup")
     if not TL.exists(): raise Stop("no times yet: python3 tools/film.py voice, then: python3 tools/film.py time")
-    return json.loads(TL.read_text())
+    return json.loads(TL.read_text("utf-8"))
 
 
 # ---------------------------------------------------------------- the computer
@@ -67,7 +67,7 @@ def on_battery():
     """An hour of drawing empties a laptop, and a hot one slows itself down."""
     with contextlib.suppress(Exception):
         if sys.platform == "darwin": return "Battery Power" in subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout
-        return any(p.read_text().strip() == "Discharging" for p in pathlib.Path("/sys/class/power_supply").glob("BAT*/status"))
+        return any(p.read_text("utf-8").strip() == "Discharging" for p in pathlib.Path("/sys/class/power_supply").glob("BAT*/status"))
     return False
 
 
@@ -95,8 +95,8 @@ def doctor(a):
 
 
 def setup(a):
-    if not (PY.exists() and (R / ".venv/done").exists() and (R / ".venv/done").read_text() == (R / "tools/requirements.txt").read_text()):
-        run(sys.executable, "-m", "venv", ".venv"); run(PY, "-m", "pip", "-q", "install", "--disable-pip-version-check", "-r", "tools/requirements.txt"); (R / ".venv/done").write_text((R / "tools/requirements.txt").read_text())
+    if not (PY.exists() and (R / ".venv/done").exists() and (R / ".venv/done").read_text("utf-8") == (R / "tools/requirements.txt").read_text("utf-8")):
+        run(sys.executable, "-m", "venv", ".venv"); run(PY, "-m", "pip", "-q", "install", "--disable-pip-version-check", "-r", "tools/requirements.txt"); (R / ".venv/done").write_text((R / "tools/requirements.txt").read_text("utf-8"), encoding="utf-8")
     if not (R / "engine/node_modules/three/build/three.module.js").exists(): run("npm", "ci", "--silent", "--no-audit", "--no-fund", "--ignore-scripts", cwd=R / "engine")
     for d in ("voice/takes", "parts", "sound", "look", "clips"): (R / "build" / d).mkdir(parents=True, exist_ok=True)
     tool("fetch"); print("ready")
@@ -173,7 +173,7 @@ class Studio:
     def told(self, new=False):
         """What the page complained about: errors of scenes, files that are not there, shaders."""
         if not self.log.exists(): return ""
-        t = self.log.read_text(errors="replace"); part = t[self.read:] if new else t; self.read = len(t); l = list(dict.fromkeys(x[:900] for x in part.splitlines() if re.search(r"\b(error|warn)\b", x) and "GL Driver Message" not in x)); return "\n  " + "\n  ".join(l[-8:]) if l else ""
+        t = self.log.read_text("utf-8", errors="replace"); part = t[self.read:] if new else t; self.read = len(t); l = list(dict.fromkeys(x[:900] for x in part.splitlines() if re.search(r"\b(error|warn)\b", x) and "GL Driver Message" not in x)); return "\n  " + "\n  ".join(l[-8:]) if l else ""
 
     @staticmethod
     def there(port):
@@ -193,7 +193,7 @@ class Studio:
 
     def __enter__(self):
         there(); modules(); self.bare or timeline(); (R / "build").mkdir(exist_ok=True); f = R / "build/studio.json"
-        if not self.own and f.exists() and self.there(k := json.loads(f.read_text())["port"]): self.port = k; self.log = R / f"build/studio-{k}.log"; self.told(); return self.ready(True)
+        if not self.own and f.exists() and self.there(k := json.loads(f.read_text("utf-8"))["port"]): self.port = k; self.log = R / f"build/studio-{k}.log"; self.told(); return self.ready(True)
         self.port = self.port or port_free(); self.log = R / f"build/studio-{self.port}.log"; out = open(self.log, "w")
         self.p = subprocess.Popen(["node", "tools/server.mjs", str(self.port)], stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT, env={**os.environ, "CHROME": chrome(), "PAGE": self.page})
         try: return self.ready()
@@ -210,9 +210,9 @@ class Studio:
 
 def studio(a):
     f = R / "build/studio.json"
-    if f.exists() and Studio.there(json.loads(f.read_text())["port"]): raise Stop("one is open already")
+    if f.exists() and Studio.there(json.loads(f.read_text("utf-8"))["port"]): raise Stop("one is open already")
     with Studio(own=True) as s:
-        f.write_text(json.dumps({"port": s.port})); print(f"studio open on port {s.port}: look and layout use it. Ctrl-C ends it", flush=True)
+        f.write_text(json.dumps({"port": s.port}), encoding="utf-8"); print(f"studio open on port {s.port}: look and layout use it. Ctrl-C ends it", flush=True)
         try:
             while s.p.poll() is None: time.sleep(1)
         finally: f.unlink(missing_ok=True)
@@ -286,14 +286,14 @@ def draft(a):
     with Studio() as s:
         for x in S: said = s.get("video", 7200, **{"from": x["t0"], "to": x["t1"]}, w=w, h=h, fps=30, n=a.n or 2, crf=18, preset="veryfast", out=f"build/draft/{x['id']}.mp4").decode().strip(); print(said, flush=True)
         print(end=(s.told(True) + "\n").lstrip("\n")); used = [f for f, h in json.loads(s.get("used")).items() if h]; E = json.loads(s.get("events")); told = measure(used, E["shots"], T["duration"]) if len(S) == len(T["scenes"]) else ""
-    (R / "build/draft/join.txt").write_text("".join(f"file '{x['id']}.mp4'\n" for x in S)); snd = next((f for f in ("build/sound/mix.wav", "build/voice/voice.wav") if (R / f).exists()), None)
+    (R / "build/draft/join.txt").write_text("".join(f"file '{x['id']}.mp4'\n" for x in S), encoding="utf-8"); snd = next((f for f in ("build/sound/mix.wav", "build/voice/voice.wav") if (R / f).exists()), None)
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "build/draft/join.txt", *(["-ss", S[0]["t0"], "-i", snd, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "160k", "-shortest"] if snd and S == [x for x in T["scenes"] if S[0]["t0"] <= x["t0"] <= S[-1]["t0"]] else []), "-c:v", "copy", "build/draft.mp4")
     for f in (R / "build/look").glob("draft-*.jpg"): f.unlink()
     tool("sheets", "build/draft.mp4", "build/look/draft", "--every", a.every or .5, stdout=subprocess.DEVNULL); n = 0
     for f in sorted((R / "build/look/draft").glob("*.jpg"), key=lambda f: int(re.sub(r"\D", "", f.stem) or 0)): n += 1; f.replace(R / f"build/look/draft-{n:02d}.jpg")
     (R / "build/look/draft").rmdir(); print(f"build/draft.mp4 and {n} sheets build/look/draft-01.jpg ..., {time.time() - t0:.0f} s. Look at every sheet before you draw the film" + ("\n" + told if told else ""))
     if S == [x for x in T["scenes"] if S[0]["t0"] <= x["t0"] <= S[-1]["t0"]]:                                 # scenes that follow each other: the draft and the list of shots have the same clock. Its own file: build/events.json is the list of the whole film with its sounds, sound makes it and check reads it
-        E["shots"] = [x for x in E["shots"] if S[0]["t0"] - .01 <= x["a"] < S[-1]["t1"] - .01]; mine = "build/draft/events.json"; (R / mine).write_text(json.dumps(E)); clips = len({f.split("/")[2] for f in used if f.startswith("build/clips/")}); tool("rhythm", "build/draft.mp4", "--events", mine, "--at", S[0]["t0"], "--judge", *(["--footage"] if clips * 2 > len(E["shots"]) else []), *(["--end"] if S[-1] is T["scenes"][-1] else []))
+        E["shots"] = [x for x in E["shots"] if S[0]["t0"] - .01 <= x["a"] < S[-1]["t1"] - .01]; mine = "build/draft/events.json"; (R / mine).write_text(json.dumps(E), encoding="utf-8"); clips = len({f.split("/")[2] for f in used if f.startswith("build/clips/")}); tool("rhythm", "build/draft.mp4", "--events", mine, "--at", S[0]["t0"], "--judge", *(["--footage"] if clips * 2 > len(E["shots"]) else []), *(["--end"] if S[-1] is T["scenes"][-1] else []))
 
 
 # ---------------------------------------------------------------- drawing
@@ -318,11 +318,11 @@ def render(a):
     def scene(s, i):
         nonlocal done; L = R / f"build/parts/{i}.lock"
         if L.exists():                                                                      # another run draws it, or one that was stopped left the lock
-            try: os.kill(int(L.read_text()), 0); mine = int(L.read_text()) == os.getpid()
+            try: os.kill(int(L.read_text("utf-8")), 0); mine = int(L.read_text("utf-8")) == os.getpid()
             except (ProcessLookupError, ValueError): mine = True
             except PermissionError: mine = False
             if not mine: print(f"{i}: another run draws it"); return
-        L.write_text(str(os.getpid()))
+        L.write_text(str(os.getpid()), encoding="utf-8")
         try:
             if todo[i]: s.ready(True)                                                       # the page anew for each scene, so that the studio knows which files this one needs
             while todo[i]:
@@ -366,12 +366,12 @@ def render(a):
 # ---------------------------------------------------------------- sound
 def print_of(files): h = hashlib.sha1(); [h.update(str(f.relative_to(R)).encode() + f.read_bytes()) for f in sorted(files) if f.is_file()]; return h.hexdigest()
 def sound_print(): return print_of([*R.glob("film/*.js"), *(f for f in R.glob("film/scenes/*") if f.name != "cover.js"), *R.glob("sound/*"), TL, R / "build/voice/voice.wav", *R.glob("build/clips/*/clip.json")])
-def sound_fits(): f = R / "build/sound/made.txt"; return f.exists() and (R / "build/sound/mix.wav").exists() and f.read_text() == sound_print()
+def sound_fits(): f = R / "build/sound/made.txt"; return f.exists() and (R / "build/sound/mix.wav").exists() and f.read_text("utf-8") == sound_print()
 
 
 def sound(a=None):
     with Studio() as s: s.get("log", out="build/events.json"); print(end=s.told(True))
-    p = sound_print(); run(PY, "sound/make.py"); (R / "build/sound/made.txt").write_text(p)
+    p = sound_print(); run(PY, "sound/make.py"); (R / "build/sound/made.txt").write_text(p, encoding="utf-8")
 
 
 # ---------------------------------------------------------------- the finished files
@@ -379,20 +379,20 @@ def finish(a):
     old, why = old_scenes()
     if old: raise Stop("scenes are missing or old, draw them first (python3 tools/film.py render):\n" + why.rstrip())
     if not sound_fits(): print("the sound is older than the film, made again"); sound()
-    (R / "out").mkdir(exist_ok=True); T = timeline(); (R / "build/join.txt").write_text("".join(f"file 'parts/{s['id']}.mp4'\n" for s in T["scenes"])); src = ["-f", "concat", "-safe", "0", "-i", "build/join.txt"]; ff = ["ffmpeg", "-v", "error", "-y"]
+    (R / "out").mkdir(exist_ok=True); T = timeline(); (R / "build/join.txt").write_text("".join(f"file 'parts/{s['id']}.mp4'\n" for s in T["scenes"]), encoding="utf-8"); src = ["-f", "concat", "-safe", "0", "-i", "build/join.txt"]; ff = ["ffmpeg", "-v", "error", "-y"]
     label = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"; colour = "-color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -pix_fmt yuv420p -r 30".split(); lang = {"my": "mya", "en": "eng", "th": "tha", "zh": "zho", "ja": "jpn", "ko": "kor", "hi": "hin"}.get(CFG.get("lang", "my"), CFG.get("lang")); tags = ["-map", "0:v", "-map", "1:a", "-movflags", "+faststart", "-metadata", f"title={CFG['title']}", "-metadata:s:a:0", f"language={lang}", "-t", f"{T['duration']:.3f}"]
     run(*ff, *src, "-i", "build/sound/mix.wav", *tags, "-vf", label, *"-c:v libx264 -preset medium -crf 19 -maxrate 16M -bufsize 32M -profile:v high -bf 2 -g 15 -flags +cgop".split(), *colour, *"-c:a aac -b:a 384k build/big.mp4".split()); os.replace("build/big.mp4", f"out/{NAME}.mp4")
     k = 720 / min(W, H); w, h = round(W * k / 2) * 2, round(H * k / 2) * 2; rate = int(min(2600, 46e6 * 8 / T["duration"] / 1000 - 112)); small = ["-vf", f"scale={w}:{h}:flags=lanczos,hqdn3d=1.2:1.2:3:3," + label, *f"-c:v libx264 -preset medium -b:v {rate}k -maxrate {rate * 5 // 2}k -bufsize {rate * 4}k -profile:v high".split(), *colour, "-passlogfile", "build/pass"]
     run(*ff, *src, *small, "-pass", "1", "-an", "-f", "null", os.devnull); run(*ff, *src, "-i", "build/sound/mix.wav", *tags, *small, "-pass", "2", *"-c:a aac -b:a 112k build/small.mp4".split()); os.replace("build/small.mp4", f"out/{NAME}-small.mp4")
     if (R / "film/scenes/cover.js").exists(): cover()
     else: print("no cover: film/scenes/cover.js is missing")
-    tool("subtitles"); (R / "build/finished.txt").write_text(now_print()); p = subprocess.run([str(PY), "tools/page.py"])
+    tool("subtitles"); (R / "build/finished.txt").write_text(now_print(), encoding="utf-8"); p = subprocess.run([str(PY), "tools/page.py"])
     for f in sorted((R / "out").iterdir()): print(f"  out/{f.name}  {f.stat().st_size / 1e6:.1f} MB")
     if p.returncode: raise Stop("the film is finished, but do not publish it before the licences are known")
 
 
 def now_print(): return print_of([*R.glob("build/parts/*.json"), R / "build/sound/made.txt", R / "film/scenes/cover.js", R / "script/page.md", TL])
-def finished(): f = R / "build/finished.txt"; return f.exists() and not old_scenes()[0] and sound_fits() and f.read_text() == now_print() and (R / f"out/{NAME}.mp4").exists()
+def finished(): f = R / "build/finished.txt"; return f.exists() and not old_scenes()[0] and sound_fits() and f.read_text("utf-8") == now_print() and (R / f"out/{NAME}.mp4").exists()
 
 
 def cover(a=None):
@@ -424,7 +424,7 @@ def clip(a):
     sys.path.insert(0, str(R / "tools")); import edit
     d = R / "build/clips" / name; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True); i = edit.probe(f); t0, t1 = getattr(a, "from") or 0, a.to or i["duration"]; h = min(a.height or max(H, 1080), i["h"]); w = round(i["w"] * h / i["h"] / 2) * 2
     run("ffmpeg", "-v", "error", "-ss", t0, "-to", t1, "-i", f, "-an", "-vf", ",".join(filter(None, [edit.sdr(i, R / "build"), None if a.slow else "fps=30", f"scale={w}:{h}:flags=lanczos:out_color_matrix=bt601:out_range=pc"])), *(["-fps_mode", "passthrough"] if a.slow else []), "-q:v", "2", "-pix_fmt", "yuvj444p", d / "%05d.jpg")
-    n = len(list(d.glob("*.jpg"))); (d / "clip.json").write_text(json.dumps({"file": str(f.relative_to(R)) if f.is_relative_to(R) else str(f), "from": t0, "fps": 30, "frames": n, "w": w, "h": h}, indent=1)); print(f"build/clips/{name}: {n} pictures {w}x{h}, {n / 30:.1f} s")
+    n = len(list(d.glob("*.jpg"))); (d / "clip.json").write_text(json.dumps({"file": str(f.relative_to(R)) if f.is_relative_to(R) else str(f), "from": t0, "fps": 30, "frames": n, "w": w, "h": h}, indent=1), encoding="utf-8"); print(f"build/clips/{name}: {n} pictures {w}x{h}, {n / 30:.1f} s")
     if a.slow: print(f"every picture once: it runs at {30 / i['fps']:.0%} of its speed" if i["fps"] else "")
     elif abs(30 / max(i["fps"], 1) % 1) > .02 and i["fps"] < 29: print(f"it has {i['fps']:.0f} pictures a second, some stand twice now: a camera that glides along will stutter a little. --slow takes each picture once ({i['fps'] / 30:.0%} of the speed, calm hands and dough look better for it)")
     if not f.is_relative_to(R): print("the file lies outside this folder: copy it into footage/ so that the film can be made again")

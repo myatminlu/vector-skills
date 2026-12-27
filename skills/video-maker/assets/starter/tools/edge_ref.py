@@ -18,7 +18,7 @@ async def one(s, sem):
                 if audio and marks: break
             except Exception as e: err = e
         else: return s["id"], f"NOT READ: {err!r}"[:200]
-    (voice.REF / f"{s['id']}.mp3").write_bytes(audio); (voice.REF / f"{s['id']}.json").write_text(json.dumps({"text": voice.text_of(s), "reader": voice.READER, "rate": voice.RATE, "marks": marks}, ensure_ascii=False))
+    (voice.REF / f"{s['id']}.mp3").write_bytes(audio); (voice.REF / f"{s['id']}.json").write_text(json.dumps({"text": voice.text_of(s), "reader": voice.READER, "rate": voice.RATE, "marks": marks}, ensure_ascii=False), encoding="utf-8")
     return s["id"], f"{len(marks)} words"
 async def main():
     sem = asyncio.Semaphore(4); bad = 0

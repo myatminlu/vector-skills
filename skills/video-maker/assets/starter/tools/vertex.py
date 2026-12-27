@@ -29,7 +29,7 @@ def way():
 
 def _settings(env):
     out = {}
-    for line in env.read_text().splitlines():
+    for line in env.read_text("utf-8").splitlines():
         k, sep, v = line.partition("=")
         if sep and k.strip() in ("GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_PROJECT_ID", "GOOGLE_LOCATION"):
             v = v.strip()
@@ -45,7 +45,7 @@ def _account(path):
     if raw.lstrip().startswith("{"):
         try: return json.loads(raw), s
         except json.JSONDecodeError: return json.loads(raw.replace('\\"', '"'), strict=False), s
-    if raw.endswith(".json"): p = pathlib.Path(raw).expanduser(); return json.loads((p if p.is_absolute() else env.parent / p).read_text()), s
+    if raw.endswith(".json"): p = pathlib.Path(raw).expanduser(); return json.loads((p if p.is_absolute() else env.parent / p).read_text("utf-8")), s
     return json.loads(base64.b64decode(raw)), s
 
 
@@ -54,7 +54,7 @@ class Google:
         self.way = way() or sys.exit(ASK); self.key = self.project = None; at = os.environ[self.way].strip(); print(f"account: {self.way}", flush=True)
         if self.way.endswith("_KEY"): self.key = at; return
         if self.way == "VERTEX_ENV_FILE": info, s = _account(at)
-        else: info, s = json.loads(pathlib.Path(at).expanduser().read_text()), os.environ
+        else: info, s = json.loads(pathlib.Path(at).expanduser().read_text("utf-8")), os.environ
         if info.get("type") != "service_account": sys.exit(f"{self.way}: this is not the JSON file of a service account")
         import google.auth.transport.requests
         from google.oauth2 import service_account

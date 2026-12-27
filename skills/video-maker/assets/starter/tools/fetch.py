@@ -8,7 +8,7 @@ Writes who made each of them into assets/credits.json.
 import concurrent.futures as cf, io, json, pathlib, sys, urllib.parse, urllib.request
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = 300_000_000                                                                 # a panorama of 16384 x 8192 is right, a picture that is larger is not
-R = pathlib.Path(__file__).resolve().parent.parent; A = R / "assets"; C = json.loads((R / "film.json").read_text()); UA = {"User-Agent": "video-maker/1.0 (python-urllib)"}; API = "https://api.polyhaven.com"
+R = pathlib.Path(__file__).resolve().parent.parent; A = R / "assets"; C = json.loads((R / "film.json").read_text("utf-8")); UA = {"User-Agent": "video-maker/1.0 (python-urllib)"}; API = "https://api.polyhaven.com"
 MAPS = {"Diffuse": "diff", "nor_gl": "nor", "Rough": "rough"}
 
 
@@ -44,7 +44,7 @@ def font(f, url):
 
 
 if __name__ == "__main__":
-    jobs = [(room, n) for n in C.get("rooms", [])] + [(surface, n) for n in C.get("grounds", [])] + [(font, *x) for x in C.get("font", {}).get("get", {}).items()]; f = A / "credits.json"; K = json.loads(f.read_text()) if f.exists() else {}; n = 0
+    jobs = [(room, n) for n in C.get("rooms", [])] + [(surface, n) for n in C.get("grounds", [])] + [(font, *x) for x in C.get("font", {}).get("get", {}).items()]; f = A / "credits.json"; K = json.loads(f.read_text("utf-8")) if f.exists() else {}; n = 0
     with cf.ThreadPoolExecutor(6) as ex:
         for new in ex.map(lambda j: j[0](*j[1:]), jobs):
             for k, v in new.items(): K.setdefault(k, v); n += 1; print("new:", k, flush=True)

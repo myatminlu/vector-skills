@@ -10,8 +10,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import kit
 from kit import *
 ROOT = pathlib.Path(__file__).resolve().parent.parent; OUT = ROOT / "build/sound"; OUT.mkdir(parents=True, exist_ok=True)
-TL = json.loads((ROOT / "build/timeline.json").read_text()); EV = json.loads((ROOT / "build/events.json").read_text()); END = TL["scenes"][-1]["t1"]; N = int((END + .5) * SR)
-PLAN = json.loads(p.read_text()) if (p := ROOT / "sound/plan.json").exists() else {}; kit.SHIFT = PLAN.get("key", 0)
+TL = json.loads((ROOT / "build/timeline.json").read_text("utf-8")); EV = json.loads((ROOT / "build/events.json").read_text("utf-8")); END = TL["scenes"][-1]["t1"]; N = int((END + .5) * SR)
+PLAN = json.loads(p.read_text("utf-8")) if (p := ROOT / "sound/plan.json").exists() else {}; kit.SHIFT = PLAN.get("key", 0)
 if abs(EV["shots"][-1]["b"] - END) > .01 or not {w["t"] for l in EV["lines"] for w in l["words"]} <= {w["t"] for s in TL["scenes"] for l in s["lines"] for w in l["words"]}: sys.exit("build/events.json is of another voice, get it again: python3 tools/film.py sound")
 #            chords for each bar                                          what plays (0..1)
 MOODS = {
@@ -155,13 +155,13 @@ def effects():
     b = room(b, 1.2, .14, seed=4)
     for x in EV["log"]:                                                                         # sounds that were recorded: your own files, and the sound of footage (clip with sound: 1)
         if x[1] == "file": y = stereo(ROOT / x[2]); add(b, x[0], y, float(x[3]) if len(x) > 4 else .5)
-        elif x[1] == "clip": i = json.loads((ROOT / f"build/clips/{x[2]}/clip.json").read_text()); y = stereo(ROOT / i["file"])[:, int((i["from"] + x[3]) * SR):int((i["from"] + x[3] + x[4]) * SR)]; f = min(480, y.shape[1] // 3); y[:, :f] *= np.linspace(0, 1, f); y[:, -f:] *= np.linspace(1, 0, f); add(b, x[0], y, float(x[5]))
+        elif x[1] == "clip": i = json.loads((ROOT / f"build/clips/{x[2]}/clip.json").read_text("utf-8")); y = stereo(ROOT / i["file"])[:, int((i["from"] + x[3]) * SR):int((i["from"] + x[3] + x[4]) * SR)]; f = min(480, y.shape[1] // 3); y[:, :f] *= np.linspace(0, 1, f); y[:, -f:] *= np.linspace(1, 0, f); add(b, x[0], y, float(x[5]))
     if (q := PLAN.get("room", .5)): add(b, 0, fans(END, 40), .012 * q)                             # the quiet of a room: without it the pauses sound dead
     return b
 
 
 if __name__ == "__main__":
-    f = ROOT / "build/voice/voice.wav"; script = json.loads((ROOT / "script/script.json").read_text()); has = script["voice"].get("engine") != "none"
+    f = ROOT / "build/voice/voice.wav"; script = json.loads((ROOT / "script/script.json").read_text("utf-8")); has = script["voice"].get("engine") != "none"
     own = PLAN.get("file"); m = hush(fill(stereo(ROOT / own), N), END, 2.2) if own else music(); s = hush(effects(), END, .6);      # an effect that still rings when the film ends goes out softly
     loud = PLAN.get("loud", -14.0)
     if np.abs(m).max() > 1e-4: m *= 10 ** ((PLAN.get("music", -20.0 if has else -15.5) - lufs(m)[0]) / 20)

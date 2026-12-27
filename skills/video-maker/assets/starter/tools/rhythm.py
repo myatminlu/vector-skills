@@ -82,6 +82,6 @@ def judge(file, E, at=0, footage=False, end=False):
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(); a.add_argument("file"); a.add_argument("--events"); a.add_argument("--at", type=float, default=0); a.add_argument("--judge", action="store_true", help="with --events: what is worth a look, as film.py draft shows it"); a.add_argument("--footage", action="store_true"); a.add_argument("--end", action="store_true", help="the file goes to the end of the film"); a = a.parse_args()
-    if a.judge: E = json.loads(pathlib.Path(a.events).read_text())["shots"]; told, look = judge(a.file, E, a.at, a.footage, a.end); print("\n".join([told, *("look  " + x for x in look)])); sys.exit()
-    d = changes(pictures(a.file)); E = json.loads(pathlib.Path(a.events).read_text())["shots"] if a.events else None; cuts = [s["a"] - a.at for s in E][1:] if E else jumps(d); s = seconds(d, cuts); q = still(s)
+    if a.judge: E = json.loads(pathlib.Path(a.events).read_text("utf-8"))["shots"]; told, look = judge(a.file, E, a.at, a.footage, a.end); print("\n".join([told, *("look  " + x for x in look)])); sys.exit()
+    d = changes(pictures(a.file)); E = json.loads(pathlib.Path(a.events).read_text("utf-8"))["shots"] if a.events else None; cuts = [s["a"] - a.at for s in E][1:] if E else jumps(d); s = seconds(d, cuts); q = still(s)
     print(f"{pathlib.Path(a.file).name}: {len(d) / FPS:.0f} s, {len(cuts) + 1} shots, move {np.nanmedian(s):.2f} (quiet tenth {np.nanpercentile(s, 10):.2f}), still {100 * np.nanmean(s < STILL):.0f} % of the seconds" + (", longest " + ", ".join(f"{x:.0f}-{y:.0f} s" for x, y in sorted(q, key=lambda z: z[0] - z[1])[:4]) if q else ""))

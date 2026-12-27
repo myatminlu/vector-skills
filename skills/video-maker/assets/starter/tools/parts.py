@@ -11,12 +11,12 @@ python3 tools/parts.py --join NAME   all pieces are there and fit: makes build/p
 """
 import functools, hashlib, json, os, pathlib, re, shutil, subprocess, sys
 R = pathlib.Path(__file__).resolve().parent.parent; P = R / "build/parts"; N = int(os.environ.get("N") or 24)
-TIMES = "build/timeline.json", "film/scenes/timeline.json"; S, MADE = (json.loads((R / f).read_text())["scenes"] if (R / f).exists() else [] for f in TIMES)             # of these two only the part of the scene counts
+TIMES = "build/timeline.json", "film/scenes/timeline.json"; S, MADE = (json.loads((R / f).read_text("utf-8"))["scenes"] if (R / f).exists() else [] for f in TIMES)             # of these two only the part of the scene counts
 
 SEEN = "size", "font", "colors", "words", "chapters", "bar"                                         # the parts of film.json that can be seen in the picture: another title or file name makes nothing old
 @functools.cache
 def sha(f):
-    if f == "film.json" and (R / f).is_file(): j = json.loads((R / f).read_text()); return hashlib.sha1(json.dumps([j.get(k) for k in SEEN], sort_keys=True).encode()).hexdigest()
+    if f == "film.json" and (R / f).is_file(): j = json.loads((R / f).read_text("utf-8")); return hashlib.sha1(json.dumps([j.get(k) for k in SEEN], sort_keys=True).encode()).hexdigest()
     return hashlib.sha1((R / f).read_bytes()).hexdigest() if (R / f).is_file() else None
 
 # How the first shot of a scene comes: the last pictures of the scene before it go over into it, by the options via, hit and tone of that shot (VIA in film/film.js; one more option there that the leaving picture uses belongs into COMES).
@@ -77,7 +77,7 @@ def edge(i):
     if i >= len(S): return None
     f = f"film/scenes/{S[i]['id']}.js"
     if not (R / f).exists(): return None
-    try: return opening((R / f).read_text(), next((x for x in MADE if x["id"] == S[i]["id"]), S[i])["t0"]) or sha(f)
+    try: return opening((R / f).read_text("utf-8"), next((x for x in MADE if x["id"] == S[i]["id"]), S[i])["t0"]) or sha(f)
     except (IndexError, ValueError): return sha(f)                                                  # a bracket or a string that never ends: not read rightly
 
 def state(i, files, n):                                                                            # all that the pictures of a scene depend on, with times counted from its start
@@ -85,7 +85,7 @@ def state(i, files, n):                                                         
     return {"files": files, "n": n, "clock": next((x for x in MADE if x["id"] == s["id"]), None), "next": edge(i + 1), "frames": round(s["t1"] * 30) - round(s["t0"] * 30),
             "words": [[w["text"], w["big"], w["row"]] for l in s["lines"] for w in l["words"]], "ms": [ms(t) for l in s["lines"] for t in (l["t0"], l["t1"], *(w["t"] for w in l["words"]))]}
 
-def noted(i): f = P / f"{S[i]['id']}.json"; a = json.loads(f.read_text()) if f.exists() else {}; return a if "files" in a else {}
+def noted(i): f = P / f"{S[i]['id']}.json"; a = json.loads(f.read_text("utf-8")) if f.exists() else {}; return a if "files" in a else {}
 
 def stale(a, i):                                                                                   # what of a note does not fit any more, nothing when all is well
     b = state(i, 0, 0); out = [f for f, h in a["files"].items() if sha(f) != h] + [k for k in ("words", "frames", "clock", "next") if a[k] != b[k]]
@@ -105,7 +105,7 @@ def have(i):                                                                    
     out = {}
     for j in (P / S[i]["id"]).glob("*-*.json"):
         a, b = (int(x) if x.isdigit() else -1 for x in (j.stem.split("-") + ["", ""])[:2])
-        if 0 <= a < b <= count(i) and piece(i, a, b)[0].exists() and not stale(json.loads(j.read_text()), i): out[a] = max(b, out.get(a, 0))
+        if 0 <= a < b <= count(i) and piece(i, a, b)[0].exists() and not stale(json.loads(j.read_text("utf-8")), i): out[a] = max(b, out.get(a, 0))
     return out
 def pieces(i):                                                                                     # the scene as a row of pieces (first frame, the frame after its last, drawn?)
     n = count(i); h = have(i); x = 0; out = []
@@ -119,17 +119,17 @@ def frames(f): return int(subprocess.run(["ffprobe", "-v", "error", "-select_str
 def join(i):
     name = S[i]["id"]; ps = pieces(i); d = P / name; out = P / f"{name}.mp4"; tmp = P / f"{name}.tmp.mp4"
     if todo(i): sys.exit(f"{name}: {sum(b - a for a, b in todo(i))} of {count(i)} frames are still to draw")
-    (d / "join.txt").write_text("".join(f"file '{a}-{b}.mp4'\n" for a, b, _ in ps)); subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(d / "join.txt"), "-c", "copy", str(tmp)], check=True)
+    (d / "join.txt").write_text("".join(f"file '{a}-{b}.mp4'\n" for a, b, _ in ps), encoding="utf-8"); subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(d / "join.txt"), "-c", "copy", str(tmp)], check=True)
     if frames(tmp) != count(i): sys.exit(f"{name}: {frames(tmp)} frames after joining instead of {count(i)}")
-    notes = [json.loads(piece(i, a, b)[1].read_text()) for a, b, _ in ps]; (P / f"{name}.json").unlink(missing_ok=True); tmp.replace(out); note(i, {f: h for x in notes for f, h in x["files"].items()}, min(x["n"] for x in notes)); shutil.rmtree(d)
+    notes = [json.loads(piece(i, a, b)[1].read_text("utf-8")) for a, b, _ in ps]; (P / f"{name}.json").unlink(missing_ok=True); tmp.replace(out); note(i, {f: h for x in notes for f, h in x["files"].items()}, min(x["n"] for x in notes)); shutil.rmtree(d)
 
-def note(i, files, n): (P / f"{S[i]['id']}.json").write_text(json.dumps(state(i, dict(sorted(files.items())), n), ensure_ascii=False))
+def note(i, files, n): (P / f"{S[i]['id']}.json").write_text(json.dumps(state(i, dict(sorted(files.items())), n), ensure_ascii=False), encoding="utf-8")
 
 if __name__ == "__main__":
     ids = [s["id"] for s in S]; names = sys.argv[1:]
     if names[:1] == ["--drawn"]: note(ids.index(names[1]), used(names[1], json.load(sys.stdin)), N)   # this scene was drawn just now in one go, with N, from the files that come in here (name: SHA-1 of what the browser got)
     elif names[:1] == ["--piece"]:                                                                 # tools/film.py render: the frames a to b of this scene were drawn just now
-        i = ids.index(names[1]); a, b = map(int, names[2:4]); 0 <= a < b <= count(i) or sys.exit(f"{names[1]}: no frames {a} to {b}"); piece(i, a, b)[1].write_text(json.dumps(state(i, dict(sorted(used(names[1], json.load(sys.stdin)).items())), N), ensure_ascii=False))
+        i = ids.index(names[1]); a, b = map(int, names[2:4]); 0 <= a < b <= count(i) or sys.exit(f"{names[1]}: no frames {a} to {b}"); piece(i, a, b)[1].write_text(json.dumps(state(i, dict(sorted(used(names[1], json.load(sys.stdin)).items())), N), ensure_ascii=False), encoding="utf-8")
     elif names[:1] == ["--todo"]:
         i = ids.index(names[1]); f0 = round(S[i]["t0"] * 30)
         for a, b in todo(i): print(a, b, (f0 + a) / 30, (f0 + b) / 30)

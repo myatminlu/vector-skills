@@ -17,8 +17,8 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
 const has = (command, args) => spawnSync(command, args, { stdio: 'ignore' }).status === 0;
 const python = has('python3', ['--version']) ? 'python3' : 'python';
 const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' };
-function py(args, expected = 0, cwd = tmp, input = undefined) {
-  const run = spawnSync(python, args, { cwd, encoding: 'utf8', env, input, timeout: 300_000 });
+function py(args, expected = 0, cwd = tmp, input = undefined, program = python) {
+  const run = spawnSync(program, args, { cwd, encoding: 'utf8', env, input, timeout: 300_000 });
   assert.equal(run.status, expected, `${args.join(' ')}\n${run.stdout}\n${run.stderr}`);
   assert.ok(!run.stderr.includes('Traceback'), `an expected problem must not print a stack trace\n${run.stderr}`);
   return run.stdout + run.stderr;
@@ -346,6 +346,11 @@ print(json.dumps([free, other, said, [x["title"] for x in X], good, bad, hidden,
 });
 
 describe('the craft', () => {
+  // The scripts look for a Python with numpy and Pillow by themselves; what is asked here directly needs one too: this one, else the one that env.py makes for the scripts
+  let counts; const numbers = (args) => {
+    if (!counts) { const probe = film('need.py'); fs.writeFileSync(probe, `import sys; sys.path.insert(0, ${JSON.stringify(path.join(skill, 'scripts'))}); import env; env.need("numpy", "PIL"); print("python:" + sys.executable)`); counts = py([probe]).match(/^python:(.+)$/m)[1].trim(); }
+    return py(args, 0, tmp, undefined, counts);
+  };
   const tool = (name) => path.join(skill, 'assets', 'starter', 'tools', name), film3 = path.join(skill, 'assets', 'starter', 'film');
   const story = (name, lang, ...lines) => { fs.writeFileSync(film(name), JSON.stringify({ lang, scenes: [{ id: 'a', lines: lines.map((say) => ({ say, show: say })) }] })); return py([tool('story.py'), name]); };
 
@@ -363,7 +368,7 @@ describe('the craft', () => {
 E = lambda via, long=4.0, **k: [{"id": f"s{i}", "a": i * long, "b": (i + 1) * long, "via": via[i % len(via)], **k} for i in range(12)]
 mixed = [{**s, "a": a, "b": a + n} for s, a, n in zip(E(["zoom", "whipL", "cut", "iris", "zoom", "pull"]), [0, 3, 8, 10, 15, 17, 23, 25, 31, 34, 40, 41], [3, 5, 2, 5, 2, 6, 2, 6, 3, 6, 1, 5])]
 print(json.dumps([r.joins(E(["cut"]))[1], r.joins(mixed)[1], r.joins(E(["zoom", "whipL"]), True)[1], r.joins(E(["cut"]), True)[1], r.joins(E(["cut"], held=True))[0], r.joins(E(["dip"], 9.0))[1], r.joins(E(["dip"], 9.0, views=5))[1], r.still(np.array([3, 3, .1, .1, .1, 3, .1, 3]), 10)]))`);
-    const [hard, good, effects, clips, held, long, many, still] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[[')));
+    const [hard, good, effects, clips, held, long, many, still] = JSON.parse(numbers([probe]).split('\n').find((line) => line.startsWith('[[')));
     assert.match(hard.join(), /11 of 11 changes are hard cuts/); assert.deepEqual(good, []); assert.match(effects.join(), /changes are effects/); assert.ok(!/hard cuts:|are effects/.test(clips.join()), clips.join());
     assert.match(held, /11 same disc/); assert.match(long.join(), /over 7 seconds/); assert.ok(!/over 7 seconds/.test(many.join()), 'a shot that shows five pictures is not a long one'); assert.deepEqual(still, [[12, 15]]);
   });
@@ -423,8 +428,8 @@ film.draft(types.SimpleNamespace(names=["a"], width=None, n=None, every=None)); 
     const probe = film('habit.py'); fs.writeFileSync(probe, `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(tool('x')))}); import rhythm as r
 E = lambda via: [{"id": f"s{i}", "a": i * 4, "b": i * 4 + 4, "via": v} for i, v in enumerate(via)]
 print(json.dumps([r.joins(E(["cut"] + ["zoom"] * 7 + ["pull"]))[1], r.joins(E(["cut", "zoom", "whipL", "cut", "zoom", "pull", "wipeL"]))[1]]))`);
-    const [habit, good] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[['))); assert.match(habit.join(), /7 of 8 changes are zoom: always the same move/); assert.ok(!/same move/.test(good.join()), good.join());
-    const events = film('rest.json'); fs.writeFileSync(events, JSON.stringify({ shots: [{ id: 'a', a: 0, b: 9, via: 'cut' }] })); const judge = (name, filter, ...more) => { const f = film(name); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=160x284:r=30:d=9', '-vf', filter, f]); return py([tool('rhythm.py'), f, '--events', events, '--judge', ...more]); };
+    const [habit, good] = JSON.parse(numbers([probe]).split('\n').find((line) => line.startsWith('[['))); assert.match(habit.join(), /7 of 8 changes are zoom: always the same move/); assert.ok(!/same move/.test(good.join()), good.join());
+    const events = film('rest.json'); fs.writeFileSync(events, JSON.stringify({ shots: [{ id: 'a', a: 0, b: 9, via: 'cut' }] })); const judge = (name, filter, ...more) => { const f = film(name); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=160x284:r=30:d=9', '-vf', filter, f]); return numbers([tool('rhythm.py'), f, '--events', events, '--judge', ...more]); };
     assert.match(judge('rests.mp4', 'trim=0:6,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=3', '--end'), /the last (?:2\.9|3\.\d) seconds stand still/); assert.ok(!/the last/.test(judge('rests.mp4', 'trim=0:6,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=3'))); assert.ok(!/the last/.test(judge('lives.mp4', 'null', '--end')));
   });
 
@@ -434,15 +439,19 @@ def told(*parts):
     d = np.concatenate([[0], *(np.full(int(round(s * 10)), v) for s, v in parts)]); r.pictures = lambda f: None; r.changes = lambda p: d
     return [round(r.rest(d), 1), next((x for x in r.judge("x", [{"id": "a", "a": 0, "b": len(d) / 10, "via": "cut"}], end=True)[1] if "the last " in x), "")]
 print(json.dumps([told((8, 2.0), (1, .3)), told((6, 2.0), (2, .3), (.1, 30)), told((8, 5), (.5, .3), (.1, 9), (1, .3)), told((8, 2.0)), told((6, 5), (.9, .3), (.3, 6), (.4, .3))]))`);
-    const [steady, blip, blink, moves, broken] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[[')));
+    const [steady, blip, blink, moves, broken] = JSON.parse(numbers([probe]).split('\n').find((line) => line.startsWith('[[')));
     assert.equal(steady[0], 1); assert.match(steady[1], /the last 1\.0 seconds stand still/, 'slow movement before it is no rest'); assert.equal(blip[0], 2.1); assert.match(blip[1], /the last 2\.1 seconds/, 'one jump in the last picture');
     assert.match(blink[1], /the last 1\.6 seconds/, 'one single picture that jumps ends no rest'); assert.deepEqual(moves, [0, '']); assert.match(broken[1], /^most of the last 1\.5 seconds/);
   });
 
   test('what still sounds is silent where the film is cut', { skip }, () => {
-    const probe = film('hush.py'); fs.writeFileSync(probe, `import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(path.dirname(tool('x')), '..', 'sound'))}); import numpy as np, kit
+    const probe = film('hush.py'); fs.writeFileSync(probe, `import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(path.dirname(tool('x')), '..', 'sound'))}); import types
+try: import scipy.signal
+except ImportError:                                       # only the instruments need it, not the end of the sound
+    none = types.ModuleType('scipy.signal'); [setattr(none, n, None) for n in ('butter', 'sosfilt', 'lfilter', 'fftconvolve', 'sosfiltfilt')]; sys.modules |= {'scipy': types.ModuleType('scipy'), 'scipy.signal': none}
+import numpy as np, kit
 x = np.ones((2, int(3.5 * kit.SR))); y = kit.hush(x, 3, .6); at = lambda t: float(y[1, int(t * kit.SR)]); print(json.dumps([at(2.39), at(2.7), at(2.999), float(np.abs(y[:, 3 * kit.SR:]).max()), float(x.min()), float(kit.hush(x, 1, 2.2)[0, 0])]))`);
-    const [before, middle, last, after, own, short] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('['))); assert.equal(before, 1); assert.ok(middle > .3 && middle < .5, String(middle)); assert.ok(last < .01, String(last)); assert.equal(after, 0); assert.equal(own, 1); assert.equal(short, 1);
+    const [before, middle, last, after, own, short] = JSON.parse(numbers([probe]).split('\n').find((line) => line.startsWith('['))); assert.equal(before, 1); assert.ok(middle > .3 && middle < .5, String(middle)); assert.ok(last < .01, String(last)); assert.equal(after, 0); assert.equal(own, 1); assert.equal(short, 1);
     const make = fs.readFileSync(path.join(path.dirname(tool('x')), '..', 'sound', 'make.py'), 'utf8'); assert.equal(make.match(/\bhush\([^\n]*?, END, /g).length, 3); assert.match(make, /hush\(effects\(\), END, /);
   });
 
@@ -471,6 +480,15 @@ x = np.ones((2, int(3.5 * kit.SR))); y = kit.hush(x, 3, .6); at = lambda t: floa
     }
     assert.ok(seen > 10, `only ${seen} functions found`); const signs = engine.indexOf('r.render(s.over.scene'), words = engine.indexOf('r.render(s.hud.scene'), sum = engine.indexOf('pass(R.addO, R.sumO)');
     assert.ok(signs > 0 && signs < words && words < sum, `${signs} ${words} ${sum}`);
+  });
+
+  test('every script says in which letters it reads and writes texts, for not every computer takes UTF-8 by itself', () => {
+    const probe = film('letters.py'); fs.writeFileSync(probe, `import ast, pathlib, sys
+for f in sorted(pathlib.Path(sys.argv[1]).rglob("*.py")):
+    if "node_modules" in f.parts: continue
+    for n in ast.walk(ast.parse(f.read_text("utf-8"))):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("read_text", "write_text") and len(n.args) < (1 if n.func.attr == "read_text" else 2) and not any(k.arg == "encoding" for k in n.keywords): print(f"{f.name}:{n.lineno}")
+print("looked")`); assert.equal(py([probe, skill]).trim(), 'looked');
   });
 
   test('every move that the lamp of the kit knows is explained, and every look that is named exists', () => {

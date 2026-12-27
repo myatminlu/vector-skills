@@ -1,7 +1,7 @@
 """Does tools/parts.py see every change that makes a drawn scene old? python3 tools/parts_test.py   (no studio needed: a small film of three scenes in a temporary folder)"""
 import hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile
 HERE = pathlib.Path(__file__).resolve().parent; D = pathlib.Path(tempfile.mkdtemp(prefix="parts")); PHOTO = {"a": "assets/photo/one.webp", "b": "assets/photo/two.webp", "c": "assets/photo/two.webp"}
-def put(f, text): (D / f).parent.mkdir(parents=True, exist_ok=True); (D / f).write_text(text)
+def put(f, text): (D / f).parent.mkdir(parents=True, exist_ok=True); (D / f).write_text(text, encoding="utf-8")
 def run(*a, stdin=None, **env): return subprocess.run([sys.executable, str(D / "tools/parts.py"), *a], input=stdin, capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if k != "N"}, **env})
 def old(**env): return " ".join(run(**env).stdout.split())
 def times(move=0, word="ချစ်ပ်", late=0): return json.dumps({"scenes": [{"id": k, "t0": 10 * i + move * (i > 0), "t1": 10 * i + 10 + move, "lines": [{"t0": 10 * i + 2 + move * (i > 0), "t1": 10 * i + 5 + move * (i > 0), "words": [{"t": 10 * i + 2 + move * (i > 0) + late * (k == "b"), "text": word if k == "b" else "သဲ", "big": 0, "row": 0}]}]} for i, k in enumerate("abc")]})
@@ -9,7 +9,7 @@ def draw(k, **env):                                                             
     put(f"build/parts/{k}.mp4", ""); fs = ["build/timeline.json", "film/index.html", "film/film.js", "film/scenes/timeline.json", *(f"film/scenes/{x}.js" for x in "abc"), "engine/three.js", "assets/fonts/Z.ttf", PHOTO[k], *(["film/scenes/names.json"] if k == "c" else [])]
     r = run("--drawn", k, stdin=json.dumps({f: hashlib.sha1((D / f).read_bytes()).hexdigest() for f in fs}), **env); assert r.returncode == 0, r.stderr
 try:
-    put("tools/parts.py", (pathlib.Path(sys.argv[1]) if sys.argv[1:] else HERE / "parts.py").read_text())
+    put("tools/parts.py", (pathlib.Path(sys.argv[1]) if sys.argv[1:] else HERE / "parts.py").read_text("utf-8"))
     for f in ("film/film.js", "film/index.html", "film/look_x.js", "film/scenes/names.json", "engine/three.js", "assets/fonts/Z.ttf", "assets/photo/one.webp", "assets/photo/two.webp", "assets/photo/three.webp"): put(f, f)
     for k in "abc": put(f"film/scenes/{k}.js", f"export default S => {{\n  S.shot(S.t0, b, {{ via: 'zoom', sfx: [[1, 'x']], board: async B => {{}} }});\n  S.shot(b, c, {{ via: 'cut', free: async P => {{}} }});\n}};\n")
     put("build/timeline.json", times()); put("film/scenes/timeline.json", times()); assert old() == "a b c"; [draw(k) for k in "abc"]; assert old() == "", run().stderr

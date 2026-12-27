@@ -5,7 +5,7 @@ A long line is cut into parts of at most 44 letters at the end of a sentence, or
 import json, pathlib, re, sys, unicodedata
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from voice import bare as clean, spoken
-R = pathlib.Path(__file__).resolve().parent.parent; TL = json.loads((R / "build/timeline.json").read_text()); C = json.loads((R / "film.json").read_text()); LONG = 44
+R = pathlib.Path(__file__).resolve().parent.parent; TL = json.loads((R / "build/timeline.json").read_text("utf-8")); C = json.loads((R / "film.json").read_text("utf-8")); LONG = 44
 size = lambda s: sum(unicodedata.category(c)[0] in "LN" for c in s)                                 # letters without the signs above and below them
 def times(l):                                                                                     # (place in the text, time) of each word on the screen
     full = clean(l["say"]); at = [(0, l["t0"])]; p = 0

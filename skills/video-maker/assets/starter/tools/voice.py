@@ -16,11 +16,11 @@ import argparse, base64, concurrent.futures as cf, hashlib, io, json, pathlib, r
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCRIPT = json.loads((ROOT / "script/script.json").read_text())
+SCRIPT = json.loads((ROOT / "script/script.json").read_text("utf-8"))
 TAKES = ROOT / "build/voice/takes"; TAKES.mkdir(parents=True, exist_ok=True); KEPT = ROOT / "assets/voice/takes"; REF = ROOT / "assets/voice/ref"; CHOSEN = ROOT / "assets/voice/chosen.json"
 MODEL = "gemini-3.8-flash-tts"                                                                      # of December 2026; "model" under "voice" takes another one
 V = SCRIPT["voice"]; ENGINE = V.get("engine", "gemini")
-LANG = json.loads((ROOT / "film.json").read_text()).get("lang", "my")
+LANG = json.loads((ROOT / "film.json").read_text("utf-8")).get("lang", "my")
 READER = V.get("reader") or (V["name"] if ENGINE == "edge" and "Neural" in V.get("name", "") else None) or {"my": "my-MM-NilarNeural", "en": "en-US-AriaNeural", "th": "th-TH-PremwadeeNeural", "zh": "zh-CN-XiaoxiaoNeural", "ja": "ja-JP-NanamiNeural", "ko": "ko-KR-SunHiNeural", "hi": "hi-IN-SwaraNeural"}.get(LANG, "en-US-AriaNeural")
 
 
@@ -76,7 +76,7 @@ def takes(scene): return [k for k in range(100) if made(scene, k)] if ENGINE == 
 
 def decided(scene):
     """The take that a person ("take" in script.json) or the listener (chosen.json) has named for the text as it is now, when it is there."""
-    k = scene["take"] if "take" in scene else (json.loads(CHOSEN.read_text()) if CHOSEN.exists() else {}).get(f"{scene['id']}_{mark(scene)}")
+    k = scene["take"] if "take" in scene else (json.loads(CHOSEN.read_text("utf-8")) if CHOSEN.exists() else {}).get(f"{scene['id']}_{mark(scene)}")
     return k if k is not None and made(scene, k) else None
 
 
@@ -89,14 +89,14 @@ def chosen(scene):
 
 def choose(scene, k):
     """Keeps the winner beside the takes, only for scenes and texts that are still there."""
-    best = json.loads(CHOSEN.read_text()) if CHOSEN.exists() else {}; now = {f"{s['id']}_{mark(s)}" for s in SCRIPT["scenes"]}
+    best = json.loads(CHOSEN.read_text("utf-8")) if CHOSEN.exists() else {}; now = {f"{s['id']}_{mark(s)}" for s in SCRIPT["scenes"]}
     new = {n: v for n, v in best.items() if n in now} | {f"{scene['id']}_{mark(scene)}": k}
-    if new != best: CHOSEN.parent.mkdir(parents=True, exist_ok=True); CHOSEN.write_text(json.dumps(new, indent=1) + "\n")
+    if new != best: CHOSEN.parent.mkdir(parents=True, exist_ok=True); CHOSEN.write_text(json.dumps(new, indent=1) + "\n", encoding="utf-8")
 
 
 def reading(scene):
     """The words of the reference reading (tools/edge_ref.py) with their times, or None when there is none of the text as it is now."""
-    f = REF / f"{scene['id']}.json"; r = json.loads(f.read_text()) if f.exists() else {}
+    f = REF / f"{scene['id']}.json"; r = json.loads(f.read_text("utf-8")) if f.exists() else {}
     same = (lambda t: " ".join(t.split())) if ENGINE == "edge" else bare                                # a comma more is another pause when this reading is the voice of the film
     return r["marks"] if r.get("reader") == READER and r.get("rate", "+0%") == RATE and same(r.get("text", "")) == same(text_of(scene)) else None
 
