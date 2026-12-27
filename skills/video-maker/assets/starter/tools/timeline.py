@@ -57,9 +57,11 @@ def runs_of_silence(x, sr, thr=None):
 
 def sources(scene):
     """The chosen take of a scene and the reading with known word times (or None), both of the text as it is now."""
-    k = scene.get("take", 0); take, marks = voice.made(scene, k), voice.reading(scene); e = voice.ENGINE
+    k = voice.chosen(scene); e = voice.ENGINE
+    if k is None: sys.exit(f"{scene['id']}: nobody has chosen between the takes {voice.takes(scene)} yet. .venv/bin/python tools/voice_check.py {scene['id']} lets a listener choose; or listen to build/voice/takes/{scene['id']}_* yourself and write the number of the best one as \"take\" into script/script.json")
+    take, marks = voice.made(scene, k), voice.reading(scene)
     if not take:
-        there = [i for i in range(100) if voice.made(scene, i)] if e == "gemini" else []
+        there = voice.takes(scene) if e == "gemini" else []
         sys.exit(f"{scene['id']}: " + (f'take {k} is not there for this text, only {there}. Listen to them in build/voice/takes and write the number of the best one as "take" in script/script.json.' if there else "nobody has spoken this text yet: " + {"gemini": f".venv/bin/python tools/voice.py {scene['id']}", "edge": ".venv/bin/python tools/edge_ref.py", "file": f"put the recording into assets/voice/takes/{scene['id']}.wav"}[e]))
     if not marks and e == "gemini" and voice.V.get("reader") is not False: sys.exit(f"{scene['id']}: there is no reference reading of this text yet: .venv/bin/python tools/edge_ref.py")
     if not marks: print(f"  {scene['id']}: no reference reading, the times of the words are estimated")
@@ -89,7 +91,7 @@ def align(scene):
     sil, thr = runs_of_silence(x, SR)
     full = "".join(bare(l["say"]) for l in scene["lines"])
     marks, p = [], 0                                    # place in the text -> seconds
-    ref = ref or guess(x, sil, " ".join(l["say"] for l in scene["lines"]))
+    ref = ref or guess(x, sil, " ".join(voice.plain(l["say"]) for l in scene["lines"]))
     for t0, d, w in ref:
         w = bare(w)
         if not w: continue
@@ -113,7 +115,7 @@ def align(scene):
             if q < 0: missing.append(f'{scene["id"]}: "{txt}" is on the screen, but nothing like it is spoken there'); q = p
             chunks.append({"text": txt, "big": big, "row": line_no, "t": round(snap(time(pos + q)), 3)}); p = q + len(key) if q >= p else p
         a = snap(time(pos)); pos += len(say); b = time(pos); ends = [s0 for s0, e in sil if s0 - .3 <= b <= e + .25]; b = ends[0] if ends else b
-        lines.append({"say": l["say"], "t0": round(a, 3), "t1": round(b, 3), "words": chunks})
+        lines.append({"say": voice.plain(l["say"]), "t0": round(a, 3), "t1": round(b, 3), "words": chunks})
     for l in lines:
         ts = [w["t"] for w in l["words"]]
         for i in range(1, len(ts)): ts[i] = max(ts[i], ts[i - 1] + .08)
@@ -151,7 +153,7 @@ if __name__ == "__main__":
             if i and sc["lines"][i].get("wait", 0) < 0: cut = max(cut, l["t0"] - .06)
             if i + 1 < len(lines) and sc["lines"][i + 1].get("wait", 0) < 0: nxt = min(nxt, l["t1"] + .10)
             if not mute: clips.append((cut + shift, x[int(cut * 48000):int(nxt * 48000)]))
-            L.append({"say": l["say"], "t0": round(l["t0"] + shift, 3), "t1": round(l["t1"] + shift, 3), "src": round(l["t0"], 3), "words": [{**w, "t": round(w["t"] + shift, 3)} for w in l["words"]]})
+            L.append({"say": voice.plain(l["say"]), "t0": round(l["t0"] + shift, 3), "t1": round(l["t1"] + shift, 3), "src": round(l["t0"], 3), "words": [{**w, "t": round(w["t"] + shift, 3)} for w in l["words"]]})
         end = L[-1]["t1"] + sc.get("after", 1.2); was = PHASE.get(sc["id"])
         end = was + np.ceil((end - was) * FPS - .05) / FPS if was is not None and abs(end - was) > .001 else was if was is not None else up(end)      # scenes begin with a whole picture; those after a changed one move by whole pictures: what was drawn of them still fits
         out.append({"id": sc["id"], "t0": round(float(t), 3), "t1": round(float(end), 3), "lines": L}); t = float(end)
@@ -162,9 +164,10 @@ if __name__ == "__main__":
         i = max(0, int(at * 48000)); m = min(len(x), n - i); v[i:i + m] += x[:m]
     with wave.open(str(ROOT / "build/voice/voice.wav"), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes((np.clip(v, -1, 1) * 32767).astype(np.int16).tobytes())
-    (ROOT / "build/timeline.json").write_text(json.dumps({"duration": round(t, 3), "scenes": out}, ensure_ascii=False, indent=1))
     for sc in S["scenes"] if voice.ENGINE == "gemini" else []:
-        f = voice.path_of(sc, sc.get("take", 0)); k = voice.KEPT / f"{f.stem}.flac"; k.parent.mkdir(parents=True, exist_ok=True)
+        n = voice.chosen(sc); f = voice.path_of(sc, n); "take" in sc or voice.choose(sc, n)                                        # before the times: film.py knows by the hour of the files what is old
+        k = voice.KEPT / f"{f.stem}.flac"; k.parent.mkdir(parents=True, exist_ok=True)
         if not k.exists(): subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-compression_level", "12", str(k)], check=True)
+    (ROOT / "build/timeline.json").write_text(json.dumps({"duration": round(t, 3), "scenes": out}, ensure_ascii=False, indent=1))
     print(f"{int(t // 60)}:{t % 60:04.1f}")
     for s in out: print(f"{s['id']:8s} {s['t0']:7.2f} {s['t1']:7.2f}  {s['t1'] - s['t0']:5.1f}")

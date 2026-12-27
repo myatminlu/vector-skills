@@ -12,8 +12,8 @@ export function beam(color, width = 1, { a = .9, add = true } = {}) {
     fragmentShader: 'varying vec2 v; uniform vec3 c; uniform float a; void main() { float d = abs(v.y - .5) * 2.0; gl_FragColor = vec4(c, a * smoothstep(0.0, .04, v.x) * (exp(-d * d * 14.0) + .35 * (1.0 - d) * (1.0 - d))); }' }));
   o.set = (p, q, u = 1) => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) * clamp(u); o.position.set(p[0], p[1], p[2] || 0); o.rotation.z = Math.atan2(dy, dx); o.scale.set(Math.max(.001, l), width, 1); o.visible = u > .001; }; return o;
 }
-// a dark space with dust that drifts; the room only gives the light on solid things. In the shot: P.drift(t). Words there: on: 'dark'
-export async function space(color = '#061022', { room = 'brown_photostudio_02', n = 130, wide = 34, tints = ['#5d8fd8', '#cfe3ff'], ...o } = {}) {
+// a dark space with dust that drifts; the light on solid things comes from a painted studio, whose boxes they mirror (room: { walls, floor, lamps } for your own, engine.js; or the name of a photographed room). In the shot: P.drift(t), camera at az near 90. Words there: on: 'dark'
+export async function space(color = '#061022', { room = 'studio', n = 130, wide = 34, tints = ['#5d8fd8', '#cfe3ff'], ...o } = {}) {
   const P = await Place.make(room, { bg: 0, env: .8, sun: 1.4, ...o }), r = rng(7); P.scene.background = new THREE.Color(color);
   const D = Array.from({ length: n }, (_, i) => ({ m: P.add(spot(tints[i % 4 ? 0 : tints.length - 1], wide * (.0024 + .009 * r() ** 3), { a: .25 + .4 * r() })), x: r() - .5, y: r(), v: .2 + .4 * r(), z: r() - .65 }));
   P.drift = t => D.forEach((d, i) => d.m.position.set(d.x * wide + Math.sin(t * .3 + i) * .015 * wide, ((d.y + t * d.v * .02) % 1 - .5) * wide * 1.5, d.z * wide)); return P;

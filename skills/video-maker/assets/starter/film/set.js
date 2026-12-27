@@ -1,7 +1,7 @@
 // A real place around the things of a shot: a sky or a room (Poly Haven) gives the light, the shadows, the mirror images and the background.
 import * as THREE from 'three';
-import { TAU, DEG, clamp, drift } from './util.js';
-import { sky, texture } from './engine.js';
+import { TAU, DEG, clamp, curve, drift } from './util.js';
+import { sky, studio, texture } from './engine.js';
 import { HW, HH, ASP } from './config.js';
 const V3 = THREE.Vector3, A = '/assets/', C = THREE.ShaderChunk;
 export const FILL = { value: .35 };                                              // how much of the light of the place comes without shadow; the rest comes from the many lamps of one frame
@@ -10,10 +10,12 @@ const LOOK = {
   spiaggia_di_mondello: { col: [3.2, 2.7, 2.1] }, umhlanga_sunrise: { col: [2.6, 1.35, .7], el: 14, sky: 1.15 }, blouberg_sunrise_2: { col: [2.0, 1.45, 1.0], el: 16, sky: 1.2 },
 };
 const PLACES = new Map();
-async function placeOf(name) {
+// name: a photographed room or sky (film.json: rooms), 'studio' (painted, engine.js), or { walls, floor, lamps } for a studio of your own
+async function placeOf(from) {
+  const own = from === 'studio' ? {} : typeof from === 'object' ? from : null, name = own ? 'studio' + JSON.stringify(own) : from;
   if (PLACES.has(name)) { const p = PLACES.get(name); PLACES.delete(name); PLACES.set(name, p); return p; }
-  const p = Promise.all([sky(A + `hdri/${name}_2k.hdr`), texture(A + `sky/${name}.jpg`)]).then(([s, map]) => ({ ...s, map })); PLACES.set(name, p);
-  if (PLACES.size > 4) { const [k, v] = PLACES.entries().next().value; PLACES.delete(k); v.then(s => { s.map.dispose(); s.env.dispose(); }); } return p;
+  const p = own ? sky(studio(own)).then(s => ({ ...s, map: null })) : Promise.all([sky(A + `hdri/${name}_2k.hdr`), texture(A + `sky/${name}.jpg`)]).then(([s, map]) => ({ ...s, map })); PLACES.set(name, p);
+  if (PLACES.size > 4) { const [k, v] = PLACES.entries().next().value; PLACES.delete(k); v.then(s => { s.map?.dispose(); s.env.dispose(); }); } return p;
 }
 // two lamps with shadows that jump around within one frame: the sun (a small disc) and the rest of the place
 export class Rig {
@@ -36,7 +38,7 @@ export function dome(map, radius = 900) {
       vec2 dx = dFdx(uv), dy = dFdy(uv); if (abs(dx.x) > .5) dx.x = 0.0; if (abs(dy.x) > .5) dy.x = 0.0; vec3 c = textureGrad(map, uv, dx, dy).rgb; float l = dot(c, vec3(.2126, .7152, .0722)); gl_FragColor = vec4(mix(vec3(l), c, sat) * tint * gain, 1.0); }` });
   const s = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 32), m); s.renderOrder = -10; s.frustumCulled = false; return s;
 }
-// a material with depth: its light is split as above. spec: share of the glint of the two lamps (0 for metal and glass: these mirror the place, and a lamp that jumps would leave spots on them)
+// a material with depth: its light is split as above. spec: share of the glint of the two lamps (0 for metal, glass and lacquer: these mirror the place, and a lamp that jumps would leave spots on them)
 const swap = (s, a, b) => { if (!s.includes(a)) console.warn('shader has no', a); return s.replaceAll(a, b); };
 // glsl: own code { vert, vmain, frag, color, rough, normal, emit } put into the shader of three.js
 // baked: the light on it was worked out before (tools/bake.py, attribute `light`); here only the shadows of what moves are taken away from it, and the mirror light is added
@@ -45,7 +47,7 @@ export const SUN = { dir: { value: new V3(0, 1, 0) }, col: { value: new V3() } }
 const DIR = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]';
 export function mat({ spec = null, env = 1, thru = null, glsl = {}, uniforms = {}, baked = false, ...o } = {}) {
   const { vert = '', vmain = '', frag = '', color = '', rough = '', normal = '', emit = '' } = glsl;
-  const m = new THREE.MeshPhysicalMaterial({ roughness: .5, ...o }); spec ??= (o.metalness || 0) > .5 || (o.roughness ?? .5) < .2 ? 0 : 1; const U = { uFill: FILL, uSpec: { value: spec }, uEnv: { value: env }, uThru: { value: new V3(...(thru || [0, 0, 0])) }, uLamp: LAMP, uDoor: DOOR, uWide: WIDE, uAo: { value: 1.3 }, ...uniforms }; m.userData.u = U; m.customProgramCacheKey = () => [baked, vert, vmain, frag, color, rough, normal, emit].join('|'); if (baked) Object.assign(U, { uSunDir: SUN.dir, uSunCol: SUN.col });
+  const m = new THREE.MeshPhysicalMaterial({ roughness: .5, ...o }); spec ??= (o.metalness || 0) > .5 || (o.roughness ?? .5) < .2 || (o.clearcoat || 0) > .3 ? 0 : 1; const U = { uFill: FILL, uSpec: { value: spec }, uEnv: { value: env }, uThru: { value: new V3(...(thru || [0, 0, 0])) }, uLamp: LAMP, uDoor: DOOR, uWide: WIDE, uAo: { value: 1.3 }, ...uniforms }; m.userData.u = U; m.customProgramCacheKey = () => [baked, vert, vmain, frag, color, rough, normal, emit].join('|'); if (baked) Object.assign(U, { uSunDir: SUN.dir, uSunCol: SUN.col });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + vert).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vmain).replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFill, uSpec, uEnv; uniform vec3 uThru; uniform vec3 uLamp; uniform vec4 uDoor; uniform float uWide; varying vec3 vWP;\n' + frag).replace('#include <color_fragment>', '#include <color_fragment>\n' + color).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + normal).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emit)
@@ -78,7 +80,7 @@ export function solid(o, k = 1) { const g = new THREE.Group(); g.add(o); o.scale
 
 export class Place {
   static async make(name, { sun = 1, sky = 1, bg = 1, sat = 1, tint = [1, 1, 1], soft = 1.2, env = 1, lift = 0, stand = 0, fill = .35, dir = null, col = null, map = 2048, fog = null } = {}) {
-    const P = new Place(), s = await placeOf(name), L = LOOK[name] || {}; P.s = s; P.fill = fill; P.scene = new THREE.Scene(); P.camera = new THREE.PerspectiveCamera(30, ASP, .05, 3000); P.scene.environment = s.env; P.scene.environmentIntensity = env; P.dome = dome(s.map); const u = P.dome.material.uniforms; u.gain.value = bg * (L.bg ?? 1); u.sat.value = sat; u.tint.value.set(...tint); u.lift.value = lift; u.stand.value = stand; if (bg > 0) P.scene.add(P.dome);
+    const P = new Place(), s = await placeOf(name), L = LOOK[name] || {}; P.s = s; P.fill = fill; P.scene = new THREE.Scene(); P.camera = new THREE.PerspectiveCamera(30, ASP, .05, 3000); P.scene.environment = s.env; P.scene.environmentIntensity = env; P.dome = dome(s.map); const u = P.dome.material.uniforms; u.gain.value = bg * (L.bg ?? 1); u.sat.value = sat; u.tint.value.set(...tint); u.lift.value = lift; u.stand.value = stand; if (bg > 0 && s.map) P.scene.add(P.dome);
     const r = P.rig = new Rig(s, { map }); P.scene.add(r.group); r.sun = sun * (L.sun ?? 1); r.sky = sky * (L.sky ?? 1); r.soft = soft; r.col = col || L.col || s.sun.col; const d = r.dir; if (dir) d.set(...dir).normalize(); else if (L.el != null) { const h = Math.hypot(d.x, d.z) || 1; d.set(d.x / h * Math.cos(L.el * DEG), Math.sin(L.el * DEG), d.z / h * Math.cos(L.el * DEG)); } if (fog) P.scene.fog = new THREE.FogExp2(...fog); P.sunAz = Math.atan2(d.z, d.x) / DEG; return P;
   }
   add(...o) { this.scene.add(...o); return o[0]; }
@@ -87,6 +89,11 @@ export class Place {
     const c = this.camera, a = (az + drift(t, 1) * .8 * shake) * DEG, e = clamp(el + drift(t, 2) * .5 * shake, -89, 89) * DEG, T = new V3(...at); c.fov = fov; c.position.set(T.x + Math.cos(a) * Math.cos(e) * d, T.y + Math.sin(e) * d, T.z + Math.sin(a) * Math.cos(e) * d); c.up.set(0, 1, 0); if (Math.abs(el) > 80) c.up.set(-Math.cos(a) * Math.sign(el), 0, -Math.sin(a) * Math.sign(el)); c.lookAt(T);
     if (side || up) { const f = 2 * d * Math.tan(fov * DEG / 2); c.translateX(-side * f * ASP); c.translateY(-up * f); } if (roll) c.rotateZ(roll * DEG); c.near = Math.max(.004, d * .03); c.far = 3000; { const l = this.lamp || [1, 1, 1, -1e5]; LAMP.value.set(l[0], l[1], l[2]); if (l.length > 4) DOOR.value.set(l[3], l[4], l[5], l[6]), WIDE.value = l[7]; else DOOR.value.set(0, l[3], 0, -1), WIDE.value = 1e5; } this.rig.target = T; this.rig.rad = rad ?? Math.max(1, d * Math.tan(fov * DEG / 2) * 1.3); FILL.value = this.fill; c.aspect = ASP; c.updateProjectionMatrix(); c.updateMatrixWorld(true);
     return { scene: this.scene, camera: c, focus: focus ?? d, lens, light: (k, n, a, b) => this.rig.apply(k, n, a, b) };
+  }
+  // one shot, several views: the camera travels through them without a cut (into the thing, around it, out again): P.fly(t, [[S.t0, { az: 40, d: 12 }], [S.w(1, 2), { d: 1.4, at: [0, .6, 0] }]]). What a view does not say stays as it was in the one before; the same view twice = it waits there
+  fly(t, keys, more = {}) {
+    let was = { az: 0, el: 8, d: 10, at: [0, 0, 0], fov: 30, roll: 0, lens: 0, side: 0, up: 0 }; const K = keys.map(([s, v]) => [s, was = { ...was, ...v }]), way = f => curve(K.map(([s, v]) => [s, f(v)]))(t), o = {};
+    for (const k in was) if (k !== 'at' && K.every(([, v]) => typeof v[k] === 'number')) o[k] = k === 'd' ? Math.exp(way(v => Math.log(v.d))) : way(v => v[k]); o.at = [0, 1, 2].map(i => way(v => v.at[i])); return this.look(t, { ...o, ...more });
   }
   on(p) { const v = (p.isVector3 ? p.clone() : new V3(...p)).project(this.camera); return { x: v.x * HW, y: v.y * HH }; }                                // where a point of the place is on the picture
   // for keep of a shot: where a thing is in the picture. tools/layout.py tells when a word lies on it and when it is cut off at the edge. whole: false = it may be cut off

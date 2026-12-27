@@ -23,3 +23,8 @@ export const curve = pts => x => {
   const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m(i) + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m(i + 1);
 };
 export const noise3 = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = [x - i, y - j, z - k].map(q => q * q * (3 - 2 * q)), h = (a, b, c) => { const q = Math.sin((i + a) * 127.1 + (j + b) * 311.7 + (k + c) * 74.7) * 43758.5453; return q - Math.floor(q); }; const m = (a, b) => lerp(lerp(h(0, a, b), h(1, a, b), f[0]), 0, 0); return lerp(lerp(m(0, 0), m(1, 0), f[1]), lerp(m(0, 1), m(1, 1), f[1]), f[2]) * 2 - 1; };          // in space, about -1..1
+// what the words on footage get by themselves: white on dark, a row comes whole, and the first line of the film stands there from the first picture on, for many phones begin without sound. Heavier letters and the shade behind them only
+// where no dark line around the letters (style: 'outline') does that work
+export const onFootage = ({ outline, first, hi }) => ({ on: 'dark', by: 'row', ...(outline ? {} : { small: 74, wSmall: 700, wBig: 800, shadow: .95, dark: .74, hi }), ...(first ? { from: -.5 } : {}) });
+// where the disc of a poster stands: a held one keeps the place and size of the first of its row (looks.js). Told by the shots alone, for any picture may be drawn first
+export const discOf = s => s.held && s.prev?.disc ? discOf(s.prev) : s.disc;

@@ -2,6 +2,7 @@
 
 script/page.md is the text; {{chapters}} becomes the times of the chapters from the present timeline (YouTube takes them only when the first is 00:00, there are three or more and none is shorter than 10 seconds, else it ignores all of them without a word: short ones are joined with the next), {{credits}} the names that licences ask for.
 Every picture, piece of footage, sky and music that the film uses needs a line in assets/credits.json: {"assets/bg/bay.jpg": {"title", "author", "licence", "source", "name": true when the licence asks for the name}}.
+Numbers that were made for this film (paths, outlines, tables) belong beside its scenes, film/scenes/NAME.json: they need no line. A .json below assets/ needs one, it can be the work of somebody else (a map, an animation).
 Ends with 1 when the page has no text yet, and when one has none: a film with a picture of unknown origin must not be published.
 """
 import json, pathlib, re, sys
@@ -32,5 +33,5 @@ p = R / "script/page.md"; text = (p.read_text() if p.exists() else C["title"] + 
 print(f"out/description.txt: {len(ch)} chapters, {len(names)} names; {len(known)} files with a known licence")
 own = "".join(l for l in (p.read_text() if p.exists() else "").splitlines() if "{{" not in l).strip()
 if not own: print("script/page.md has no text of its own yet: two or three sentences, sources, who speaks (AI voice?), hashtags")
-if lost: print("NO LICENCE KNOWN, write it into assets/credits.json:\n  " + "\n  ".join(lost))
+if lost: print("NO LICENCE KNOWN, write it into assets/credits.json" + (" (data made for this film itself: move it to film/scenes/)" if any(f.endswith(".json") for f in lost) else "") + ":\n  " + "\n  ".join(lost))
 sys.exit(1 if lost or not own else 0)

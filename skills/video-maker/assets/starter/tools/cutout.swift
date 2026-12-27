@@ -1,6 +1,6 @@
 // Cuts the subject out of a photo with the Vision framework of macOS.
 //   cutout <photo> <out.png> [instance numbers, like 1,2]
-// Without numbers every subject is kept. Prints how many subjects there are and the box of each one.
+// Without numbers every subject is kept. The picture keeps the size of the photo. Prints how many subjects there are.
 import AppKit
 import CoreImage
 import Vision
@@ -17,7 +17,7 @@ do {
     guard let result = request.results?.first else { print("no subject"); exit(3) }
     var chosen = result.allInstances
     if args.count > 3 { chosen = IndexSet(args[3].split(separator: ",").compactMap { Int($0) }) }
-    let buffer = try result.generateMaskedImage(ofInstances: chosen, from: handler, croppedToInstancesExtent: true)
+    let buffer = try result.generateMaskedImage(ofInstances: chosen, from: handler, croppedToInstancesExtent: false)
     let cut = CIImage(cvPixelBuffer: buffer)
     let context = CIContext()
     try context.writePNGRepresentation(of: cut, to: URL(fileURLWithPath: args[2]), format: .RGBA8,

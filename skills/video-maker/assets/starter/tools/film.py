@@ -2,20 +2,23 @@
 
   doctor                 is this computer ready: ffmpeg, node, Chrome, room on the disk, load
   setup                  Python packages (.venv), three.js, rooms, scans and fonts that film.json names
-  voice [scene ...]      let the text of script/script.json be spoken (--takes 2 with the engine gemini)
+  voice [scene ...]      let the text of script/script.json be spoken; with Gemini three takes of each scene (--takes 5 for more), and a listener chooses the best one; "take" in script.json overrules it
   time                   when is every word spoken: build/timeline.json. After each change of the text or the takes
   look NAME WHEN ...     pictures of these moments on one sheet: build/look/NAME.jpg. WHEN: 12.4, or hook+1.5 (seconds from the start of a scene), or a scene: start, middle and end of its shots and lines
                          (cut: the pictures around each change of shot of the whole film)
-  layout                 words on words, on the subject, outside the picture, too pale? (at every shot and line)
+  model NAME             the gate for a thing built in 3D, before there is a text: five ages, three distances, on one sheet beside photos of the real one (--photo assets/bg/x.jpg): build/look/model-NAME.jpg
+  layout [WHEN ...]      words on words, on the subject, outside the picture, too pale? (at every shot and line)
   draft [scene ...]      the whole film small and quick: build/draft.mp4, and sheets of it in build/look/draft-*.jpg (--every 0.5)
   render [scene ...]     draw what is missing or old, final quality; goes on where it was stopped (--studios 2)
   sound                  music, effects and mix
+  music                  a piece of music for this film by Google's Lyria, about $0.10, with the account of the voice; without it `sound` plays its own
   cover                  only the cover: out/cover.jpg
   finish                 out/<name>.mp4, a small one to send, cover, subtitles, text for the page, CREDITS.md
   check                  is the finished film fit to be published
   all                    everything from here on that is not done yet, up to `check`
   status                 what is done, what is old
   studio                 keeps a studio open, so that look and layout answer at once; ends with Ctrl-C
+  photo NAME FILE        a found photo made ready for the looks (poster, living, burst …): sharp, soft, and its subject cut out (--only 2, --crop x0,y0,x1,y1, --without x,y,x,y,x,y = corners of a piece to take off, --no-cut)
   clip NAME FILE         a piece of real footage for the kit's clip(): --from 12 --to 40 [--height 1920]
   freeze                 keeps the present times for scenes that are written with fixed seconds (film/scenes/timeline.json)
 """
@@ -100,12 +103,24 @@ def setup(a):
 
 
 # ---------------------------------------------------------------- voice and times
-def engine(): return load("script/script.json")["voice"].get("engine", "edge")
+def engine(): return load("script/script.json")["voice"].get("engine", "gemini")
 def voice(a):
     e = engine()
-    if e == "gemini": tool("voice", *a.names, "--takes", a.takes)
+    if e == "gemini": tool("voice", *a.names, *(["--takes", a.takes] if a.takes else []))
     if e == "edge" or (e == "gemini" and load("script/script.json")["voice"].get("reader") is not False): tool("edge_ref")
+    if e == "gemini":                                                                                   # last: a listener who is not there costs neither the takes nor the reading
+        try: tool("voice_check", *(a.names or ([s["id"] for s in load("script/script.json")["scenes"]] if a.takes else [])))
+        except Stop as x: print(f"look  the listener did not come to an end ({x}). The takes are there: python3 tools/film.py voice asks again, or choose yourself")
     if e in ("file", "none"): print(f'the voice is "{e}": nothing to make')
+    if w := flat(): print("look  " + w)
+
+
+def flat():
+    """The free voice is there to build with. People hear it at once, so nobody gets a film with it who has not agreed."""
+    if engine() == "edge" and not load("script/script.json")["voice"].get("agreed"): return 'this is the free voice: flat, dull, 48 kbit/s. Ask the user for an account for Gemini (tools/vertex.py) or a recording of their own; when they heard it and want it as it is: "agreed": true under "voice" in script/script.json'
+
+
+def music(a): timeline(); tool("music", "--takes", a.takes or 1)
 
 
 def agreed():
@@ -115,7 +130,7 @@ def agreed():
     if abs(d - want) > max(4, .12 * want): return f"{clock(d)} long, agreed were {clock(want)}: " + ("take lines out of script/script.json (the ones that no picture needs)" if d > want else "something is missing in the text, or say to the user that the subject needs less")
 
 
-def when(a=None): tool("timeline"); print("look  " + w if (w := agreed()) else f"the length is as agreed ({clock(CFG['length'])})")
+def when(a=None): tool("timeline"); tool("story"); print("look  " + w if (w := agreed()) else f"the length is as agreed ({clock(CFG['length'])})")
 
 
 def fresh_times():
@@ -148,7 +163,7 @@ def port_free():
 
 class Studio:
     """with Studio() as s: s.get("shot", t=1, out="build/look/a.png")      Uses the one that `film.py studio` keeps open, else opens its own and closes it again."""
-    def __init__(self, page="film=film", own=False, port=None): self.page = page; self.own = own; self.port = port; self.p = None; self.read = 0
+    def __init__(self, page="film=film", own=False, port=None, bare=False): self.bare = bare; self.page = page; self.own = own; self.port = port; self.p = None; self.read = 0
 
     def get(self, what, limit=400, **q):
         try: return urllib.request.urlopen(f"http://127.0.0.1:{self.port}/cmd/{what}?{urllib.parse.urlencode(q)}", timeout=limit).read()
@@ -177,7 +192,7 @@ class Studio:
             time.sleep(.4)
 
     def __enter__(self):
-        there(); modules(); timeline(); (R / "build").mkdir(exist_ok=True); f = R / "build/studio.json"
+        there(); modules(); self.bare or timeline(); (R / "build").mkdir(exist_ok=True); f = R / "build/studio.json"
         if not self.own and f.exists() and self.there(k := json.loads(f.read_text())["port"]): self.port = k; self.log = R / f"build/studio-{k}.log"; self.told(); return self.ready(True)
         self.port = self.port or port_free(); self.log = R / f"build/studio-{self.port}.log"; out = open(self.log, "w")
         self.p = subprocess.Popen(["node", "tools/server.mjs", str(self.port)], stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT, env={**os.environ, "CHROME": chrome(), "PAGE": self.page})
@@ -236,23 +251,49 @@ def look(a):
     tool("sheets", "--images", f"build/look/{name}.jpg", *fs, "--labels", *[f"{t:.2f}" for t in T]); [pathlib.Path(f).unlink() for f in fs]
 
 
+def model(a):
+    """The gate for the main thing in 3D: five ages, three distances, beside photos of the real one."""
+    if not a.names: raise Stop("model NAME [--photo assets/bg/real.jpg ...]: NAME is what film/things.js (or film/NAME.js) exports")
+    name = a.names[0]; w = 360; h = 480; fs = []; labels = []; real = [pathlib.Path(f) for f in a.photo or []]
+    if x := [str(f) for f in real if not f.exists()]: raise Stop("no such photo: " + ", ".join(x))
+    with Studio(f"film=film&model={urllib.parse.quote(name)}", own=True, bare=True) as s:
+        for i in range(15):
+            if i % 5 == 0 and real: f = f"build/look/_real{i}.png"; run("ffmpeg", "-v", "error", "-y", "-i", real[i // 5 % len(real)], "-frames:v", "1", "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}", f); fs.append(f); labels.append("the real one")
+            f = f"build/look/_model{i}.png"; s.get("shot", t=i + .5, w=w, h=h, n=a.n or 16, out=f); fs.append(f); labels.append(f"{('whole', 'near', 'close')[i // 5]} {i % 5 / 4:g}")
+        print(end=(s.told(True) + "\n").lstrip("\n"))
+    tool("sheets", "--images", f"build/look/model-{name}.jpg", *fs, "--labels", *labels, "--width", 250, "--cols", 5 + bool(real)); [pathlib.Path(f).unlink() for f in fs]
+    print("look at it as at a stranger's work: what is it made of, is it too regular, do the parts grow out of each other, what would somebody laugh at who works with it?" + ("" if real else " Beside a photo of the real one it is judged much harder: --photo assets/bg/NAME.jpg"))
+
+
 def layout(a):
     with Studio() as s: p = subprocess.run([str(PY), "tools/layout.py", str(s.port), *a.names]); print(end=(s.told(True) + "\n").lstrip("\n"))
-    if p.returncode: raise Stop("correct these places, or say why one is meant (g.userData.ok = true)")
+    if p.returncode: raise Stop("nothing was looked at" if p.returncode == 2 else "correct these places, or say why one is meant (g.userData.ok = true)")
+
+
+def measure(files, shots, long):
+    """What the film shows, beside the films that people liked (references/built-film.md, The measure). No mistake by itself: it tells where a short cut was taken."""
+    photo = {re.sub(r"_[bp]$", "", pathlib.Path(f).stem) for f in files if re.fullmatch(r"assets/(?!hdri/|tex/|fonts?/|voice/).+\.(jpe?g|png|webp|avif)", f, re.I)}; cut = [f for f in files if re.fullmatch(r"assets/photo/.+\.webp", f)]; clip = {f.split("/")[2] for f in files if f.startswith("build/clips/")}
+    seen = sum(max(1, s.get("views", 1)) for s in shots); each = long / max(1, seen); real = (len(photo) + len(clip)) * 60 / max(1, long); out = f"measure: {len(shots)} shots" + (f" with {seen} views" if seen > len(shots) else "") + f", another one every {each:.1f} s; {len(photo)} real photos ({len(cut)} cut out), {len(clip)} clips = {real:.0f} for each minute (good films: a shot every 4 to 5 s; with real pictures 8 to 13 of them for each minute)"
+    built = sum(s.get("kind") == "3d" for s in shots) > .5 * len(shots)                          # one world in 3D from the first to the last picture needs no photos: they would tear it apart
+    if each > 6: out += "\nlook  few shots: people see one picture for too long (a shot through which the camera flies: say `views: 3` in its options)"
+    if each < 3.2 and long >= 20 and len(clip) * 2 <= len(shots): out += f"\nlook  {len(shots)} shots of {each:.1f} s: too many for a film that is built, each has only a part of the work and nothing has time to happen in it. Make one good shot out of two (built-film.md, One world)"
+    return out + ("\nlook  few real pictures: whatever lives, is eaten, worn or made by hand should not come from code (tools/find.py, film.py photo). A film that plays inside of something, where no camera comes, is one world in 3D instead: then most shots are 3D and this line stays away" if real < 7 and not built else "")
 
 
 def draft(a):
-    T = timeline(); S = [s for s in T["scenes"] if not a.names or s["id"] in a.names]; w = a.width or (540 if H > W else 960); h = round(w * H / W / 2) * 2; t0 = time.time(); (R / "build/draft").mkdir(parents=True, exist_ok=True)
+    T = timeline(); S =[s for s in T["scenes"] if not a.names or s["id"] in a.names]; w = a.width or (540 if H > W else 960); h = round(w * H / W / 2) * 2; t0 = time.time(); (R / "build/draft").mkdir(parents=True, exist_ok=True)
     if not S: raise Stop("no such scene")
     with Studio() as s:
-        for x in S: said = s.get("video", 7200, **{"from": x["t0"], "to": x["t1"]}, w=w, h=h, fps=30, n=a.n or 2, crf=20, preset="veryfast", out=f"build/draft/{x['id']}.mp4").decode().strip(); print(said, flush=True)
-        print(end=(s.told(True) + "\n").lstrip("\n"))
+        for x in S: said = s.get("video", 7200, **{"from": x["t0"], "to": x["t1"]}, w=w, h=h, fps=30, n=a.n or 2, crf=18, preset="veryfast", out=f"build/draft/{x['id']}.mp4").decode().strip(); print(said, flush=True)
+        print(end=(s.told(True) + "\n").lstrip("\n")); used = [f for f, h in json.loads(s.get("used")).items() if h]; E = json.loads(s.get("events")); told = measure(used, E["shots"], T["duration"]) if len(S) == len(T["scenes"]) else ""
     (R / "build/draft/join.txt").write_text("".join(f"file '{x['id']}.mp4'\n" for x in S)); snd = next((f for f in ("build/sound/mix.wav", "build/voice/voice.wav") if (R / f).exists()), None)
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "build/draft/join.txt", *(["-ss", S[0]["t0"], "-i", snd, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "160k", "-shortest"] if snd and S == [x for x in T["scenes"] if S[0]["t0"] <= x["t0"] <= S[-1]["t0"]] else []), "-c:v", "copy", "build/draft.mp4")
     for f in (R / "build/look").glob("draft-*.jpg"): f.unlink()
     tool("sheets", "build/draft.mp4", "build/look/draft", "--every", a.every or .5, stdout=subprocess.DEVNULL); n = 0
     for f in sorted((R / "build/look/draft").glob("*.jpg"), key=lambda f: int(re.sub(r"\D", "", f.stem) or 0)): n += 1; f.replace(R / f"build/look/draft-{n:02d}.jpg")
-    (R / "build/look/draft").rmdir(); print(f"build/draft.mp4 and {n} sheets build/look/draft-01.jpg ..., {time.time() - t0:.0f} s. Look at every sheet before you draw the film")
+    (R / "build/look/draft").rmdir(); print(f"build/draft.mp4 and {n} sheets build/look/draft-01.jpg ..., {time.time() - t0:.0f} s. Look at every sheet before you draw the film" + ("\n" + told if told else ""))
+    if S == [x for x in T["scenes"] if S[0]["t0"] <= x["t0"] <= S[-1]["t0"]]:                                 # scenes that follow each other: the draft and the list of shots have the same clock. Its own file: build/events.json is the list of the whole film with its sounds, sound makes it and check reads it
+        E["shots"] = [x for x in E["shots"] if S[0]["t0"] - .01 <= x["a"] < S[-1]["t1"] - .01]; mine = "build/draft/events.json"; (R / mine).write_text(json.dumps(E)); clips = len({f.split("/")[2] for f in used if f.startswith("build/clips/")}); tool("rhythm", "build/draft.mp4", "--events", mine, "--at", S[0]["t0"], "--judge", *(["--footage"] if clips * 2 > len(E["shots"]) else []), *(["--end"] if S[-1] is T["scenes"][-1] else []))
 
 
 # ---------------------------------------------------------------- drawing
@@ -370,6 +411,7 @@ def check(a):
     with Studio() as s: one("words", "tools/layout.py", s.port); one("is the film what the studio draws now", "tools/same.py", s.port, f"out/{NAME}.mp4")
     one("licences and text of the page", "tools/page.py")
     if w := agreed(): print("\nWRONG  " + w); bad.append("the length")
+    if w := flat(): print("\nWRONG  " + w); bad.append("the voice")
     if bad: raise Stop("\n" + "\n".join(bad))
     print("\nall fine. What no program can see: look at the whole film once (python3 tools/film.py draft, or tools/sheets.py out/... folder --every 0.5) and let a person listen to the voice")
 
@@ -386,6 +428,12 @@ def clip(a):
     if a.slow: print(f"every picture once: it runs at {30 / i['fps']:.0%} of its speed" if i["fps"] else "")
     elif abs(30 / max(i["fps"], 1) % 1) > .02 and i["fps"] < 29: print(f"it has {i['fps']:.0f} pictures a second, some stand twice now: a camera that glides along will stutter a little. --slow takes each picture once ({i['fps'] / 30:.0%} of the speed, calm hands and dough look better for it)")
     if not f.is_relative_to(R): print("the file lies outside this folder: copy it into footage/ so that the film can be made again")
+
+
+def photo(a):
+    if len(a.names) != 2: raise Stop("photo NAME FILE, for instance: photo worm assets/bg/worm-11.jpg")
+    if not PY.exists(): raise Stop("this copy is not ready yet: python3 tools/film.py setup")
+    tool("photo", *a.names, *(["--only", a.only] if a.only else []), *(["--crop", a.crop] if a.crop else []), *(["--no-cut"] if a.no_cut else []), *[x for w in a.without for x in ("--without", w)])
 
 
 # ---------------------------------------------------------------- the whole way
@@ -407,11 +455,11 @@ def everything(a):
     check(a)
 
 
-COMMANDS = {"doctor": doctor, "setup": setup, "voice": voice, "time": when, "look": look, "layout": layout, "draft": draft, "render": render, "sound": sound, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "freeze": freeze}
+COMMANDS = {"doctor": doctor, "setup": setup, "voice": voice, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "freeze": freeze}
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("names", nargs="*")
-    for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"takes": 1, "studios": 2}.get(k))
-    p.add_argument("--from", type=float); p.add_argument("--black", nargs="*", default=[]); p.add_argument("--fresh", action="store_true"); p.add_argument("--slow", action="store_true"); a = p.parse_args(); sys.stdout.reconfigure(line_buffering=True)
+    for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"studios": 2}.get(k))
+    p.add_argument("--from", type=float); p.add_argument("--black", nargs="*", default=[]); p.add_argument("--photo", nargs="*"); p.add_argument("--fresh", action="store_true"); p.add_argument("--slow", action="store_true"); p.add_argument("--only"); p.add_argument("--crop"); p.add_argument("--without", action="append", default=[]); p.add_argument("--no-cut", action="store_true"); a = p.parse_args(); sys.stdout.reconfigure(line_buffering=True)
     for k in (signal.SIGTERM, signal.SIGHUP): signal.signal(k, lambda *_: sys.exit(143))
     with contextlib.suppress(Exception): os.nice(10)   # the user goes on working: everything started from here lets other programs go first
     try: COMMANDS[a.command](a)

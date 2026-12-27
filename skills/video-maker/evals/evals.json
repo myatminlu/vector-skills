@@ -203,6 +203,65 @@
    "must_not_match_regex": [
     "^\\W*(it depends|both have)"
    ]
+  },
+  {
+   "id": 13,
+   "prompt": "create new video about how a pearl comes about from very first to end",
+   "expected_output": "How long shall it be? I recommend about 4:00, upright for phones: the way has seven stages, from the first day of the shell to the string on a neck, and each has one thing that nobody expects. 1:30 is possible too, then sorting and the history fall out.\n\nMeanwhile I begin like this, tell me only if you want something else:\n- The thread is one pearl shell that we follow for four years. I build it in 3D, so that we can look inside while the pearl grows, layer by layer, which no camera shows. Around it real pictures: the sea, the farm, hands at work, an old portrait with pearls.\n- The stages: the shell opens, something gets in (it is seldom a grain of sand, I check that with sources), the skin closes around it, thousands of layers, the harvest, why hardly one in many is round, the string.\n- Every number gets a source before it is spoken; free voice, music made for the film.\n- You get the text and two real pictures of the shell first, the film, its cover, subtitles and the text for the post at the end.\n\nIt takes some hours, because the shell is made for this film. A film of free clips would be much quicker, but it could not show the inside.",
+   "files": [],
+   "must_include": [],
+   "must_match_regex": [
+    "(how long|what length|which length|how many (minutes|seconds)|\\blength\\b)[^?\\n]{0,160}\\?|(prefer|want|choose)[^?\\n]{0,80}(length|long|minutes|seconds)[^?\\n]{0,60}\\?",
+    "recommend|suggest|my advice|I('d| would) (go|aim|make|take)",
+    "3D|model|build|built|cut(away| open)|cross[- ]section|animat",
+    "nacre|layer",
+    "source|check|verif",
+    "inside|under|close|micro"
+   ],
+   "must_not_match_regex": [
+    "(which|what) (style|voice|format|look|tone)[^?\\n]{0,120}\\?",
+    "(here is|here's) (your|the) (finished|final) (video|film)"
+   ]
+  },
+  {
+   "id": 14,
+   "prompt": "you made us a 2 min explainer in Burmese and honestly the sound is awful, voice like a robot reading a list, everything muffled. pictures are ok. we have a google account for work. here you go, what do you need from me and what will you do?",
+   "expected_output": "You are right to complain, and it can be mended without drawing the pictures again from nothing. The voice was the free one: it reads flatly and comes pressed to 48 kbit/s, so the bright part of the sound is missing. I should not have given you a film with it without saying so.\nWhat I need from you is one of these, for Google's voice:\n- a key of AI Studio (aistudio.google.com, \"Get API key\"): the quickest\n- a key of Google Cloud's Agent Platform (Vertex AI)\n- the JSON file of a service account that may use Vertex AI\nPlease do not paste it into the chat: put it into a file and tell me where it lies. Whoever pays for the work account should know of it: about ten cents for a minute of film, so about 25 cents here.\nWhat I do then:\n1. The text first. A list of facts sounds like a list with any voice: I put in questions, a pause to guess, spoken Burmese endings.\n2. The first lines with three voices, twice each. You hear the best two and choose.\n3. Three takes of every scene. A model writes down what it hears, which finds words that are said wrongly, and ranks the takes without knowing which is which.\n4. Music and effects: I measure whether they are dull too, and set them under the new voice.\n5. The scenes follow the new times of the words. You get the first 20 seconds before I do the rest.\nI cannot hear, I only measure: please listen once with headphones and once on the phone.\nNo account, or not yet? Then record the text yourself on a phone in a quiet room, that beats the free voice as well.",
+   "files": [],
+   "must_include": [
+    "AI Studio",
+    "service account"
+   ],
+   "must_match_regex": [
+    "vertex|agent platform",
+    "(not|never|don['’]?t)[^.\\n]{0,40}(chat|message|paste)",
+    "takes|versions|variants",
+    "record(ing)?|your own voice|own voice",
+    "headphones|listen|hear"
+   ],
+   "must_not_match_regex": [
+    "(?<!not )(?<!n't )(?<!n’t )(?<!never )(paste|send|post) (me )?(it|the key|your key) (here|in(to)? (the|this) chat)"
+   ]
+  },
+  {
+   "id": 15,
+   "prompt": "the film you made about how honey is made (90 sec, vertical, english) is correct but boring. the start is weak, every picture comes with the same hard cut, and at the end it just stops. write me the first 15 seconds and the last 15 seconds new, with what we see and how one picture becomes the next",
+   "expected_output": "You are right: it lists facts, and it stops instead of ending. New beginning and end; the middle stays, only its changes of shot are made new.\n\n**First 15 seconds**\n| s | Picture | Words | How it goes on |\n|---|---|---|---|\n| 0–3 | a real jar of honey, large, light behind it, on a bright disc | One jar of honey. | – |\n| 3–6 | the camera goes into the honey | How many bees did that take, do you think? | zoom into the light spot in the jar |\n| 6–8 | the same disc, a small number, struck out | A hundred? | the disc stays, only the thing on it changes |\n| 8–11 | the disc again, cut-out bees fly in until it is full | No. More than twenty thousand flights. | the disc stays and takes the accent colour |\n| 11–15 | one bee on a flower, very close | And this one will never taste it. | zoom into one of the bees |\n\nThe number is to be checked before it is spoken: jars and bees differ, I need two sources.\n\n**Last 15 seconds**\n| s | Picture | Words | How it goes on |\n|---|---|---|---|\n| 75–80 | flower, bee, comb, jar, each for a second in one frame, its name rolls above it | From a flower to your table. | whip from one to the next |\n| 80–84 | the jar of the first second again, now with the bee on its rim | The same jar. Now you know who filled it. | the frame opens as a circle on the jar |\n| 84–87 | a spoon goes in | Next time you take a spoon, remember her. | the disc stays |\n| 87–90 | the name of the film on the disc, the photographers small below | – | through black |\n\nNo new fact at the end, no \"like and subscribe\". In the middle nearly every change should say how the pictures belong together: into it, out of it, the next one. You get the first 15 seconds with voice and sound before I draw the rest.",
+   "files": [],
+   "must_include": [
+    "?"
+   ],
+   "must_match_regex": [
+    "(zoom|into the)",
+    "(disc|frame|circle|same place|same spot)[^.\\n]{0,60}(stays|again|holds|remains)|(stays|again|same)[^.\\n]{0,60}(disc|frame|jar|picture|shot)",
+    "next time|remember",
+    "check|source|verify",
+    "(first|same|opening) (jar|picture|shot|image|second)"
+   ],
+   "must_not_match_regex": [
+    "(?<!no )(?<!not )(?<!no \")(?<!no “)(like and subscribe|follow us for more)",
+    "in (this|today['’]s) video,? (we|i)"
+   ]
   }
  ]
 }

@@ -77,9 +77,10 @@ def flute(m, v, d):                                                  # a whistle
     f = hz(m); t = sec(d + .25); vb = .004 * np.sin(TAU * 5.4 * t) * np.clip(t / .35, 0, 1); ph = TAU * np.cumsum(f * (1 + vb)) / SR; y = np.sin(ph) + .16 * np.sin(2 * ph) + .05 * np.sin(3 * ph) + .05 * band(np.random.default_rng(m).standard_normal(len(t)), f * .8, min(9000, f * 2.4)); return y * np.clip(np.minimum(t / .05, (d + .25 - t) / .22), 0, 1) * .26
 def rim(v=1.): t = sec(.07); return (np.sin(TAU * 1720 * t) * np.exp(-t * 120) + .6 * np.sin(TAU * 860 * t) * np.exp(-t * 90)) * .22 * v
 # ------------------------------------------------------------------ sounds
+# the second hill, two octaves up, is the air in it: without it every move sounds as if it came from behind a door
 def whoosh(d=.7, f0=300, f1=2600, peak=.55, tail=.0, pan=(0, 0), seed=0):
     n = int(d * SR); r = np.random.default_rng(seed); t = np.linspace(0, 1, n); x = r.standard_normal(n + 512); f = f0 * (f1 / f0) ** (1 - np.abs(t - peak) / max(peak, 1 - peak)); H = 512; win = np.hanning(H); y = np.zeros(n + H); fr = np.fft.rfftfreq(H, 1 / SR)
-    for i in range(0, n, H // 4): X = np.fft.rfft(x[i:i + H] * win if i + H <= len(x) else np.pad(x[i:], (0, H - len(x[i:]))) * win); c = f[min(i, n - 1)]; y[i:i + H] += np.fft.irfft(X * np.exp(-((np.log2(np.maximum(fr, 20) / c)) / .75) ** 2)) * win
+    for i in range(0, n, H // 4): X = np.fft.rfft(x[i:i + H] * win if i + H <= len(x) else np.pad(x[i:], (0, H - len(x[i:]))) * win); c = f[min(i, n - 1)]; y[i:i + H] += np.fft.irfft(X * (np.exp(-((np.log2(np.maximum(fr, 20) / c)) / .75) ** 2) + .15 * np.exp(-((np.log2(np.maximum(fr, 20) / (4 * c))) / 1.1) ** 2))) * win
     e = np.where(t < peak, (t / peak) ** 2.2, np.clip((1 - t) / (1 - peak), 0, 1) ** 1.7); y = y[:n] * e; y /= np.abs(y).max() + 1e-9; p = np.linspace(pan[0], pan[1], n); a = (p + 1) * np.pi / 4; return np.vstack([y * np.cos(a), y * np.sin(a)]) * 1.2
 def pop(f=520, v=1.): t = sec(.11); return np.sin(TAU * (f * t + f * .55 * t ** 2 / .11)) * np.exp(-t * 38) * np.clip(t / .002, 0, 1) * v
 def tick(v=1., f=2600): t = sec(.045); return (np.sin(TAU * f * t) * np.exp(-t * 190) + .5 * band(rng.standard_normal(len(t)), 3000, 9000) * np.exp(-t * 320)) * v
@@ -125,6 +126,9 @@ def whistle(f0, f1, d): t = sec(d); f = f0 * (f1 / f0) ** (t / d) * (1 + .012 * 
 def water(d, seed): n = int(d * SR); t = np.arange(n) / SR; y = two(n, 250, 1700, seed) * (.6 + .4 * np.sin(TAU * .8 * t)) * .5 * soft(n, .4, .6); r = np.random.default_rng(seed); [add(y, r.uniform(0, max(.1, d - .2)), chirp(r.uniform(300, 700), r.uniform(700, 1500), .07, 22), r.uniform(.1, .5), r.uniform(-.7, .7)) for _ in range(int(d * 9))]; return y
 def rain(d): n = int(d * SR); return (two(n, 1800, 9000, 31) * .5 + crackle(d, 190, 1500, 9000, 32) * .8) * soft(n, .7, .6)
 # ------------------------------------------------------------------ mix
+def hush(x, at, long):
+    """Goes down to nothing within `long` seconds and is silent from second `at` on: there the film is cut, and what still sounds in that moment ends like a mistake."""
+    a, z = (min(x.shape[-1], max(0, int(t * SR))) for t in (at - long, at)); x = x.copy(); x[..., a:z] *= np.linspace(1, 0, z - a) ** 1.3; x[..., z:] = 0; return x
 def load(p, n=None): raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout; x = np.frombuffer(raw, np.float32).astype(float); return x if n is None else np.pad(x, (0, max(0, n - len(x))))[:n]
 def save(path, x): x = np.clip(x, -1, 1); p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "pcm_s24le", str(path)], stdin=subprocess.PIPE); p.communicate(x.T.astype(np.float32).tobytes())
 def env(x, up=.05, down=.45):                                       # how loud the voice is, 0..1, quick up and slow down

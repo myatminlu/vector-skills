@@ -3,6 +3,7 @@
   python tools/find.py "bread in oven"                        videos: a numbered sheet build/find/bread-in-oven.jpg and a list
   python tools/find.py "yeast microscope" --photo             photos
   python tools/find.py "bread in oven" --take 2 5 --as oven   the numbers of that list -> footage/oven-2.mp4 (photos: assets/bg/oven-2.jpg), each with its line in assets/credits.json
+  python tools/find.py "category:Bombyx mori" --photo --from commons      all of a category of Wikimedia Commons: for rare things, and when its search says "too busy"
   --from mixkit commons nasa openverse     only these places        --n 12     how many        --folder DIR     another place than this film (credits.json lies in it then)
 
 Where: videos from Mixkit (its free licence: also for companies, no name needed), Wikimedia Commons and, only when asked with --from, NASA; photos from Openverse (Flickr, museums, Commons).
@@ -15,7 +16,7 @@ from env import need; need("PIL")
 from PIL import Image
 import sheets
 HERE = pathlib.Path(__file__).resolve().parent.parent; UA = {"User-Agent": "video-maker/1.0 (python-urllib)"}; BIG = 900_000_000; Image.MAX_IMAGE_PIXELS = 300_000_000
-PLACES = ("mixkit.co", "assets.mixkit.co", "commons.wikimedia.org", "upload.wikimedia.org", "images-api.nasa.gov", "images-assets.nasa.gov", "api.openverse.org")
+PLACES = ("mixkit.co", "assets.mixkit.co", "commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org", "images-api.nasa.gov", "images-assets.nasa.gov", "api.openverse.org")
 
 
 def get(url, tries=3, anywhere=False):
@@ -66,10 +67,17 @@ def mixkit(q, n, photo):
 
 
 def commons(q, n, photo):
-    kind = "imageinfo"; r = ask("https://commons.wikimedia.org/w/api.php", action="query", format="json", generator="search", gsrnamespace=6, gsrlimit=min(50, n * 3), gsrsearch=f"filetype:{'bitmap' if photo else 'video'} {q}", prop=kind, iiprop="url|size|mime|extmetadata", iiurlwidth=480, iiextmetadatafilter="LicenseShortName|Artist"); found = []
+    kind = "imageinfo"; room = q[9:].strip() if q.lower().startswith("category:") else ""                # a category answers also when the search is busy
+    what = {"generator": "categorymembers", "gcmtitle": f"Category:{room}", "gcmtype": "file", "gcmlimit": 50} if room else {"generator": "search", "gsrnamespace": 6, "gsrlimit": min(50, n * 3), "gsrsearch": f"filetype:{'bitmap' if photo else 'video'} {q}"}
+    r = ask("https://commons.wikimedia.org/w/api.php", action="query", format="json", **what, prop=kind, iiprop="url|size|mime|extmetadata", iiurlwidth=500, iiextmetadatafilter="LicenseShortName|Artist"); found = []
     for p in sorted(r.get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 0)):
-        i = p[kind][0]; m = i.get("extmetadata", {}); l = licence(m.get("LicenseShortName", {}).get("value", ""))
+        i = p[kind][0]; mime = str(i.get("mime", "")); m = i.get("extmetadata", {})
+        if room and (mime == "image/svg+xml" or not (mime.startswith("image/") if photo else mime.startswith("video/") or mime == "application/ogg")): continue
+        l = licence(m.get("LicenseShortName", {}).get("value", ""))
         if l and i.get("height", 0) >= 480: found.append({"title": p["title"].removeprefix("File:").rsplit(".", 1)[0], "author": plain(m.get("Artist", {}).get("value"))[:80] or "unknown", "licence": l[0], "name": l[1], "source": i["descriptionurl"], "small": i.get("thumburl"), "file": i["url"], "size": f"{i['width']}x{i['height']}", "place": "commons"})
+    if room and len(found) < n:                                                                       # many categories hold mostly other categories
+        inside = ask("https://commons.wikimedia.org/w/api.php", action="query", format="json", list="categorymembers", cmtitle=f"Category:{room}", cmtype="subcat", cmlimit=40).get("query", {}).get("categorymembers", [])
+        if inside: print(f"commons: {len(found)} here, more in the categories inside: " + " · ".join(x["title"].removeprefix("Category:") for x in inside))
     return found[:n]
 
 
@@ -107,6 +115,20 @@ def file_of(x):
     return x["file"]
 
 
+def smaller(x):
+    """Wikimedia lets a program fetch only a few originals in a row (429), but its ready-made sizes at any time: the largest of these that is no larger than the photo."""
+    w = int(x["size"].split("x")[0]); s = next((s for s in (3840, 1920, 1280, 960) if s <= w), None)
+    return re.sub(r"/\d+px-", f"/{s}px-", x["small"].split("?")[0]) if s and re.search(r"/\d+px-", x.get("small") or "") else None
+
+
+def fetch(x, u):
+    if x["place"] != "commons" or not (s := smaller(x)): return get(u, anywhere=x["place"] == "openverse")
+    try: return get(u, 1)
+    except urllib.error.HTTPError as e:
+        if e.code != 429: raise
+        time.sleep(1); return get(s)
+
+
 def credit(folder, f, x):
     c = folder / ("assets/credits.json" if (folder / "film.json").exists() else "credits.json"); K = json.loads(c.read_text(encoding="utf-8")) if c.exists() else {}
     K[f.relative_to(folder).as_posix()] = {k: x[k] for k in ("title", "author", "licence", "source", "name")}; c.parent.mkdir(parents=True, exist_ok=True); c.write_text(json.dumps(K, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -116,13 +138,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("words", nargs="+"); p.add_argument("--photo", action="store_true"); p.add_argument("--n", type=int, default=15); p.add_argument("--from", dest="places", nargs="+", choices=FROM); p.add_argument("--take", type=int, nargs="+"); p.add_argument("--as", dest="name"); p.add_argument("--folder"); a = p.parse_args()
     q = " ".join(a.words); R = pathlib.Path(a.folder).resolve() if a.folder else HERE if (HERE / "film.json").exists() else pathlib.Path.cwd(); slug = re.sub(r"[^\w]+", "-", q.lower()).strip("-")[:50] + ("-photo" if a.photo else ""); D = R / "build/find"; note = D / f"{slug}.json"
     if a.take:
-        if not note.exists(): sys.exit(f"search first: find.py \"{q}\"{' --photo' if a.photo else ''}")
+        if not note.exists(): sys.exit(f"search first, then take with the numbers of its sheet: find.py \"{q}\"{' --photo' if a.photo else ''}" + (f" --folder {a.folder}" if a.folder else ""))
         X = json.loads(note.read_text(encoding="utf-8")); bad = 0
         for k in a.take:
             if not 1 <= k <= len(X): print(f"{k}: the list has {len(X)}"); bad = 1; continue
             x = X[k - 1]
             try:
-                u = file_of(x); end = pathlib.Path(urllib.parse.urlparse(u).path).suffix.lower() or (".jpg" if a.photo else ".mp4"); f = R / ("assets/bg" if a.photo else "footage") / f"{a.name or slug}-{k}{'.jpg' if a.photo else end}"; b = get(u, anywhere=x["place"] == "openverse"); f.parent.mkdir(parents=True, exist_ok=True)
+                u = file_of(x); end = pathlib.Path(urllib.parse.urlparse(u).path).suffix.lower() or (".jpg" if a.photo else ".mp4"); f = R / ("assets/bg" if a.photo else "footage") / f"{a.name or slug}-{k}{'.jpg' if a.photo else end}"; b = fetch(x, u) if a.photo else get(u); f.parent.mkdir(parents=True, exist_ok=True)
                 if a.photo: im = Image.open(io.BytesIO(b)); im.convert("RGB").save(f, "JPEG", quality=93); size = f"{im.width}x{im.height}" + ("" if min(im.size) >= 1080 else ": SMALL, only for a part of the picture") + (f" (listed as {x['size']}: the large one may lie at {x['source']})" if int((x.get("size") or "0").split("x")[0].replace("None", "0") or 0) > im.width * 1.3 else "")
                 else: f.write_bytes(b); w, h = sheets.probe(f); size = f"{w}x{h}" + ("" if min(w, h) >= 1080 else ": less than 1080, soft when it fills an upright picture")
                 credit(R, f, x); print(f"{f.relative_to(R)}  {size}, {x['licence']}" + (", its author will be named in the description" if x["name"] else ""))

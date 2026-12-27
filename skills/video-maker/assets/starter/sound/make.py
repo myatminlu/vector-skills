@@ -15,13 +15,13 @@ PLAN = json.loads(p.read_text()) if (p := ROOT / "sound/plan.json").exists() els
 if abs(EV["shots"][-1]["b"] - END) > .01 or not {w["t"] for l in EV["lines"] for w in l["words"]} <= {w["t"] for s in TL["scenes"] for l in s["lines"] for w in l["words"]}: sys.exit("build/events.json is of another voice, get it again: python3 tools/film.py sound")
 #            chords for each bar                                          what plays (0..1)
 MOODS = {
-    "curious": (("vi IV ii V vi IV I V", "vi7 IV9 vi7 V"), dict(pizz=.9, bass=.5, pad=.35, tock=.6, glock=.2)),                              # a question, something is hidden
+    "curious": (("vi IV ii V vi IV I V", "vi7 IV9 vi7 V"), dict(pizz=.9, bass=.5, pad=.35, tock=.6, glock=.35, shaker=.42, hat=.16)),                              # a question, something is hidden
     "light":   (("I vi IV V I vi IV V", "I V6 vi IV I V6 IV V", "vi IV I V vi IV I V"), dict(uke=.95, bass=.85, drums=.7, shaker=.65, flute=.5, glock=.3, pad=.35)),       # friendly, moves on
     "warm":    (("I IV vi V I6 IV ii V", "I iii IV V I iii IV ii"), dict(marimba=.85, uke=.5, bass=.7, drums=.45, shaker=.5, pad=.5, glock=.25)),       # how something works, nature
     "calm":    (("vi7 IV9 I V6 vi7 IV9 ii V", "I iii IV I6"), dict(piano=.65, pad=.75, bass=.55, glock=.3, shaker=.3)),                              # serious, health, care
     "tech":    (("vi7 vi7 IV9 V vi7 IV9 I V",), dict(pluck=.8, pad=.85, bass=.95, drums=.6, hat=.6, glock=.3)),                                      # machines, numbers
     "bright":  (("I V6 vi IV I V6 IV V", "I IV vi V I IV V I"), dict(uke=1., bass=.9, drums=.85, shaker=.7, flute=.7, glock=.5, pad=.5, piano=.3)),  # the end, success
-    "tense":   (("vi vi7 ii vi", "vi IV vi V"), dict(pizz=.6, pad=.8, bass=.8, tock=.5, piano=.35)),                                                 # danger, a mistake
+    "tense":   (("vi vi7 ii vi", "vi IV vi V"), dict(pizz=.6, pad=.8, bass=.8, tock=.5, piano=.35, hat=.20)),                                                 # danger, a mistake
     "none":    (("I",), {}),
 }
 TUNE = [(0, 5, .5), (.5, 7, .5), (1, 8, 1), (2.5, 7, .5), (3, 5, 1), (4, 6, .5), (4.5, 7, .5), (5, 6, 1), (6.5, 5, .5), (7, 3, 1), (8, 5, .5), (8.5, 7, .5), (9, 8, 1), (10, 10, 1), (11, 8, 1), (12, 7, 1.5), (13.5, 6, .5), (14, 5, 1.8)]     # beat, step of the scale, length
@@ -68,7 +68,7 @@ def music():
             if last and s is not TL["scenes"][-1]: [add(bus["glock"], t + (2.5 + k * .25) * b, glock(PENTA[4 + k], .6), .22 + .04 * k, -.4 + .16 * k) for k in range(6)]
     w = dict(pad=.80, uke=1.15, pizz=1.0, marimba=.66, piano=1.0, glock=.75, bass=.66, drums=.62, pluck=.60, flute=.80); wet = dict(pad=.25, uke=.16, pizz=.24, marimba=.22, piano=.28, glock=.42, bass=0, drums=.08, pluck=.30, flute=.34); out = np.zeros((2, N))
     for k, x in bus.items(): x = band(x, 35 if k in ("bass", "drums") else 90, None, 1); out += w[k] * (room(x, 1.9, wet[k], seed=len(k)) if wet[k] else x)
-    fade = np.ones(N); a, z = int((END - 2.2) * SR), int(END * SR); fade[a:z] = np.linspace(1, 0, z - a) ** 1.3; fade[z:] = 0; return out * fade
+    return hush(out, END, 2.2)
 
 # ------------------------------------------------------------------ effects: the names that scenes use in sfx: [[second, name, length], ...]
 def effects():
@@ -127,6 +127,7 @@ def effects():
         elif k == "sizzle": n2 = int(d * SR); add(b, t, two(n2, 3800, 11000, 50) * soft(n2, .3, .5) * .5 + crackle(d, 55, 2500, 9000, 51) * .7, .17)
         elif k == "cut": add(b, t, whoosh(.3, 900, 6000, .7, seed=52), .22); add(b, t + .22, thock(), .36)
         elif k == "pour": add(b, t, water(d, 53), .13); add(b, t, whoosh(d, 180, 700, .5, seed=54), .12)
+        elif k == "splash": add(b, t - .03, whoosh(.55, 420, 5200, .22, seed=71), .30); add(b, t, water(.9, 72), .18); [add(b, t + .05 + .6 * r.uniform() ** 1.4, chirp(r.uniform(420, 980), r.uniform(1100, 2100), .055, 24), r.uniform(.08, .18), r.uniform(-.7, .7)) for _ in range(14)]
         elif k == "slosh": n2 = int(d * SR); u = np.arange(n2) / SR; add(b, t, two(n2, 160, 900, 55) * np.abs(np.sin(TAU * .9 * u)) ** 1.5 * soft(n2, .2, .3), .22); [add(b, t + r.uniform(0, d), chirp(r.uniform(250, 450), 900, .08, 18), .10) for _ in range(int(d * 4))]
         elif k in ("beam", "uv"): add(b, t, ray(d), .13); ting(t, 89, .14); ting(t + .06, 96, .10)
         elif k == "hum": add(b, t, hum(d), .10)
@@ -148,6 +149,8 @@ def effects():
         elif k == "tap": add(b, t, tick(1., 1500), .24); add(b, t, pop(260, .8), .16)
         elif k in ("file", "clip", "none"): pass
         else: unknown.add(k)
+    late = sorted({f"{x[1]} at {x[0]:.1f} s" for x in EV["log"] if END - .45 < x[0] and x[1] not in ("none", "file", "clip")})
+    if late: print("look  begins in the last half second and is cut off by the end of the film: " + ", ".join(late))
     if unknown: print("no sound with the name:", *sorted(unknown), "(references/sound.md of the skill has the list, or add it in effects())")
     b = room(b, 1.2, .14, seed=4)
     for x in EV["log"]:                                                                         # sounds that were recorded: your own files, and the sound of footage (clip with sound: 1)
@@ -159,8 +162,8 @@ def effects():
 
 if __name__ == "__main__":
     f = ROOT / "build/voice/voice.wav"; script = json.loads((ROOT / "script/script.json").read_text()); has = script["voice"].get("engine") != "none"
-    own = PLAN.get("file"); m = fill(stereo(ROOT / own), N) if own else music(); s = effects(); loud = PLAN.get("loud", -14.0)
-    if own: a, z = int((END - 2.2) * SR), int(END * SR); m[:, a:z] *= np.linspace(1, 0, z - a) ** 1.3; m[:, z:] = 0
+    own = PLAN.get("file"); m = hush(fill(stereo(ROOT / own), N), END, 2.2) if own else music(); s = hush(effects(), END, .6);      # an effect that still rings when the film ends goes out softly
+    loud = PLAN.get("loud", -14.0)
     if np.abs(m).max() > 1e-4: m *= 10 ** ((PLAN.get("music", -20.0 if has else -15.5) - lufs(m)[0]) / 20)
     if has:
         v = press(band(load(f, N), 75, None, 2)); v2 = np.vstack([v, v]); v2 *= 10 ** ((-16.5 - lufs(v2)[0]) / 20); e = env(v)
@@ -174,4 +177,6 @@ if __name__ == "__main__":
         x *= 10 ** ((loud - I) / 20)
     x *= min(1, 10 ** ((-1.0 - P) / 20)); save(OUT / "mix.wav", x); I, R, P = lufs(x); db = lambda a: 20 * np.log10(np.sqrt((a ** 2).mean()) + 1e-12) if a.size else -99
     if has: b, q = e > .6, e < .05; print("voice while it speaks %.1f dB, music under it %.1f dB, music alone %.1f dB, effects %.1f dB" % (db(v2[:, b]), db(duck[:, b]), db(duck[:, q]), db(fx)))
-    print("mix: %.1f LUFS, range %.1f, true peak %.1f dB" % (I, R, P))
+    from scipy.signal import welch
+    fr, p = welch(x.mean(0), SR, nperseg=4096); air = 10 * np.log10(p[(fr > 8000) & (fr < 12000)].sum() / p[fr > 80].sum() + 1e-12)
+    print("mix: %.1f LUFS, range %.1f, true peak %.1f dB, bright part (8 to 12 kHz) %.0f dB" % (I, R, P, air) + ("" if air > -27 else "\nlook  the sound is dull (films that people liked: -16 to -22): is the voice a poor file? is there anything bright in the mood (shaker, hat, glock)?"))

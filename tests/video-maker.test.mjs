@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const skill = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'video-maker');
 // Spaces and other scripts in a path are normal on the machines of the people who use this.
@@ -17,8 +17,8 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
 const has = (command, args) => spawnSync(command, args, { stdio: 'ignore' }).status === 0;
 const python = has('python3', ['--version']) ? 'python3' : 'python';
 const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' };
-function py(args, expected = 0, cwd = tmp) {
-  const run = spawnSync(python, args, { cwd, encoding: 'utf8', env, timeout: 300_000 });
+function py(args, expected = 0, cwd = tmp, input = undefined) {
+  const run = spawnSync(python, args, { cwd, encoding: 'utf8', env, input, timeout: 300_000 });
   assert.equal(run.status, expected, `${args.join(' ')}\n${run.stdout}\n${run.stderr}`);
   assert.ok(!run.stderr.includes('Traceback'), `an expected problem must not print a stack trace\n${run.stderr}`);
   return run.stdout + run.stderr;
@@ -40,8 +40,18 @@ describe('a new film', () => {
     assert.equal(settings.length, 150); assert.equal(settings.title, 'ပျား'); assert.deepEqual(settings.size, [1920, 1080]); assert.deepEqual(settings.chapters, {});
     assert.equal(json(film('bees'), 'script', 'script.json').scenes[0].lines[0].say, '');
     assert.ok(fs.existsSync(path.join(film('bees'), 'example', 'script.json'))); assert.ok(!fs.existsSync(path.join(film('bees'), 'film', 'scenes', 'why.js')));
+    assert.ok(fs.existsSync(path.join(film('bees'), 'example', 'chilli.js'))); assert.ok(!fs.existsSync(path.join(film('bees'), 'film', 'chilli.js'))); assert.ok(fs.existsSync(path.join(film('bees'), 'film', 'model.js')));
     assert.ok(!/\{\{(title|name|size)\}\}/.test(fs.readFileSync(path.join(film('bees'), 'README.md'), 'utf8')));
     for (const tool of ['edit.py', 'sheets.py', 'find.py', 'video_check.py', 'env.py']) assert.ok(fs.existsSync(path.join(film('bees'), 'tools', tool)), tool);
+  });
+
+  test('is told after its draft when it has few real pictures or few shots', () => {
+    if (!fs.existsSync(film('count'))) py([script('new_film.py'), 'count', '--length', '60', '--lang', 'en', '--title', 'Count']);
+    const measure = (files, shots, long) => py(['-c', `import sys, json; sys.path.insert(0, 'tools'); import film; print(film.measure(*json.loads(sys.argv[1])))`, JSON.stringify([files, Array(shots).fill({}), long])], 0, film('count'));
+    const photo = (n) => Array.from({ length: n }, (_, i) => [`assets/bg/p${i}.jpg`, `assets/bg/p${i}_b.jpg`, `assets/bg/p${i}_p.jpg`]).flat(), rest = ['assets/tex/soil_diff.jpg', 'assets/hdri/hall_2k.hdr', 'film/kit.js', 'build/clips/oven/00001.jpg', 'build/clips/oven/00002.jpg'];
+    const good = measure([...photo(9), 'assets/photo/p1.webp', 'assets/photo/p1.json', ...rest], 14, 60);
+    assert.match(good, /14 shots, another one every 4\.3 s; 9 real photos \(1 cut out\), 1 clips = 10 for each minute/); assert.doesNotMatch(good, /^look/m);
+    const poor = measure([...photo(3), ...rest], 6, 60); assert.match(poor, /look {2}few shots/); assert.match(poor, /look {2}few real pictures/);
   });
 
   test('never writes into a folder that has something in it', () => {
@@ -63,6 +73,158 @@ describe('a new film', () => {
   });
 });
 
+describe('the voice', () => {
+  const inFilm = (code, ...args) => {
+    if (!fs.existsSync(film('voices'))) py([script('new_film.py'), 'voices', '--length', '30', '--lang', 'en', '--title', 'Voices']);
+    return py(['-c', `import sys, os, json, pathlib; sys.path.insert(0, 'tools')\nfor w in ('GEMINI_API_KEY', 'VERTEX_API_KEY', 'GOOGLE_APPLICATION_CREDENTIALS', 'VERTEX_ENV_FILE'): os.environ.pop(w, None)\n${code}`, ...args], 0, film('voices'));
+  };
+
+  test('a new film speaks with Gemini, and the free voice is refused until the user agreed to it', () => {
+    inFilm('');
+    const voice = json(film('voices'), 'script', 'script.json').voice; assert.equal(voice.engine, 'gemini'); assert.ok(!('agreed' in voice));
+    const flat = (settings) => inFilm(`import film; film.load = lambda f: {'voice': json.loads(sys.argv[1])}; print(film.flat())`, JSON.stringify(settings)).trim();
+    assert.match(flat({ engine: 'edge' }), /free voice.*Ask the user for an account/); assert.equal(flat({ engine: 'edge', agreed: true }), 'None'); assert.equal(flat({ engine: 'gemini' }), 'None');
+  });
+
+  test('without an account it says what to ask the user for, and takes each of the three kinds', () => {
+    const none = inFilm(`import vertex\ntry: vertex.Google()\nexcept SystemExit as e: print(e)`);
+    for (const kind of ['GEMINI_API_KEY', 'VERTEX_API_KEY', 'GOOGLE_APPLICATION_CREDENTIALS']) assert.match(none, new RegExp(kind));
+    assert.match(none, /Ask the user/);
+    const at = (kind) => inFilm(`import vertex\nos.environ[sys.argv[1]] = 'not-a-real-key'\ng = vertex.Google(); print(g.address('m')); print(g.clean('bad key not-a-real-key'))`, kind);
+    assert.match(at('GEMINI_API_KEY'), /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/m:generateContent$/m);
+    assert.match(at('VERTEX_API_KEY'), /^https:\/\/aiplatform\.googleapis\.com\/v1beta1\/publishers\/google\/models\/m:generateContent$/m);
+    for (const kind of ['GEMINI_API_KEY', 'VERTEX_API_KEY']) assert.match(at(kind), /^bad key <hidden>$/m);
+    fs.writeFileSync(path.join(film('voices'), 'user.json'), '{"type": "authorized_user"}');
+    assert.match(inFilm(`import vertex\nos.environ['GOOGLE_APPLICATION_CREDENTIALS'] = 'user.json'\ntry: vertex.Google()\nexcept SystemExit as e: print(e)`), /not the JSON file of a service account/);
+  });
+
+  test('an account that lies in the shell for other work is not taken for this film', () => {
+    const way = (set) => inFilm(`import vertex\nos.environ.pop('VIDEO_ACCOUNT', None); os.environ.update(json.loads(sys.argv[1]))\ntry: print('way', vertex.way())\nexcept SystemExit as e: print(e)`, JSON.stringify(set));
+    assert.match(way({ GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'y', VERTEX_ENV_FILE: 'z' }), /^way VERTEX_ENV_FILE$/m);
+    assert.match(way({ GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'y' }), /more than one Google account.*GEMINI_API_KEY, GOOGLE_APPLICATION_CREDENTIALS.*Ask the user/);
+    assert.match(way({ GEMINI_API_KEY: 'x', GOOGLE_APPLICATION_CREDENTIALS: 'y', VIDEO_ACCOUNT: 'GEMINI_API_KEY' }), /^way GEMINI_API_KEY$/m);
+    assert.match(way({ GEMINI_API_KEY: 'x', VIDEO_ACCOUNT: 'VERTEX_API_KEY' }), /VIDEO_ACCOUNT=VERTEX_API_KEY: this is not set here/);
+    assert.match(inFilm(`import vertex\nos.environ['VERTEX_API_KEY'] = 'secret-value'\nvertex.Google()`), /^account: VERTEX_API_KEY$/m);
+  });
+
+  // Two scenes with three takes each, and a listener who can be told to fail. Every call is counted: each one costs money.
+  const stage = `
+import shutil, base64
+shutil.rmtree('build/voice', ignore_errors=True); pathlib.Path('assets/voice/chosen.json').unlink(missing_ok=True)
+pathlib.Path('script/script.json').write_text(json.dumps({'voice': {'engine': 'gemini', 'name': 'Leda'}, 'scenes': [{'id': 'hook', 'lines': [{'say': 'one two three', 'show': 'one'}]}, {'id': 'end', 'lines': [{'say': 'four five six', 'show': 'four'}]}]}))
+import voice, voice_check as c
+S = voice.SCRIPT['scenes']; W = {'hook': 'one two three', 'end': 'four five six'}
+def put(f, *x): f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(x))
+for s in S:
+    for k, p in enumerate((40, 70, 90)): put(voice.path_of(s, k), s['id'], k, p, W[s['id']])
+class R:
+    def __init__(self, x, code=200): self.ok = code == 200; self.status_code = code; self.x = x; self.text = 'quota'
+    def json(self): return {'candidates': [{'content': {'parts': [{'text': json.dumps(self.x)}]}}]}
+class Vx:
+    calls = []; fail = lambda n, ranking: None
+    def clean(self, t): return t
+    def generate(self, model, body, **k):
+        o = [json.loads(base64.b64decode(p['inlineData']['data'])) for p in body['contents'][0]['parts'] if 'inlineData' in p]; Vx.calls.append((len(o), o[0][0]))
+        if x := Vx.fail(len(Vx.calls), len(o) > 1): return x() if callable(x) else x
+        return R({'text': o[0][3]}) if len(o) == 1 else R({'points': {chr(65 + i): x[2] for i, x in enumerate(o)}, 'why': 'so'})
+real = c.ask; c.ask = lambda vx, parts: real(vx, parts, waits=(0, 0))
+def go(*w): Vx.calls.clear(); c.listen(c.groups(list(w)), Vx)
+`;
+
+  test('the best take is chosen without a hand, and nothing is heard or ranked twice', () => {
+    const out = inFilm(`${stage}
+assert voice.chosen(S[0]) is None, 'three takes and nobody has chosen'
+go('hook'); assert sorted(Vx.calls) == [(1, 'hook')] * 3 + [(3, 'hook')] * 2, Vx.calls
+assert (voice.chosen(S[0]), voice.chosen(S[1])) == (2, None)
+go(); assert {x[1] for x in Vx.calls} == {'end'}, Vx.calls
+go(); assert not Vx.calls and [voice.chosen(s) for s in S] == [2, 2]
+S[0]['take'] = 1; go(); assert voice.chosen(S[0]) == 1
+S[1]['lines'][0]['say'] = 'four five seven'; assert voice.decided(S[1]) is None, 'a new text has no old winner'
+del S[0]['take']; [voice.path_of(S[0], k).unlink() for k in (0, 1)]; S[1]['lines'][0]['say'] = W['end']; assert c.groups([]) == [], 'in a copy of the film only the chosen take is there: nothing to hear again'
+print('fine')`);
+    assert.match(out, /take 2 is chosen; look {2}script\/script\.json says "take": 1, and that counts/); assert.match(out, /fine/);
+  });
+
+  test('a listener who fails costs neither the takes nor what was heard, and recommends nothing', () => {
+    const out = inFilm(`${stage}
+def lost(): raise ConnectionError('line lost')
+Vx.fail = lambda n, ranking: R({}, 429) if ranking else None
+go(); assert [voice.chosen(s) for s in S] == [None, None]; assert len(json.loads(c.OUT.read_text())['heard']) == 6
+Vx.fail = lambda n, ranking: lost; pathlib.Path(c.OUT).unlink(); go(); print('went on')
+Vx.fail = lambda n, ranking: R({'points': {'A': None, 'B': 5}}) if ranking else None; go('hook'); assert voice.chosen(S[0]) is None
+Vx.fail = lambda n, ranking: None; go(); assert [voice.chosen(s) for s in S] == [2, 2]`);
+    assert.match(out, /hook: NOT ranked \(429 quota\), so nothing is recommended/); assert.match(out, /line lost/); assert.match(out, /went on/); assert.match(out, /only 1 of 3 got points/);
+    assert.ok(!/is chosen/.test(out.slice(0, out.indexOf('went on'))));
+  });
+
+  test('voices on trial are compared with the text they read, never with an older one', () => {
+    const out = inFilm(`${stage}
+for n, p in (('Leda', 80), ('Charon', 60)): put(voice.try_of(S[1], n, 0), 'end', 0, p, W['end'])
+old = voice.try_of(S[1], 'Puck', 0); put(old, 'end', 0, 99, 'x'); old = old.rename(old.with_name('end_Puck_00000000_0.wav'))
+go(*map(str, sorted(voice.ROOT.glob('build/voice/try/*.wav')))); assert not voice.CHOSEN.exists()
+put(voice.ROOT / 'build/mine.wav', 'mine', 0, 50, 'one two three'); go('hook', 'build/mine.wav')
+try: go('build/mine.wav')
+except SystemExit as e: print(e)
+a = voice.try_of(S[1], 'Leda', 0); S[1]['style'] = 'slow'; assert voice.try_of(S[1], 'Leda', 0) != a`);
+    assert.match(out, /end_Puck_00000000_0\.wav: of an older text or style, left out/); assert.match(out, /^end_Leda_\w{8}_0\.wav \{"same": 1\.0\}$/m); assert.match(out, /^end: end_Leda_\w{8}_0\.wav 80, end_Charon/m);
+    assert.match(out, /^mine\.wav \{"same": 1\.0\}$/m); assert.match(out, /which text is this\? Say the scene before the file/);
+  });
+
+  test('tags for the voice are not on the screen, not in the subtitles and not compared', () => {
+    const out = JSON.parse(inFilm(`import voice; t = sys.argv[1]; print(json.dumps([voice.plain(t), voice.bare(t), voice.plain('1 < 2 and 3 > 2')]))`, 'Really? <short pause> Yes <laugh>'));
+    assert.deepEqual(out, ['Really? Yes', 'reallyyes', '1 < 2 and 3 > 2']);
+  });
+
+  test('takes are judged without their names, and a wrong word weighs more than a nice voice', () => {
+    const out = inFilm(`
+import voice, voice_check as c
+D = pathlib.Path('build/voice/t'); D.mkdir(parents=True, exist_ok=True); F = []
+for n, b in (('a_0.wav', b'good'), ('a_1.wav', b'nice'), ('a_2.wav', b'poor')): f = D / n; f.write_bytes(b); F.append(f)
+class R:
+    ok = True
+    def __init__(self, x): self.x = x
+    def json(self): return {'candidates': [{'content': {'parts': [{'text': json.dumps(self.x)}]}}]}
+class Vx:
+    seen = []
+    def generate(self, model, body, **k):
+        import base64
+        p = body['contents'][0]['parts']; Vx.seen.append(json.dumps([x['text'] for x in p if 'text' in x])); o = [base64.b64decode(x['inlineData']['data']).decode() for x in p if 'inlineData' in x]
+        return R({'points': {chr(65 + i): {'good': 80, 'nice': 95, 'poor': 40}[n] for i, n in enumerate(o)}, 'why': 'so'})
+P = [c.rank(Vx(), F, s)[0] for s in (1, 2)]; assert P[0] == P[1] == {'a_0.wav': 80, 'a_1.wav': 95, 'a_2.wav': 40}, P
+assert not any('a_' in s for s in Vx.seen), 'the listener sees a name'
+print([f.name for f in c.best(F, {'a_0.wav': 1, 'a_1.wav': 1, 'a_2.wav': 1}, P)[0]], [f.name for f in c.best(F, {'a_0.wav': 1, 'a_1.wav': .9, 'a_2.wav': 1}, P)[0]])
+print(c.compare('one two three', 'One, two three.')[0], c.compare('one two three', 'one three')[0] < .97)
+print('one heard wrong', [f.name for f in c.best(F, {'a_0.wav': 1, 'a_1.wav': 1, 'a_2.wav': 1}, P, {'a_1.wav': 2})[0]][0])
+class Deaf:                                       # "No audio was provided": the listener is asked once more, and what stays empty is no answer
+    said = ['', 'one two']; n = 0
+    def generate(self, model, body, **k): Deaf.n += 1; return R({'text': Deaf.said[min(Deaf.n - 1, len(Deaf.said) - 1)], 'odd': 'No audio was provided'})
+first = c.hear(Deaf(), F[0])['text']; Deaf.said = ['']; print('heard', first, Deaf.n, 'error' in c.hear(Deaf(), F[0]))`);
+    assert.match(out, /\['a_1\.wav', 'a_0\.wav', 'a_2\.wav'\] \['a_0\.wav', 'a_1\.wav', 'a_2\.wav'\]/); assert.match(out, /1\.0 True/); assert.match(out, /one heard wrong a_0\.wav/); assert.match(out, /heard one two 2 True/);
+  });
+
+  test('music is asked for with the seconds of the scenes, without a voice, and is found in both kinds of answer', () => {
+    const out = inFilm(`
+import music, base64
+print(music.wish({'bpm': 96, 'score': 'marimba', 'scenes': {'a': 'curious', 'b': 'curious', 'c': 'bright'}}, [{'id': 'a', 't0': 0, 't1': 10}, {'id': 'b', 't0': 10, 't1': 65}, {'id': 'c', 't0': 65, 't1': 80}], 80))
+b = b'RIFF' + bytes(9000); d = base64.b64encode(b).decode()
+for x in ({'candidates': [{'content': {'parts': [{'text': 'hm'}, {'inlineData': {'data': d}}]}}]}, {'outputs': [{'type': 'audio', 'data': d}]}): assert next(music.sounds(x)) == b
+assert next(music.sounds({'steps': [{'type': 'thought'}, {'type': 'model_output', 'content': [{'type': 'text', 'text': 'la'}, {'type': 'audio', 'data': d}]}]})) == b
+assert next(music.sounds({'candidates': []}), None) is None
+class R:
+    ok = True; status_code = 200
+    def json(self): return {'status': 'failed', 'steps': [{'type': 'model_output', 'content': []}], 'errors': [{'code': 'prohibited_content', 'message': 'in project secret-name'}]}
+class Vx:
+    key = None; way = 'VERTEX_ENV_FILE'; n = 0
+    def interact(self, m, t): Vx.n += 1; return R()
+    def clean(self, t): return t.replace('secret-name', '<hidden>')
+try: music.ask(Vx(), 'x')
+except SystemExit as e: print(e, Vx.n)`);
+    assert.match(inFilm(`import music, vertex\nos.environ['VERTEX_API_KEY'] = 'x'\ntry: music.ask(vertex.Google(), 'x')\nexcept SystemExit as e: print(e)`), /no music with a key of Agent Platform.*GEMINI_API_KEY/);
+    assert.match(out, /answered, but without sound.*status failed; type model_output; code prohibited_content; message in project <hidden>/); assert.match(out, /without this 1$/m);
+    assert.match(out, /82 seconds\. marimba\. Around 96 BPM/); assert.match(out, /^\[0:00 - 1:05\] curious/m); assert.match(out, /^\[1:05 - 1:20\] bright/m); assert.match(out, /no vocals/);
+  });
+});
+
 describe('what goes to the platforms', { skip: process.platform === 'win32' ? 'the skill asks for WSL on Windows' : false }, () => {
   const scene = (id, t0, t1, ...lines) => ({ id, t0, t1, lines: lines.map(([say, a, b]) => ({ say, t0: a, t1: b, src: 0, words: say.split(' ').map((text, i, all) => ({ text, big: false, row: 0, t: a + ((b - a) * i) / all.length })) })) });
   function timeline(chapters, ...scenes) {
@@ -80,6 +242,16 @@ describe('what goes to the platforms', { skip: process.platform === 'win32' ? 't
     assert.match(py([path.join(film('talk'), 'tools', 'page.py')]), /YouTube needs three of 10 seconds/); assert.ok(!/\d\d:\d\d/.test(read('description.txt')));
   });
 
+  test('nothing of unknown origin goes out: every file that a scene asked for has a licence, data made for the film needs none', () => {
+    timeline({}, scene('a', 0, 12)); const at = (...parts) => path.join(film('talk'), ...parts), page = path.join(film('talk'), 'tools', 'page.py'), own = { title: 'Worm', author: 'A', licence: 'Public domain', source: 'https://example.org' };
+    fs.mkdirSync(at('build', 'parts'), { recursive: true }); fs.mkdirSync(at('assets'), { recursive: true });
+    const asked = (...files) => fs.writeFileSync(at('build', 'parts', 'a.json'), JSON.stringify({ files: Object.fromEntries(files.map((f) => [f, 'x'])) })), known = (...files) => fs.writeFileSync(at('assets', 'credits.json'), JSON.stringify(Object.fromEntries(files.map((f) => [f, own]))));
+    asked('film/film.js', 'film/scenes/paths.json', 'assets/voice/a.wav', 'assets/photo/worm.webp'); known('assets/photo/worm.webp'); py([page]);
+    known(); assert.match(py([page], 1), /NO LICENCE KNOWN[^\n]*json:\n {2}assets\/photo\/worm\.webp/);
+    asked('assets/map/roads.json'); assert.match(py([page], 1), /move it to film\/scenes\/\):\n {2}assets\/map\/roads\.json/);
+    fs.rmSync(at('build', 'parts'), { recursive: true }); fs.rmSync(at('assets', 'credits.json'));
+  });
+
   test('subtitles can be read in time, and stand there as srt, vtt and transcript', () => {
     const long = 'Pour the water slowly over the leaves, wait for three minutes, take the leaves out, and drink the tea while it is warm, best without sugar.';
     const read = timeline({}, scene('a', 0, 20, ['Tea is a leaf.', 0.5, 2.5], [long, 3, 14], ['This one is spoken much too fast for anybody who wants to read it.', 15, 16.5]));
@@ -95,6 +267,23 @@ describe('what goes to the platforms', { skip: process.platform === 'win32' ? 't
 const ffmpeg = has('ffmpeg', ['-version']) && has('ffprobe', ['-version']);
 const packages = has(python, ['-c', 'import numpy, PIL']) || Boolean(process.env.CI);
 const skip = process.platform === 'win32' ? 'the skill asks for WSL on Windows' : !ffmpeg ? 'no ffmpeg' : !packages ? 'no numpy and Pillow' : false;
+
+const cv = has(python, ['-c', 'import cv2, numpy, PIL']);
+test('a photo made ready for the looks takes its licence to every file that is made of it', { skip: skip || (cv ? false : 'no cv2: film.py setup installs it') }, () => {
+  if (!fs.existsSync(film('photo'))) py([script('new_film.py'), 'photo', '--length', '60', '--lang', 'en', '--title', 'Worm']);
+  const at = (...parts) => path.join(film('photo'), ...parts), own = { title: 'Worm', author: 'A', licence: 'CC BY 4.0', source: 'https://example.org', name: true };
+  fs.mkdirSync(at('assets', 'bg'), { recursive: true }); fs.writeFileSync(at('assets', 'credits.json'), JSON.stringify({ 'assets/bg/found.jpg': own }));
+  // the subject is found by the system or a model; here a plain ellipse stands for it
+  const run = (name, ...more) => py(['-c', `import sys, argparse; sys.path.insert(0, 'tools'); import photo; from PIL import Image, ImageDraw
+def mask(src, only=None):
+    im = Image.open(src).convert('RGBA'); a = Image.new('L', im.size, 0); ImageDraw.Draw(a).ellipse([im.width * .3, im.height * .3, im.width * .7, im.height * .8], fill=255); im.putalpha(a); return im
+photo.mask_mac = photo.mask_other = mask; Image.effect_noise((1200, 900), 60).convert('RGB').save('assets/bg/found.jpg')
+photo.main(argparse.Namespace(name='${name}', file='assets/bg/found.jpg', only=None, crop=None, no_cut=${more[0] || 'False'}))`], 0, film('photo'));
+  run('worm'); run('far', 'True'); const K = json(at('assets', 'credits.json')), made = ['bg', 'photo'].flatMap((d) => fs.readdirSync(at('assets', d)).map((f) => `assets/${d}/${f}`)).sort();
+  assert.deepEqual(made, ['assets/bg/far.jpg', 'assets/bg/far_b.jpg', 'assets/bg/found.jpg', 'assets/bg/worm.jpg', 'assets/bg/worm_b.jpg', 'assets/bg/worm_p.jpg', 'assets/photo/worm.json', 'assets/photo/worm.webp']);
+  for (const f of made) assert.deepEqual(K[f], own, f);
+  const { box } = json(at('assets', 'photo', 'worm.json')); [0.3, 0.3, 0.4, 0.5].forEach((v, i) => assert.ok(Math.abs(box[i] - v) < 0.01, `${box}`));
+});
 
 test('free footage: only licences that everybody may use, only the known places', { skip }, () => {
   // Without the net: the lists of two places as they come, and the page of a clip whose licence is not the free one
@@ -124,13 +313,174 @@ def file_of(x):
     except OSError as e: return str(e)
 net(); X = find.mixkit("dough", 5, False); good = file_of(X[0])
 net("videoRestricted"); bad = file_of(X[0]); net("videoFree", restricted); hidden = file_of(X[0])
-print(json.dumps([free, other, said, [x["title"] for x in X], good, bad, hidden]))
+# Wikimedia refuses the original after a few: the largest ready-made size comes, never one larger than the photo; another refusal stays one
+asked = []; code = 429; find.time.sleep = lambda s: None
+def refuse(u, *a, **k):
+    asked.append(u)
+    if "/thumb/" not in u: raise find.urllib.error.HTTPError(u, code, "no", {}, None)
+    return b"photo"
+find.get = refuse
+photo = lambda size: {"place": "commons", "size": size, "small": "https://upload.wikimedia.org/w/thumb/a/ab/Pot.jpg/500px-Pot.jpg?x=1"}
+got = [find.fetch(photo("4000x3000"), "https://upload.wikimedia.org/w/a/ab/Pot.jpg").decode(), find.smaller(photo("1500x900")), find.smaller(photo("800x600"))]; code = 404
+try: find.fetch(photo("4000x3000"), "https://upload.wikimedia.org/w/a/ab/Pot.jpg")
+except find.urllib.error.HTTPError as e: got.append(e.code)
+# A category of Wikimedia is listed without its search; drawings, films among photos and closed licences stay out
+room = []; inside = []
+def ask(u, **k):
+    if k.get("list"): inside.append(k["cmtitle"]); return {}
+    room.append({x: k.get(x) for x in ("generator", "gcmtitle", "gsrsearch")}); info = lambda mime, l="CC0": [{"mime": mime, "height": 900, "width": 1200, "url": "u", "descriptionurl": "d", "thumburl": "t", "extmetadata": {"LicenseShortName": {"value": l}}}]
+    return {"query": {"pages": {str(n): {"title": f"File:{t}", "imageinfo": i} for n, (t, i) in enumerate([("Moth.jpg", info("image/jpeg")), ("Moth.svg", info("image/svg+xml")), ("Moth.webm", info("video/webm")), ("Closed.jpg", info("image/jpeg", "CC BY-NC 2.0"))])}}}
+find.ask = ask; names = lambda q, photo: [x["title"] for x in find.commons(q, 9, photo)]
+lists = [names("category:Bombyx mori", True), names("category:Bombyx mori", False)]; names("moth", True)
+print(json.dumps([free, other, said, [x["title"] for x in X], good, bad, hidden, got, asked, lists, room, inside]))
 `);
-  const [free, other, said, titles, good, bad, hidden] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[[')));
+  const [free, other, said, titles, good, bad, hidden, got, asked, lists, room, inside] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[[')));
   assert.deepEqual(free.map((x) => x[1]), [false, false, true, true]); assert.deepEqual(other, [null, null, null, null, null, null]);
   assert.deepEqual(said, ['refused', 'refused', 'refused']);
   assert.deepEqual(titles, ['Hands knead & fold']); assert.equal(good, 'https://assets.mixkit.co/videos/7/7-1080.mp4');
   assert.match(bad, /personal use only/); assert.match(hidden, /personal use only/);
+  assert.equal(got[0], 'photo'); assert.match(got[1], /\/1280px-Pot\.jpg$/); assert.equal(got[2], null); assert.equal(got[3], 404);
+  assert.match(asked[1], /\/3840px-Pot\.jpg$/); assert.equal(asked.length, 3);
+  assert.deepEqual(lists, [['Moth'], ['Moth']]); assert.deepEqual(room[0], { generator: 'categorymembers', gcmtitle: 'Category:Bombyx mori', gsrsearch: null });
+  assert.deepEqual(inside, ['Category:Bombyx mori', 'Category:Bombyx mori']); assert.equal(room[2].generator, 'search'); assert.match(room[2].gsrsearch, /^filetype:bitmap moth$/);
+});
+
+describe('the craft', () => {
+  const tool = (name) => path.join(skill, 'assets', 'starter', 'tools', name), film3 = path.join(skill, 'assets', 'starter', 'film');
+  const story = (name, lang, ...lines) => { fs.writeFileSync(film(name), JSON.stringify({ lang, scenes: [{ id: 'a', lines: lines.map((say) => ({ say, show: say })) }] })); return py([tool('story.py'), name]); };
+
+  test('a list of facts is told from a story, in English and in Burmese', () => {
+    const good = story('good.json', 'en', 'This is honey.', 'How many bees do you think it takes for one jar?', 'A hundred?', 'No. More than twenty thousand.', 'Each of them flies out ten times a day.', 'But they never see the winter they work for.', 'The jar stands on your table again.', 'Next time you take a spoon of honey, remember them.');
+    assert.match(good, /8 lines.* [12] questions, [23] turns/); assert.ok(!/look/.test(good), good);
+    const dull = story('dull.json', 'en', 'Bees live in a hive.', 'They collect nectar from flowers.', 'The nectar has much water.', 'They fan it with their wings.', 'The water goes away.', 'The honey is closed with wax.', 'A hive makes thirty kilos.', 'People take it out in summer.');
+    assert.match(dull, /look {2}nobody is asked/); assert.match(dull, /look {2}0 turns/); assert.match(dull, /look {2}the last three lines do not speak to the viewer/);
+    const my = story('my.json', 'my', 'နာနတ်သီး တစ်လုံး။', 'ဒီအရွယ် ရောက်ဖို့ ဘယ်လောက် ကြာမယ် ထင်လဲ။', 'တစ်လလား။', 'မဟုတ်ဘူး။', 'နှစ်နှစ် ကြာတယ်။', 'ဒါပေမဲ့ အပင်က သေမသွားဘူး။', 'ခရီးသစ် ပြန်စပါတယ်။', 'နောက်တစ်ခါ နာနတ်သီး စားတဲ့အခါ သတိရပေးပါ။'); assert.ok(!/look/.test(my), my);
+    assert.ok(!/look/.test(story('thai.json', 'th', ...Array(8).fill('น้ำแข็งลอยน้ำ'))), 'nothing is said about languages it cannot read');
+  });
+
+  test('hard cuts are asked about in a built film, effects in a film of clips, and seconds that stand still in both', { skip }, () => {
+    const probe = film('joins.py'); fs.writeFileSync(probe, `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(tool('x')))}); import numpy as np, rhythm as r
+E = lambda via, long=4.0, **k: [{"id": f"s{i}", "a": i * long, "b": (i + 1) * long, "via": via[i % len(via)], **k} for i in range(12)]
+mixed = [{**s, "a": a, "b": a + n} for s, a, n in zip(E(["zoom", "whipL", "cut", "iris", "zoom", "pull"]), [0, 3, 8, 10, 15, 17, 23, 25, 31, 34, 40, 41], [3, 5, 2, 5, 2, 6, 2, 6, 3, 6, 1, 5])]
+print(json.dumps([r.joins(E(["cut"]))[1], r.joins(mixed)[1], r.joins(E(["zoom", "whipL"]), True)[1], r.joins(E(["cut"]), True)[1], r.joins(E(["cut"], held=True))[0], r.joins(E(["dip"], 9.0))[1], r.joins(E(["dip"], 9.0, views=5))[1], r.still(np.array([3, 3, .1, .1, .1, 3, .1, 3]), 10)]))`);
+    const [hard, good, effects, clips, held, long, many, still] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[[')));
+    assert.match(hard.join(), /11 of 11 changes are hard cuts/); assert.deepEqual(good, []); assert.match(effects.join(), /changes are effects/); assert.ok(!/hard cuts:|are effects/.test(clips.join()), clips.join());
+    assert.match(held, /11 same disc/); assert.match(long.join(), /over 7 seconds/); assert.ok(!/over 7 seconds/.test(many.join()), 'a shot that shows five pictures is not a long one'); assert.deepEqual(still, [[12, 15]]);
+  });
+
+  test('layout looks at one scene when it is asked to, and says so when there is no such scene', { skip }, () => {
+    const dir = film('where'); fs.mkdirSync(path.join(dir, 'build'), { recursive: true }); fs.mkdirSync(path.join(dir, 'tools')); fs.copyFileSync(tool('layout.py'), path.join(dir, 'tools', 'layout.py'));
+    fs.writeFileSync(path.join(dir, 'film.json'), '{"size": [1080, 1920]}'); fs.writeFileSync(path.join(dir, 'build', 'timeline.json'), JSON.stringify({ scenes: [{ id: 'hook', t0: 0, t1: 5 }, { id: 'end', t0: 5, t1: 9 }] }));
+    const r = spawnSync(python, ['tools/layout.py', '1', 'middle'], { cwd: dir, encoding: 'utf8' }); assert.equal(r.status, 2, r.stderr); assert.match(r.stdout, /middle: not a second and not a scene; the scenes are hook, end/);
+  });
+
+  test('a film of one world in 3D is not asked for photos, and shots that are too short are named', () => {
+    if (!fs.existsSync(film('count'))) py([script('new_film.py'), 'count', '--length', '60', '--lang', 'en', '--title', 'Count']);
+    const measure = (files, kinds, long) => py(['-c', `import sys, json; sys.path.insert(0, 'tools'); import film; print(film.measure(*json.loads(sys.argv[1])))`, JSON.stringify([files, kinds.map((kind) => ({ kind })), long])], 0, film('count')), photos = Array.from({ length: 6 }, (_, i) => `assets/bg/p${i}.jpg`);
+    assert.doesNotMatch(measure([], Array(8).fill('3d'), 32), /^look/m, 'eight shots in one 3D world are fine without a photo');
+    assert.match(measure(photos, Array(13).fill('board'), 30), /look {2}13 shots of 2\.3 s: too many/);
+    assert.doesNotMatch(measure(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((c) => `build/clips/${c}/00001.jpg`), Array(13).fill('full'), 30), /too many/, 'a film of clips may cut faster');
+    assert.doesNotMatch(measure(photos, Array(7).fill('board'), 14), /too many/, 'an opening alone may be quicker');
+  });
+
+  test('a sign on the subject that was told to be silent is told all the same', { skip }, () => {
+    const dir = film('hush'); fs.mkdirSync(path.join(dir, 'tools'), { recursive: true }); fs.copyFileSync(tool('layout.py'), path.join(dir, 'tools', 'layout.py')); fs.writeFileSync(path.join(dir, 'film.json'), '{"size": [1080, 1920]}');
+    const box = (text, ok, y0) => ({ text, ok, own: text, x0: -300, x1: 300, y0, y1: y0 + 80 });
+    const said = py(['-c', `import sys, json; sys.argv = ['x']; sys.path.insert(0, 'tools'); import layout; print(json.dumps(layout.hushed(json.load(sys.stdin))))`], 0, dir, JSON.stringify({ keep: [[0, 0, 200, 'the pearl']], boxes: [box('a fact in a pill', true, -40), box('beside it', true, 400), box('not silenced', false, 0)] }));
+    assert.deepEqual(JSON.parse(said), ['"a fact in a pill" on the pearl']);
+  });
+
+  test('a category of Commons that holds mostly categories says which', { skip }, () => {
+    const said = py(['-c', `import sys; sys.path.insert(0, ${JSON.stringify(path.join(skill, 'scripts'))}); import find
+find.ask = lambda url, **q: {"query": {"categorymembers": [{"title": "Category:Pinctada maxima"}, {"title": "Category:Pearl farms"}]}} if q.get("list") else {"query": {"pages": {}}}
+print(len(find.commons("category:Pinctada", 10, True)))`]); assert.match(said, /more in the categories inside: Pinctada maxima · Pearl farms\n0/);
+  });
+
+  test('the disc of a row of held posters is told by the shots alone, whichever picture is drawn first', async () => {
+    const { discOf } = await import(pathToFileURL(path.join(film3, 'util.js')).href), row = (...list) => { list.forEach((s, i) => { s.prev = list[i - 1] ?? null; }); return list; };
+    const [one, two, three] = row({ disc: { y: 170 } }, { held: true, disc: { y: 65 } }, { held: true, disc: { y: 60 } }); assert.equal(discOf(three), one.disc); assert.equal(discOf(two), one.disc); assert.equal(discOf(one), one.disc);
+    const [, , after, last] = row({ disc: { y: 1 } }, {}, { held: true, disc: { y: 3 } }, { held: true, disc: { y: 4 } }); assert.equal(discOf(after).y, 3, 'after a shot without a disc a new row begins'); assert.equal(discOf(last).y, 3);
+    assert.ok(!/s\.disc = /.test(fs.readFileSync(path.join(film3, 'looks.js'), 'utf8')), 'no board writes its disc for the next shot');
+  });
+
+  test('a draft of one scene leaves the list of the whole film alone, by which check knows the black moments', { skip }, () => {
+    if (!fs.existsSync(film('drafts'))) py([script('new_film.py'), 'drafts', '--length', '60', '--lang', 'en', '--title', 'Drafts']);
+    const at = (...parts) => path.join(film('drafts'), ...parts), whole = JSON.stringify({ shots: [{ id: 'a0', a: 0, b: 5, via: 'cut' }, { id: 'b0', a: 5, b: 9, via: 'dip' }], lines: [], sounds: 'of the whole film' });
+    fs.mkdirSync(at('build', 'look', 'draft'), { recursive: true }); fs.writeFileSync(at('build', 'timeline.json'), JSON.stringify({ duration: 9, scenes: [{ id: 'a', t0: 0, t1: 5, lines: [] }, { id: 'b', t0: 5, t1: 9, lines: [] }] })); fs.writeFileSync(at('build', 'events.json'), whole);
+    const probe = film('draft_probe.py'); fs.writeFileSync(probe, `import sys, json, types; sys.path.insert(0, ${JSON.stringify(at('tools'))}); import film
+class Studio:
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def told(self, *a): return ""
+    def get(self, what, *a, **k): return {"video": b"drawn", "used": b"{}", "events": json.dumps({"shots": [{"id": "a0", "a": 0, "b": 5, "via": "cut"}, {"id": "b0", "a": 5, "b": 9, "via": "dip"}], "lines": []}).encode()}[what]
+calls = []; film.Studio = Studio; film.run = lambda *a, **k: None; film.tool = lambda *a, **k: calls.append([str(x) for x in a]); film.timeline = lambda: film.load("build/timeline.json")
+film.draft(types.SimpleNamespace(names=["a"], width=None, n=None, every=None)); print(json.dumps(calls[-1]))`);
+    const call = JSON.parse(py([probe]).trim().split('\n').at(-1)); assert.equal(call[0], 'rhythm'); const own = call[call.indexOf('--events') + 1];
+    assert.equal(fs.readFileSync(at('build', 'events.json'), 'utf8'), whole); assert.notEqual(own, 'build/events.json'); assert.deepEqual(JSON.parse(fs.readFileSync(at(own), 'utf8')).shots.map((s) => s.id), ['a0']);
+  });
+
+  test('one kind of change used for nearly all, and an end that has come to rest, are told', { skip }, () => {
+    const probe = film('habit.py'); fs.writeFileSync(probe, `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(tool('x')))}); import rhythm as r
+E = lambda via: [{"id": f"s{i}", "a": i * 4, "b": i * 4 + 4, "via": v} for i, v in enumerate(via)]
+print(json.dumps([r.joins(E(["cut"] + ["zoom"] * 7 + ["pull"]))[1], r.joins(E(["cut", "zoom", "whipL", "cut", "zoom", "pull", "wipeL"]))[1]]))`);
+    const [habit, good] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[['))); assert.match(habit.join(), /7 of 8 changes are zoom: always the same move/); assert.ok(!/same move/.test(good.join()), good.join());
+    const events = film('rest.json'); fs.writeFileSync(events, JSON.stringify({ shots: [{ id: 'a', a: 0, b: 9, via: 'cut' }] })); const judge = (name, filter, ...more) => { const f = film(name); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=160x284:r=30:d=9', '-vf', filter, f]); return py([tool('rhythm.py'), f, '--events', events, '--judge', ...more]); };
+    assert.match(judge('rests.mp4', 'trim=0:6,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=3', '--end'), /the last (?:2\.9|3\.\d) seconds stand still/); assert.ok(!/the last/.test(judge('rests.mp4', 'trim=0:6,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=3'))); assert.ok(!/the last/.test(judge('lives.mp4', 'null', '--end')));
+  });
+
+  test('the time an end stands still is counted from the last real movement, not from the last strong one', { skip }, () => {
+    const probe = film('rest.py'); fs.writeFileSync(probe, `import sys, json; sys.path.insert(0, ${JSON.stringify(path.dirname(tool('x')))}); import numpy as np, rhythm as r
+def told(*parts):
+    d = np.concatenate([[0], *(np.full(int(round(s * 10)), v) for s, v in parts)]); r.pictures = lambda f: None; r.changes = lambda p: d
+    return [round(r.rest(d), 1), next((x for x in r.judge("x", [{"id": "a", "a": 0, "b": len(d) / 10, "via": "cut"}], end=True)[1] if "the last " in x), "")]
+print(json.dumps([told((8, 2.0), (1, .3)), told((6, 2.0), (2, .3), (.1, 30)), told((8, 5), (.5, .3), (.1, 9), (1, .3)), told((8, 2.0)), told((6, 5), (.9, .3), (.3, 6), (.4, .3))]))`);
+    const [steady, blip, blink, moves, broken] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[[')));
+    assert.equal(steady[0], 1); assert.match(steady[1], /the last 1\.0 seconds stand still/, 'slow movement before it is no rest'); assert.equal(blip[0], 2.1); assert.match(blip[1], /the last 2\.1 seconds/, 'one jump in the last picture');
+    assert.match(blink[1], /the last 1\.6 seconds/, 'one single picture that jumps ends no rest'); assert.deepEqual(moves, [0, '']); assert.match(broken[1], /^most of the last 1\.5 seconds/);
+  });
+
+  test('what still sounds is silent where the film is cut', { skip }, () => {
+    const probe = film('hush.py'); fs.writeFileSync(probe, `import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(path.dirname(tool('x')), '..', 'sound'))}); import numpy as np, kit
+x = np.ones((2, int(3.5 * kit.SR))); y = kit.hush(x, 3, .6); at = lambda t: float(y[1, int(t * kit.SR)]); print(json.dumps([at(2.39), at(2.7), at(2.999), float(np.abs(y[:, 3 * kit.SR:]).max()), float(x.min()), float(kit.hush(x, 1, 2.2)[0, 0])]))`);
+    const [before, middle, last, after, own, short] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('['))); assert.equal(before, 1); assert.ok(middle > .3 && middle < .5, String(middle)); assert.ok(last < .01, String(last)); assert.equal(after, 0); assert.equal(own, 1); assert.equal(short, 1);
+    const make = fs.readFileSync(path.join(path.dirname(tool('x')), '..', 'sound', 'make.py'), 'utf8'); assert.equal(make.match(/\bhush\([^\n]*?, END, /g).length, 3); assert.match(make, /hush\(effects\(\), END, /);
+  });
+
+  test('words on footage keep the first line from the first picture on and the light bar, also with a dark line around the letters', async () => {
+    const { onFootage } = await import(pathToFileURL(path.join(film3, 'util.js')).href), plain = onFootage({ outline: false, first: true, hi: '#fff' }), line = onFootage({ outline: true, first: true, hi: '#fff' });
+    assert.deepEqual(line, { on: 'dark', by: 'row', from: -.5 }); assert.equal(plain.from, -.5); assert.equal(plain.on, 'dark'); assert.equal(plain.small, 74); assert.equal(plain.dark, .74); assert.ok(!('from' in onFootage({ outline: true, first: false })));
+  });
+
+  test('a dark line around the letters is a ground of its own, without it pale words on a pale subject are told', { skip }, () => {
+    const dir = film('hush'); fs.mkdirSync(path.join(dir, 'tools'), { recursive: true }); fs.copyFileSync(tool('layout.py'), path.join(dir, 'tools', 'layout.py')); fs.writeFileSync(path.join(dir, 'film.json'), '{"size": [1080, 1920]}');
+    const box = (line) => ({ text: 'words', ok: false, safe: true, own: 'words0-1', who: 'words0-', x0: -200, x1: 200, y0: -480, y1: -400, rgb: [255, 255, 255], line, ground: { l: .8, ink: 1 } }), ask = (line) => JSON.parse(py(['-c', `import sys, json; sys.argv = ['x']; sys.path.insert(0, 'tools'); import layout; print(json.dumps(layout.judge(json.load(sys.stdin))))`], 0, dir, JSON.stringify({ t: 1, scene: 'hook', keep: [], boxes: [box(line)] })));
+    assert.match(JSON.stringify(ask(null)), /hard to read.*outline/); assert.deepEqual(ask([25, 20, 23]), []);
+  });
+
+  test('every mood of a face and everything that cast.js gives is explained, and the words stand outside of the moving picture', () => {
+    const cast = fs.readFileSync(path.join(film3, 'cast.js'), 'utf8'), kit = fs.readFileSync(path.join(skill, 'references', 'film-kit.md'), 'utf8'), engine = fs.readFileSync(path.join(film3, 'film.js'), 'utf8');
+    const block = cast.slice(cast.indexOf('export const MOOD'), cast.indexOf('\n};', cast.indexOf('export const MOOD'))), moods = [...block.matchAll(/([a-z]+): \{ lid/g)].map((m) => m[1]); assert.equal(moods.length, 9); assert.ok(kit.includes(`Moods: \`${moods.filter((m) => m !== 'pain' && m !== 'think' && m !== 'sleep').join(' ')} pain think sleep\``), moods.join());
+    for (const [, name] of cast.matchAll(/export (?:const|function) ([a-z]+)/g)) assert.ok(new RegExp(`\\b${name}\\b`).test(kit), name); assert.match(engine, /hud\.scene\.add\(m, l\.w\.group\)/); assert.ok(!/over\.scene\.add\([^)]*l\.w/.test(engine));
+  });
+
+  test('no shader says one function twice, which draws only black, and the words are drawn over the signs before both are added to the picture', () => {
+    const film = (name) => fs.readFileSync(path.join(skill, 'assets', 'starter', 'film', name), 'utf8'), engine = film('engine.js'); let seen = 0;
+    for (const name of fs.readdirSync(path.join(skill, 'assets', 'starter', 'film')).filter((f) => f.endsWith('.js'))) for (const [, glsl] of film(name).matchAll(/`([^`]*void main\(\)[^`]*)`/g)) {
+      const names = [...glsl.matchAll(/\b(?:float|vec[234]|mat[234]|void) ([A-Za-z_]\w*)\(([^)]*)\) ?\{/g)].map((m) => `${m[1]}(${m[2].split(',').map((x) => x.trim().split(' ')[0])})`); seen += names.length;
+      assert.deepEqual(names.filter((n, i) => n !== 'main()' && names.indexOf(n) !== i), [], name);      // main: two shaders in quotes between two backticks
+    }
+    assert.ok(seen > 10, `only ${seen} functions found`); const signs = engine.indexOf('r.render(s.over.scene'), words = engine.indexOf('r.render(s.hud.scene'), sum = engine.indexOf('pass(R.addO, R.sumO)');
+    assert.ok(signs > 0 && signs < words && words < sum, `${signs} ${words} ${sum}`);
+  });
+
+  test('every move that the lamp of the kit knows is explained, and every look that is named exists', () => {
+    const engine = fs.readFileSync(path.join(film3, 'film.js'), 'utf8'), kit = fs.readFileSync(path.join(skill, 'references', 'film-kit.md'), 'utf8'), looks = fs.readFileSync(path.join(film3, 'looks.js'), 'utf8');
+    const block = engine.slice(engine.indexOf('const VIA = {'), engine.indexOf('\n};', engine.indexOf('const VIA = {'))), moves = [...block.matchAll(/(?:^|[,\s])([a-z]+[LRUD]?): (?:go|cover|whip)\(/g)].map((m) => m[1]);
+    assert.ok(moves.length >= 15, moves.join()); for (const m of moves) assert.ok(new RegExp(`\\b${m}\\b`).test(kit), `film-kit.md does not name ${m}`);
+    for (const name of kit.match(/then `([a-z ]+)`, and for the end `([a-z ]+)`/).slice(1).join(' ').split(' ')) assert.match(looks, new RegExp(`export (?:async )?(?:const|function) ${name}\\b`), name);
+    if (!fs.existsSync(film('parts'))) py([script('new_film.py'), 'parts', '--length', '60', '--lang', 'en', '--title', 'Parts']);
+    for (const f of ['opening.js', 'outro.js', 'chilli.js']) assert.ok(fs.existsSync(path.join(film('parts'), 'example', f)) && !fs.existsSync(path.join(film('parts'), 'film', f)), f);
+  });
 });
 
 test('a change makes exactly the scenes old that show it', { skip }, () => {

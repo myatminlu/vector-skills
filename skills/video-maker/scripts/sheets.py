@@ -21,8 +21,8 @@ def lay(cells, out, cols, note=print):
     note("\n".join(made)); return made
 def at(f, t, w, h): p = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0, t):.3f}", "-i", f, "-frames:v", "1", "-vf", f"scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout; return Image.frombytes("RGB", (w, h), p) if len(p) == w * h * 3 else Image.new("RGB", (w, h), "#a00")
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); p.add_argument("args", nargs="+"); p.add_argument("--images", action="store_true"); p.add_argument("--every", type=float); p.add_argument("--from", dest="a", type=float, default=0); p.add_argument("--to", dest="b", type=float); p.add_argument("--width", type=int); p.add_argument("--labels", nargs="*"); q = p.parse_args()
-    if q.images: out, *fs = q.args; I = [Image.open(f).convert("RGB") for f in fs]; w, h, cols = grid(*I[0].size, q.width); lay([(l, i.resize((w, h), Image.LANCZOS)) for l, i in zip(q.labels or [pathlib.Path(f).stem for f in fs], I)], out, cols); sys.exit()
+    p = argparse.ArgumentParser(); p.add_argument("args", nargs="+"); p.add_argument("--images", action="store_true"); p.add_argument("--every", type=float); p.add_argument("--from", dest="a", type=float, default=0); p.add_argument("--to", dest="b", type=float); p.add_argument("--width", type=int); p.add_argument("--cols", type=int); p.add_argument("--labels", nargs="*"); q = p.parse_args()
+    if q.images: out, *fs = q.args; I = [Image.open(f).convert("RGB") for f in fs]; w, h, cols = grid(*I[0].size, q.width); cols = q.cols or cols; lay([(l, i.resize((w, h), Image.LANCZOS)) for l, i in zip(q.labels or [pathlib.Path(f).stem for f in fs], I)], out, cols); sys.exit()
     f, out, *T = q.args; w, h, cols = grid(*probe(f), q.width)
     if q.every:
         cmd = ["ffmpeg", "-v", "error", "-ss", str(q.a), *(["-to", str(q.b)] if q.b else []), "-i", f, "-vf", f"fps={1 / q.every}:round=up:start_time=0,scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]; p = subprocess.Popen(cmd, stdout=subprocess.PIPE); cells = []

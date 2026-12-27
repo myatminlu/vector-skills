@@ -1,5 +1,5 @@
 {
- "voice": {"engine": "edge", "name": "Leda", "style": "a warm, curious young woman who explains something to a friend, clear, lively, not hurried"},
+ "voice": {"engine": "edge", "agreed": true, "name": "Leda", "style": "warm, playful, telling a friend something surprising, unhurried"},
  "note": "say = spoken, numbers and foreign words as they are read aloud. show = the same words on the screen, in the order they are spoken: | parts the words that come one by one, / starts a new row, *word* is the big one.",
  "read": {"၉%": "ကိုး ရာခိုင်နှုန်း", "၁၀": "ဆယ်", "၉": "ကိုး"},
  "scenes": [
