@@ -40,7 +40,7 @@ That word is the switch: `three` (usual), `one` (quickest) or `full` (work for a
 
 **The one question that stops the work:** a film, a voice, music or pictures that exist already shall be used ("make this video anew", a link). *Do you have the right to use its voice, its pictures, its music?* A link proves nothing. Until somebody said yes, nothing of it is loaded or built in. No, not sure, or nobody there: make a new film on the same subject, with your own words, voice and pictures, and say so.
 
-**Never ask** what can be found out (their colours, what others film about it, facts, formats) or what is your trade (3D or photos, fonts, number of scenes, effects). Nor what `house-style.md` answers.
+**Never ask** what can be found out (their colours, what others film about it, facts, formats) or what is your trade (3D or photos, fonts, number of scenes, effects). Nor what `house-style.md` answers (`tools/taste.py` shows it): say it with what you take for granted, "as always: quiet, wide, your own voice".
 
 ## When nobody answers
 It must never happen that a film does not come because a question stood open.

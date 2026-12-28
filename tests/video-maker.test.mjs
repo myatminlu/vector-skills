@@ -689,6 +689,38 @@ test('a change makes exactly the scenes old that show it', { skip }, () => {
   assert.match(py([path.join(skill, 'assets', 'starter', 'tools', 'parts_test.py')]), /parts fine/);
 });
 
+describe('the taste of the owner', () => {
+  const work = () => film('taste/films/one'), home = () => film('taste/home'), kept = () => path.join(home(), '.config', 'video-maker', 'house-style.md');
+  const run = (args, ok = 0, cwd = work(), tool = script('taste.py')) => { const r = spawnSync(python, [tool, ...args], { cwd, encoding: 'utf8', env: { ...env, HOME: home(), USERPROFILE: home() } }); assert.equal(r.status, ok, r.stdout + r.stderr); assert.ok(!r.stderr.includes('Traceback'), r.stderr); return r.stdout + r.stderr; };
+  const liked = ['--liked', 'real things in a warm light', '--when', 'films for owners of companies', '--said', 'much better'];
+  before(() => { for (const d of [work(), home()]) fs.mkdirSync(d, { recursive: true }); });
+
+  test('is kept in the settings of the owner, can be read, changed and taken out', () => {
+    assert.match(run([]), /no house-style\.md yet/); run([...liked, '--set', 'questions=one', 'length=1:30']); run(['--disliked', 'figures with faces', '--when', 'films for owners of companies', '--said', 'childish']); run(['--set', 'questions=three']);
+    const text = fs.readFileSync(kept(), 'utf8'); assert.match(text, /^questions: three$/m); assert.ok(!/questions: one/.test(text)); assert.match(text, /^length: 1:30$/m); assert.match(text, /## Liked\n- real things in a warm light \(films for owners of companies; \d{4}-\d\d-\d\d, "much better"\)/); assert.match(text, /## Disliked\n- figures with faces/); assert.ok(text.indexOf('length:') < text.indexOf('## Liked'));
+    assert.match(run([]), /1 questions: three[\s\S]*3 liked: - real things[\s\S]*4 disliked: - figures/); assert.match(run(['--forget', '4']), /taken out: - figures/); assert.ok(!/figures/.test(fs.readFileSync(kept(), 'utf8'))); run(['--forget', '9'], 1);
+  });
+
+  test('is only taste: nobody\'s name, link, number or key, and not what nobody said', () => {
+    const was = fs.readFileSync(kept(), 'utf8'), no = (text, why) => assert.match(run(['--liked', text, '--when', 'always', '--said', 'yes'], 1), why);
+    assert.match(run(['--liked', 'fast cuts'], 1), /what nobody said is your taste/); no('like https://example.org/x', /a link or an address/); no('like a@example.org', /a link or an address/); no('call 09 123 456 789', /a long number/); no('sk1234567890abcdefghijk', /looks like a key/); no('x'.repeat(161), /one short sentence/);
+    fs.mkdirSync(path.join(work(), 'script'), { recursive: true }); fs.writeFileSync(path.join(work(), 'film.json'), JSON.stringify({ title: 'Golden Leaf' })); fs.writeFileSync(path.join(work(), 'script', 'script.json'), JSON.stringify({ private: { Maythu: 'she' } }));
+    no('the blue of golden leaf', /"Golden Leaf", a name out of this film/); no('as Maythu wants it', /a name out of this film/); assert.match(run(['--set', 'questions=none'], 1), /one\|three\|full/); assert.match(run(['--set', 'client=x'], 1), /known are/); assert.equal(fs.readFileSync(kept(), 'utf8'), was);
+  });
+
+  test('a file of the owner beside the films counts first, and the skill itself is never written into', () => {
+    const near = path.join(film('taste/films'), 'house-style.md'); fs.writeFileSync(near, '# Ours\n\nMy own words stay.\n\nlength: 0:45\n'); run(liked); const text = fs.readFileSync(near, 'utf8'); assert.match(text, /My own words stay\./); assert.match(text, /length: 0:45/); assert.match(text, /## Liked\n- real things/); fs.rmSync(near);
+    const copy = film('taste/skill'); fs.mkdirSync(path.join(copy, 'scripts'), { recursive: true }); fs.writeFileSync(path.join(copy, 'SKILL.md'), 'x'); fs.writeFileSync(path.join(copy, 'house-style.md'), '# x\n'); fs.copyFileSync(script('taste.py'), path.join(copy, 'scripts', 'taste.py'));
+    assert.match(run(liked, 1, copy, path.join(copy, 'scripts', 'taste.py')), /not into the skill/); assert.equal(fs.readFileSync(path.join(copy, 'house-style.md'), 'utf8'), '# x\n');
+  });
+
+  test('the owner is heard before the next film is planned, and a style that is not there is not believed', () => {
+    run([...liked, '--set', 'questions=three']); py([script('new_film.py'), 'taste/films/two', '--length', '30', '--lang', 'en', '--title', 'Two']); const two = film('taste/films/two'), f = path.join(two, 'script', 'brief.json'), J = json(two, 'script', 'brief.json'); J.tone = { is: 'calm', from: 'house-style' }; fs.writeFileSync(f, JSON.stringify(J));
+    const brief = () => run([], 1, two, path.join(two, 'tools', 'brief.py')); let told = brief(); assert.match(told, /the owner's own style[\s\S]*questions: three[\s\S]*real things in a warm light/); assert.ok(!/there is no house-style/.test(told));
+    fs.rmSync(kept()); told = brief(); assert.match(told, /tone: says "house-style", but there is no house-style\.md/); assert.ok(!/own style/.test(told));
+  });
+});
+
 describe('real things and a finished recording', { skip }, () => {
   const kit = path.join(skill, 'assets', 'starter', 'film'), at = (...parts) => path.join(film('reel'), ...parts), run = (code) => py(['-c', code], 0, film('reel'));
   const subs = '\ufeffWEBVTT\r\n\r\n1\r\n00:00:00.400 --> 00:00:03.900 align:left\r\n<c>This camera took</c>\r\na thousand pictures.\r\n\r\n00:00:03,600 --> 00:00:06,000\r\nNobody knows the names.\r\n\r\n2\r\n00:00:07.000 --> 00:00:09.500\r\nWrite them on the back.\r\n';

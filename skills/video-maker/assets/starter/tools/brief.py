@@ -35,7 +35,21 @@ def faces():
     return sorted(f.relative_to(R).as_posix() for f in [*R.glob("film/scenes/*.js"), R / "film/things.js"] if f.exists() and re.search(r"import\s*\{[^}]*\bface\b[^}]*\}\s*from\s*['\"][^'\"]*cast\.js", f.read_text("utf-8")))
 
 
-def problems(J, ids, long, drawn=()):
+def style():
+    """The lines of the owner's house-style.md (tools/taste.py); [] when there is none, None when this cannot be known."""
+    try: import taste
+    except ImportError: return None
+    try: return [l for _, _, l in taste.lines(f)] if (f := taste.house(R)) else []
+    except OSError: return None
+
+
+def style():
+    """The lines of the owner's house-style.md (tools/taste.py): [] when there is none, None when it cannot be known."""
+    try: import taste; f = taste.house(R); return [l for _, _, l in taste.lines(f)] if f else []
+    except (ImportError, OSError, ValueError): return None
+
+
+def problems(J, ids, long, drawn=(), house=None):
     """What is missing or cannot be right. ids: the scenes that have a text; long: seconds; drawn: files with a face"""
     out = []; no = out.append; said = J.get("asked"); alone = said in ASKED[1:]
     if not text(J.get("order")): no('order: write down the words of the user as they came')
@@ -48,6 +62,7 @@ def problems(J, ids, long, drawn=()):
         if k == "length" and seconds(x["is"]) != long: no(f'length: the brief says {x["is"]}, film.json says {long} seconds')
         if x.get("from") not in FROM: no(f'{k}: where is it from? "from": ' + ", ".join(FROM))
         elif x["from"] == "answered" and alone: no(f'{k}: says "answered", but nobody was asked ("asked": "{said}"): then it is "assumed" or "given"')
+        elif x["from"] == "house-style" and house == []: no(f'{k}: says "house-style", but there is no house-style.md (python3 tools/taste.py): then it is "assumed" or "given"')
         if k == "viewer" and re.fullmatch(ALL, text(x["is"]), re.I): no('viewer: "everybody" helps with nothing. Who of them would miss this film, what do they know already, what looks cheap to them?')
     o = J.get("original") or {}; leave = text(o.get("leave"))
     if o.get("used") and not leave: no(f"original: {', '.join(o['used'])} of {o.get('link') or 'something that exists'} may be used only when the user said that they have the right to. Ask; without a yes make a new film on the same subject and use nothing of it (\"used\": [])")
@@ -111,11 +126,12 @@ def example(cfg):
 def missing(cfg):
     if example(cfg): return []
     J = load()
-    return problems(J, scenes(), cfg.get("length") or 0, faces()) if J else ["there is no script/brief.json"]
+    return problems(J, scenes(), cfg.get("length") or 0, faces(), style()) if J else ["there is no script/brief.json"]
 
 
 if __name__ == "__main__":
     cfg = json.loads((R / "film.json").read_text("utf-8")); bad = missing(cfg); J = load()
+    if says := style(): print("the owner's own style, look at each line before you decide (house-style.md):\n" + "\n".join("  " + l for l in says[:30]))
     if J: (R / "script/brief.md").write_text(page(J, cfg["title"]), encoding="utf-8")
     if bad: sys.exit("the brief is not complete (script/brief.json, explained in tools/brief.py and references/brief.md):\n" + "\n".join("  " + x for x in bad))
     if not J: print("the example needs no brief"); sys.exit()

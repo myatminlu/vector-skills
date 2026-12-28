@@ -145,6 +145,8 @@ Programs do not see whether a film is good, and you do not hear it. So:
 
 Then hand over: the film, the small one, cover, subtitles, description, where they are, how long the film is, what is not perfect, that a person should listen once, and at most three suggestions from `references/release.md` section 5 that help this user. Never say that something was checked when it was not.
 
+**When they have said how they like it,** keep it for the next film: `tools/taste.py --liked "…" --when "films for …" --said "their words"` (`--disliked`, `--set questions=one length=1:30`). Only what they said or chose, only what will be so in the next film too, never a client, a name, a figure. It goes into their `house-style.md`, not into this skill, and `film.py brief` shows it before the next film. Tell them in one sentence what you wrote down; `--forget N` takes it out.
+
 ## 6. What makes these jobs expensive
 Not the drawing, the conversation: films of five to six minutes took 50 to 110 million tokens (36 to 84 dollars) when everything was built from nothing. Keep outputs short (long ones into a file, then its end), look at sheets instead of single pictures, put many corrections into one step, wait for the end of background work instead of asking again and again, and start a new session for a new film. `scripts/tokens.py --since <start>` tells what a job in Claude Code has cost. If the user asks what a film *of yours* will cost: these numbers were measured on three films with a large model (say that with them), they are the upper end; with this starter it should be much less, and it grows with the length. Asked about their own way of making films: no numbers from here, tell them how to measure one film.
 
