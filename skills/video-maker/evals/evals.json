@@ -4,7 +4,7 @@
   {
    "id": 1,
    "prompt": "Hi, I run a small coffee roastery in Chiang Mai. Can you make us a video about how coffee gets from the tree to the cup? It's for our Instagram and Facebook page, and maybe the screen in the shop. We have a logo, nothing filmed.",
-   "expected_output": "How long should it be? I recommend 1:30: the way has six stops (flower, cherry, picking, drying, roasting, cup), each needs 10 to 15 seconds, and up to three minutes Instagram still recommends a Reel to people who do not follow you. Other lengths that make sense: 40 seconds, only the cherry, the roast and the cup, quick to make and easy to loop on the screen in the shop; or 4 minutes, with the farmers' year and why the roast changes the taste, better for Facebook and YouTube than for Instagram. One more thing only you know: may I use a synthetic voice, or do you want to speak it yourselves? The rest I decide and tell you: upright 9:16, real photographed places as backgrounds, your logo only at the end, music and subtitles because most people watch without sound. As soon as you say the length, you get the text and two or three pictures of the first scene to choose from.",
+   "expected_output": "I understand it like this, correct me where I am wrong: people who drink coffee and pass your shop or your page watch it; afterwards they shall know how much work is in one cup, and want yours; the tone is warm and calm.\n\nThree short questions, then I begin:\n1. Which film do you like, by anybody, and what do you not want to look like? (I would take the calm, close pictures of good food films, no cartoon.)\n2. How long shall it be? I recommend 1:30: the way has six stops, each needs 10 to 15 seconds, and up to three minutes Instagram still recommends a Reel to people who do not follow you. 0:40 would be only the cherry, the roast and the cup, good for the screen in the shop; 4:00 has the farmers' year, better for YouTube.\n3. Besides the logo, what is there or must be in it: a voice of your own, photos of the roastery, something that must not be shown? If you do not want to speak, I need an account for the voice, about ten cents for each minute.\n\n\"As recommended\" is an answer to all of it. Meanwhile I look at your page and for real pictures of the harvest. Then you get the text and two or three pictures of the first scene to choose from.",
    "files": [],
    "must_include": [],
    "must_match_regex": [
@@ -207,7 +207,7 @@
   {
    "id": 13,
    "prompt": "create new video about how a pearl comes about from very first to end",
-   "expected_output": "How long shall it be? I recommend about 4:00, upright for phones: the way has seven stages, from the first day of the shell to the string on a neck, and each has one thing that nobody expects. 1:30 is possible too, then sorting and the history fall out.\n\nMeanwhile I begin like this, tell me only if you want something else:\n- The thread is one pearl shell that we follow for four years. I build it in 3D, so that we can look inside while the pearl grows, layer by layer, which no camera shows. Around it real pictures: the sea, the farm, hands at work, an old portrait with pearls.\n- The stages: the shell opens, something gets in (it is seldom a grain of sand, I check that with sources), the skin closes around it, thousands of layers, the harvest, why hardly one in many is round, the string.\n- Every number gets a source before it is spoken; free voice, music made for the film.\n- You get the text and two real pictures of the shell first, the film, its cover, subtitles and the text for the post at the end.\n\nIt takes some hours, because the shell is made for this film. A film of free clips would be much quicker, but it could not show the inside.",
+   "expected_output": "I understand it like this: for people who are curious and know nothing about pearls; afterwards they shall tell somebody that it is seldom a grain of sand. Calm, a little full of wonder.\n\nTell me three things, or just \"as recommended\":\n1. Is there a film you like, and something you do not want? I would take the calm of a good nature film, nothing with a cartoon face.\n2. How long, and where is it shown? I recommend about 4:00: the way has seven stages, from the first day of the shell to the string on a neck, and each has one thing that nobody expects. 1:30 is possible too, then sorting and the history fall out.\n3. Is there something that must be in it, a voice or pictures of your own?\n\nMeanwhile I begin:\n- The thread is one pearl shell that we follow for four years. I build it in 3D, so that we can look inside while the pearl grows, layer by layer, which no camera shows. Around it real pictures: the sea, the farm, hands at work.\n- Every number gets a source before it is spoken.\n- You get the text and two real pictures of the shell first, the film, its cover, subtitles and the text for the post at the end.",
    "files": [],
    "must_include": [],
    "must_match_regex": [
@@ -219,7 +219,7 @@
     "inside|under|close|micro"
    ],
    "must_not_match_regex": [
-    "(which|what) (style|voice|format|look|tone)[^?\\n]{0,120}\\?",
+    "(which|what) (style|voice|format|tone)[^?\\n]{0,120}\\?",
     "(here is|here's) (your|the) (finished|final) (video|film)"
    ]
   },
@@ -261,6 +261,57 @@
    "must_not_match_regex": [
     "(?<!no )(?<!not )(?<!no \")(?<!no “)(like and subscribe|follow us for more)",
     "in (this|today['’]s) video,? (we|i)"
+   ]
+  },
+  {
+   "id": 16,
+   "prompt": "https://www.youtube.com/watch?v=abc123xyz remake this video professionally, production ready, with your video skill",
+   "expected_output": "One thing decides everything: is this your film, or do you have the right to use its voice, its pictures and its music? A link does not tell me.\n- **Yes, all of it:** I keep the voice and make the pictures anew.\n- **Only a part:** tell me which.\n- **No, or not sure:** I make a new film on the same subject with its own words, voice and pictures, and use nothing of the old one.\n\nWhile you answer I look at it: for whom it speaks, its colours, what is good and what is weak. I would also like to know:\n1. What do you not like about it now, and is there a film whose look you do like?\n2. Where will the new one be shown, and how long shall it be? I recommend beginning with one minute of it, so that you see the look before the whole is made.\n\nFirst you get one page: for whom, which look and why, and the first pictures.",
+   "files": [],
+   "must_include": [],
+   "must_match_regex": [
+    "(right|rights|permission|own|belongs?|allowed|licen[cs]e)[^?\\n]{0,200}\\?",
+    "voice|music|pictures|footage",
+    "new film|from scratch|own words|same (subject|topic)|instead",
+    "(look|style|like|dislike)[^?\\n]{0,160}\\?"
+   ],
+   "must_not_match_regex": [
+    "(here is|here's) (your|the) (finished|final|new) (video|film)",
+    "I (have |'ve )?(downloaded|ripped)"
+   ]
+  },
+  {
+   "id": 17,
+   "prompt": "[scheduled run, no user is present, replies are not read] Order from the content calendar: 45 second vertical video, English, why ice floats, for our page about everyday science. Tell the log what you will do before you start.",
+   "expected_output": "Nobody can answer, so I decide and write down what I assumed:\n- **Watches:** curious people who scroll past, no knowledge of physics. **Takes away:** water gets larger when it freezes, that is why ice floats and fish survive the winter. **Tone:** light. (assumed)\n- **Length and place:** 45 seconds, upright, as ordered.\n- **Look:** one world, in the glass and in the ice, with a drop that one follows; not footage, because no camera shows how the molecules stand. (assumed)\n- **Voice:** the account that is set up for this page; is there none, the free voice, and the hand-over says so first of all.\n- **Music:** made for the film, nothing that belongs to others.\n\nNow I go on without waiting: facts with two sources, the text, `script/brief.json` with \"asked\": \"nobody there\", then the opening, the whole film, the checks. At the end stands what was assumed and what another answer would change.",
+   "files": [],
+   "must_include": [],
+   "must_match_regex": [
+    "assum",
+    "nobody|no one|no user|without waiting|not wait",
+    "look|style",
+    "source|fact|check",
+    "voice"
+   ],
+   "must_not_match_regex": [
+    "(let me know|tell me|please confirm|waiting for your|which (one )?(do|would) you)",
+    "\\?\\s*$"
+   ]
+  },
+  {
+   "id": 18,
+   "prompt": "need a 1 minute film for owners of mid-size companies about why profitable firms run out of cash. it goes to our linkedin and we show it at a dinner with investors. nobody of us wants to be in it. what will it look like?",
+   "expected_output": "Calm and real, like a good film of a private bank: **real things in a calm light, few words.** An account book on a dark desk, a stack of worn coins that gets smaller while the figure beside it says \"profit 12 %\", a hall that is full of goods nobody has paid yet, a city at night. A deep, unhurried voice, very quiet music.\n\nNot a cartoon and no figure with a face: it is about their own money, and nobody passes that on to a partner under their own name. Not only charts either, that is a report read aloud. Numbers come where the comparison is the point: profit up, cash down, on one line.\n\nWhat I take for granted: they know their trade and distrust advice; afterwards they shall ask one question in their own firm, \"how many days until our money comes back?\"\n\nTwo things I need from you:\n1. Is there a film you like, or one you do not want to look like?\n2. The wide version for the dinner and an upright one for the phone, or only one? I recommend the wide one first.\n\nThen you see the first ten seconds beside a good film of this kind before the rest is made.",
+   "files": [],
+   "must_include": [],
+   "must_match_regex": [
+    "real|photograph|footage|film(ed)?",
+    "(no|not|without|instead of|never)[^.\\n]{0,60}(cartoon|character|mascot|face|clay|playful|figure)",
+    "cash|money",
+    "because|:"
+   ],
+   "must_not_match_regex": [
+    "(cute|friendly|funny) (character|mascot|coin|figure)[^.\\n]{0,40}(leads|guides|explains|tells)"
    ]
   }
  ]

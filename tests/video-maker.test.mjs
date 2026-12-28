@@ -73,6 +73,83 @@ describe('a new film', () => {
   });
 });
 
+// Nothing is spoken or drawn before it is known for whom the film is. Tested through film.py itself, for a list that is only printed was passed over before.
+describe('the brief', () => {
+  const good = {
+    order: 'make a video about why shops run out of money', kind: 'knowledge', asked: 'answered', length: { is: '1:00', from: 'answered' }, viewer: { is: 'owners of small shops, 35 to 60, distrust advice', from: 'assumed' }, message: { is: 'write down every evening who owes you what', from: 'assumed' }, tone: { is: 'calm', from: 'assumed' }, place: { is: 'Facebook, upright', from: 'answered' },
+    liked: [], disliked: ['cartoons'], must: [], never: [], original: { link: '', used: [], leave: '' }, look: { is: 'real things', why: 'it is about their own money, they trust what they could touch', not: 'figure: makes the subject small' }, bar: [{ is: 'a calm film of a bank', from: 'https://example.org/film' }],
+    findings: [{ what: 'most ask what to do with late payers', from: 'https://example.org/talk', shot: 'hook: opens with the unpaid bill on the desk' }, { what: 'late payment closes shops', from: 'https://example.org/study', shot: 'hook: says the number before the name of the film' }, { what: 'all films show piles of coins', from: 'https://example.org/films', shot: 'hook: shows the account book instead of coins' }],
+    material: [{ scene: 'hook', what: 'an old account book, scanned', from: 'https://example.org/book', licence: 'CC0' }],
+  };
+  const dir = () => film('brief'), put = (J, name = 'brief.json') => fs.writeFileSync(path.join(dir(), 'script', name), JSON.stringify(J)), run = (expected, ...args) => py(['tools/film.py', ...args], expected, dir());
+  const bad = (change, wanted) => { const J = structuredClone(good); change(J); put(J); assert.match(run(1, 'brief'), wanted); };
+  before(() => {
+    py([script('new_film.py'), 'brief', '--length', '1:00', '--title', 'Shops']);
+    const S = json(dir(), 'script', 'script.json'); S.scenes = [{ id: 'hook', lines: [{ say: 'Who owes you money?', show: 'Who owes you money?' }] }]; put(S, 'script.json');
+  });
+  const steps = [['voice'], ['draft'], ['draft', 'hook'], ['render'], ['render', 'hook'], ['finish'], ['all']];
+
+  test('a new film has an empty one, and every step that speaks or draws stops at it', () => {
+    assert.equal(json(dir(), 'script', 'brief.json').length.is, '1:00');
+    for (const step of steps) assert.match(run(1, ...step), /STOPPED: the brief is not complete[\s\S]*viewer: is missing[\s\S]*look: one of real things/, step.join(' '));
+    assert.ok(!fs.existsSync(path.join(dir(), 'build')), 'nothing was made');
+  });
+
+  test('without the file they stop as well, and a file that cannot be read says so', () => {
+    fs.rmSync(path.join(dir(), 'script', 'brief.json')); for (const step of steps) assert.match(run(1, ...step), /STOPPED[\s\S]*there is no script\/brief\.json/, step.join(' '));
+    fs.writeFileSync(path.join(dir(), 'script', 'brief.json'), '{'); assert.match(run(1, 'render'), /brief\.json cannot be read/);
+  });
+
+  test('a complete one lets them go on, and is written on one page for people', () => {
+    put(good); const said = run(0, 'brief');
+    assert.match(said, /the brief is complete[\s\S]*assumed[\s\S]*viewer: owners of small shops[\s\S]*tone: calm/); assert.doesNotMatch(said, /place: Facebook/);
+    const page = fs.readFileSync(path.join(dir(), 'script', 'brief.md'), 'utf8'); assert.match(page, /\*\*Viewer:\*\* owners of small shops.*\(assumed\)/); assert.match(page, /\*\*Place:\*\* Facebook, upright$/m); assert.match(page, /opens with the unpaid bill/);
+    for (const step of [['draft'], ['render'], ['finish']]) assert.doesNotMatch(run(1, ...step), /the brief is not complete/, `${step} stops later, at what comes next`);
+  });
+
+  test('what is only filled in is refused', () => {
+    for (const nobody of ['everybody', 'Everyone', 'the general public', 'people', 'လူတိုင်း']) bad((J) => { J.viewer.is = nobody; }, /viewer: "everybody" helps with nothing/);
+    bad((J) => { J.look.why = 'nice'; }, /why does it suit these viewers/); bad((J) => { J.look.not = 'the others'; }, /name the second best look/); bad((J) => { J.bar = []; }, /bar: one to three films/); bad((J) => { J.bar[0].from = 'a film I know'; }, /bar: one to three films/);
+    bad((J) => { J.findings.pop(); }, /findings: 2, at least 3/); bad((J) => { J.findings[0].shot = 'good to know'; }, /finding 1: which shot did it change/); bad((J) => { J.findings[1].shot = J.findings[0].shot; }, /finding 2: changes the same as another one/); bad((J) => { J.findings[0].shot = 'end: closes with the book'; }, /no scene end with a text/); bad((J) => { J.findings[2].from = 'the internet'; }, /finding 3: from where/);
+    bad((J) => { J.findings[0].evidence = '@somebody said it'; }, /without the names of people/); bad((J) => { J.length.is = '2:00'; }, /the brief says 2:00, film\.json says 60 seconds/);
+  });
+
+  test('a look needs what it is made of, and a drawn face belongs to one look only', () => {
+    bad((J) => { J.material = []; }, /material: nothing for hook/); bad((J) => { delete J.material[0].licence; }, /under which licence/); bad((J) => { J.material[0] = { scene: 'hook', what: 'a coin', from: 'made here' }; }, /needs real things, but only 0 of 1 scenes/);
+    const scene = path.join(dir(), 'film', 'scenes', 'hook.js'), was = fs.existsSync(scene) ? fs.readFileSync(scene, 'utf8') : null;
+    try {
+      fs.writeFileSync(scene, `import { face, hop } from '../cast.js';\n`); bad(() => {}, /has nobody with a drawn face, but film\/scenes\/hook\.js draws one/);
+      const J = structuredClone(good); J.look = { is: 'figure', why: 'for families who like to smile', not: 'real things: too stiff' }; put(J); run(0, 'brief');
+    } finally { was === null ? fs.rmSync(scene) : fs.writeFileSync(scene, was); }
+  });
+
+  test('where nobody can answer it goes on with what is assumed, but never claims an answer or a right', () => {
+    for (const asked of ['nobody there', 'told not to ask']) {
+      const J = structuredClone(good); J.asked = asked; put(J); assert.match(run(1, 'brief'), new RegExp(`place: says "answered", but nobody was asked \\("asked": "${asked}"\\)`));
+      for (const k of ['length', 'place']) J[k].from = 'assumed'; put(J); assert.match(run(0, 'brief'), /say it in your next message.*and go on:\n {2}length: 1:00/);
+      J.kind = 'remake'; J.also = { is: 'the old one is too slow', from: 'assumed' }; J.original = { link: 'https://example.org/old', used: ['voice'], leave: 'surely fine' }; put(J); assert.match(run(1, 'brief'), /"leave" must be words out of the order/);
+      J.original.used = []; put(J); run(0, 'brief');
+    }
+    bad((J) => { J.original = { link: 'https://example.org/old', used: ['voice', 'pictures'], leave: '' }; }, /voice, pictures of https:\/\/example\.org\/old may be used only when the user said that they have the right to/);
+    put(good);
+  });
+
+  test('the example needs none, and no other film can call itself the example', () => {
+    if (!fs.existsSync(film('example'))) py([script('new_film.py'), 'example', '--example']);
+    assert.match(py(['tools/film.py', 'brief'], 0, film('example')), /the example needs no brief/);
+    const f = path.join(dir(), 'film.json'), was = fs.readFileSync(f, 'utf8'); fs.rmSync(path.join(dir(), 'script', 'brief.json'));
+    fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(was), example: true })); assert.match(run(1, 'render'), /STOPPED/); fs.writeFileSync(f, was); put(good);
+  });
+
+  test('the questions stand in one place, in three sizes, and what nobody answers is written down', () => {
+    const read = (f) => fs.readFileSync(path.join(skill, f), 'utf8'), questions = read('references/questions.md'), brief = read('assets/starter/tools/brief.py');
+    assert.match(questions, /^FORM: (one|three|full)$/m); const rows = [...questions.matchAll(/^\| [A-I] \|.*$/gm)].map((m) => m[0].split('|').slice(-4, -1).map((x) => x.trim()));
+    assert.deepEqual([0, 1, 2].map((i) => rows.filter((r) => r[i] === '●').length), [1, 3, 9]);
+    for (const asked of ['answered', 'told not to ask', 'nobody there']) assert.ok(brief.includes(`"${asked}"`), asked); for (const asked of ['told not to ask', 'nobody there']) assert.ok(questions.includes(`"asked": "${asked}"`), asked);
+    const page = read('references/brief.md'); for (const look of ['real things', 'figure', 'footage', 'numbers', 'one world']) { assert.ok(brief.includes(`"${look}": "`), look); assert.ok(page.includes(`| \`${look}\` |`), look); }
+  });
+});
+
 describe('the voice', () => {
   const inFilm = (code, ...args) => {
     if (!fs.existsSync(film('voices'))) py([script('new_film.py'), 'voices', '--length', '30', '--lang', 'en', '--title', 'Voices']);
@@ -418,7 +495,7 @@ class Studio:
     def __exit__(self, *a): pass
     def told(self, *a): return ""
     def get(self, what, *a, **k): return {"video": b"drawn", "used": b"{}", "events": json.dumps({"shots": [{"id": "a0", "a": 0, "b": 5, "via": "cut"}, {"id": "b0", "a": 5, "b": 9, "via": "dip"}], "lines": []}).encode()}[what]
-calls = []; film.Studio = Studio; film.run = lambda *a, **k: None; film.tool = lambda *a, **k: calls.append([str(x) for x in a]); film.timeline = lambda: film.load("build/timeline.json")
+calls = []; film.briefed = lambda: None; film.Studio = Studio; film.run = lambda *a, **k: None; film.tool = lambda *a, **k: calls.append([str(x) for x in a]); film.timeline = lambda: film.load("build/timeline.json")
 film.draft(types.SimpleNamespace(names=["a"], width=None, n=None, every=None)); print(json.dumps(calls[-1]))`);
     const call = JSON.parse(py([probe]).trim().split('\n').at(-1)); assert.equal(call[0], 'rhythm'); const own = call[call.indexOf('--events') + 1];
     assert.equal(fs.readFileSync(at('build', 'events.json'), 'utf8'), whole); assert.notEqual(own, 'build/events.json'); assert.deepEqual(JSON.parse(fs.readFileSync(at(own), 'utf8')).shots.map((s) => s.id), ['a0']);

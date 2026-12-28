@@ -98,8 +98,8 @@ A finished film of 5 minutes has 300 to 450 MB. GitHub refuses files over 100 MB
 
 ## 8. Working with the user
 - Show two or three style pictures (real stills of the first scene, not descriptions) before the whole film is built, with a recommendation. Everything after that costs hours when it is wrong.
-- The length is asked with a recommendation for this subject (the few exceptions: SKILL.md 2); the length of the film before is no answer. `new_film.py` wants it, `film.py time` and `check` compare with it.
-- Few other questions: format, look and voice have defaults. Ask what only the user knows: brand, account for the voice, a wish that can be understood in two ways.
+- **The look was wrong for the people who watch**, though every check was "ok": figures with faces for owners of companies, refused as childish. Nobody had asked who watches or for a film they like, nobody had looked whether real things could be had, and the comparison with good films stood only in a sentence that could be passed over. Tool: `film.py brief`; nothing is spoken or drawn before it is complete. You: brief.md, *The look*.
+- Ask once, a few things, with recommendations (questions.md); a second round of questions costs more goodwill than a wrong guess that was shown. The length of the film before is no answer. `new_film.py` wants a length, `film.py time` and `check` compare with it.
 - When the answer is only text (a plan, a script, advice), this kit is no advantage by itself: judged blind it lost three times against answers without it, and won only after these were corrected: talk about the way of working, no ready text for the post, prices from here quoted as facts, no first step for today. What won: who does what on which day (look at the calendar, holidays too), words that can be pasted, an example that can be done in this season. So answer the question first, as briefly as somebody who knows the trade would, and leave the kit out of it.
 - A reviewer's finding is a claim. Look at the place in the film first; correct what is real, say why the rest is none. The same kind of mistake is usually in other scenes too: look for it there.
 

@@ -36,6 +36,7 @@ Health, money, law, safety: careful words, a source, one sentence of caution in 
 | `gemini` voice, `voice_check` | Google: the text, the takes |
 | `film.py music` | Google: the moods of the scenes with their seconds, no text of the film |
 | `fetch`, `setup` | Poly Haven, GitHub, npm, PyPI: only names of files |
+| the researches of the brief | search engines and the pages you open: the subject and the kind of viewers, never the name of the user, the client or an unpublished product |
 | `find.py` | Mixkit, Wikimedia, Openverse, NASA: the words you search for |
 
 Unpublished products, names of clients, private recordings: ask first, or use `private` in script.json, `"reader": false`, `"engine": "file"`. No names of the user or project in search requests or in the User-Agent.

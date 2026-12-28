@@ -2,6 +2,7 @@
 
   doctor                 is this computer ready: ffmpeg, node, Chrome, room on the disk, load
   setup                  Python packages (.venv), three.js, rooms, scans and fonts that film.json names
+  brief                  for whom, what for, which look, made of what: is script/brief.json complete? voice, draft, render, finish and all ask it and stop
   voice [scene ...]      let the text of script/script.json be spoken; with Gemini three takes of each scene (--takes 5 for more), and a listener chooses the best one; "take" in script.json overrules it
   time                   when is every word spoken: build/timeline.json. After each change of the text or the takes
   look NAME WHEN ...     pictures of these moments on one sheet: build/look/NAME.jpg. WHEN: 12.4, or hook+1.5 (seconds from the start of a scene), or a scene: start, middle and end of its shots and lines
@@ -102,10 +103,20 @@ def setup(a):
     tool("fetch"); print("ready")
 
 
+# ---------------------------------------------------------------- the brief
+sys.path.insert(0, str(R / "tools")); import brief as B
+
+
+def brief(a=None): sys.stdout.flush(); p = subprocess.run([sys.executable, "tools/brief.py"]); p.returncode and sys.exit(p.returncode)
+def briefed():
+    if bad := B.missing(CFG): raise Stop("STOPPED: the brief is not complete, nothing is spoken or drawn before it is (python3 tools/film.py brief):\n" + "\n".join("  " + x for x in bad))
+def alone(): return (B.load() or {}).get("asked") in B.ASKED[1:]
+
+
 # ---------------------------------------------------------------- voice and times
 def engine(): return load("script/script.json")["voice"].get("engine", "gemini")
 def voice(a):
-    e = engine()
+    briefed(); e = engine()
     if e == "gemini": tool("voice", *a.names, *(["--takes", a.takes] if a.takes else []))
     if e == "edge" or (e == "gemini" and load("script/script.json")["voice"].get("reader") is not False): tool("edge_ref")
     if e == "gemini":                                                                                   # last: a listener who is not there costs neither the takes nor the reading
@@ -281,7 +292,7 @@ def measure(files, shots, long):
 
 
 def draft(a):
-    T = timeline(); S =[s for s in T["scenes"] if not a.names or s["id"] in a.names]; w = a.width or (540 if H > W else 960); h = round(w * H / W / 2) * 2; t0 = time.time(); (R / "build/draft").mkdir(parents=True, exist_ok=True)
+    briefed(); T = timeline(); S =[s for s in T["scenes"] if not a.names or s["id"] in a.names]; w = a.width or (540 if H > W else 960); h = round(w * H / W / 2) * 2; t0 = time.time(); (R / "build/draft").mkdir(parents=True, exist_ok=True)
     if not S: raise Stop("no such scene")
     with Studio() as s:
         for x in S: said = s.get("video", 7200, **{"from": x["t0"], "to": x["t1"]}, w=w, h=h, fps=30, n=a.n or 2, crf=18, preset="veryfast", out=f"build/draft/{x['id']}.mp4").decode().strip(); print(said, flush=True)
@@ -310,7 +321,7 @@ def awake():
 
 
 def render(a):
-    ids = [s["id"] for s in timeline()["scenes"]]; old, why = old_scenes(); want = [i for i in old if not a.names or i in a.names]
+    briefed(); ids = [s["id"] for s in timeline()["scenes"]]; old, why = old_scenes(); want = [i for i in old if not a.names or i in a.names]
     if a.names and (x := set(a.names) - set(ids)): raise Stop(f"no scene {', '.join(x)}")
     if not want: print("every scene fits, nothing to draw"); return
     awake(); print(why.rstrip()); b = busy(); b and print("this will be slow:", ", ".join(b)); (R / "build/parts").mkdir(parents=True, exist_ok=True)
@@ -376,7 +387,7 @@ def sound(a=None):
 
 # ---------------------------------------------------------------- the finished files
 def finish(a):
-    old, why = old_scenes()
+    briefed(); old, why = old_scenes()
     if old: raise Stop("scenes are missing or old, draw them first (python3 tools/film.py render):\n" + why.rstrip())
     if not sound_fits(): print("the sound is older than the film, made again"); sound()
     (R / "out").mkdir(exist_ok=True); T = timeline(); (R / "build/join.txt").write_text("".join(f"file 'parts/{s['id']}.mp4'\n" for s in T["scenes"]), encoding="utf-8"); src = ["-f", "concat", "-safe", "0", "-i", "build/join.txt"]; ff = ["ffmpeg", "-v", "error", "-y"]
@@ -411,7 +422,8 @@ def check(a):
     with Studio() as s: one("words", "tools/layout.py", s.port); one("is the film what the studio draws now", "tools/same.py", s.port, f"out/{NAME}.mp4")
     one("licences and text of the page", "tools/page.py")
     if w := agreed(): print("\nWRONG  " + w); bad.append("the length")
-    if w := flat(): print("\nWRONG  " + w); bad.append("the voice")
+    if (w := flat()) and alone(): print("\nlook  " + w + ". Nobody could be asked: say it first of all when you hand the film over")
+    elif w: print("\nWRONG  " + w); bad.append("the voice")
     if bad: raise Stop("\n" + "\n".join(bad))
     print("\nall fine. What no program can see: look at the whole film once (python3 tools/film.py draft, or tools/sheets.py out/... folder --every 0.5) and let a person listen to the voice")
 
@@ -439,12 +451,12 @@ def photo(a):
 # ---------------------------------------------------------------- the whole way
 def status(a=None):
     ok = lambda b: "done" if b else "to do"; old, why = old_scenes() if TL.exists() else ([s["id"] for s in load("script/script.json")["scenes"]], ""); have = [s["id"] for s in load("script/script.json")["scenes"] if not (R / f"film/scenes/{s['id']}.js").exists()]
-    print(f"{NAME}: {W}x{H}" + (f", {clock(timeline()['duration'])}" if TL.exists() else "")); print("packages     ", ok(PY.exists() and (R / "engine/node_modules/three").exists())); print("times        ", ok(fresh_times())); print("scenes       ", "all written" if not have else "not written yet: " + " ".join(have))
+    print(f"{NAME}: {W}x{H}" + (f", {clock(timeline()['duration'])}" if TL.exists() else "")); print("packages     ", ok(PY.exists() and (R / "engine/node_modules/three").exists())); print("brief        ", "complete" if not B.missing(CFG) else "to do: python3 tools/film.py brief"); print("times        ", ok(fresh_times())); print("scenes       ", "all written" if not have else "not written yet: " + " ".join(have))
     print("drawn        ", "all" if not old else "missing or old: " + " ".join(old)); print("sound        ", ok(sound_fits())); print("finished film", ok(finished())); return old
 
 
 def everything(a):
-    doctor_quiet = shutil.which("ffmpeg") and shutil.which("node"); doctor_quiet or doctor(a)
+    briefed(); doctor_quiet = shutil.which("ffmpeg") and shutil.which("node"); doctor_quiet or doctor(a)
     if not (PY.exists() and (R / "engine/node_modules/three").exists()) or a.fresh: setup(a)
     else: tool("fetch")
     if not fresh_times(): voice(a); when()
@@ -455,7 +467,7 @@ def everything(a):
     check(a)
 
 
-COMMANDS = {"doctor": doctor, "setup": setup, "voice": voice, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "freeze": freeze}
+COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "voice": voice, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "freeze": freeze}
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("names", nargs="*")
     for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"studios": 2}.get(k))

@@ -8,6 +8,7 @@ Files · A scene · Shots · Words · Somebody with a face · Stage: how things 
 ## Files
 ```
 film.json              size, name, title, fonts, colours, chapters, rooms, grounds
+script/brief.json      for whom, which look, made of what (brief.md)
 script/script.json     what is said and shown        script/facts.md   sources        script/page.md   text for the page ({{chapters}}, {{credits}})
 film/scenes/<id>.js    one file for each scene, the same id as in script.json; cover.js is the cover
 film/things.js         things that several scenes show (never import one scene from another: a change would not be noticed)

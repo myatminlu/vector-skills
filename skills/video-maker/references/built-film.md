@@ -1,12 +1,12 @@
 # The built film: from one line to a film that people take for the work of a studio
 
-For "create a video about how X comes about, from the very first to the end", "how does X work", a knowledge film for a brand. Three films were made this way, each from one sentence (5:52, 6:12 and 5:01; a plant from planting to fruit, a chip from sand to the answer on a phone, a small animal that tells six secrets). Nobody wrote a brief. What made them good was not the sentence and not a list of rules, it was the work that followed without being asked for. This page asks for it.
+For "create a video about how X comes about, from the very first to the end", "how does X work", a knowledge film for a brand. Three films were made this way, each from one sentence (5:52, 6:12 and 5:01; a plant from planting to fruit, a chip from sand to the answer on a phone, a small animal that tells six secrets). One sentence, but not nothing: the first order named the length and showed a film whose look was liked, the second was made right after it with its tools, for the third there was a brand sheet and the user chose one of three stories. Where nobody knew these things, films were made well and missed their viewers. So brief.md comes first; what follows is the work that nobody asks for and everybody sees.
 
 ## Contents
 One line is a full order · One world · Somebody to watch · Changes that tell · What it looks like · The measure · Who plays the main thing · The opening first · The end · The main thing in 3D · Building it · Scenes · Fresh eyes and twelve points · Time
 
 ## One line is a full order
-The user says a subject. Everything else is yours: the thread, the stages, the look, the facts, the pictures. Ask for the length (SKILL.md 2), nothing else, and never answer a short order with a small film. Before you build, write for yourself, in the file with the plan:
+The user says a subject. The thread, the stages, the facts and the pictures are yours. Ask the few things that only they know (questions.md), and never answer a short order with a small film. Before you build, write for yourself, in the file with the plan:
 - **The thread:** the one thing that is on the screen from the first minute to the last and changes on the way. It gives the title ("the journey of a …").
 - **The stages**, 9 to 16 in five minutes, 3 to 5 in one and a half, with the one surprise in each: something that most people do not know, with a number or a picture that they will tell others.
 - **Who one watches**, what happens to it, how it has changed at the end (*Somebody to watch*).
