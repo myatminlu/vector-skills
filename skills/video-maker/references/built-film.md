@@ -34,6 +34,8 @@ The second comparison was lost as well (a hole in a tooth, 30 seconds; 81 of 120
 
 After this page was written, a third film (why an onion makes us cry) was made with it and won, 94 to 84 and 93 to 91: an onion that is cut, cries "Ouch!" and pays us back with its gas. What still cost it points stands below under *Fresh eyes*.
 
+**Only when the look is `figure`** (brief.md, *The look*): for children, families, people who are curious and like to smile. The same worm in a film for owners of companies would be the reason to refuse it. For them the main thing is a real one, always the same: the watch, the bill, the key. It too gets into trouble and comes back changed.
+
 **Cast the film before you write it.** One main figure, at most one other kind. Give it a role, something it wants, a moment in which it goes wrong, and a last picture in which it is different:
 
 | Role | For instance |

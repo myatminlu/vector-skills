@@ -39,6 +39,7 @@ def private(text, start):
     if re.search(r"https?://|www\.|\S@\S+\.\w", text): return "a link or an address"
     if re.search(r"\b(?=\S*\d)(?=\S*[A-Za-z])[\w-]{20,}\b", text): return "something that looks like a key"
     if re.search(r"\d[\d ().-]{6,}\d", text): return "a long number"
+    if m := re.search(r"\b[A-Z][a-z]+ (?:and |of |& )?[A-Z][a-z]+\b", text): return f'"{m[0]}", which looks like a name (small letters, when it is none)'
     a = pathlib.Path(start).resolve(); R = next((d for d in (a, *a.parents) if (d / "film.json").is_file()), None); names = []
     if R:
         try: names = [json.loads((R / "film.json").read_text("utf-8")).get("title", "")] + list(json.loads((R / "script/script.json").read_text("utf-8")).get("private", {}))
@@ -75,8 +76,9 @@ def main():
             i = next((i for i, l in enumerate(T) if re.match(rf"{k}: ", l)), None)
             if i is None: i = next((i for i, l in enumerate(T) if l.startswith("## ")), len(T)); T[i:i] = [f"{k}: {v}"] + ([""] if i < len(T) else [])
             else: T[i] = f"{k}: {v}"
+        shared = any((d / ".git").exists() for d in f.resolve().parents)
         for k, v in new.items():
-            line = f'- {v} ({a.when}; {datetime.date.today()}, "{a.said}")'; at = next((i for i, l in enumerate(T) if l.strip().lower() == PARTS[k].lower()), None)
+            line = f"- {v} ({a.when}; {datetime.date.today()}" + ("" if shared else f', "{a.said}"') + ")"; at = next((i for i, l in enumerate(T) if l.strip().lower() == PARTS[k].lower()), None)
             if at is None: T += ["", PARTS[k]]; at = len(T) - 1
             end = next((i for i in range(at + 1, len(T)) if T[i].startswith("#")), len(T)); have = [i for i in range(at + 1, end) if T[i].startswith("- ")]
             if len(have) >= 12: sys.exit(f"{f} has 12 lines under {PARTS[k][3:]} already: put two together (--forget N), else nobody reads it")
@@ -84,7 +86,7 @@ def main():
         text = "\n".join(T) + "\n"
         try: write(f, text)
         except OSError: f = here / NAME; write(f, text); print("the folder of your settings cannot be written here, so it lies beside the film: move it to ~/.config/video-maker/ to have it for every film")
-        print(f"written: {f}")
+        print(f"written: {f}" + (". It lies in a folder of git and goes along when that is pushed: the owner's words were left out, look whether the rest may be read by others" if shared else ""))
     if not f: print("no house-style.md yet: python3 taste.py --liked … after the owner has seen a film"); return
     print(f); [print(f"{i:3} {part + ': ' if part in PARTS else ''}{l}") for i, (_, part, l) in enumerate(lines(f), 1)]
 

@@ -26,7 +26,7 @@
   clip NAME FILE         a piece of real footage for the kit's clip(): --from 12 --to 40 [--height 1920]
   freeze                 keeps the present times for scenes that are written with fixed seconds (film/scenes/timeline.json)
 """
-import argparse, concurrent.futures as cf, contextlib, hashlib, json, os, pathlib, platform, re, secrets, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import argparse, concurrent.futures as cf, contextlib, hashlib, html, json, os, pathlib, platform, re, secrets, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 R = pathlib.Path(__file__).resolve().parent.parent; os.chdir(R)
 PY = R / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"); TL = R / "build/timeline.json"
 load = lambda f: json.loads((R / f).read_text("utf-8"))
@@ -122,7 +122,8 @@ def alone(): return (B.load() or {}).get("asked") in B.ASKED[1:]
 # ---------------------------------------------------------------- voice and times
 def engine(): return load("script/script.json")["voice"].get("engine", "gemini")
 def voice(a):
-    briefed(); e = engine()
+    briefed(); e = engine(); S = load("script/script.json")
+    if e == "gemini" and not S["voice"].get("style") and not all(x.get("style") for x in S["scenes"]): raise Stop('"style" under "voice" in script/script.json is empty: a few words on the delivery that fit the tone of the brief (' + B.text((B.load().get("tone") or {}).get("is")) + '), for instance "calm, clear, unhurried" or "warm, curious, lively"')
     if e == "gemini": tool("voice", *a.names, *(["--takes", a.takes] if a.takes else []))
     if e == "edge" or (e == "gemini" and load("script/script.json")["voice"].get("reader") is not False): tool("edge_ref")
     if e == "gemini":                                                                                   # last: a listener who is not there costs neither the takes nor the reading
@@ -140,19 +141,33 @@ def flat():
 def recording(a):
     """Nothing is spoken again and nothing is moved: second 12.4 of the recording is second 12.4 of the film."""
     if len(a.names) < 3 or not all("=" in x for x in a.names[2:]): raise Stop("recording FILE SUBTITLES hook=0 story=0:45 ...")
-    file, subs = (pathlib.Path(x).expanduser() for x in a.names[:2]); sec = lambda x: sum(float(p) * 60 ** k for k, p in enumerate(reversed(x.strip().split(" ")[0].replace(",", ".").split(":")))); at = [(k, sec(v)) for k, v in (x.split("=", 1) for x in a.names[2:])]; L = []
-    if bad := [str(f) for f in (file, subs) if not f.exists()]: raise Stop("not there: " + ", ".join(bad))
-    if [t for _, t in at] != sorted(t for _, t in at) or at[0][1] != 0 or any(not re.fullmatch(r"[a-z][\w-]*", k) for k, _ in at): raise Stop("the scenes one after the other, the first one at 0, with simple names: hook=0 story=0:45")
-    for block in re.split(r"\n\s*\n", subs.read_text("utf-8-sig").replace("\r", "")):
-        rows = [r.strip() for r in block.split("\n") if r.strip()]; i = next((i for i, r in enumerate(rows) if "-->" in r), None); t = " ".join(re.sub(r"<[^>]+>", "", r) for r in rows[i + 1:]).strip() if i is not None else ""
-        if t: x, y = rows[i].split("-->"); L.append({"say": t, "show": t.replace("|", " "), "at": round(sec(x), 3), "to": round(sec(y), 3)})
-    L.sort(key=lambda l: l["at"])
+    file, subs = (pathlib.Path(x).expanduser() for x in a.names[:2]); time_ = re.compile(r"(?:(\d+):)?(\d+):(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)")
+    def sec(x):
+        if not (m := time_.match(x.strip())): raise Stop(f'"{x.strip()[:40]}" is no time: 45, 0:45 or 1:02:45.5')
+        h, k, r, whole = m.groups(); return float((whole or r).replace(",", ".")) + 60 * int(k or 0) + 3600 * int(h or 0)
+    if bad := [str(f) for f in (file, subs) if not f.is_file()]: raise Stop("not there: " + ", ".join(bad))
+    at = [(k, sec(v)) for k, v in (x.split("=", 1) for x in a.names[2:])]; ids = [k for k, _ in at]
+    if [t for _, t in at] != sorted({t for _, t in at}) or at[0][1] != 0 or len(set(ids)) < len(ids) or any(not re.fullmatch(r"[a-z][\w-]*", k) for k in ids): raise Stop("the scenes one after the other, the first one at 0, each with a simple name of its own: hook=0 story=0:45")
+    raw = subs.read_bytes()
+    try: T = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig").splitlines()
+    except UnicodeDecodeError: raise Stop(f"{subs.name} is not UTF-8: save it as UTF-8 first (iconv -f WINDOWS-1252 -t UTF-8), and look whether its letters are right")
+    L = []; stop = re.compile(r"\s*[\d:.,]+\s*-->\s*[\d:.,]+")                                               # some files have no empty line between two subtitles: a line with a time begins a new one
+    for i, l in enumerate(T):
+        if stop.match(l): x, y = l.split("-->"); L.append({"rows": [], "at": round(sec(x), 3), "to": round(sec(y), 3)})
+        elif L and not L[-1].get("shut"):
+            if not l.strip(): L[-1]["shut"] = bool(L[-1]["rows"])
+            elif not (l.strip().isdigit() and i + 1 < len(T) and stop.match(T[i + 1])): L[-1]["rows"].append(l.strip())
+    L = [{"say": t, "show": t.replace("|", " "), "at": l["at"], "to": l["to"]} for l in L if (t := re.sub(r"\s+", " ", html.unescape(re.sub(r"</?[a-zA-Z][^>]*>|<\d[\d:.]*>|\{\\[^}]*\}", "", " ".join(l["rows"])))).strip())]; L.sort(key=lambda l: l["at"])
+    if not L: raise Stop(f"{subs.name}: no subtitle in it (.srt or .vtt)")
     for l, m in zip(L, L[1:]): l["to"] = min(l["to"], m["at"])                                              # subtitles of some makers overlap
     ends = [t for _, t in at[1:]] + [1e9]; scenes = [{"id": k, "lines": [l for l in L if t - .5 <= l["at"] < e - .5]} for (k, t), e in zip(at, ends)]
     if bad := [s["id"] for s in scenes if not s["lines"]]: raise Stop("no subtitle in " + ", ".join(bad))
-    f = R / "script/script.json"; S = json.loads(f.read_text("utf-8")) if f.exists() else {}; f.with_suffix(".before.json").write_text(json.dumps(S, ensure_ascii=False, indent=1), encoding="utf-8") if any(l.get("say") for s in S.get("scenes", []) for l in s["lines"]) else None
-    to = R / f"assets/voice/recording{file.suffix.lower()}"; to.parent.mkdir(parents=True, exist_ok=True); file.resolve() == to.resolve() or shutil.copy(file, to); f.write_text(json.dumps({"voice": {"engine": "recording", "file": str(to.relative_to(R))}, "read": S.get("read", {}), "private": S.get("private", {}), "scenes": scenes}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"script/script.json: {len(L)} lines in {len(scenes)} scenes. Correct what the subtitles heard wrong (say and show), then film.py time. Is the recording yours, or may you use it? script/brief.json, original")
+    f = R / "script/script.json"; S = json.loads(f.read_text("utf-8")) if f.exists() else {}; old = R / "script/script.before.json"
+    if any(l.get("say") for s in S.get("scenes", []) for l in s["lines"]):                                 # what was written by hand is never lost, also when this runs twice
+        while old.exists(): old = old.with_name(f"script.before-{int(m[1]) + 1 if (m := re.search(r'before-(\d+)', old.name)) else 2}.json")
+        old.write_text(json.dumps(S, ensure_ascii=False, indent=1), encoding="utf-8")
+    to = R / f"assets/voice/recording{file.suffix.lower()}"; to.parent.mkdir(parents=True, exist_ok=True); file.resolve() == to.resolve() or shutil.copy(file, to); f.write_text(json.dumps({"voice": {"engine": "recording", "file": to.relative_to(R).as_posix()}, "read": S.get("read", {}), "private": S.get("private", {}), "scenes": scenes}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"script/script.json: {len(L)} lines in {len(scenes)} scenes. Correct what the subtitles heard wrong (say and show), then film.py time. Whose is the recording? script/brief.json, original: nothing is drawn before that is said")
 
 
 def music(a): timeline(); tool("music", "--takes", a.takes or 1)
@@ -338,12 +353,12 @@ def gate(a):
     if B.example(CFG): print("the example needs no judge"); return
     try:
         if a.same is not None: G.same(a.same); print("noted; the rest may be drawn"); return
-        if a.go is not None: G.go(a.go); print("noted; the rest may be drawn"); return
+        if a.go is not None: G.go(a.go, a.alone); print("noted; the rest may be drawn"); return
         T = timeline(); ids = G.opening(); w = G.load().get("waiting"); now = G.state(ids); tell = lambda n: print(f'Somebody who did not build it looks now: another agent when there is one, a person, the user. Give them this sentence and nothing else, no intentions, no hint which film is yours:\n  Open {G.folder(n) / "READ.md"} and do what it says.\nThen run python3 tools/film.py gate again. Nobody else there? Do something else first, answer as "myself", stricter than you like')
         if w and (G.folder(w["round"]) / "answer.json").exists():
             ok, why = G.judge()
             if ok: print(G.how(CFG)[0] + ". The rest may be drawn"); return
-            lost = [r for r in G.load()["rounds"] if not r["passed"]]; raise Stop("NOT PASSED\n  " + "\n  ".join(why) + "\n" + ("Throw the weakest shot away and make another idea of it, do not mend it. Does the look itself not suit? Then script/brief.json first." if len(lost) < 2 else "Twice now. " + ('Nobody can be asked: go on with the better one and write down what stays weak: python3 tools/film.py gate --go "..."' if alone() else 'Show the user the pictures with what is weak, and ask: another look, or go on? Their words: python3 tools/film.py gate --go "..."')))
+            lost = [r for r in G.load()["rounds"] if not r["passed"]]; raise Stop("NOT PASSED\n  " + "\n  ".join(why) + "\n" + ("Throw the weakest shot away and make another idea of it, do not mend it. Does the look itself not suit? Then script/brief.json first." if len(lost) < 2 else "Twice now. " + ('Nobody can be asked. Did both not suit the viewers, then it is the look: another one in script/brief.json and one opening in it. Else go on with the better one and write down what stays weak: python3 tools/film.py gate --go "..."' if alone() else 'Show the user the pictures with what is weak, and ask: another look, or go on? Their words: python3 tools/film.py gate --go "...". They do not answer any more: --go "what stays weak" --alone')))
         if w and w["opening"] == now["opening"] and (G.folder(w["round"]) / "READ.md").exists(): tell(w["round"]); return
         if (p := G.load().get("fits")) and not G.missing(CFG): print(p["how"] + ". The rest may be drawn"); return
         good = {d.name: fs for d in sorted((R / "build/bar").glob("*")) if d.is_dir() and (fs := sorted((f for f in d.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")), key=lambda f: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", f.name)]))}
@@ -493,9 +508,10 @@ def check(a):
     if w := agreed(): print("\nWRONG  " + w); bad.append("the length")
     if (w := flat()) and alone(): print("\nlook  " + w + ". Nobody could be asked: say it first of all when you hand the film over")
     elif w: print("\nWRONG  " + w); bad.append("the voice")
-    if (h := G.how(CFG)) and h[1]: print("\nlook  " + h[0] + ". Tell it when you hand the film over")
+    h = G.how(CFG)
+    if h: print("\nlook  " * bool(h[1]) + "\nthe opening: " * (not h[1]) + h[0] + (". Say it first of all when you hand the film over" if h[1] else ""))
     if bad: raise Stop("\n" + "\n".join(bad))
-    print("\nall fine. What no program can see: look at the whole film once (python3 tools/film.py draft, or tools/sheets.py out/... folder --every 0.5) and let a person listen to the voice")
+    print(("\nNOT PASSED: the file is fine, but nobody found that the film suits its viewers." if h and h[1] == "lost" else "\nall fine.") + " What no program can see: look at the whole film once (python3 tools/film.py draft, or tools/sheets.py out/... folder --every 0.5) and let a person listen to the voice")
 
 
 # ---------------------------------------------------------------- footage
@@ -539,7 +555,7 @@ def everything(a):
 
 COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "gate": gate, "voice": voice, "recording": recording, "piece": piece, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "freeze": freeze}
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("--same"); p.add_argument("--go"); p.add_argument("names", nargs="*")
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("--same"); p.add_argument("--go"); p.add_argument("--alone", action="store_true"); p.add_argument("names", nargs="*")
     for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"studios": 2}.get(k))
     p.add_argument("--from", type=float); p.add_argument("--black", nargs="*", default=[]); p.add_argument("--photo", nargs="*"); p.add_argument("--fresh", action="store_true"); p.add_argument("--slow", action="store_true"); p.add_argument("--only"); p.add_argument("--crop"); p.add_argument("--without", action="append", default=[]); p.add_argument("--no-cut", action="store_true"); a = p.parse_args(); sys.stdout.reconfigure(line_buffering=True)
     for k in (signal.SIGTERM, signal.SIGHUP): signal.signal(k, lambda *_: sys.exit(143))

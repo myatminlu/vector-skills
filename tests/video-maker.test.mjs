@@ -77,7 +77,7 @@ describe('a new film', () => {
 describe('the brief', () => {
   const good = {
     order: 'make a video about why shops run out of money', kind: 'knowledge', asked: 'answered', length: { is: '1:00', from: 'answered' }, viewer: { is: 'owners of small shops, 35 to 60, distrust advice', from: 'assumed' }, message: { is: 'write down every evening who owes you what', from: 'assumed' }, tone: { is: 'calm', from: 'assumed' }, place: { is: 'Facebook, upright', from: 'answered' },
-    liked: [], disliked: ['cartoons'], must: [], never: [], original: { link: '', used: [], leave: '' }, look: { is: 'real things', why: 'it is about their own money, they trust what they could touch', not: 'figure: makes the subject small' }, bar: [{ is: 'a calm film of a bank', from: 'https://example.org/film' }],
+    liked: [], disliked: ['cartoons'], must: [], never: [], original: { link: '', used: [], leave: '' }, look: { is: 'real things', why: 'it is about their own money, they trust what they could touch', not: 'figure: makes the subject small', from: 'finding 1' }, bar: [{ is: 'a calm film of a bank', from: 'https://example.org/film' }],
     findings: [{ what: 'most ask what to do with late payers', from: 'https://example.org/talk', shot: 'hook: opens with the unpaid bill on the desk' }, { what: 'late payment closes shops', from: 'https://example.org/study', shot: 'hook: says the number before the name of the film' }, { what: 'all films show piles of coins', from: 'https://example.org/films', shot: 'hook: shows the account book instead of coins' }],
     material: [{ scene: 'hook', what: 'an old account book, scanned', from: 'https://example.org/book', licence: 'CC0' }],
   };
@@ -111,7 +111,7 @@ describe('the brief', () => {
     for (const nobody of ['everybody', 'Everyone', 'the general public', 'people', 'လူတိုင်း']) bad((J) => { J.viewer.is = nobody; }, /viewer: "everybody" helps with nothing/);
     bad((J) => { J.look.why = 'nice'; }, /why does it suit these viewers/); bad((J) => { J.look.not = 'the others'; }, /name the second best look/); bad((J) => { J.bar = []; }, /bar: one to three films/); bad((J) => { J.bar[0].from = 'a film I know'; }, /bar: one to three films/);
     bad((J) => { J.findings.pop(); }, /findings: 2, at least 3/); bad((J) => { J.findings[0].shot = 'good to know'; }, /finding 1: which shot did it change/); bad((J) => { J.findings[1].shot = J.findings[0].shot; }, /finding 2: changes the same as another one/); bad((J) => { J.findings[0].shot = 'end: closes with the book'; }, /no scene end with a text/); bad((J) => { J.findings[2].from = 'the internet'; }, /finding 3: from where/);
-    bad((J) => { J.findings[0].evidence = '@somebody said it'; }, /without the names of people/); bad((J) => { J.length.is = '2:00'; }, /the brief says 2:00, film\.json says 60 seconds/);
+    bad((J) => { J.findings[0].what = '@somebody said it'; }, /without the names of people/); for (const own of ['film.json', 'script/script.json', '../brief/film.json']) bad((J) => { J.findings[0].from = own; }, /finding 1: from where/); bad((J) => { J.length.is = '2:00'; }, /the brief says 2:00, film\.json says 60 seconds/);
   });
 
   test('a look needs what it is made of, and a drawn face belongs to one look only', () => {
@@ -119,18 +119,45 @@ describe('the brief', () => {
     const scene = path.join(dir(), 'film', 'scenes', 'hook.js'), was = fs.existsSync(scene) ? fs.readFileSync(scene, 'utf8') : null;
     try {
       fs.writeFileSync(scene, `import { face, hop } from '../cast.js';\n`); bad(() => {}, /has nobody with a drawn face, but film\/scenes\/hook\.js draws one/);
-      const J = structuredClone(good); J.look = { is: 'figure', why: 'for families who like to smile', not: 'real things: too stiff' }; put(J); run(0, 'brief');
+      const J = structuredClone(good); Object.assign(J, { disliked: [], viewer: { is: 'families with small children', from: 'given' }, look: { is: 'figure', why: 'for families who like to smile', not: 'real things: too stiff', from: 'assumed' } }); put(J); run(0, 'brief');
+      put(good); fs.writeFileSync(scene, `// import { face } from '../cast.js';\n`); run(0, 'brief'); fs.writeFileSync(scene, `import * as C from '../cast.js';\nC.face({});\n`); assert.match(run(1, 'brief'), /has nobody with a drawn face/); fs.writeFileSync(scene, `import { coin } from '../coin.js';\n`);
+      fs.writeFileSync(path.join(dir(), 'film', 'coin.js'), `import { face } from './cast.js';\nexport const coin = 1;\n`); assert.match(run(1, 'brief'), /film\/coin\.js draws one/); fs.rmSync(path.join(dir(), 'film', 'coin.js'));
     } finally { was === null ? fs.rmSync(scene) : fs.writeFileSync(scene, was); }
+  });
+
+  test('the look that was refused cannot be assumed again: a figure with a face for grown-ups, or against what they dislike', () => {
+    const cute = (J) => { J.look = { is: 'figure', why: 'it is warm and playful, everybody likes it', not: 'real things: harder to do', from: 'assumed' }; J.disliked = []; J.viewer.is = 'owners of companies'; };
+    bad(cute, /never only assumed for grown-ups \("owners of companies"\)/); bad((J) => { cute(J); delete J.look.from; }, /what tells you that these viewers like it/); bad((J) => { cute(J); J.look.from = 'finding 7'; }, /there is no finding 7/); bad((J) => { cute(J); J.viewer.is = 'owners of family businesses'; }, /never only assumed for grown-ups/);
+    for (const [k, no] of [['disliked', 'like a cartoon'], ['never', 'figures with faces'], ['disliked', 'ကလေးဆန်တာ']]) bad((J) => { cute(J); J.look.from = 'answered'; J[k] = [no]; }, new RegExp(`"figure", but this is not wanted: "${no}"`));
+    for (const from of ['answered', 'given', 'finding 1']) { const J = structuredClone(good); cute(J); J.look.from = from; put(J); run(0, 'brief'); }
+  });
+
+  test('what only the client knows is never invented, and a look is not promised before its material is there', () => {
+    const event = (is, from) => (J) => { J.kind = 'event'; J.also = { is, from }; }; bad(event('Friday, 6 PM', 'assumed'), /this is never assumed/); for (const [is, from] of [['Friday, 6 PM', 'given'], ['left out: the hour', 'assumed']]) { const J = structuredClone(good); event(is, from)(J); put(J); run(0, 'brief'); }
+    const f = path.join(dir(), 'script', 'script.json'), was = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, was.replaceAll('Who owes you money?', '')); try { bad((J) => { J.material = []; }, /material: nothing yet/); bad(() => {}, /there are not two real things for it yet/); } finally { fs.writeFileSync(f, was); }
+    bad((J) => { J.findings[0].from = 'own knowledge'; }, /finding 1: from where/); const J = structuredClone(good); J.internet = 'none'; J.findings[0].from = 'own knowledge'; put(J); assert.match(run(0, 'brief'), /nothing could be looked up: say that too/);
+  });
+
+  test('a field in another form is told and never ends in a stack trace', () => {
+    const odd = ['text', 5, true, ['a'], { is: ['a'] }, null]; for (const k of ['viewer', 'length', 'look', 'original', 'bar', 'findings', 'material', 'liked', 'asked', 'kind']) for (const v of odd) { const J = structuredClone(good); J[k] = v; put(J, 'odd.json'); }
+    const told = py(['-c', `import sys, json, copy; sys.path.insert(0, 'tools'); import brief as B
+G = json.loads(sys.argv[1]); n = 0
+for k in ("viewer", "length", "look", "original", "bar", "findings", "material", "liked", "disliked", "asked", "kind", "also", "order"):
+    for v in ("text", 5, True, ["a"], {"is": ["a"]}, [{"is": {}}], None):
+        J = B.shape({**copy.deepcopy(G), k: v}); p = B.problems(J, ["hook"], 60, [], None, True); B.page(J, "T"); n += 1
+print(n, B.shape([1])["wrong"][0][:34], B.shape({**G, "viewer": "owners"})["wrong"])`, JSON.stringify(good)], 0, dir()); assert.match(told, /^91 script\/brief\.json: has to begin .*viewer: has to look like \{"is"/);
+    bad((J) => { J.viewer = 'owners'; }, /viewer: has to look like/); assert.doesNotMatch(py(['tools/film.py', 'status'], 0, dir()), /Traceback/); fs.rmSync(path.join(dir(), 'script', 'odd.json')); put(good);
   });
 
   test('where nobody can answer it goes on with what is assumed, but never claims an answer or a right', () => {
     for (const asked of ['nobody there', 'told not to ask']) {
       const J = structuredClone(good); J.asked = asked; put(J); assert.match(run(1, 'brief'), new RegExp(`place: says "answered", but nobody was asked \\("asked": "${asked}"\\)`));
       for (const k of ['length', 'place']) J[k].from = 'assumed'; put(J); assert.match(run(0, 'brief'), /say it in your next message.*and go on:\n {2}length: 1:00/);
-      J.kind = 'remake'; J.also = { is: 'the old one is too slow', from: 'assumed' }; J.original = { link: 'https://example.org/old', used: ['voice'], leave: 'surely fine' }; put(J); assert.match(run(1, 'brief'), /"leave" must be words out of the order/);
+      J.kind = 'remake'; J.also = { is: 'the old one is too slow', from: 'assumed' }; J.original = { link: 'https://example.org/old', used: ['voice'], leave: 'surely fine' }; put(J); assert.match(run(1, 'brief'), /"leave" must be words out of the order/); J.original.leave = 'video'; put(J); assert.match(run(1, 'brief'), /"video" does not say that they may use it/);
       J.original.used = []; put(J); run(0, 'brief');
     }
     bad((J) => { J.original = { link: 'https://example.org/old', used: ['voice', 'pictures'], leave: '' }; }, /voice, pictures of https:\/\/example\.org\/old may be used only when the user said that they have the right to/);
+    { const J = structuredClone(good); J.original = { link: 'https://example.org/old', used: ['voice'], leave: 'yes, it is my own channel' }; put(J); run(0, 'brief'); J.original.leave = 'use the same voice again please'; put(J); assert.match(run(1, 'brief'), /"use the same voice again please" does not say that they may use it/); }
     put(good);
   });
 
@@ -427,7 +454,7 @@ describe('the gate', { skip }, () => {
   const at = (...parts) => path.join(film('gate'), ...parts), write = (f, x) => { fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.writeFileSync(at(f), typeof x === 'string' ? x : JSON.stringify(x)); };
   const kept = () => json(film('gate'), 'script', 'gate.json'), forget = () => { fs.rmSync(at('script', 'gate.json'), { force: true }); fs.rmSync(at('build', 'gate'), { recursive: true, force: true }); };
   const brief = (asked, look = 'numbers') => { const from = asked === 'answered' ? 'answered' : 'assumed', x = (is) => ({ is, from }); return {
-    order: 'a film about cash', kind: 'knowledge', asked, length: x('0:20'), viewer: x('owners of small shops'), message: x('look at it every evening'), tone: x('calm'), place: x('Facebook'), look: { is: look, why: 'one thing and one number in each picture', not: look === 'numbers' ? 'figure: too playful' : 'numbers: too dry' }, bar: [{ is: 'a calm film', from: 'https://example.org/a' }],
+    order: 'a film about cash', kind: 'knowledge', asked, length: x('0:20'), viewer: x('owners of small shops'), message: x('look at it every evening'), tone: x('calm'), place: x('Facebook'), look: { is: look, why: 'one thing and one number in each picture', not: look === 'numbers' ? 'figure: too playful' : 'numbers: too dry', from: 'finding 1' }, disliked: ['too loud'], bar: [{ is: 'a calm film', from: 'https://example.org/a' }],
     findings: [{ what: 'late payers are the first question', from: 'https://example.org/b', shot: 'hook: opens with the unpaid bill' }, { what: 'all others show coins', from: 'https://example.org/c', shot: 'end: closes with the book' }], material: ['hook', 'end'].map((scene) => ({ scene, what: 'a book', from: 'https://example.org/d', licence: 'CC0' })) }; };
   // film.py with a studio that draws one colour, keeps the numbers of the pictures (which only somebody who looks can know) and says which files the opening asked for
   const run = (expected, files, ...args) => { fs.writeFileSync(film('gate_probe.py'), `import sys, json, pathlib; sys.path.insert(0, ${JSON.stringify(at('tools'))}); import film, gate; USED = sys.argv[1]
@@ -446,12 +473,14 @@ def told(*a): n, key, codes = begin(*a); pathlib.Path("build/codes.json").write_
 gate.begin = told; film.Studio = Studio; film.PY = pathlib.Path(sys.executable); film.parts = lambda *a, **k: film.subprocess.CompletedProcess(a, 0, "0 30 0 1\\n" if a else "hook end", ""); film.awake = lambda: None; film.time.sleep = lambda n: None
 sys.argv = ["film.py", *sys.argv[2:]]; exec(compile(pathlib.Path("tools/film.py").read_text("utf-8").split('if __name__ == "__main__":')[1].join(["if True:", ""]), "film.py", "exec"), film.__dict__)`);
     return py([film('gate_probe.py'), JSON.stringify(Object.fromEntries(files.map((f) => [f, 'x']))), ...args], expected, film('gate')); };
-  const answer = (points = {}, all = {}) => { const { key, round } = kept().waiting, codes = json(film('gate'), 'build', 'codes.json'), films = {}; for (const [k, name] of Object.entries(key)) films[k] = { code: codes[k], fits: 8, made: 8, clear: 8, on: 8, cheap: 'no', weakest: 'picture 2: empty', ...(name === 'ours' ? points : {}) }; write(`build/gate/round-${round}/answer.json`, { by: 'another agent', films, ...all }); };
+  const answer = (points = {}, all = {}) => { const { key, round } = kept().waiting, codes = json(film('gate'), 'build', 'codes.json'), films = {}; for (const [k, name] of Object.entries(key)) films[k] = { code: codes[k], fits: 8, made: 8, clear: 8, on: 8, cheap: false, looks: '', weakest: 'picture 2: empty', ...(name === 'ours' ? points : {}) }; write(`build/gate/round-${round}/answer.json`, { by: 'another agent', films, ...all }); };
+  // twenty statements that stay and three that make it another opening in part, or wholly
+  const scene = (name, stay = 20) => [`import { book } from '../things.js';`, ...Array.from({ length: stay }, (_, i) => `const a${i} = ${i};`), ...Array.from({ length: 23 - stay }, (_, i) => `const ${name}${i} = '${name}';`), `book('${name}');`].join('\n');
   const stops = (wanted) => { for (const step of [['draft'], ['draft', 'end'], ['render'], ['render', 'end'], ['finish'], ['all']]) { const said = run(1, [], ...step); assert.match(said, wanted, step.join(' ')); assert.doesNotMatch(said, /DRAWN/, step.join(' ')); } };
   before(() => {
     py([script('new_film.py'), 'gate', '--length', '0:20', '--title', 'Cash']); const S = json(film('gate'), 'script', 'script.json'), words = (t) => [{ t, big: false, text: 'x', row: 0 }];
     S.scenes = [{ id: 'hook', lines: [{ say: 'Who owes you money?', show: 'Who owes you money?' }] }, { id: 'end', lines: [{ say: 'Look at it.', show: 'Look at it.' }] }]; write('script/script.json', S); write('script/brief.json', brief('answered'));
-    write('build/timeline.json', { duration: 20, scenes: [{ id: 'hook', t0: 0, t1: 12, lines: [{ t0: 1, t1: 2, words: words(1) }] }, { id: 'end', t0: 12, t1: 20, lines: [{ t0: 13, t1: 14, words: words(13) }] }] }); write('film/scenes/hook.js', '// one'); fs.writeFileSync(at('build', 'dot'), '');
+    write('build/timeline.json', { duration: 20, scenes: [{ id: 'hook', t0: 0, t1: 12, lines: [{ t0: 1, t1: 2, words: words(1) }] }, { id: 'end', t0: 12, t1: 20, lines: [{ t0: 13, t1: 14, words: words(13) }] }] }); write('film/scenes/hook.js', scene('one')); fs.writeFileSync(at('build', 'dot'), '');
   });
 
   test('without a judgement only the opening may be drawn', () => {
@@ -463,24 +492,27 @@ sys.argv = ["film.py", *sys.argv[2:]]; exec(compile(pathlib.Path("tools/film.py"
     write('build/bar/bank/1.png', 'x'); assert.match(run(1, [], 'gate'), /at least four pictures/);
     for (let i = 1; i < 5; i++) execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x806020:s=320x180', '-frames:v', '1', at('build', 'bar', 'bank', `${i}.png`)]);
     const said = run(0, [], 'gate'), { waiting } = kept(); assert.match(said, /round 1: hook beside 1 good films[\s\S]*Somebody who did not build it/); assert.deepEqual(Object.values(waiting.key).sort(), ['bank', 'ours']);
-    const paper = fs.readFileSync(at('build', 'gate', 'round-1', 'READ.md'), 'utf8'); assert.match(paper, /owners of small shops/); assert.doesNotMatch(paper + said, /\bours\b|one thing and one number/); assert.deepEqual(fs.readdirSync(at('build', 'gate', 'round-1')).sort(), ['A.jpg', 'B.jpg', 'READ.md']);
+    const paper = fs.readFileSync(at('build', 'gate', 'round-1', 'READ.md'), 'utf8'); assert.match(paper, /owners of small shops/); assert.match(paper, /Not wanted:\*\* too loud/); assert.doesNotMatch(paper + said, /\bours\b|one thing and one number/); assert.deepEqual(fs.readdirSync(at('build', 'gate', 'round-1')).sort(), ['A.jpg', 'B.jpg', 'READ.md']);
     for (const code of Object.values(json(film('gate'), 'build', 'codes.json'))) assert.ok(!paper.includes(code) && !fs.readFileSync(at('script', 'gate.json'), 'utf8').includes(code), 'the number stands only in the picture');
     stops(/round 1 waits for somebody who did not build it/);
-    answer({ code: '1' }); assert.match(run(1, [], 'gate'), /does not count[\s\S]*not the number that stands in the picture/); answer({ fits: 11 }); assert.match(run(1, [], 'gate'), /fits from 1 to 10/); answer({}, { by: 'me' }); assert.match(run(1, [], 'gate'), /by: another agent/); assert.equal(kept().rounds.length, 0);
+    answer({ code: '1' }); assert.match(run(1, [], 'gate'), /does not count[\s\S]*not the number that stands in the picture/); answer({ fits: 11 }); assert.match(run(1, [], 'gate'), /fits from 1 to 10/); answer({}, { by: 'me' }); assert.match(run(1, [], 'gate'), /by: another agent/); answer({ cheap: 'No, nothing childish' }); assert.match(run(1, [], 'gate'), /cheap is true or false/); answer({ cheap: true }); assert.match(run(1, [], 'gate'), /what looks cheap, and in which picture/); { const { key, round } = kept().waiting; write(`build/gate/round-${round}/answer.json`, { by: 'another agent', films: Object.fromEntries(Object.keys(key).map((k) => [k, 'good'])) }); assert.match(run(1, [], 'gate'), /has to look as in READ\.md/); } assert.equal(kept().rounds.length, 0);
   });
 
   test('what does not suit the viewers, looks cheap or stays behind is not passed, and the rest stays shut', () => {
-    for (const [points, wanted] of [[{ cheap: 'picture 1: a coin with eyes, for children' }, /NOT PASSED[\s\S]*looks cheap: picture 1/], [{ fits: 6 }, /does not suit the viewers \(6 of 10\)/], [{ fits: 7, made: 6, clear: 6, on: 6 }, /too far behind/], [{ on: 5 }, /on 5: below 6/]]) {
+    for (const [points, wanted] of [[{ cheap: true, looks: 'picture 1: a coin with eyes, for children' }, /NOT PASSED[\s\S]*looks cheap: picture 1/], [{ fits: 6 }, /does not suit the viewers \(6 of 10\)/], [{ fits: 7, made: 6, clear: 6, on: 6 }, /too far behind/], [{ on: 5 }, /on 5: below 6/]]) {
       if (!kept().waiting) run(0, [], 'gate'); answer(points); assert.match(run(1, [], 'gate'), wanted); stops(/was not passed: /);
     }
-    assert.match(run(0, [], 'gate'), /round 5/); answer({ cheap: 'too dark' }); assert.match(run(1, [], 'gate'), /Show the user the pictures with what is weak, and ask/);
+    assert.match(run(0, [], 'gate'), /round 5/); answer({ cheap: true, looks: 'too dark' }); assert.match(run(1, [], 'gate'), /Show the user the pictures with what is weak, and ask/);
   });
 
   test('passed, everything may be drawn, until the opening or the look is another one', () => {
     run(0, [], 'gate'); answer({ on: 7 }); assert.match(run(0, [], 'gate'), /passed in round 6, judged by another agent: 7\.8 points, the good films 8\.0/);
     for (const step of [['draft'], ['render']]) assert.match(run(1, [], ...step), /DRAWN/); assert.doesNotMatch(run(1, [], 'finish'), /STOPPED/);
     write('film/scenes/end.js', '// a later scene'); assert.match(run(1, [], 'draft'), /DRAWN/);
-    write('film/scenes/hook.js', '// two'); stops(/the opening has changed since it passed/); assert.match(run(1, [], 'gate', '--same', 'x'), /say what was changed/); run(0, [], 'gate', '--same', 'the second line stands lower'); assert.match(run(1, [], 'draft'), /DRAWN/); assert.deepEqual(kept().fits.since, ['the second line stands lower']);
+    write('film/scenes/hook.js', scene('one').replace('const a1', '  // only a remark\n  const a1')); assert.match(run(1, [], 'draft'), /DRAWN/, 'a comment is no change');
+    write('film/scenes/hook.js', scene('two')); stops(/the opening has changed since it passed/); assert.match(run(1, [], 'gate', '--same', 'x'), /say what was changed/); run(0, [], 'gate', '--same', 'the second line stands lower'); assert.match(run(1, [], 'draft'), /DRAWN/); assert.deepEqual(kept().fits.since, ['the second line stands lower']);
+    write('film/scenes/hook.js', scene('other', 2)); assert.match(run(1, [], 'gate', '--same', 'a small fix'), /only \d+% of the opening that was judged is still there/); write('film/scenes/hook.js', scene('two'));
+    write('film/things.js', 'export const book = () => 1;\nexport const lamp = () => 2;\n'); stops(/the opening has changed/); run(0, [], 'gate', '--same', 'the book has another cover'); write('film/things.js', 'export const book = () => 1;\nexport const lamp = () => 3;\nexport const door = 4;\n'); assert.match(run(1, [], 'draft'), /DRAWN/, 'things of later scenes do not count'); write('film/things.js', 'export const book = () => 5;\nexport const lamp = () => 3;\n'); stops(/the opening has changed/);
     write('script/brief.json', { ...brief('answered', 'figure') }); stops(/the look or the viewers in the brief are others/); assert.match(run(1, [], 'gate', '--same', 'only another look'), /no small correction/); write('script/brief.json', brief('answered'));
   });
 
@@ -490,21 +522,30 @@ sys.argv = ["film.py", *sys.argv[2:]]; exec(compile(pathlib.Path("tools/film.py"
   });
 
   test('the word of the user counts, but only for pictures that they could see', () => {
-    forget(); assert.match(run(1, [], 'gate', '--go', 'I like it, go on'), /the user has to see it first/); run(0, [], 'gate'); write('film/scenes/hook.js', '// three'); assert.match(run(1, [], 'gate', '--go', 'I like it, go on'), /is another one than the one in the pictures/);
-    run(0, [], 'gate'); run(0, [], 'gate', '--go', 'I like it, go on'); assert.match(run(1, [], 'draft'), /DRAWN/); assert.match(kept().fits.how, /the user saw the opening and said: I like it, go on/); assert.equal(kept().fits.weak, false);
+    forget(); assert.match(run(1, [], 'gate', '--go', 'I like it, go on'), /the user has to see it first/); run(0, [], 'gate'); write('film/scenes/hook.js', scene('three')); assert.match(run(1, [], 'gate', '--go', 'I like it, go on'), /is another one than the one in the pictures/);
+    run(0, [], 'gate'); run(0, [], 'gate', '--go', 'I like it, go on'); assert.match(run(1, [], 'draft'), /DRAWN/); assert.match(kept().fits.how, /the user saw the opening and said: I like it, go on/); assert.equal(kept().fits.weak, '');
   });
 
   test('where nobody can be asked it never waits: two different openings, then on with what stays weak, and that is said at the end', () => {
     forget(); write('script/brief.json', brief('nobody there')); run(0, [], 'gate'); answer({ on: 4 }); assert.match(run(1, [], 'gate'), /Throw the weakest shot away/); assert.match(run(1, [], 'gate', '--go', 'the coin is plain'), /two different openings have to be tried first \(1 so far\)/);
     run(0, [], 'gate'); answer({ on: 4 }); run(1, [], 'gate'); assert.match(run(1, [], 'gate', '--go', 'the coin is plain'), /1 so far/);
-    write('film/scenes/hook.js', '// four'); run(0, [], 'gate'); answer({ on: 5 }); assert.match(run(1, [], 'gate'), /Nobody can be asked: go on with the better one/); run(0, [], 'gate', '--go', 'the coin is plain'); assert.match(run(1, [], 'draft'), /DRAWN/); assert.equal(kept().fits.weak, true);
-    assert.match(py(['-c', "import sys; sys.path.insert(0, 'tools'); import film; print(film.G.how(film.CFG))"], 0, film('gate')), /still weak: the coin is plain', True/);
+    write('film/scenes/hook.js', scene('three') + '\n// a space and a remark  '); assert.match(run(1, [], 'gate', '--go', 'the coin is plain'), /1 so far/); write('film/scenes/hook.js', scene('four')); run(0, [], 'gate'); answer({ on: 5 }); assert.match(run(1, [], 'gate'), /Nobody can be asked\. Did both not suit the viewers, then it is the look/); run(0, [], 'gate', '--go', 'the coin is plain'); assert.match(run(1, [], 'draft'), /DRAWN/); assert.equal(kept().fits.weak, 'lost');
+    assert.match(py(['-c', "import sys; sys.path.insert(0, 'tools'); import film; print(film.G.how(film.CFG))"], 0, film('gate')), /was not passed \(3 rounds\) and nobody could be asked; still weak: the coin is plain', 'lost'/); assert.match(fs.readFileSync(at('tools', 'film.py'), 'utf8'), /NOT PASSED: the file is fine, but nobody found/);
+  });
+
+  test('two openings that do not suit the viewers mean another look, also when nobody is there; and a user who is gone is no dead end', () => {
+    for (const [asked, more] of [['nobody there', []], ['answered', ['--alone']]]) {
+      forget(); write('script/brief.json', brief(asked)); for (const name of ['five', 'six']) { write('film/scenes/hook.js', scene(name)); run(0, [], 'gate'); answer({ fits: 2 }); run(1, [], 'gate'); }
+      assert.match(run(1, [], 'gate', '--go', 'a little childish', ...more), /it is the look \("numbers"\) and not the shot/); stops(/was not passed/);
+      write('script/brief.json', brief(asked, 'one world')); write('film/scenes/hook.js', scene('seven')); run(0, [], 'gate'); answer({ fits: 5 }); run(1, [], 'gate'); run(0, [], 'gate', '--go', 'the light is flat', ...more); assert.match(run(1, [], 'draft'), /DRAWN/); assert.equal(kept().fits.weak, 'lost');
+    }
+    write('script/brief.json', brief('answered'));
   });
 
   test('judged by its builder, or without a good film beside it, everything has to be better', () => {
     forget(); fs.rmSync(at('build', 'bar'), { recursive: true }); write('script/brief.json', brief('nobody there')); assert.match(run(0, [], 'gate'), /Without one beside it everything has to be 7/); answer({ on: 6 }); assert.match(run(1, [], 'gate'), /on 6: below 7 \(no good film beside it\)/);
     run(0, [], 'gate'); answer({ on: 7 }, { by: 'myself' }); assert.match(run(1, [], 'gate'), /on 7: below 8 \(judged by its builder\)/);
-    run(0, [], 'gate'); answer({}, { by: 'myself' }); assert.match(run(0, [], 'gate'), /judged by its builder: 8\.0 points, without a good film beside it/); assert.equal(kept().fits.weak, true);
+    run(0, [], 'gate'); answer({}, { by: 'myself' }); assert.match(run(0, [], 'gate'), /judged by its builder: 8\.0 points, without a good film beside it/); assert.equal(kept().fits.weak, 'own');
   });
 
   test('the example needs none', () => {
@@ -703,7 +744,7 @@ describe('the taste of the owner', () => {
 
   test('is only taste: nobody\'s name, link, number or key, and not what nobody said', () => {
     const was = fs.readFileSync(kept(), 'utf8'), no = (text, why) => assert.match(run(['--liked', text, '--when', 'always', '--said', 'yes'], 1), why);
-    assert.match(run(['--liked', 'fast cuts'], 1), /what nobody said is your taste/); no('like https://example.org/x', /a link or an address/); no('like a@example.org', /a link or an address/); no('call 09 123 456 789', /a long number/); no('sk1234567890abcdefghijk', /looks like a key/); no('x'.repeat(161), /one short sentence/);
+    assert.match(run(['--liked', 'fast cuts'], 1), /what nobody said is your taste/); no('like https://example.org/x', /a link or an address/); no('like a@example.org', /a link or an address/); no('call 09 123 456 789', /a long number/); no('sk1234567890abcdefghijk', /looks like a key/); no('x'.repeat(161), /one short sentence/); no('made for Acme Bakery', /"Acme Bakery", which looks like a name/);
     fs.mkdirSync(path.join(work(), 'script'), { recursive: true }); fs.writeFileSync(path.join(work(), 'film.json'), JSON.stringify({ title: 'Golden Leaf' })); fs.writeFileSync(path.join(work(), 'script', 'script.json'), JSON.stringify({ private: { Maythu: 'she' } }));
     no('the blue of golden leaf', /"Golden Leaf", a name out of this film/); no('as Maythu wants it', /a name out of this film/); assert.match(run(['--set', 'questions=none'], 1), /one\|three\|full/); assert.match(run(['--set', 'client=x'], 1), /known are/); assert.equal(fs.readFileSync(kept(), 'utf8'), was);
   });
@@ -714,9 +755,13 @@ describe('the taste of the owner', () => {
     assert.match(run(liked, 1, copy, path.join(copy, 'scripts', 'taste.py')), /not into the skill/); assert.equal(fs.readFileSync(path.join(copy, 'house-style.md'), 'utf8'), '# x\n');
   });
 
+  test('in a folder of git the words of the owner stay out, and it is said', () => {
+    const d = film('taste/repo'); fs.mkdirSync(path.join(d, '.git'), { recursive: true }); fs.writeFileSync(path.join(d, 'house-style.md'), '# x\n'); assert.match(run(liked, 0, d), /goes along when that is pushed/); const text = fs.readFileSync(path.join(d, 'house-style.md'), 'utf8'); assert.match(text, /real things in a warm light \(films for owners of companies; [\d-]+\)/); assert.doesNotMatch(text, /much better/);
+  });
+
   test('the owner is heard before the next film is planned, and a style that is not there is not believed', () => {
     run([...liked, '--set', 'questions=three']); py([script('new_film.py'), 'taste/films/two', '--length', '30', '--lang', 'en', '--title', 'Two']); const two = film('taste/films/two'), f = path.join(two, 'script', 'brief.json'), J = json(two, 'script', 'brief.json'); J.tone = { is: 'calm', from: 'house-style' }; fs.writeFileSync(f, JSON.stringify(J));
-    const brief = () => run([], 1, two, path.join(two, 'tools', 'brief.py')); let told = brief(); assert.match(told, /the owner's own style[\s\S]*questions: three[\s\S]*real things in a warm light/); assert.ok(!/there is no house-style/.test(told));
+    const brief = () => run([], 1, two, path.join(two, 'tools', 'brief.py')); let told = brief(); assert.match(told, /the owner's own style[\s\S]*questions: three[\s\S]*liked: real things in a warm light/); assert.ok(!/there is no house-style/.test(told));
     fs.rmSync(kept()); told = brief(); assert.match(told, /tone: says "house-style", but there is no house-style\.md/); assert.ok(!/own style/.test(told));
   });
 });
@@ -741,9 +786,16 @@ describe('real things and a finished recording', { skip }, () => {
   test('what cannot be a recording of this film is told', () => {
     const say = (...x) => py([at('tools', 'film.py'), 'recording', ...x], 1);
     assert.match(say(at('talk.wav'), at('talk.vtt')), /recording FILE SUBTITLES hook=0/); assert.match(say(at('no.wav'), at('talk.vtt'), 'hook=0'), /not there: .*no\.wav/);
-    assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=1'), /the first one at 0/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', '../end=7'), /simple names/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'end=0:09.9'), /no subtitle in end/);
+    assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=1'), /the first one at 0/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', '../end=7'), /a simple name of its own/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'end=0:09.9'), /no subtitle in end/);
+    assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'hook=7'), /a simple name of its own/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'end=abc'), /"abc" is no time/); fs.writeFileSync(at('latin.srt'), Buffer.from('1\n00:00:01,000 --> 00:00:02,000\ncaf\xe9\n', 'latin1')); assert.match(say(at('talk.wav'), at('latin.srt'), 'hook=0'), /not UTF-8/); fs.writeFileSync(at('empty.srt'), ''); assert.match(say(at('talk.wav'), at('empty.srt'), 'hook=0'), /no subtitle in it/);
     const j = json(film('reel'), 'script', 'script.json'), was = JSON.stringify(j); j.scenes[1].lines[0].at = 2; fs.writeFileSync(at('script', 'script.json'), JSON.stringify(j)); assert.match(py([at('tools', 'timeline.py')], 1), /after the line before it/);
     fs.writeFileSync(at('script', 'script.json'), was);
+  });
+
+  test('subtitles come in many forms, what was written by hand is never lost, and it is asked whose voice it is', () => {
+    const odd = '1\n00:00:01,000 --> 00:00:02,000\n<i>Salt &amp; pepper</i>, 3 < 5\n2\n00:00:02,000 --> 00:00:03,000\n1976\n3\n0:00:05.5 --> 0:00:06\nThe end\n'; fs.writeFileSync(at('odd.srt'), Buffer.from('\ufeff' + odd, 'utf16le')); const f = at('script', 'script.json'), was = fs.readFileSync(f, 'utf8'), kept = fs.readFileSync(at('script', 'script.before.json'), 'utf8');
+    py([at('tools', 'film.py'), 'recording', at('talk.wav'), at('odd.srt'), 'hook=0']); assert.deepEqual(json(film('reel'), 'script', 'script.json').scenes[0].lines.map((l) => [l.say, l.at, l.to]), [['Salt & pepper, 3 < 5', 1, 2], ['1976', 2, 3], ['The end', 5.5, 6]]);
+    assert.equal(fs.readFileSync(at('script', 'script.before.json'), 'utf8'), kept); assert.ok(fs.existsSync(at('script', 'script.before-2.json'))); assert.match(py([at('tools', 'film.py'), 'brief'], 1, film('reel')), /the voice of this film is a recording that exists\. Whose is it\?/); fs.writeFileSync(f, was);
   });
 
   test('an effect stays under the voice while somebody speaks, and keeps its strength between the sentences', () => {

@@ -11,6 +11,11 @@ That word is the switch: `three` (usual), `one` (quickest) or `full` (work for a
    > I understand it like this, correct me where I am wrong. **Who watches:** owners of small shops who know their trade and have no time. **What they shall take away:** count your stock on one fixed day. **Tone:** calm, one owner to another.
 4. End with a way to say yes to all of it at once: "Go on as recommended".
 
+The length (B) is asked with two or three choices, the recommended one first, each with what fits in and what falls out:
+> 1. **1:30 (recommended)**: the question, the three steps, the answer; fits TikTok, Reels and Shorts
+> 2. 0:40: only the question and the answer, quickly made
+> 3. 4:00: with the history and two examples, for YouTube
+
 ## The questions
 | | Question | Choices to offer | one | three | full |
 |---|---|---|---|---|---|
@@ -51,6 +56,14 @@ It must never happen that a film does not come because a question stood open.
 | **Nobody is there**: an automatic run, a schedule, an order from a program or another agent, one single turn, no way to ask, a question that comes back empty or refused | do not end your turn with a question. `"asked": "nobody there"` |
 | Somebody is there but silent | go on with everything that does not depend on the answer; then as if nobody were there |
 
-In all three: take your recommendation for every question, mark it `"from": "assumed"` in `script/brief.json`, tell all assumptions in one short paragraph at the beginning of your message, **and go on in the same turn, up to the finished film**. Later choices (which look, which opening) you make yourself too and say why. Two things are never assumed: a right to use what belongs to others, and a purchase.
+In all three: take your recommendation for every question, mark it `"from": "assumed"` in `script/brief.json`, tell all assumptions in one short paragraph at the beginning of your message, **and go on in the same turn, up to the finished film**. Later choices (which look, which opening) you make yourself too and say why. Four things are never assumed: a right to use what belongs to others, a purchase, a fact that only the client knows (price, day, proof: the film is made without it, `"left out: the price"`), and that grown-ups like a drawn face.
+
+| What a lone agent may miss | Then |
+|---|---|
+| An account for the voice | `"engine": "edge"` in script.json, without `agreed`; `check` tells it at the end and lets the film through, because nobody was there |
+| Another agent as judge of the opening | after something else, answer as `"myself"`, stricter than you like (brief.md, *The gate*) |
+| A browser for pictures of good films | no `build/bar`: everything has to be 7 or more |
+| The net | `"internet": "none"` in the brief, `"from": "own knowledge"`; no invented links. The user hears that nothing was looked up |
+| The user, who answered at the beginning and is gone | `film.py gate --go "what stays weak" --alone` |
 
 At the end say once more, first of all, what was assumed and what a different answer would change.

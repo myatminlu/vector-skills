@@ -73,10 +73,10 @@ Never take the first one: two takes of the same voice, text and style got 57 and
 
 ## One recording for the whole film
 A talk, a lesson, a podcast, a film that gets new pictures, and the voice is to stay as it is: nothing is spoken again, cut or moved. `python3 tools/film.py recording talk.m4a talk.srt hook=0 cause=0:41 end=2:10` takes the subtitles as the text and the scenes with the seconds at which they begin (`.srt` or `.vtt`); second 12.4 of the recording is second 12.4 of the film. Then:
-1. Read the text against the sound: subtitles made by a machine hear names, numbers and foreign words wrongly. Correct `say` and `show`; `at` and `to` only when a line begins too early.
-2. `film.py time`. A line is right to a quarter of a second, the words in it are spread by their letters: a sign that has to hit one word wants a short line of its own.
-3. The recording has pauses, coughs, a jingle, or only its best minute is wanted: cut it first (`tools/edit.py`), then take it.
-4. Whose is it? `original` in the brief: without their leave nothing is made of it. A voice is not copied by a machine, and nothing is put into the mouth of somebody who did not say it.
+1. `original` in the brief: the file, `"used": ["voice"]`, and the words with which the user said that it may be used. Nothing is drawn before. A voice is not copied by a machine, and nothing is put into the mouth of somebody who did not say it.
+2. Read the text against the sound: subtitles made by a machine hear names, numbers and foreign words wrongly. Correct `say` and `show`; `at` and `to` only when a line begins too early.
+3. `film.py time`. A line is right to a quarter of a second, the words in it are spread by their letters: a sign that has to hit one word wants a short line of its own.
+4. The recording has pauses, coughs, a jingle, or only its best minute is wanted: cut it first (`tools/edit.py`), then take it.
 
 ## Without a voice
 `"engine": "none"`: lines stand as long as people need to read them, `secs` sets it by hand. Music is louder then by itself.
