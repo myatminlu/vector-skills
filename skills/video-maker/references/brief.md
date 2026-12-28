@@ -9,8 +9,8 @@ The order · What was given · Seven researches · Looking at a good film · The
 | Minutes | What |
 |---|---|
 | 0–3 | open everything that was given |
-| 3–5 | the questions with your assumptions, once (questions.md). Do not wait for the answer with what follows |
-| 5–20 | the researches, several at the same time, at most five findings kept |
+| 3–8 | the questions, all at once, with your recommendations (questions.md, `ask.py`). Do not wait for the answer with what follows |
+| 8–20 | the researches, several at the same time, at most five findings kept |
 | then | look, material, `script/brief.json`, `python3 tools/film.py brief` until it says complete; tell the user in five sentences: for whom, what they shall take away, which look and why not the other, which film is the measure, what was assumed |
 
 A film of 30 seconds takes the researches with ●, 10 minutes in all. A film that exists and is only mended: none of this.
@@ -59,7 +59,7 @@ Decided by who watches and what it is about, not by what this kit does best. The
 | `numbers` | figures, lines, comparisons that move, one thing in each picture | it is a table that is read aloud |
 | `one world` | one place in 3D where no camera comes (built-film.md, *One world*) | the main thing looks like plastic |
 
-Then three things to check it, all in the brief: **why** it suits these viewers, why **not** the second best, and **from** where you know that they like it: the user said it, or finding 2 is a film of this kind that they watch. A figure with a face is never only assumed for grown-ups, and never taken when "like a cartoon" stands under what they dislike: the program refuses both. And one question that has stopped wrong films: *would this viewer send it to a colleague under their own name?* A drawn face in any look but `figure` is refused by the program, for that was the mistake.
+Then three things to check it, all in the brief: **why** it suits these viewers, why **not** the second best, and **from** where you know that they like it: the user said it, or finding 2 is a film of this kind that they watch. A figure with a face is never only assumed or recommended for grown-ups, and never taken when "like a cartoon" stands under what they dislike: the program refuses both. And one question that has stopped wrong films: *would this viewer send it to a colleague under their own name?* A drawn face in any look but `figure` is refused by the program, for that was the mistake.
 
 ## Can it be had?
 Before the look is promised, one search for each scene. A look of real things without real things becomes a film of plain models. Less than half of the scenes have something real, and the look asks for it: change the look or the scenes now. For things that nobody has photographed: `made here`.
@@ -68,7 +68,7 @@ Before the look is promised, one search for each scene. A look of real things wi
 `script/brief.json` lies in each new film; `tools/brief.py` explains every field. Then `python3 tools/film.py brief` says what is missing and writes `script/brief.md`, one page for people. Until it is complete `voice`, `draft`, `render`, `finish` and `all` stop; `look` works, to try something out. An example of the parts that are filled in badly most often:
 
 ```json
-"viewer": {"is": "owners of shops with 2 to 20 people, 35 to 60, know their trade, distrust advice; cartoons look cheap to them", "from": "assumed"},
+"viewer": {"is": "owners of shops with 2 to 20 people, 35 to 60, know their trade, distrust advice; cartoons look cheap to them", "from": "answered"},
 "look": {"is": "real things", "why": "they trust what they could touch, and it is about their own money", "not": "figure: a coin with eyes makes the subject small", "from": "finding 1"},
 "bar": [{"is": "opening of a film of a private bank: one object, one light, one sentence", "from": "https://…"}],
 "findings": [{"what": "under four films the first question is 'and if a customer pays late?'", "from": "https://…", "shot": "hook: opens with the unpaid bill on the desk instead of a greeting"}]

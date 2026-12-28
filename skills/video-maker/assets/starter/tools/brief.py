@@ -6,10 +6,12 @@ It cannot see whether a thing is true, but it refuses what is only filled in: a 
   order      the words of the user, as they came
   kind       knowledge, story, product, brand, event, children, memorial, health, talk (a recording that is there), remake (a film that is there is made anew)
   asked      "answered", "told not to ask" or "nobody there" (an automatic run): with the last two every "from" is given, house-style or assumed
-  length, viewer, message, tone, place, also   {"is": "...", "from": "given" (it stood in the order) | "answered" | "house-style" | "assumed"}; also: the one thing that this kind needs (references/questions.md). A price, a day, a proof is never assumed: "is": "left out: ..."
+  form       "full" (all questions, usual), "short" or "one": which questions were asked. Less than full only when the user or their house-style.md wants it
+  length, viewer, message, tone, place, voice, music, words, also   {"is": "...", "from": "given" (it stood in the order) | "answered" | "recommended" (it was offered in the questions, and they left it) | "house-style" | "assumed" (nobody was asked)}. What the form asks is never "assumed" when somebody was there. scripts/ask.py of the skill asks all of it and fills this in; also: the one thing that this kind needs (references/questions.md). A price, a day, a proof is never assumed: "is": "left out: ..."
+  language, colours, account, have, see, by, cost   the same pair, when it was asked: languages, colours, the account for the voice, what is there already, what they want to see before the end, by when, what it may cost
   liked, disliked, must, never   lists of short texts
   original   {"link": "...", "used": ["voice", "pictures", "music"], "leave": "the words with which the user said that it may be used"}      only for something that exists already
-  look       {"is": what carries the pictures, one of the seven looks, "style": how it is done, one of the twelve of `film.py style` or "own: ..." in your words, "why": "...", "not": "another look, and why not that one", "from": what tells you that these viewers like it: "given", "answered", "house-style", "finding 2", or "assumed"}      references/brief.md, The look
+  look       {"is": what carries the pictures, one of the seven looks, "style": how it is done, one of the twelve of `film.py style` or "own: ..." in your words, "why": "...", "not": "another look, and why not that one", "from": what tells you that these viewers like it: "given", "answered", "recommended", "house-style", "finding 2", or "assumed"; "with": a second style, "wish": what they added in their words}      references/brief.md, The look
   bar        [{"is": "name of a film that is as good as this one shall be", "from": "its link or file"}, ...]      one to three
   findings   [{"what": "...", "from": "link or file", "shot": "hook: what it changed there"}, ...]      two to five
   material   [{"scene": "hook", "what": "...", "from": "link, file, or made here", "licence": "..."}, ...]      something for every scene
@@ -21,7 +23,9 @@ KINDS = {"knowledge": None, "story": None, "product": "a photo of what is sold n
          "memorial": "names, years and pictures that must not be in it", "health": "who checks the facts (also money and law)", "talk": "what of the recording may be left out", "remake": "what is bad in the old one"}
 LOOKS = {"real things": "scanned things, real photographs and footage in a calm light, nobody with a drawn face", "figure": "one figure with a face whom one follows, warm and playful", "footage": "clips over the whole picture, hard cuts", "numbers": "figures, lines and comparisons that move", "one world": "one place in 3D where no camera comes, the thing itself is the hero",
          "drawn": "pen, blueprint or paint: drawings that all come from one hand", "words": "giant letters on flat colour, one thing between them"}
-ASKED = "answered", "told not to ask", "nobody there"; FROM = "given", "answered", "house-style", "assumed"
+ASKED = "answered", "told not to ask", "nobody there"; FROM = "given", "answered", "recommended", "house-style", "assumed"
+PAIRS = "length", "viewer", "message", "tone", "place", "voice", "language", "music", "words", "colours", "account", "have", "see", "by", "cost", "also"
+NEED = "length", "viewer", "message", "tone", "place", "voice", "music", "words"; FORMS = {"one": (), "short": NEED[:6], "full": NEED}      # what each form of the questions asks, beside the style
 ALL = r"(the )?(every(one|body)|all( people)?|people|anyone|(general )?(public|audience)|viewers?|လူတိုင်း|အားလုံး)[.။]?"
 CHILD = r"\bchild(ren)?\b|\bkids?\b|toddler|\bpupils?\b|\bfamil(y|ies)\b(?![ -](business|firm|compan|own|office|run|led))|ကလေး|မိသားစု(?!ပိုင်|စီးပွား|လုပ်ငန်း)|ကျောင်းသား"; CUTE = r"cartoon|childish|cute|mascot|\bfac(e|es)\b|figure|character|doll|puppet|toy|animat|ကာတွန်း|ကလေးဆန်|ရုပ်သေး|အရုပ်|မျက်နှာ"
 MINE = r"\b(my|mine|our|ours|own|owner|rights?|permission|permitted|allowed|may use|licen[cs]ed?|cc0|cc by|public domain)\b|ကိုယ်ပိုင်|ကိုယ်တိုင်|ငါ|ကျွန်|ခွင့်|ပိုင်"; NEVER = "product", "event", "health"
@@ -73,13 +77,17 @@ def problems(J, ids, long, drawn=(), house=None, recording=False):
     if not text(J.get("order")): no('order: write down the words of the user as they came')
     if said not in ASKED: no('asked: "answered", "told not to ask" or "nobody there" (references/questions.md)')
     if J.get("kind") not in KINDS: no("kind: one of " + ", ".join(KINDS))
-    need = ["length", "viewer", "message", "tone", "place"] + (["also"] if KINDS.get(J.get("kind")) else [])
+    form = J.get("form") or "full"
+    if form not in FORMS: no("form: " + ", ".join(FORMS) + " (which questions were asked: references/questions.md)")
+    need = [*NEED] + (["also"] if KINDS.get(J.get("kind")) else [])
     for k in need:
         x = J.get(k) or {}; what = f"{k} ({KINDS[J['kind']]})" if k == "also" else k
         if len(text(x.get("is"))) < 2: no(f"{what}: is missing"); continue
         if k == "length" and seconds(x["is"]) != long: no(f'length: the brief says {x["is"]}, film.json says {long} seconds')
+        if text(x["is"]).endswith("..."): no(f'{k}: is not finished: {text(x["is"])}'); continue
         if x.get("from") not in FROM: no(f'{k}: where is it from? "from": ' + ", ".join(FROM))
-        elif x["from"] == "answered" and alone: no(f'{k}: says "answered", but nobody was asked ("asked": "{said}"): then it is "assumed" or "given"')
+        elif x["from"] == "assumed" and said == "answered" and k in FORMS.get(form, ()): no(f'{k}: is only assumed, but the user was there. Ask everything at once (scripts/ask.py of the skill, references/questions.md): then it is "answered", or "recommended" when they left what you offered')
+        elif x["from"] in ("answered", "recommended") and alone: no(f'{k}: says "{x["from"]}", but nobody was asked ("asked": "{said}"): then it is "assumed" or "given"')
         elif x["from"] == "house-style" and house == []: no(f'{k}: says "house-style", but there is no house-style.md (python3 tools/taste.py): then it is "assumed" or "given"')
         if k == "also" and J["kind"] in NEVER and x.get("from") == "assumed" and not re.match(r"left out\b", text(x["is"]), re.I): no(f'{what}: this is never assumed, a wrong one harms the user. Nobody can tell you? Make the film without it and write "is": "left out: the price"')
         if k == "viewer" and re.fullmatch(ALL, text(x["is"]), re.I): no('viewer: "everybody" helps with nothing. Who of them would miss this film, what do they know already, what looks cheap to them?')
@@ -98,11 +106,12 @@ def problems(J, ids, long, drawn=(), house=None, recording=False):
         if len(text(l.get("why"))) < 15: no("look: why does it suit these viewers and this subject?")
         if not other: no('look: "not": name the second best look too, and why not that one')
         why, n = text(l.get("from")), re.fullmatch(r"finding (\d)", text(l.get("from"))); who = text((J.get("viewer") or {}).get("is")); hate = [x for k in ("disliked", "never") for x in J.get(k) or [] if re.search(CUTE, text(x), re.I)]
-        if not n and why not in FROM: no('look: what tells you that these viewers like it? "from": given, answered, house-style, "finding 2" (the number of the finding), or assumed')
+        if not n and why not in FROM: no('look: what tells you that these viewers like it? "from": given, answered, recommended, house-style, "finding 2" (the number of the finding), or assumed')
         elif n and not 1 <= int(n[1]) <= len(J.get("findings") or []): no(f"look: there is no {why}")
-        elif why == "answered" and alone: no('look: says "answered", but nobody was asked')
+        elif why in ("answered", "recommended") and alone: no(f'look: says "{why}", but nobody was asked')
+        elif why == "assumed" and said == "answered": no('look: the style is only assumed, but the user was there. Show them the pictures of the styles and let them choose (scripts/ask.py of the skill, references/questions.md)')
         elif why == "house-style" and house == []: no('look: says "house-style", but there is no house-style.md')
-        elif why == "assumed" and l["is"] == "figure" and not re.search(CHILD, who, re.I): no(f'look: a figure with a face is never only assumed for grown-ups ("{who}"): it is the look that was refused as childish. Did the user choose it, or is there a film of this kind that these viewers like ("from": "finding 2")? Else another look')
+        if why in ("assumed", "recommended") and l["is"] == "figure" and not re.search(CHILD, who, re.I): no(f'look: a figure with a face is never only assumed or recommended for grown-ups ("{who}"): it is the look that was refused as childish. Did the user choose it, or is there a film of this kind that these viewers like ("from": "finding 2")? Else another look')
         if l["is"] == "figure" and hate: no(f'look: "figure", but this is not wanted: "{text(hate[0])}"')
         if drawn and l["is"] != "figure": no(f'look: "{l["is"]}" has nobody with a drawn face, but {", ".join(drawn)} draws one. Take it out, or decide for the look "figure" and say why it suits "{text((J.get("viewer") or {}).get("is"))}"')
     off = text(J.get("internet")).lower() == "none"; own = re.compile(r"(film|script|tools|engine|sound|example)/|build/(?!bar/|clips/)|(film\.json|README\.md)$"); link = lambda x: bool(re.match(r"https://[^\s/]+\.\w", text(x))) or off and text(x).lower() == "own knowledge" or bool(text(x)) and (f := (R / text(x)).resolve()).is_file() and not (f.is_relative_to(R) and own.match(f.relative_to(R).as_posix()))      # a file that the user gave, not one of the film itself
@@ -136,9 +145,9 @@ def problems(J, ids, long, drawn=(), house=None, recording=False):
 def page(J, title):
     """The brief on one page, for people."""
     is_ = lambda k: text((J.get(k) or {}).get("is")); mark = lambda k: "  (assumed)" if (J.get(k) or {}).get("from") == "assumed" else ""; o = J.get("original") or {}; l = J.get("look") or {}; row = lambda n, v: [f"- **{n}:** {v}"] if v else []
-    out = [f"# {title}", "", f"> {text(J.get('order'))}", ""] + [x for k in ("length", "viewer", "message", "tone", "place", "also") for x in row(k.capitalize(), is_(k) and is_(k) + mark(k))]
+    out = [f"# {title}", "", f"> {text(J.get('order'))}", ""] + [x for k in PAIRS for x in row(k.capitalize(), is_(k) and is_(k) + mark(k))]
     for k in ("liked", "disliked", "must", "never"): out += row(k.capitalize(), "; ".join(map(text, J.get(k) or [])))
-    out += row("Look", l.get("is") and f"{l['is']}{', ' + text(l.get('style')) if l.get('style') else ''}: {text(l.get('why'))} Not: {text(l.get('not'))}{mark('look')}") + row("As good as", "; ".join(f"{text(x.get('is'))} ({text(x.get('from'))})" for x in J.get("bar") or [])) + row("Made anew", o.get("link") and f"{o['link']}, used of it: {', '.join(o.get('used') or []) or 'nothing'}")
+    out += row("Look", l.get("is") and f"{l['is']}{', ' + text(l.get('style')) if l.get('style') else ''}{' with ' + text(l.get('with')) if l.get('with') else ''}{' (' + text(l.get('wish')) + ')' if l.get('wish') else ''}: {text(l.get('why'))} Not: {text(l.get('not'))}{mark('look')}") + row("As good as", "; ".join(f"{text(x.get('is'))} ({text(x.get('from'))})" for x in J.get("bar") or [])) + row("Made anew", o.get("link") and f"{o['link']}, used of it: {', '.join(o.get('used') or []) or 'nothing'}")
     if J.get("findings"): out += ["", "## What was found, and what it changed"] + [f"{i}. {text(x.get('what'))} → {text(x.get('shot'))} ({text(x.get('from'))})" for i, x in enumerate(J["findings"], 1)]
     if J.get("material"): out += ["", "## What it is made of"] + [f"- {text(x.get('scene'))}: {text(x.get('what'))} ({text(x.get('from'))}{', ' + text(x.get('licence')) if x.get('licence') else ''})" for x in J["material"]]
     return "\n".join(out) + "\n"
@@ -147,7 +156,7 @@ def page(J, title):
 def shape(J):
     """Every field in the form that the rest expects; what has another one is taken out and told ("wrong")."""
     if not isinstance(J, dict): return {"wrong": ["script/brief.json: has to begin with { and hold the fields of tools/brief.py"]}
-    pair = '{"is": "...", "from": "..."}'; form = {**{k: pair for k in ("length", "viewer", "message", "tone", "place", "also")}, "look": '{"is": "...", "style": "...", "why": "...", "not": "...", "from": "..."}', "original": '{"link": "...", "used": ["voice"], "leave": "..."}'}; plain = lambda v: v is None or isinstance(v, (str, int, float)) and not isinstance(v, bool); out, wrong = {}, []
+    pair = '{"is": "...", "from": "..."}'; form = {**{k: pair for k in PAIRS}, "look": '{"is": "...", "style": "...", "why": "...", "not": "...", "from": "..."}', "original": '{"link": "...", "used": ["voice"], "leave": "..."}'}; plain = lambda v: v is None or isinstance(v, (str, int, float)) and not isinstance(v, bool); out, wrong = {}, []
     for k, v in J.items():
         if k in form: ok = v is None or isinstance(v, dict) and all(plain(y) or x == "used" and isinstance(y, list) and all(map(plain, y)) for x, y in v.items()); like = form[k]
         elif k in ("liked", "disliked", "must", "never"): ok = v is None or isinstance(v, list) and all(map(plain, v)); like = '["...", "..."]'
@@ -183,5 +192,5 @@ if __name__ == "__main__":
     if bad: sys.exit("the brief is not complete (script/brief.json, explained in tools/brief.py and references/brief.md):\n" + "\n".join("  " + x for x in bad))
     if not J: print("the example needs no brief"); sys.exit()
     if same := again(J): print(f"look: {' and '.join(same)} beside this film {'has' if len(same) == 1 else 'have'} the same style, {text(J['look']['style'])}. A series that shall be known by it? Else choose another of the twelve (python3 tools/film.py style)")
-    guess = [f"  {k}: {text(J[k]['is'])}" for k in ("length", "viewer", "message", "tone", "place", "also", "look") if (J.get(k) or {}).get("from") == "assumed"]
+    guess = [f"  {k}: {text(J[k]['is'])}" for k in (*PAIRS, "look") if (J.get(k) or {}).get("from") == "assumed"]
     print("the brief is complete: script/brief.md" + ("\nassumed, so say it in your next message, where it can still be corrected, and go on:\n" + "\n".join(guess) if guess else "") + ("\nnothing could be looked up: say that too, and what has to be checked" if text(J.get("internet")).lower() == "none" else ""))

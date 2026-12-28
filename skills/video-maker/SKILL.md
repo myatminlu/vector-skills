@@ -1,6 +1,6 @@
 ---
 name: video-maker
-description: Make a whole video on a subject from nothing - facts with sources, script, voice-over (Gemini, Edge or an own recording, Burmese too), words that follow the voice, scenes in 3D or with real photos, music, effects, cover, subtitles, description and credits, drawn frame by frame, resumed after a crash and checked. Asks a few questions first, with recommendations, and finds out which look suits the viewers. ALWAYS use it when someone wants an explainer, knowledge content, a brand or product film, a story, or a narrated reel, short, TikTok or YouTube video, even if they only say "make content about X", and when such a film has to be corrected, continued or priced. Also for video လုပ်ပေး၊ ဗီဒီယို ထုတ်ပေး၊ content video၊ reel လုပ်ပေး. Not for cutting or captioning recorded footage or checking a file before upload (video-editing), a logo sting, title, loop or interface motion (motion-design), a still poster or thumbnail (graphic-design), or building a video player.
+description: Make a whole video on a subject from nothing - facts with sources, script, voice-over (Gemini, Edge or an own recording, Burmese too), words that follow the voice, scenes in 3D or with real photos, music, effects, cover, subtitles, description and credits, drawn frame by frame, resumed after a crash and checked. Asks first for all it needs, with choices, pictures of twelve styles and recommendations. ALWAYS use it when someone wants an explainer, knowledge content, a brand or product film, a story, or a narrated reel, short, TikTok or YouTube video, even if they only say "make content about X", and when such a film has to be corrected, continued or priced. Also for video လုပ်ပေး၊ ဗီဒီယို ထုတ်ပေး၊ content video၊ reel လုပ်ပေး. Not for cutting or captioning recorded footage or checking a file before upload (video-editing), a logo sting, title, loop or interface motion (motion-design), a still poster or thumbnail (graphic-design), or building a video player.
 ---
 
 # Video maker
@@ -29,7 +29,7 @@ The request always wins. What it leaves open: first the owner's `house-style.md`
 ## 2. Before you start
 1. Look at everything the user gave (pictures, links, brand files, footage), and at what is there already: a half-finished film goes on (`film.py status`), it is not begun again.
 2. **One line is a full order.** "Make a video about how coffee is made" means the best film you can make, not a small one. Thread, stages, facts and pictures are your work, not questions.
-3. **Ask once, and only what the user alone knows:** `references/questions.md` has the questions and is the only place for them. Usually three, together with what you take for granted, so that they can correct it: which film they like (and what they dislike), where it is shown and how long, what is there and what must or must not be in it (the account for the voice too). When you can already say how you would do it, the same message has the plan for the recommended answers.
+3. **Ask once, before anything is made, for everything that only the user can tell**: `references/questions.md`. A form with about twenty small questions, each with choices, your recommendation ticked already and room for their own words, so that "OK" is enough: who watches and what for, place, length, **the style, chosen from pictures**, tone, what they dislike, voice, music, words, what is there, what must and must not be in it, rights, when, what it may cost. `scripts/ask.py` makes it as a page to tap, as cards or as text, and puts the answers into the brief. What the order answers already is shown there, not asked.
 4. **When nobody can answer** (an automatic run, an order from a program or another agent, "just do it"): never wait and never end with a question. Take what you would recommend, say it in one short paragraph, go on to the finished film. questions.md, *When nobody answers*. A finished film that is only mended (captions, sound, a wrong word) keeps its length and look: ask nothing of this.
 5. **Find out, then decide the look:** `references/brief.md` has seven short researches and the table that says which look suits which viewers. They end in one page, `script/brief.json`. `film.py brief` checks it, and nothing is spoken or drawn before it is complete. Then only the opening is drawn, until it has passed `film.py gate`. A film for people who decide about money looks different from one for children, and no care in building mends the wrong choice. How it is done is a second choice: `references/styles.md` has twelve styles, each with a picture (night, day, film, world, paper, print, ink, plan, story, bold, chart, figure). Do not take the one of the last film out of habit.
 6. Look at your plan from three sides before building: *the opposite* (why would somebody scroll past, or not believe it?), *safety* (rights, privacy, claims, what leaves the computer: `references/rights-safety.md`), *the viewer* (small phone, no sound, does not know the subject). Change the plan where one of them is right.
@@ -49,7 +49,7 @@ The request always wins. What it leaves open: first the owner's `house-style.md`
 
 When the subject and the place want different lengths, the place wins: the same way from beginning to end is 1 to 3 minutes for a feed or a shop screen and 4 to 8 for YouTube; offer the long one as the second choice.
 
-Each minute of film: 10 to 13 lines (100 to 120 English words, 250 Burmese letters; for people who learn the language about 65 words), 2 to 3 scenes, 2 to 9 minutes of drawing, and its share of the price (section 6). How to ask it: questions.md, B.
+Each minute of film: 10 to 13 lines (100 to 120 English words, 250 Burmese letters; for people who learn the language about 65 words), 2 to 3 scenes, 2 to 9 minutes of drawing, and its share of the price (section 6). How to ask it: questions.md, *What to recommend*.
 
 ### A plan that somebody can say yes to
 Often the first answer is a plan or a script, no film yet. The user has to act on it today. The list is a check for you, not a form to fill in: take what this request needs, about 300 to 500 words for an ordinary one, the table included. A casual question gets a casual answer. It holds, short:
@@ -63,14 +63,14 @@ Often the first answer is a plan or a script, no film yet. The user has to act o
 - One person with one phone: what holds the phone, what holds the thing, how they finish it alone (cut and words in a free app such as CapCut or the editor of TikTok) if they do not send you the clips (`references/editing.md`, "Filming with a phone").
 - **Then read it as a stranger who wants to catch you.** Add up the seconds. Does the film do what it promises (a film "to brush along for two minutes" has two minutes of brushing, not 78 seconds)? Is a number from the user or their client about the same thing as the sentence it goes into (tons of plastic are not tons of microplastics)? Would you tell a friend the same about safety?
 - No figures that they cannot check. The prices and drawing times in this skill belong to films made with this kit: use them for your own planning, never as "comparable films cost …".
-- At the end what you need from them, three things at most, and what happens when nobody answers.
+- At the end what you still need from them (the questions of section 2, when they were not asked yet), and what happens when nobody answers.
 
 ### What the user sees, and when
 Somebody who hears nothing for half an hour thinks that it is broken; somebody who is asked five times gives up. The way stays the same for every film:
 
 | When | They get | They do |
 |---|---|---|
-| at once | what you take for granted, and the few questions with your recommendations | correct, tap, or nothing |
+| at once | how you understand it, and the page with the questions, your recommendations ticked, the styles as pictures | tap, write, or only "OK" |
 | after about 10 minutes | the text to read, and two or three real stills to choose from, one recommended | correct facts, choose; with "just do it" you go on at once |
 | half-way | the draft with voice and music (`sound`, then `draft`) | nothing, unless something is wrong |
 | end | film, cover, text for the upload, what is not perfect, at most three suggestions | listen once, upload |
@@ -140,13 +140,13 @@ Programs do not see whether a film is good, and you do not hear it. So:
 
 Then hand over: the film, the small one, cover, subtitles, description, where they are, how long the film is, what is not perfect, that a person should listen once, and at most three suggestions from `references/release.md` section 5 that help this user. Never say that something was checked when it was not.
 
-**When they have said how they like it,** keep it for the next film: `tools/taste.py --liked "…" --when "films for …" --said "their words"` (`--disliked`, `--set questions=one length=1:30`). Only what they said or chose, only what will be so in the next film too, never a client, a name, a figure. It goes into their `house-style.md`, not into this skill, and `film.py brief` shows it before the next film. Tell them in one sentence what you wrote down; `--forget N` takes it out.
+**When they have said how they like it,** keep it for the next film: `tools/taste.py --liked "…" --when "films for …" --said "their words"` (`--disliked`, `--set questions=short length=1:30`). Only what they said or chose, only what will be so in the next film too, never a client, a name, a figure. It goes into their `house-style.md`, not into this skill, and `film.py brief` shows it before the next film. Tell them in one sentence what you wrote down; `--forget N` takes it out.
 
 ## 6. What makes these jobs expensive
 Not the drawing, the conversation: films of five to six minutes took 50 to 110 million tokens (36 to 84 dollars) when everything was built from nothing. Keep outputs short (long ones into a file, then its end), look at sheets instead of single pictures, put many corrections into one step, wait for the end of background work instead of asking again and again, and start a new session for a new film. `scripts/tokens.py --since <start>` tells what a job in Claude Code has cost. If the user asks what a film *of yours* will cost: these numbers were measured on three films with a large model (say that with them), they are the upper end; with this starter it should be much less, and it grows with the length. Asked about their own way of making films: no numbers from here, tell them how to measure one film.
 
 ## References
-- `references/questions.md`: what to ask before a film, in three sizes, and what to do when nobody answers.
+- `references/questions.md`: everything that is asked before a film, how (`scripts/ask.py`: page, cards, text), and what to do when nobody answers.
 - `references/brief.md`: what to find out before a film, which look suits whom, `script/brief.json`.
 - `references/lessons.md`: every mistake that was made, why, what stops it now. Once before the first film, once before the end.
 - `references/built-film.md`: from one line to a film like the three that this comes from: what they look like, whom one follows, how one picture leads to the next, how the main thing is built, twelve points.

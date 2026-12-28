@@ -82,7 +82,7 @@ describe('a new film', () => {
 // Nothing is spoken or drawn before it is known for whom the film is. Tested through film.py itself, for a list that is only printed was passed over before.
 describe('the brief', () => {
   const good = {
-    order: 'make a video about why shops run out of money', kind: 'knowledge', asked: 'answered', length: { is: '1:00', from: 'answered' }, viewer: { is: 'owners of small shops, 35 to 60, distrust advice', from: 'assumed' }, message: { is: 'write down every evening who owes you what', from: 'assumed' }, tone: { is: 'calm', from: 'assumed' }, place: { is: 'Facebook, upright', from: 'answered' },
+    order: 'make a video about why shops run out of money', kind: 'knowledge', asked: 'answered', length: { is: '1:00', from: 'answered' }, viewer: { is: 'owners of small shops, 35 to 60, distrust advice', from: 'answered' }, message: { is: 'write down every evening who owes you what', from: 'given' }, tone: { is: 'calm', from: 'recommended' }, place: { is: 'Facebook, upright', from: 'answered' }, voice: { is: 'a man, AI', from: 'recommended' }, music: { is: 'very quiet', from: 'recommended' }, words: { is: 'a few strong words', from: 'recommended' },
     liked: [], disliked: ['cartoons'], must: [], never: [], original: { link: '', used: [], leave: '' }, look: { is: 'real things', style: 'night', why: 'it is about their own money, they trust what they could touch', not: 'figure: makes the subject small', from: 'finding 1' }, bar: [{ is: 'a calm film of a bank', from: 'https://example.org/film' }],
     findings: [{ what: 'most ask what to do with late payers', from: 'https://example.org/talk', shot: 'hook: opens with the unpaid bill on the desk' }, { what: 'late payment closes shops', from: 'https://example.org/study', shot: 'hook: says the number before the name of the film' }, { what: 'all films show piles of coins', from: 'https://example.org/films', shot: 'hook: shows the account book instead of coins' }],
     material: [{ scene: 'hook', what: 'an old account book, scanned', from: 'https://example.org/book', licence: 'CC0' }],
@@ -111,9 +111,9 @@ describe('the brief', () => {
   });
 
   test('a complete one lets them go on, and is written on one page for people', () => {
-    put(good); const said = run(0, 'brief');
-    assert.match(said, /the brief is complete[\s\S]*assumed[\s\S]*viewer: owners of small shops[\s\S]*tone: calm/); assert.doesNotMatch(said, /place: Facebook/);
-    const page = fs.readFileSync(path.join(dir(), 'script', 'brief.md'), 'utf8'); assert.match(page, /\*\*Viewer:\*\* owners of small shops.*\(assumed\)/); assert.match(page, /\*\*Place:\*\* Facebook, upright$/m); assert.match(page, /opens with the unpaid bill/);
+    const J = structuredClone(good); J.also = { is: 'left out: the hour', from: 'assumed' }; put(J); const said = run(0, 'brief');
+    assert.match(said, /the brief is complete[\s\S]*assumed[\s\S]*also: left out: the hour/); assert.doesNotMatch(said, /place: Facebook|tone: calm/);
+    const page = fs.readFileSync(path.join(dir(), 'script', 'brief.md'), 'utf8'); assert.match(page, /\*\*Also:\*\* left out: the hour {2}\(assumed\)/); assert.match(page, /\*\*Voice:\*\* a man, AI$/m); assert.match(page, /\*\*Place:\*\* Facebook, upright$/m); assert.match(page, /opens with the unpaid bill/);
     for (const step of [['draft'], ['render'], ['finish']]) assert.doesNotMatch(run(1, ...step), /the brief is not complete/, `${step} stops later, at what comes next`);
   });
 
@@ -129,7 +129,7 @@ describe('the brief', () => {
     const scene = path.join(dir(), 'film', 'scenes', 'hook.js'), was = fs.existsSync(scene) ? fs.readFileSync(scene, 'utf8') : null;
     try {
       fs.writeFileSync(scene, `import { face, hop } from '../cast.js';\n`); bad(() => {}, /has nobody with a drawn face, but film\/scenes\/hook\.js draws one/);
-      const J = structuredClone(good); Object.assign(J, { disliked: [], viewer: { is: 'families with small children', from: 'given' }, look: { is: 'figure', style: 'figure', why: 'for families who like to smile', not: 'real things: too stiff', from: 'assumed' } }); put(J); run(0, 'brief');
+      const J = structuredClone(good); Object.assign(J, { disliked: [], viewer: { is: 'families with small children', from: 'given' }, look: { is: 'figure', style: 'figure', why: 'for families who like to smile', not: 'real things: too stiff', from: 'recommended' } }); put(J); run(0, 'brief');
       put(good); fs.writeFileSync(scene, `// import { face } from '../cast.js';\n`); run(0, 'brief'); fs.writeFileSync(scene, `import * as C from '../cast.js';\nC.face({});\n`); assert.match(run(1, 'brief'), /has nobody with a drawn face/); fs.writeFileSync(scene, `import { coin } from '../coin.js';\n`);
       fs.writeFileSync(path.join(dir(), 'film', 'coin.js'), `import { face } from './cast.js';\nexport const coin = 1;\n`); assert.match(run(1, 'brief'), /film\/coin\.js draws one/); fs.rmSync(path.join(dir(), 'film', 'coin.js'));
     } finally { was === null ? fs.rmSync(scene) : fs.writeFileSync(scene, was); }
@@ -142,7 +142,7 @@ describe('the brief', () => {
 
   test('the look that was refused cannot be assumed again: a figure with a face for grown-ups, or against what they dislike', () => {
     const cute = (J) => { J.look = { is: 'figure', style: 'figure', why: 'it is warm and playful, everybody likes it', not: 'real things: harder to do', from: 'assumed' }; J.disliked = []; J.viewer.is = 'owners of companies'; };
-    bad(cute, /never only assumed for grown-ups \("owners of companies"\)/); bad((J) => { cute(J); delete J.look.from; }, /what tells you that these viewers like it/); bad((J) => { cute(J); J.look.from = 'finding 7'; }, /there is no finding 7/); bad((J) => { cute(J); J.viewer.is = 'owners of family businesses'; }, /never only assumed for grown-ups/);
+    bad(cute, /never only assumed or recommended for grown-ups \("owners of companies"\)/); bad((J) => { cute(J); delete J.look.from; }, /what tells you that these viewers like it/); bad((J) => { cute(J); J.look.from = 'finding 7'; }, /there is no finding 7/); bad((J) => { cute(J); J.viewer.is = 'owners of family businesses'; }, /never only assumed or recommended for grown-ups/);
     for (const [k, no] of [['disliked', 'like a cartoon'], ['never', 'figures with faces'], ['disliked', 'ကလေးဆန်တာ']]) bad((J) => { cute(J); J.look.from = 'answered'; J[k] = [no]; }, new RegExp(`"figure", but this is not wanted: "${no}"`));
     for (const from of ['answered', 'given', 'finding 1']) { const J = structuredClone(good); cute(J); J.look.from = from; put(J); run(0, 'brief'); }
   });
@@ -166,8 +166,8 @@ print(n, B.shape([1])["wrong"][0][:34], B.shape({**G, "viewer": "owners"})["wron
 
   test('where nobody can answer it goes on with what is assumed, but never claims an answer or a right', () => {
     for (const asked of ['nobody there', 'told not to ask']) {
-      const J = structuredClone(good); J.asked = asked; put(J); assert.match(run(1, 'brief'), new RegExp(`place: says "answered", but nobody was asked \\("asked": "${asked}"\\)`));
-      for (const k of ['length', 'place']) J[k].from = 'assumed'; put(J); assert.match(run(0, 'brief'), /say it in your next message.*and go on:\n {2}length: 1:00/);
+      const J = structuredClone(good); J.asked = asked; put(J); assert.match(run(1, 'brief'), new RegExp(`place: says "answered", but nobody was asked \\("asked": "${asked}"\\)[\\s\\S]*music: says "recommended", but nobody was asked`));
+      for (const k of ['length', 'place', 'viewer', 'tone', 'voice', 'music', 'words']) J[k].from = 'assumed'; put(J); assert.match(run(0, 'brief'), /say it in your next message.*and go on:\n {2}length: 1:00/);
       J.kind = 'remake'; J.also = { is: 'the old one is too slow', from: 'assumed' }; J.original = { link: 'https://example.org/old', used: ['voice'], leave: 'surely fine' }; put(J); assert.match(run(1, 'brief'), /"leave" must be words out of the order/); J.original.leave = 'video'; put(J); assert.match(run(1, 'brief'), /"video" does not say that they may use it/);
       J.original.used = []; put(J); run(0, 'brief');
     }
@@ -183,12 +183,66 @@ print(n, B.shape([1])["wrong"][0][:34], B.shape({**G, "viewer": "owners"})["wron
     fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(was), example: true })); assert.match(run(1, 'render'), /STOPPED/); fs.writeFileSync(f, was); put(good);
   });
 
-  test('the questions stand in one place, in three sizes, and what nobody answers is written down', () => {
-    const read = (f) => fs.readFileSync(path.join(skill, f), 'utf8'), questions = read('references/questions.md'), brief = read('assets/starter/tools/brief.py');
-    assert.match(questions, /^FORM: (one|three|full)$/m); const rows = [...questions.matchAll(/^\| [A-I] \|.*$/gm)].map((m) => m[0].split('|').slice(-4, -1).map((x) => x.trim()));
-    assert.deepEqual([0, 1, 2].map((i) => rows.filter((r) => r[i] === '●').length), [1, 3, 9]);
+  test('somebody who is there is asked: nothing that the form asks is only assumed, and nothing is half finished', () => {
+    for (const k of ['length', 'viewer', 'message', 'tone', 'place', 'voice', 'music', 'words']) bad((J) => { J[k].from = 'assumed'; }, new RegExp(`${k}: is only assumed, but the user was there`)); bad((J) => { J.look.from = 'assumed'; }, /the style is only assumed, but the user was there/); bad((J) => { delete J.voice; }, /voice: is missing/);
+    bad((J) => { J.message.is = 'know how it works: ...'; }, /message: is not finished/); bad((J) => { J.form = 'three'; }, /form: one, short, full/);
+    const J = structuredClone(good); J.form = 'short'; J.music.from = J.words.from = 'assumed'; put(J); run(0, 'brief'); J.tone.from = 'assumed'; put(J); assert.match(run(1, 'brief'), /tone: is only assumed/); J.form = 'one'; put(J); run(0, 'brief'); put(good);
+  });
+
+  test('where the questions stand, and what nobody answers, is written down', () => {
+    const read = (f) => fs.readFileSync(path.join(skill, f), 'utf8'), questions = read('references/questions.md'), brief = read('assets/starter/tools/brief.py'), D = json(skill, 'assets', 'questions.json');
+    assert.match(questions, /^FORM: full$/m); for (const q of D.questions) assert.ok(questions.includes(`\`${q.id}\``), q.id); for (const k of Object.keys(D.kinds)) assert.ok(brief.includes(`"${k}": `), k);
     for (const asked of ['answered', 'told not to ask', 'nobody there']) assert.ok(brief.includes(`"${asked}"`), asked); for (const asked of ['told not to ask', 'nobody there']) assert.ok(questions.includes(`"asked": "${asked}"`), asked);
     const page = read('references/brief.md'); for (const look of ['real things', 'figure', 'footage', 'numbers', 'one world']) { assert.ok(brief.includes(`"${look}": "`), look); assert.ok(page.includes(`| \`${look}\` |`), look); }
+  });
+});
+
+describe('the questions before a film', () => {
+  const at = (...parts) => path.join(film('ask'), ...parts), ask = (expected, ...args) => py([script('ask.py'), ...args], expected, film('ask'));
+  const good = { lang: 'en', order: 'a video about our tea', kind: 'product', form: 'full', understood: ['people who pass the shop'], known: {}, options: { viewer: [['people who pass by', 'have two minutes'], ['regulars', '']], length: [['0:30', 'one cup'], ['1:30', 'the whole way']] }, recommend: { style: ['paper', 'day', 'ink'], tone: 'warm' }, ask: [], extra: [{ ask: 'Hot or iced?', options: ['hot', 'iced'] }] };
+  const put = (J, name = 'ask.json') => fs.writeFileSync(at(name), JSON.stringify(J)), changed = (change) => { const J = structuredClone(good); change(J); put(J); return J; }, D = json(skill, 'assets', 'questions.json');
+  before(() => { fs.mkdirSync(at(), { recursive: true }); put(good); });
+
+  test('every input is asked for, each question has choices or is only for own words, in two languages', () => {
+    const ids = D.questions.map((q) => q.id); for (const id of ['viewer', 'goal', 'place', 'length', 'style', 'tone', 'disliked', 'liked', 'colours', 'voice', 'language', 'account', 'music', 'words', 'have', 'rights', 'must', 'never', 'see', 'by', 'cost']) assert.ok(ids.includes(id), id);
+    for (const q of [...D.questions, ...Object.values(D.kinds).flat()]) { for (const l of ['en', 'my']) assert.ok(q[l], `${q.id} ${l}`); assert.ok(q.text || q.plan || q.styles || q.options.length >= 2, q.id); for (const o of q.options ?? []) assert.ok(o.en[0] && o.my[0], `${q.id} ${o.id}`); } assert.deepEqual(Object.keys(D.texts.en).sort(), Object.keys(D.texts.my).sort());
+  });
+
+  test('a plan that is only filled in is refused, with what is wrong', () => {
+    const bad = (change, wanted) => { changed(change); assert.match(ask(1, 'text', 'ask.json'), wanted); };
+    bad((J) => { J.understood = ['', '']; }, /how you understand the order/); bad((J) => { J.recommend.style = ['paper']; }, /recommend\.style: two or three of/); bad((J) => { J.recommend.style = ['paper', 'dark']; }, /recommend\.style/); bad((J) => { J.options.viewer = []; }, /options\.viewer: two to four/); bad((J) => { J.options.length[0][0] = '30 s'; }, /minutes:seconds/);
+    bad((J) => { J.known = { size: 'wide' }; }, /known: there is no question size/); bad((J) => { J.recommend.tone = 'loud'; }, /recommend\.tone: loud is none of/); bad((J) => { J.kind = 'advert'; }, /kind: one of knowledge/); bad((J) => { J.form = 'three'; }, /form: one of one, short, full/);
+    bad((J) => { J.recommend.style = ['figure', 'day']; }, /never the first recommendation for grown-ups/); changed((J) => { J.recommend.style = ['figure', 'day']; J.options.viewer[0][0] = 'children from 4 to 6'; }); ask(0, 'text', 'ask.json'); put(good);
+  });
+
+  test('the page, the cards, the text and the answer number the same questions the same way; what is known is not asked', () => {
+    const said = ask(0, 'text', 'ask.json'), numbers = [...said.matchAll(/^(\d+)\. (.+?)(?: \(.*\))?$/gm)].map((m) => m[2]); ask(0, 'page', 'ask.json'); const page = fs.readFileSync(at('questions.html'), 'utf8'), legends = [...page.matchAll(/<legend><i>\d+<\/i>(.*?)<\/legend>/g)].map((m) => m[1].replaceAll('&#x27;', "'")); assert.deepEqual(legends.map((x) => x.replace(/\.$/, '')), numbers.map((x) => x.replace(/\.$/, '')));
+    const cards = JSON.parse(ask(0, 'cards', 'ask.json')); assert.ok(cards.cards.every((c) => c.length <= 4 && c.every((q) => q.options.length <= 4))); assert.equal(cards.cards.flat().length + cards['in the message'].length, numbers.length); const style = cards.cards.flat().find((q) => /style/.test(q.question)); assert.equal(style.options.length, 4); assert.ok(fs.existsSync(style.options[0].picture)); assert.equal(style.options[0].answer, `${numbers.findIndex((x) => /style/.test(x)) + 1}a`);
+    assert.equal((page.match(/<img alt="" src="data:image\/jpeg/g) ?? []).length, 12); assert.ok(numbers.some((x) => /price/.test(x)) && numbers.some((x) => /Hot or iced/.test(x)) && !numbers.some((x) => /May we use/.test(x)));
+    changed((J) => { J.known = { place: 'the screen in our shop' }; J.ask = ['rights']; }); const other = ask(0, 'text', 'ask.json'); assert.match(other, /the screen in our shop/); assert.doesNotMatch(other, /Where will it be shown/); assert.match(other, /May we use its voice/); changed((J) => { J.form = 'one'; J.kind = 'knowledge'; J.extra = []; }); assert.equal((ask(0, 'text', 'ask.json').match(/^\d+\. /gm) ?? []).length, 1); put(good);
+  });
+
+  test('the page can send nothing and shows a text as text', () => {
+    changed((J) => { J.understood = ['<img src=x onerror=alert(1)>']; J.extra = [{ ask: '</script><script>alert(2)</script>', options: ['"><i id=x>', 'x'] }]; }); ask(0, 'page', 'ask.json', '--out', 'odd.html'); const page = fs.readFileSync(at('odd.html'), 'utf8');
+    assert.ok(!page.includes('<img src=x')); assert.equal((page.match(/<script>/g) ?? []).length, 1); assert.ok(!page.includes('<i id=x>')); assert.match(page, /Content-Security-Policy" content="default-src 'none'/); assert.ok(!/https?:\/\//.test(page.replace(/data:image[^"]*/g, ''))); put(good);
+  });
+
+  test('an answer is read as it was meant, and what cannot be meant is told', () => {
+    const n = (what) => { const hit = ask(0, 'answers', 'ask.json', 'OK').split('\n').find((l) => what.test(l)); return Number(hit.trim().split(' ')[0]); }, style = n(/style/), tone = n(/tone/), long = n(/long/), must = n(/must be in it\?/i);
+    assert.match(ask(0, 'answers', 'ask.json', 'OK'), /cut paper.*\(recommended\)|paper.*\(recommended\)/i); const told = ask(0, 'answers', 'ask.json', `OK | ${style}c,a | ${long}: 2:00 | ${must}: our name; 5 apples`); assert.match(told, /2:00$/m); assert.match(told, /our name; 5 apples$/m); assert.doesNotMatch(told.split('\n').find((l) => /style/.test(l)), /recommended/);
+    for (const [line, wanted] of [[`${style}a,b,c`, /2 at most/], [`${tone}a,b`, /one only/], ['99a', /there is no question 99/], [`${tone}z`, /has no z/], [`${long}: two minutes`, /minutes:seconds/], ['the dark one please', /is not understood/], [`${must}: ${'AIza' + 'Sy0123456789abcdefghij'}`, /looks like a key/]]) assert.match(ask(1, 'answers', 'ask.json', line), wanted, line); assert.doesNotMatch(ask(1, 'answers', 'ask.json', `${must}: ${'AIza' + 'Sy0123456789abcdefghij'}`), /AIza/);
+  });
+
+  test('the answers fill the brief of the film: what was chosen, what was left as offered, what the order said', () => {
+    changed((J) => { J.known = { place: 'the screen in our shop' }; J.ask = ['rights']; }); py([script('new_film.py'), 'ask/tea', '--length', '1:30', '--title', 'Tea']); const list = ask(0, 'answers', 'ask.json', 'OK').split('\n'), n = (what) => list.find((l) => what.test(l)).trim().split(' ')[0];
+    const told = ask(0, 'answers', 'ask.json', `OK | ${n(/style/)}b,c: like an old tea box | ${n(/not want to see/)}a | ${n(/May we use/)}a`, '--film', 'tea'), J = json(at('tea'), 'script', 'brief.json'); assert.match(told, /film\.json says 90 seconds, the answer 30/); assert.match(told, /film\.py style day/);
+    assert.deepEqual([J.asked, J.form, J.order, J.kind], ['answered', 'full', good.order, 'product']); assert.deepEqual([J.look.is, J.look.style, J.look.with, J.look.wish, J.look.from], ['real things', 'day', 'ink', 'like an old tea box', 'answered']); assert.deepEqual([J.place.from, J.tone.from, J.length.is], ['given', 'recommended', '0:30']); assert.deepEqual(J.disliked, ['like a cartoon']); assert.match(J.original.leave, /my own work/); assert.match(J.also.is, /^left out: /); assert.match(J.must.join(), /Hot or iced\? hot/);
+    const left = py(['tools/film.py', 'brief'], 1, at('tea')); for (const k of ['viewer', 'tone', 'place', 'voice', 'music', 'words', 'also']) assert.doesNotMatch(left, new RegExp(`^ +${k}:`, 'm'), k); assert.match(left, /message: is not finished/); assert.match(left, /look: why does it suit/);
+    ask(0, 'answers', 'ask.json', 'OK', '--film', 'tea'); assert.equal(json(at('tea'), 'script', 'brief.json').original.leave, '', '"OK" is no leave to use what belongs to others'); put(good);
+  });
+
+  test('what holds for every film comes from house-style.md into the plan, but never the style', () => {
+    fs.writeFileSync(at('house-style.md'), 'questions: short\nplace: YouTube\nlength: 1:30\n'); try { ask(0, 'plan', 'new.json', '--order', 'x', '--kind', 'event'); const J = json(at(), 'new.json'); assert.deepEqual([J.form, J.known, J.house], ['short', { place: 'YouTube', length: '1:30' }, ['place', 'length']]); assert.match(ask(1, 'plan', 'new.json'), /is there already/); ask(0, 'plan', 'fr.json', '--lang', 'fr'); const F = json(at(), 'fr.json'); assert.ok('Which tone?' in F.words && 'recommended' in F.words); Object.assign(F, { understood: ['x'], options: { viewer: [['a'], ['b']], length: [['0:30'], ['1:00']] }, recommend: { style: ['paper', 'day'] } }); F.words['Which tone?'] = 'Quel ton ?'; put(F, 'fr.json'); assert.match(ask(0, 'text', 'fr.json'), /Quel ton \?[\s\S]*calm and grown-up/); } finally { fs.rmSync(at('house-style.md')); }
   });
 });
 
@@ -469,7 +523,7 @@ describe('the gate', { skip }, () => {
   const at = (...parts) => path.join(film('gate'), ...parts), write = (f, x) => { fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.writeFileSync(at(f), typeof x === 'string' ? x : JSON.stringify(x)); };
   const kept = () => json(film('gate'), 'script', 'gate.json'), forget = () => { fs.rmSync(at('script', 'gate.json'), { force: true }); fs.rmSync(at('build', 'gate'), { recursive: true, force: true }); };
   const brief = (asked, look = 'numbers') => { const from = asked === 'answered' ? 'answered' : 'assumed', x = (is) => ({ is, from }); return {
-    order: 'a film about cash', kind: 'knowledge', asked, length: x('0:20'), viewer: x('owners of small shops'), message: x('look at it every evening'), tone: x('calm'), place: x('Facebook'), look: { is: look, style: { 'real things': 'night', numbers: 'chart', footage: 'film', 'one world': 'world', figure: 'figure' }[look], why: 'one thing and one number in each picture', not: look === 'numbers' ? 'figure: too playful' : 'numbers: too dry', from: 'finding 1' }, disliked: ['too loud'], bar: [{ is: 'a calm film', from: 'https://example.org/a' }],
+    order: 'a film about cash', kind: 'knowledge', asked, length: x('0:20'), viewer: x('owners of small shops'), message: x('look at it every evening'), tone: x('calm'), place: x('Facebook'), voice: x('a man, AI'), music: x('very quiet'), words: x('few'), look: { is: look, style: { 'real things': 'night', numbers: 'chart', footage: 'film', 'one world': 'world', figure: 'figure' }[look], why: 'one thing and one number in each picture', not: look === 'numbers' ? 'figure: too playful' : 'numbers: too dry', from: 'finding 1' }, disliked: ['too loud'], bar: [{ is: 'a calm film', from: 'https://example.org/a' }],
     findings: [{ what: 'late payers are the first question', from: 'https://example.org/b', shot: 'hook: opens with the unpaid bill' }, { what: 'all others show coins', from: 'https://example.org/c', shot: 'end: closes with the book' }], material: ['hook', 'end'].map((scene) => ({ scene, what: 'a book', from: 'https://example.org/d', licence: 'CC0' })) }; };
   // film.py with a studio that draws one colour, keeps the numbers of the pictures (which only somebody who looks can know) and says which files the opening asked for
   const run = (expected, files, ...args) => { fs.writeFileSync(film('gate_probe.py'), `import sys, json, pathlib; sys.path.insert(0, ${JSON.stringify(at('tools'))}); import film, gate; USED = sys.argv[1]
@@ -747,16 +801,16 @@ describe('the taste of the owner', () => {
   before(() => { for (const d of [work(), home()]) fs.mkdirSync(d, { recursive: true }); });
 
   test('is kept in the settings of the owner, can be read, changed and taken out', () => {
-    assert.match(run([]), /no house-style\.md yet/); run([...liked, '--set', 'questions=one', 'length=1:30']); run(['--disliked', 'figures with faces', '--when', 'films for owners of companies', '--said', 'childish']); run(['--set', 'questions=three']);
-    const text = fs.readFileSync(kept(), 'utf8'); assert.match(text, /^questions: three$/m); assert.ok(!/questions: one/.test(text)); assert.match(text, /^length: 1:30$/m); assert.match(text, /## Liked\n- real things in a warm light \(films for owners of companies; \d{4}-\d\d-\d\d, "much better"\)/); assert.match(text, /## Disliked\n- figures with faces/); assert.ok(text.indexOf('length:') < text.indexOf('## Liked'));
-    assert.match(run([]), /1 questions: three[\s\S]*3 liked: - real things[\s\S]*4 disliked: - figures/); assert.match(run(['--forget', '4']), /taken out: - figures/); assert.ok(!/figures/.test(fs.readFileSync(kept(), 'utf8'))); run(['--forget', '9'], 1);
+    assert.match(run([]), /no house-style\.md yet/); run([...liked, '--set', 'questions=one', 'length=1:30']); run(['--disliked', 'figures with faces', '--when', 'films for owners of companies', '--said', 'childish']); run(['--set', 'questions=short']);
+    const text = fs.readFileSync(kept(), 'utf8'); assert.match(text, /^questions: short$/m); assert.ok(!/questions: one/.test(text)); assert.match(text, /^length: 1:30$/m); assert.match(text, /## Liked\n- real things in a warm light \(films for owners of companies; \d{4}-\d\d-\d\d, "much better"\)/); assert.match(text, /## Disliked\n- figures with faces/); assert.ok(text.indexOf('length:') < text.indexOf('## Liked'));
+    assert.match(run([]), /1 questions: short[\s\S]*3 liked: - real things[\s\S]*4 disliked: - figures/); assert.match(run(['--forget', '4']), /taken out: - figures/); assert.ok(!/figures/.test(fs.readFileSync(kept(), 'utf8'))); run(['--forget', '9'], 1);
   });
 
   test('is only taste: nobody\'s name, link, number or key, and not what nobody said', () => {
     const was = fs.readFileSync(kept(), 'utf8'), no = (text, why) => assert.match(run(['--liked', text, '--when', 'always', '--said', 'yes'], 1), why);
     assert.match(run(['--liked', 'fast cuts'], 1), /what nobody said is your taste/); no('like https://example.org/x', /a link or an address/); no('like a@example.org', /a link or an address/); no('call 09 123 456 789', /a long number/); no('sk1234567890abcdefghijk', /looks like a key/); no('x'.repeat(161), /one short sentence/); no('made for Acme Bakery', /"Acme Bakery", which looks like a name/);
     fs.mkdirSync(path.join(work(), 'script'), { recursive: true }); fs.writeFileSync(path.join(work(), 'film.json'), JSON.stringify({ title: 'Golden Leaf' })); fs.writeFileSync(path.join(work(), 'script', 'script.json'), JSON.stringify({ private: { Maythu: 'she' } }));
-    no('the blue of golden leaf', /"Golden Leaf", a name out of this film/); no('as Maythu wants it', /a name out of this film/); assert.match(run(['--set', 'questions=none'], 1), /one\|three\|full/); assert.match(run(['--set', 'client=x'], 1), /known are/); assert.equal(fs.readFileSync(kept(), 'utf8'), was);
+    no('the blue of golden leaf', /"Golden Leaf", a name out of this film/); no('as Maythu wants it', /a name out of this film/); assert.match(run(['--set', 'questions=none'], 1), /one\|short\|full/); assert.match(run(['--set', 'client=x'], 1), /known are/); assert.equal(fs.readFileSync(kept(), 'utf8'), was);
   });
 
   test('a file of the owner beside the films counts first, and the skill itself is never written into', () => {
@@ -770,8 +824,8 @@ describe('the taste of the owner', () => {
   });
 
   test('the owner is heard before the next film is planned, and a style that is not there is not believed', () => {
-    run([...liked, '--set', 'questions=three']); py([script('new_film.py'), 'taste/films/two', '--length', '30', '--lang', 'en', '--title', 'Two']); const two = film('taste/films/two'), f = path.join(two, 'script', 'brief.json'), J = json(two, 'script', 'brief.json'); J.tone = { is: 'calm', from: 'house-style' }; fs.writeFileSync(f, JSON.stringify(J));
-    const brief = () => run([], 1, two, path.join(two, 'tools', 'brief.py')); let told = brief(); assert.match(told, /the owner's own style[\s\S]*questions: three[\s\S]*liked: real things in a warm light/); assert.ok(!/there is no house-style/.test(told));
+    run([...liked, '--set', 'questions=short']); py([script('new_film.py'), 'taste/films/two', '--length', '30', '--lang', 'en', '--title', 'Two']); const two = film('taste/films/two'), f = path.join(two, 'script', 'brief.json'), J = json(two, 'script', 'brief.json'); J.tone = { is: 'calm', from: 'house-style' }; fs.writeFileSync(f, JSON.stringify(J));
+    const brief = () => run([], 1, two, path.join(two, 'tools', 'brief.py')); let told = brief(); assert.match(told, /the owner's own style[\s\S]*questions: short[\s\S]*liked: real things in a warm light/); assert.ok(!/there is no house-style/.test(told));
     fs.rmSync(kept()); told = brief(); assert.match(told, /tone: says "house-style", but there is no house-style\.md/); assert.ok(!/own style/.test(told));
   });
 });

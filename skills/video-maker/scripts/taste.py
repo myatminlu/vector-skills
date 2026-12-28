@@ -2,7 +2,7 @@
 
   python3 taste.py --liked "real things in a warm light, few words" --when "films for owners of companies" --said "this one is much better"
   python3 taste.py --disliked "figures with faces" --when "films for owners of companies" --said "too childish"
-  python3 taste.py --set questions=one length=1:30 place=YouTube voice=Charon          what holds for every film; questions: one, three or full (references/questions.md)
+  python3 taste.py --set questions=one length=1:30 place=YouTube voice=Charon          what holds for every film; questions: one, short or full (references/questions.md)
   python3 taste.py --forget 2          takes a line out: the owner has changed their mind, or it was about this one film only
 
 Only what the owner said or chose themselves, and only when it will be so in the next film too. No names of clients, no links, no figures, nothing about people. Tell the owner in one sentence what was written down and where.
@@ -10,7 +10,7 @@ Where: the house-style.md that is there already, in this folder or above it; els
 """
 import argparse, datetime, json, pathlib, re, sys
 SKILL = pathlib.Path(__file__).resolve().parent.parent; NAME = "house-style.md"; PARTS = {"liked": "## Liked", "disliked": "## Disliked"}
-KEYS = {"questions": r"one|three|full", "length": r"\d{1,2}(:[0-5]\d)?|\d{2,4}", "place": r"[^\n]{2,60}", "voice": r"[\w. -]{2,40}", "look": r"real things|figure|footage|numbers|one world", "size": r"\d{3,4}x\d{3,4}", "music": r"[^\n]{2,60}", "language": r"[a-z]{2,3}"}
+KEYS = {"questions": r"one|short|full", "length": r"\d{1,2}(:[0-5]\d)?|\d{2,4}", "place": r"[^\n]{2,60}", "voice": r"[\w. -]{2,40}", "look": r"real things|figure|footage|numbers|one world", "size": r"\d{3,4}x\d{3,4}", "music": r"[^\n]{2,60}", "language": r"[a-z]{2,3}"}
 HEAD = "# House style of my films\n\nThe skill video-maker reads this before each film. What I say about a film counts more. Any line may be changed or deleted.\n"
 
 
