@@ -83,7 +83,7 @@ describe('a new film', () => {
 describe('the brief', () => {
   const good = {
     order: 'make a video about why shops run out of money', kind: 'knowledge', asked: 'answered', length: { is: '1:00', from: 'answered' }, viewer: { is: 'owners of small shops, 35 to 60, distrust advice', from: 'assumed' }, message: { is: 'write down every evening who owes you what', from: 'assumed' }, tone: { is: 'calm', from: 'assumed' }, place: { is: 'Facebook, upright', from: 'answered' },
-    liked: [], disliked: ['cartoons'], must: [], never: [], original: { link: '', used: [], leave: '' }, look: { is: 'real things', why: 'it is about their own money, they trust what they could touch', not: 'figure: makes the subject small', from: 'finding 1' }, bar: [{ is: 'a calm film of a bank', from: 'https://example.org/film' }],
+    liked: [], disliked: ['cartoons'], must: [], never: [], original: { link: '', used: [], leave: '' }, look: { is: 'real things', style: 'night', why: 'it is about their own money, they trust what they could touch', not: 'figure: makes the subject small', from: 'finding 1' }, bar: [{ is: 'a calm film of a bank', from: 'https://example.org/film' }],
     findings: [{ what: 'most ask what to do with late payers', from: 'https://example.org/talk', shot: 'hook: opens with the unpaid bill on the desk' }, { what: 'late payment closes shops', from: 'https://example.org/study', shot: 'hook: says the number before the name of the film' }, { what: 'all films show piles of coins', from: 'https://example.org/films', shot: 'hook: shows the account book instead of coins' }],
     material: [{ scene: 'hook', what: 'an old account book, scanned', from: 'https://example.org/book', licence: 'CC0' }],
   };
@@ -129,14 +129,19 @@ describe('the brief', () => {
     const scene = path.join(dir(), 'film', 'scenes', 'hook.js'), was = fs.existsSync(scene) ? fs.readFileSync(scene, 'utf8') : null;
     try {
       fs.writeFileSync(scene, `import { face, hop } from '../cast.js';\n`); bad(() => {}, /has nobody with a drawn face, but film\/scenes\/hook\.js draws one/);
-      const J = structuredClone(good); Object.assign(J, { disliked: [], viewer: { is: 'families with small children', from: 'given' }, look: { is: 'figure', why: 'for families who like to smile', not: 'real things: too stiff', from: 'assumed' } }); put(J); run(0, 'brief');
+      const J = structuredClone(good); Object.assign(J, { disliked: [], viewer: { is: 'families with small children', from: 'given' }, look: { is: 'figure', style: 'figure', why: 'for families who like to smile', not: 'real things: too stiff', from: 'assumed' } }); put(J); run(0, 'brief');
       put(good); fs.writeFileSync(scene, `// import { face } from '../cast.js';\n`); run(0, 'brief'); fs.writeFileSync(scene, `import * as C from '../cast.js';\nC.face({});\n`); assert.match(run(1, 'brief'), /has nobody with a drawn face/); fs.writeFileSync(scene, `import { coin } from '../coin.js';\n`);
       fs.writeFileSync(path.join(dir(), 'film', 'coin.js'), `import { face } from './cast.js';\nexport const coin = 1;\n`); assert.match(run(1, 'brief'), /film\/coin\.js draws one/); fs.rmSync(path.join(dir(), 'film', 'coin.js'));
     } finally { was === null ? fs.rmSync(scene) : fs.writeFileSync(scene, was); }
   });
 
+  test('a look has a style: one of the twelve that is made of it, or one in the words of the user', () => {
+    bad((J) => { delete J.look.style; }, /"style": one of night, day/); bad((J) => { J.look.style = 'dark'; }, /"style": one of night/); bad((J) => { J.look.style = 'own: red'; }, /or "own: \.\.\."/); bad((J) => { J.look.style = 'ink'; }, /the style "ink" is made of "drawn", the brief says "real things"/);
+    const J = structuredClone(good); J.look.style = 'own: cross-stitch on linen, red and black'; put(J); run(0, 'brief'); assert.match(fs.readFileSync(path.join(dir(), 'script', 'brief.md'), 'utf8'), /real things, own: cross-stitch/);
+  });
+
   test('the look that was refused cannot be assumed again: a figure with a face for grown-ups, or against what they dislike', () => {
-    const cute = (J) => { J.look = { is: 'figure', why: 'it is warm and playful, everybody likes it', not: 'real things: harder to do', from: 'assumed' }; J.disliked = []; J.viewer.is = 'owners of companies'; };
+    const cute = (J) => { J.look = { is: 'figure', style: 'figure', why: 'it is warm and playful, everybody likes it', not: 'real things: harder to do', from: 'assumed' }; J.disliked = []; J.viewer.is = 'owners of companies'; };
     bad(cute, /never only assumed for grown-ups \("owners of companies"\)/); bad((J) => { cute(J); delete J.look.from; }, /what tells you that these viewers like it/); bad((J) => { cute(J); J.look.from = 'finding 7'; }, /there is no finding 7/); bad((J) => { cute(J); J.viewer.is = 'owners of family businesses'; }, /never only assumed for grown-ups/);
     for (const [k, no] of [['disliked', 'like a cartoon'], ['never', 'figures with faces'], ['disliked', 'ကလေးဆန်တာ']]) bad((J) => { cute(J); J.look.from = 'answered'; J[k] = [no]; }, new RegExp(`"figure", but this is not wanted: "${no}"`));
     for (const from of ['answered', 'given', 'finding 1']) { const J = structuredClone(good); cute(J); J.look.from = from; put(J); run(0, 'brief'); }
@@ -464,7 +469,7 @@ describe('the gate', { skip }, () => {
   const at = (...parts) => path.join(film('gate'), ...parts), write = (f, x) => { fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.writeFileSync(at(f), typeof x === 'string' ? x : JSON.stringify(x)); };
   const kept = () => json(film('gate'), 'script', 'gate.json'), forget = () => { fs.rmSync(at('script', 'gate.json'), { force: true }); fs.rmSync(at('build', 'gate'), { recursive: true, force: true }); };
   const brief = (asked, look = 'numbers') => { const from = asked === 'answered' ? 'answered' : 'assumed', x = (is) => ({ is, from }); return {
-    order: 'a film about cash', kind: 'knowledge', asked, length: x('0:20'), viewer: x('owners of small shops'), message: x('look at it every evening'), tone: x('calm'), place: x('Facebook'), look: { is: look, why: 'one thing and one number in each picture', not: look === 'numbers' ? 'figure: too playful' : 'numbers: too dry', from: 'finding 1' }, disliked: ['too loud'], bar: [{ is: 'a calm film', from: 'https://example.org/a' }],
+    order: 'a film about cash', kind: 'knowledge', asked, length: x('0:20'), viewer: x('owners of small shops'), message: x('look at it every evening'), tone: x('calm'), place: x('Facebook'), look: { is: look, style: { 'real things': 'night', numbers: 'chart', footage: 'film', 'one world': 'world', figure: 'figure' }[look], why: 'one thing and one number in each picture', not: look === 'numbers' ? 'figure: too playful' : 'numbers: too dry', from: 'finding 1' }, disliked: ['too loud'], bar: [{ is: 'a calm film', from: 'https://example.org/a' }],
     findings: [{ what: 'late payers are the first question', from: 'https://example.org/b', shot: 'hook: opens with the unpaid bill' }, { what: 'all others show coins', from: 'https://example.org/c', shot: 'end: closes with the book' }], material: ['hook', 'end'].map((scene) => ({ scene, what: 'a book', from: 'https://example.org/d', licence: 'CC0' })) }; };
   // film.py with a studio that draws one colour, keeps the numbers of the pictures (which only somebody who looks can know) and says which files the opening asked for
   const run = (expected, files, ...args) => { fs.writeFileSync(film('gate_probe.py'), `import sys, json, pathlib; sys.path.insert(0, ${JSON.stringify(at('tools'))}); import film, gate; USED = sys.argv[1]
@@ -829,6 +834,25 @@ print(fetch.thing('pocket_watch'))`], { cwd: film('reel'), encoding: 'utf8', env
     assert.equal($('one bill'), 3); assert.equal($('one'), 1); assert.equal($('one', 0, 2), 3); assert.equal($('bill', 0.5), 3 + 3 / 7 + 0.5); assert.throws(() => $('two years'), /hook: "two years" is not in the words of this scene/); assert.throws(() => $('one', 0, 9), /9 times/);
     shot('one bill', null, {}, null); reel('and one', 'market', {}, null); shot(null, null, {}, null); assert.deepEqual(shots.map(([a, b]) => [a, b].map((x) => Math.round(x * 100) / 100)), [[0, 2.84], [2.84, 5.84], [5.84, 12]]); assert.equal(shots[1][2].name, 'market');
     assert.throws(() => shot('one year', null, {}, null), /would last/, 'a shot that ends before it begins');
+  });
+
+  test('twelve styles: each has a picture, a scene, texts in two languages, a recipe and a look of the brief, and what styles.js gives is explained', () => {
+    const S = json(at('styles', 'styles.json')), guide = fs.readFileSync(path.join(skill, 'references', 'styles.md'), 'utf8'), brief = fs.readFileSync(at('tools', 'brief.py'), 'utf8'), code = fs.readFileSync(path.join(kit, 'styles.js'), 'utf8'); assert.equal(Object.keys(S).length, 12);
+    for (const [n, s] of Object.entries(S)) {
+      const jpg = fs.readFileSync(at('styles', `${n}.jpg`)); assert.ok(jpg.length > 8000 && jpg.length < 90_000 && jpg[0] === 0xff, `${n}.jpg ${jpg.length}`); const scene = fs.readFileSync(at('styles', `${n}.js`), 'utf8'); assert.match(scene, /export default S =>/, n);
+      for (const [, names, file] of scene.matchAll(/import \{([^}]*)\} from '\.\.\/(\w+)\.js'/g)) { const has = fs.readFileSync(path.join(kit, `${file}.js`), 'utf8'); for (const x of names.split(',')) assert.ok(new RegExp(`export [^\\n]*\\b${x.trim()}\\b`).test(has), `${n}.js wants ${x} of ${file}.js`); }
+      for (const l of ['en', 'my']) assert.ok(s[l].name && s[l].line, `${n} ${l}`); assert.ok(brief.includes(`"${s.look}": "`), s.look); assert.equal([...guide.matchAll(new RegExp(`^\\| \`${n}\` \\|`, 'gm'))].length, 2, `${n} in styles.md`); if (s.treat) assert.ok(guide.includes(`treat NAME ${s.treat}`), s.treat);
+      assert.match(Object.values(s.font.get)[0], /^https:\/\/raw\.githubusercontent\.com\/google\/fonts\/main\/ofl\//, `${n}: a free font`);
+    }
+    for (const [, n] of code.matchAll(/export (?:function|const) (\w+)/g)) assert.ok(new RegExp(`\\b${n}\\b`).test(guide), `styles.md does not name ${n}`);
+  });
+
+  test('a style writes its font and colours into the film, keeps the letters of another script, and films that all look the same are told', () => {
+    const make = (n, ...more) => { py([script('new_film.py'), `row/${n}`, '--length', '30', ...more]); return film(`row/${n}`); }, one = make('one', '--title', 'One', '--style', 'paper'), two = make('two', '--title', 'ပျား', '--lang', 'my', '--style', 'paper');
+    const a = json(one, 'film.json'), b = json(two, 'film.json'); assert.deepEqual(a.font.files, { '200 800': 'assets/fonts/BricolageGrotesque.ttf' }); assert.match(Object.values(b.font.files)[0], /NotoSansMyanmar/); assert.deepEqual(b.font.latin, a.font.files); assert.equal(Object.keys(b.font.get).length, 2); assert.equal(a.colors.accent, '#e8703a');
+    assert.deepEqual([json(one, 'script', 'brief.json').look.is, json(one, 'script', 'brief.json').look.style], ['real things', 'paper']); assert.match(py(['tools/film.py', 'style', 'bold', 'font'], 0, one), /bold: the words fill the screen/); const c = json(one, 'film.json'); assert.equal(c.colors.accent, '#e8703a'); assert.match(Object.values(c.font.files)[0], /ArchivoBlack/);
+    assert.match(py(['tools/film.py', 'style'], 0, one), /plan +Blueprint: white lines/); assert.match(py(['tools/film.py', 'style', 'clay'], 1, one), /clay: one of night, day/); assert.match(py([script('new_film.py'), 'row/no', '--length', '30', '--style', 'clay'], 1), /--style: one of night/);
+    py(['tools/film.py', 'style', 'paper'], 0, one); assert.equal(py(['-c', `import sys; sys.path.insert(0, 'tools'); import brief as B; print(B.again(B.load()))`], 0, two).trim(), "['one']"); py(['tools/film.py', 'style', 'ink'], 0, one); assert.equal(py(['-c', `import sys; sys.path.insert(0, 'tools'); import brief as B; print(B.again(B.load()))`], 0, two).trim(), '[]');
   });
 
   test('everything of the kit is explained, and the example uses only what is there', () => {

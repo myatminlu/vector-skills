@@ -113,6 +113,9 @@ return t => ({ ...P.look(t, { at: [0, .5, 0], az: P.sunAz + 140, el: 4, d: 7, fo
 `P.sunAz` = the side of the sun: `+ 180` looks at it from behind the camera's subject (evening light, silhouettes), `+ 40` has the light from beside the camera, `+ 140` a bright edge. Turn `az` until the background is calm behind the words. The photo is soft close to the camera: fine behind words, not as a subject. Landscapes and people built from code (grass of cones, figures of capsules) look like toys: take a photo, a hand, an object, or a small dark figure far away.
 `*_puresky` names have no ground: only for looking up.
 
+## Paper, print, pen, plan, paint, giant letters, numbers
+`film/styles.js` and `film.py treat`: styles.md has the twelve styles with their pictures, recipes and every function.
+
 ## Real things (real.js)
 The look for people who decide about money, a profession or something grave (brief.md, *The look*): scanned things on a real desk in the light of a few lamps, a photograph or a clip behind, a few words at one side. `example/real_things.js` is one whole scene of 14 seconds; read it first. One unit is one centimetre and a scan has its true size, so two things beside each other are right by themselves.
 

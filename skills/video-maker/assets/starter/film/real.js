@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Place, mat, mesh, ground } from './set.js';
 import { spot } from './light.js';
-import { clip, plate, label, full, box, line, ring, disc, WHITE, BRIGHT, WARN } from './kit.js';
+import { clip, plate, label, full, box, line, ring, disc, WHITE, BRIGHT, WARN, INK, ACCENT } from './kit.js';
 import { TAU, clamp, lerp, smooth, E, hash, rng } from './util.js';
 import { W, HW, HH, COLOR } from './config.js';
 export const NIGHT = COLOR.night || '#070c15', SOFT = '#cdd5dc', EDGE = HW > HH ? .895 : .84;
@@ -68,8 +68,8 @@ export const footage = async (K, name, { z = -120, y = 30, x = 0, h = 110, w = h
 
 // ---------------------------------------------------------------- words and lines in the picture
 // thin small words and one strong one, at one edge for the whole film; each comes when it is said. rows: [[text, second, 'big' | 'small' | 'accent' | 'warn'], …]; a row may also be a list of them
-export function type(ui, rows, { x = -HW * EDGE, y = -HH * .39, small = 68, big = 126, gap = 28, t1 = null, align = 'left' } = {}) {
-  const made = rows.map(r => (Array.isArray(r[0]) ? r : [r]).map(([text, t, kind = 'small']) => { const B = kind !== 'small', px = B ? big : small, l = label(text, px, { weight: B ? 700 : 400, color: kind === 'accent' ? BRIGHT : kind === 'warn' ? WARN : B ? WHITE : '#e6e9ec', shadow: .45 }); return { l, t, px, w: l.userData.w, a: l.userData.a, d: l.userData.d }; }));
+export function type(ui, rows, { x = -HW * EDGE, y = -HH * .39, small = 68, big = 126, gap = 28, t1 = null, align = 'left', on = 'dark' } = {}) {
+  const day = on === 'light', made = rows.map(r => (Array.isArray(r[0]) ? r : [r]).map(([text, t, kind = 'small']) => { const B = kind !== 'small', px = B ? big : small, l = label(text, px, { weight: B ? 700 : 400, color: kind === 'accent' ? day ? ACCENT : BRIGHT : kind === 'warn' ? WARN : day ? INK : B ? WHITE : '#e6e9ec', shadow: day ? 0 : .45 }); return { l, t, px, w: l.userData.w, a: l.userData.a, d: l.userData.d }; }));
   const max = (r, k) => Math.max(...r.map(q => q[k])); let top = y + made.reduce((s, r, i) => s + max(r, 'a') + max(r, 'd') + (i ? gap : 0), 0) / 2;
   for (const r of made) { const w = r.reduce((s, q, i) => s + q.w + (i ? q.px * .30 : 0), 0); let X = align === 'center' ? x - w / 2 : x; top -= max(r, 'a'); for (const q of r) { ui.add(q.l, { x: X, y: top, t0: q.t - .05, d0: .75, from: { y: -26 }, ease: E.out4, sfx: 'none', ...(t1 ? { t1: t1 - .20, d1: .18 } : {}) }); X += q.w + q.px * .30; } top -= max(r, 'd') + gap; }
 }

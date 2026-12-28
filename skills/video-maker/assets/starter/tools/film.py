@@ -23,6 +23,8 @@
   status                 what is done, what is old
   studio                 keeps a studio open, so that look and layout answer at once; ends with Ctrl-C
   photo NAME FILE        a found photo made ready for the looks (poster, living, burst …): sharp, soft, and its subject cut out (--only 2, --crop x0,y0,x1,y1, --without x,y,x,y,x,y = corners of a piece to take off, --no-cut)
+  style [NAME]           how the film looks, twelve ways: without a name the list (pictures: styles/*.jpg); with one its font and colours into film.json (tools/style.py)
+  treat NAME KIND ...    a cut-out photo as paper, print, ink, plan or paint, for such a style (tools/treat.py; --inks "#e4572e,#1d2a44")
   clip NAME FILE         a piece of real footage for the kit's clip(): --from 12 --to 40 [--height 1920]
   freeze                 keeps the present times for scenes that are written with fixed seconds (film/scenes/timeline.json)
 """
@@ -542,6 +544,16 @@ def photo(a):
     tool("photo", *a.names, *(["--only", a.only] if a.only else []), *(["--crop", a.crop] if a.crop else []), *(["--no-cut"] if a.no_cut else []), *[x for w in a.without for x in ("--without", w)])
 
 
+def treat(a):
+    if len(a.names) < 2: raise Stop("treat NAME KIND, for instance: treat worm paper (paper, print, ink, plan, paint)")
+    if not PY.exists(): raise Stop("this copy is not ready yet: python3 tools/film.py setup")
+    tool("treat", *a.names, *(["--inks", a.inks] if a.inks else []))
+
+
+def style(a):
+    import style as s; s.main(a.names)
+
+
 # ---------------------------------------------------------------- the whole way
 def status(a=None):
     ok = lambda b: "done" if b else "to do"; old, why = old_scenes() if TL.exists() else ([s["id"] for s in load("script/script.json")["scenes"]], ""); have = [s["id"] for s in load("script/script.json")["scenes"] if not (R / f"film/scenes/{s['id']}.js").exists()]
@@ -561,11 +573,11 @@ def everything(a):
     check(a)
 
 
-COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "gate": gate, "voice": voice, "recording": recording, "piece": piece, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "freeze": freeze}
+COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "gate": gate, "voice": voice, "recording": recording, "piece": piece, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "treat": treat, "style": style, "freeze": freeze}
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("--same"); p.add_argument("--go"); p.add_argument("--alone", action="store_true"); p.add_argument("names", nargs="*")
     for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"studios": 2}.get(k))
-    p.add_argument("--from", type=float); p.add_argument("--black", nargs="*", default=[]); p.add_argument("--photo", nargs="*"); p.add_argument("--fresh", action="store_true"); p.add_argument("--slow", action="store_true"); p.add_argument("--only"); p.add_argument("--crop"); p.add_argument("--without", action="append", default=[]); p.add_argument("--no-cut", action="store_true"); a = p.parse_args(); sys.stdout.reconfigure(line_buffering=True)
+    p.add_argument("--from", type=float); p.add_argument("--black", nargs="*", default=[]); p.add_argument("--photo", nargs="*"); p.add_argument("--fresh", action="store_true"); p.add_argument("--slow", action="store_true"); p.add_argument("--only"); p.add_argument("--crop"); p.add_argument("--inks"); p.add_argument("--without", action="append", default=[]); p.add_argument("--no-cut", action="store_true"); a = p.parse_args(); sys.stdout.reconfigure(line_buffering=True)
     for k in filter(None, (signal.SIGTERM, getattr(signal, "SIGHUP", None))): signal.signal(k, lambda *_: sys.exit(143))
     with contextlib.suppress(Exception): os.nice(10)   # the user goes on working: everything started from here lets other programs go first
     try: COMMANDS[a.command](a)
