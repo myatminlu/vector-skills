@@ -3,6 +3,7 @@
   doctor                 is this computer ready: ffmpeg, node, Chrome, room on the disk, load
   setup                  Python packages (.venv), three.js, rooms, scans and fonts that film.json names
   brief                  for whom, what for, which look, made of what: is script/brief.json complete? voice, draft, render, finish and all ask it and stop
+  gate                   may the rest be drawn? Pictures of the opening and of good films for somebody who did not build it (tools/gate.py; --same WHAT after a small correction, --go WORDS of the user)
   voice [scene ...]      let the text of script/script.json be spoken; with Gemini three takes of each scene (--takes 5 for more), and a listener chooses the best one; "take" in script.json overrules it
   time                   when is every word spoken: build/timeline.json. After each change of the text or the takes
   look NAME WHEN ...     pictures of these moments on one sheet: build/look/NAME.jpg. WHEN: 12.4, or hook+1.5 (seconds from the start of a scene), or a scene: start, middle and end of its shots and lines
@@ -23,7 +24,7 @@
   clip NAME FILE         a piece of real footage for the kit's clip(): --from 12 --to 40 [--height 1920]
   freeze                 keeps the present times for scenes that are written with fixed seconds (film/scenes/timeline.json)
 """
-import argparse, concurrent.futures as cf, contextlib, hashlib, json, os, pathlib, platform, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import argparse, concurrent.futures as cf, contextlib, hashlib, json, os, pathlib, platform, re, secrets, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 R = pathlib.Path(__file__).resolve().parent.parent; os.chdir(R)
 PY = R / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"); TL = R / "build/timeline.json"
 load = lambda f: json.loads((R / f).read_text("utf-8"))
@@ -104,12 +105,15 @@ def setup(a):
 
 
 # ---------------------------------------------------------------- the brief
-sys.path.insert(0, str(R / "tools")); import brief as B
+sys.path.insert(0, str(R / "tools")); import brief as B, gate as G
 
 
 def brief(a=None): sys.stdout.flush(); p = subprocess.run([sys.executable, "tools/brief.py"]); p.returncode and sys.exit(p.returncode)
 def briefed():
     if bad := B.missing(CFG): raise Stop("STOPPED: the brief is not complete, nothing is spoken or drawn before it is (python3 tools/film.py brief):\n" + "\n".join("  " + x for x in bad))
+def gated(names=None):
+    """The opening may be made freely, everything else only when it has passed."""
+    if (names is None or set(names) - set(G.opening())) and (w := G.missing(CFG)): raise Stop(f"STOPPED: only the opening ({', '.join(G.opening())}) may be drawn now. " + w + "\npython3 tools/film.py gate, after `draft " + " ".join(G.opening()) + "` shows it as you want it (references/brief.md, The gate)")
 def alone(): return (B.load() or {}).get("asked") in B.ASKED[1:]
 
 
@@ -294,6 +298,7 @@ def measure(files, shots, long):
 def draft(a):
     briefed(); T = timeline(); S =[s for s in T["scenes"] if not a.names or s["id"] in a.names]; w = a.width or (540 if H > W else 960); h = round(w * H / W / 2) * 2; t0 = time.time(); (R / "build/draft").mkdir(parents=True, exist_ok=True)
     if not S: raise Stop("no such scene")
+    gated([x["id"] for x in S])
     with Studio() as s:
         for x in S: said = s.get("video", 7200, **{"from": x["t0"], "to": x["t1"]}, w=w, h=h, fps=30, n=a.n or 2, crf=18, preset="veryfast", out=f"build/draft/{x['id']}.mp4").decode().strip(); print(said, flush=True)
         print(end=(s.told(True) + "\n").lstrip("\n")); used = [f for f, h in json.loads(s.get("used")).items() if h]; E = json.loads(s.get("events")); told = measure(used, E["shots"], T["duration"]) if len(S) == len(T["scenes"]) else ""
@@ -305,6 +310,39 @@ def draft(a):
     (R / "build/look/draft").rmdir(); print(f"build/draft.mp4 and {n} sheets build/look/draft-01.jpg ..., {time.time() - t0:.0f} s. Look at every sheet before you draw the film" + ("\n" + told if told else ""))
     if S == [x for x in T["scenes"] if S[0]["t0"] <= x["t0"] <= S[-1]["t0"]]:                                 # scenes that follow each other: the draft and the list of shots have the same clock. Its own file: build/events.json is the list of the whole film with its sounds, sound makes it and check reads it
         E["shots"] = [x for x in E["shots"] if S[0]["t0"] - .01 <= x["a"] < S[-1]["t1"] - .01]; mine = "build/draft/events.json"; (R / mine).write_text(json.dumps(E), encoding="utf-8"); clips = len({f.split("/")[2] for f in used if f.startswith("build/clips/")}); tool("rhythm", "build/draft.mp4", "--events", mine, "--at", S[0]["t0"], "--judge", *(["--footage"] if clips * 2 > len(E["shots"]) else []), *(["--end"] if S[-1] is T["scenes"][-1] else []))
+
+
+def gate(a):
+    """The opening beside good films, for somebody who did not build it. What counts and how stands in tools/gate.py."""
+    briefed()
+    if B.example(CFG): print("the example needs no judge"); return
+    try:
+        if a.same is not None: G.same(a.same); print("noted; the rest may be drawn"); return
+        if a.go is not None: G.go(a.go); print("noted; the rest may be drawn"); return
+        T = timeline(); ids = G.opening(); w = G.load().get("waiting"); now = G.state(ids); tell = lambda n: print(f'Somebody who did not build it looks now: another agent when there is one, a person, the user. Give them this sentence and nothing else, no intentions, no hint which film is yours:\n  Open {G.folder(n) / "READ.md"} and do what it says.\nThen run python3 tools/film.py gate again. Nobody else there? Do something else first, answer as "myself", stricter than you like')
+        if w and (G.folder(w["round"]) / "answer.json").exists():
+            ok, why = G.judge()
+            if ok: print(G.how(CFG)[0] + ". The rest may be drawn"); return
+            lost = [r for r in G.load()["rounds"] if not r["passed"]]; raise Stop("NOT PASSED\n  " + "\n  ".join(why) + "\n" + ("Throw the weakest shot away and make another idea of it, do not mend it. Does the look itself not suit? Then script/brief.json first." if len(lost) < 2 else "Twice now. " + ('Nobody can be asked: go on with the better one and write down what stays weak: python3 tools/film.py gate --go "..."' if alone() else 'Show the user the pictures with what is weak, and ask: another look, or go on? Their words: python3 tools/film.py gate --go "..."')))
+        if w and w["opening"] == now["opening"] and (G.folder(w["round"]) / "READ.md").exists(): tell(w["round"]); return
+        if (p := G.load().get("fits")) and not G.missing(CFG): print(p["how"] + ". The rest may be drawn"); return
+        good = {d.name: fs for d in sorted((R / "build/bar").glob("*")) if d.is_dir() and (fs := sorted((f for f in d.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")), key=lambda f: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", f.name)]))}
+        if x := [n for n, fs in good.items() if len(fs) < 4]: raise Stop(f"build/bar/{x[0]}: at least four pictures from the first seconds of that film")
+        w0, h0 = (300, round(300 * H / W)) if H >= W else (500, round(500 * H / W)); mine = []; end = min(25, max(x["t1"] for x in T["scenes"] if x["id"] in ids)); (R / "build/look").mkdir(parents=True, exist_ok=True)
+        with Studio(own=True) as s:                                                             # its own: so that it is known which files the opening asked for
+            shots = [x for x in json.loads(s.get("events"))["shots"] if x["a"] < end - .3]; span = lambda x: min(x["b"], end) - x["a"]; each = {x["id"]: 1 for x in shots}
+            while shots and sum(each.values()) < G.PICTURES: x = max(shots, key=lambda x: span(x) / each[x["id"]]); each[x["id"]] += 1
+            T = [x["a"] + span(x) * (k + .6) / each[x["id"]] for x in shots for k in range(each[x["id"]])]; T = [T[round(i * (len(T) - 1) / (G.PICTURES - 1))] for i in range(G.PICTURES)] if T else []
+            if not T: raise Stop("the opening has no shot yet: film/scenes/" + ids[0] + ".js")
+            for i, t in enumerate(T): f = R / f"build/look/_gate{i}.png"; s.get("shot", t=f"{t:.3f}", w=w0 * 2, h=round(h0 / 2) * 4, n=a.n or 16, out=f"build/look/_gate{i}.png"); mine.append(f)
+            G.ready(B.load()["look"]["is"], [f for f, h in json.loads(s.get("used")).items() if h]); print(end=(s.told(True) + "\n").lstrip("\n"))
+        n, key, codes = G.begin(["ours", *list(good)[:3]], now); d = G.folder(n); shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
+        for k, name in key.items():
+            fs = mine if name == "ours" else [good[name][round(i * (len(good[name]) - 1) / (G.PICTURES - 1))] for i in range(G.PICTURES)]; at = secrets.randbelow(G.PICTURES); cells = []
+            for i, f in enumerate(fs): c = R / f"build/look/_cell{i}.png"; run("ffmpeg", "-v", "error", "-y", "-i", f, "-frames:v", "1", "-vf", f"scale={w0}:{h0}:force_original_aspect_ratio=decrease,pad={w0}:{h0}:(ow-iw)/2:(oh-ih)/2,setsar=1", c); cells.append(c)
+            tool("sheets", "--images", d / f"{k}.jpg", *cells, "--labels", *[f"{i + 1}   # {codes[k]}" if i == at else str(i + 1) for i in range(G.PICTURES)], "--cols", 4 if H >= W else 2, stdout=subprocess.DEVNULL); [c.unlink() for c in cells]
+        [f.unlink() for f in mine]; G.paper(n, list(key)); print(f"round {n}: {', '.join(ids)} beside {len(key) - 1} good films" + ("" if good else ". Without one beside it everything has to be 7 or more: put pictures into build/bar/NAME/")); tell(n)
+    except G.No as e: raise Stop(str(e))
 
 
 # ---------------------------------------------------------------- drawing
@@ -323,6 +361,7 @@ def awake():
 def render(a):
     briefed(); ids = [s["id"] for s in timeline()["scenes"]]; old, why = old_scenes(); want = [i for i in old if not a.names or i in a.names]
     if a.names and (x := set(a.names) - set(ids)): raise Stop(f"no scene {', '.join(x)}")
+    gated(a.names or ids)
     if not want: print("every scene fits, nothing to draw"); return
     awake(); print(why.rstrip()); b = busy(); b and print("this will be slow:", ", ".join(b)); (R / "build/parts").mkdir(parents=True, exist_ok=True)
     todo = {i: [l.split() for l in parts("--todo", i).stdout.splitlines()] for i in want}; whole = sum(len(x) for x in todo.values()); done = 0; t0 = time.time(); lock = threading.Lock(); rest = sorted(want, key=lambda i: -len(todo[i])); stop = threading.Event(); wrong = []
@@ -387,7 +426,7 @@ def sound(a=None):
 
 # ---------------------------------------------------------------- the finished files
 def finish(a):
-    briefed(); old, why = old_scenes()
+    briefed(); gated(); old, why = old_scenes()
     if old: raise Stop("scenes are missing or old, draw them first (python3 tools/film.py render):\n" + why.rstrip())
     if not sound_fits(): print("the sound is older than the film, made again"); sound()
     (R / "out").mkdir(exist_ok=True); T = timeline(); (R / "build/join.txt").write_text("".join(f"file 'parts/{s['id']}.mp4'\n" for s in T["scenes"]), encoding="utf-8"); src = ["-f", "concat", "-safe", "0", "-i", "build/join.txt"]; ff = ["ffmpeg", "-v", "error", "-y"]
@@ -424,6 +463,7 @@ def check(a):
     if w := agreed(): print("\nWRONG  " + w); bad.append("the length")
     if (w := flat()) and alone(): print("\nlook  " + w + ". Nobody could be asked: say it first of all when you hand the film over")
     elif w: print("\nWRONG  " + w); bad.append("the voice")
+    if (h := G.how(CFG)) and h[1]: print("\nlook  " + h[0] + ". Tell it when you hand the film over")
     if bad: raise Stop("\n" + "\n".join(bad))
     print("\nall fine. What no program can see: look at the whole film once (python3 tools/film.py draft, or tools/sheets.py out/... folder --every 0.5) and let a person listen to the voice")
 
@@ -451,25 +491,25 @@ def photo(a):
 # ---------------------------------------------------------------- the whole way
 def status(a=None):
     ok = lambda b: "done" if b else "to do"; old, why = old_scenes() if TL.exists() else ([s["id"] for s in load("script/script.json")["scenes"]], ""); have = [s["id"] for s in load("script/script.json")["scenes"] if not (R / f"film/scenes/{s['id']}.js").exists()]
-    print(f"{NAME}: {W}x{H}" + (f", {clock(timeline()['duration'])}" if TL.exists() else "")); print("packages     ", ok(PY.exists() and (R / "engine/node_modules/three").exists())); print("brief        ", "complete" if not B.missing(CFG) else "to do: python3 tools/film.py brief"); print("times        ", ok(fresh_times())); print("scenes       ", "all written" if not have else "not written yet: " + " ".join(have))
+    print(f"{NAME}: {W}x{H}" + (f", {clock(timeline()['duration'])}" if TL.exists() else "")); print("packages     ", ok(PY.exists() and (R / "engine/node_modules/three").exists())); print("brief        ", "complete" if not B.missing(CFG) else "to do: python3 tools/film.py brief"); w = G.missing(CFG); print("opening      ", w or (G.how(CFG) or ["the example needs no judge"])[0]); print("times        ", ok(fresh_times())); print("scenes       ", "all written" if not have else "not written yet: " + " ".join(have))
     print("drawn        ", "all" if not old else "missing or old: " + " ".join(old)); print("sound        ", ok(sound_fits())); print("finished film", ok(finished())); return old
 
 
 def everything(a):
-    briefed(); doctor_quiet = shutil.which("ffmpeg") and shutil.which("node"); doctor_quiet or doctor(a)
+    briefed(); (R / "build/timeline.json").exists() and gated(); doctor_quiet = shutil.which("ffmpeg") and shutil.which("node"); doctor_quiet or doctor(a)
     if not (PY.exists() and (R / "engine/node_modules/three").exists()) or a.fresh: setup(a)
     else: tool("fetch")
     if not fresh_times(): voice(a); when()
-    layout(argparse.Namespace(names=[]))
+    gated(); layout(argparse.Namespace(names=[]))
     a.names = []; render(a)
     if not sound_fits(): sound()
     if not finished(): finish(a)
     check(a)
 
 
-COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "voice": voice, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "freeze": freeze}
+COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "gate": gate, "voice": voice, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "freeze": freeze}
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("names", nargs="*")
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("--same"); p.add_argument("--go"); p.add_argument("names", nargs="*")
     for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"studios": 2}.get(k))
     p.add_argument("--from", type=float); p.add_argument("--black", nargs="*", default=[]); p.add_argument("--photo", nargs="*"); p.add_argument("--fresh", action="store_true"); p.add_argument("--slow", action="store_true"); p.add_argument("--only"); p.add_argument("--crop"); p.add_argument("--without", action="append", default=[]); p.add_argument("--no-cut", action="store_true"); a = p.parse_args(); sys.stdout.reconfigure(line_buffering=True)
     for k in (signal.SIGTERM, signal.SIGHUP): signal.signal(k, lambda *_: sys.exit(143))

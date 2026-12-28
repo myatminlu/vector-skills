@@ -422,6 +422,97 @@ print(json.dumps([free, other, said, [x["title"] for x in X], good, bad, hidden,
   assert.deepEqual(inside, ['Category:Bombyx mori', 'Category:Bombyx mori']); assert.equal(room[2].generator, 'search'); assert.match(room[2].gsrsearch, /^filetype:bitmap moth$/);
 });
 
+// The rest of a film is drawn only when somebody who did not build the opening has seen it. The studio is a stand-in here; what counts, what stops and what goes on is the real program.
+describe('the gate', { skip }, () => {
+  const at = (...parts) => path.join(film('gate'), ...parts), write = (f, x) => { fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.writeFileSync(at(f), typeof x === 'string' ? x : JSON.stringify(x)); };
+  const kept = () => json(film('gate'), 'script', 'gate.json'), forget = () => { fs.rmSync(at('script', 'gate.json'), { force: true }); fs.rmSync(at('build', 'gate'), { recursive: true, force: true }); };
+  const brief = (asked, look = 'numbers') => { const from = asked === 'answered' ? 'answered' : 'assumed', x = (is) => ({ is, from }); return {
+    order: 'a film about cash', kind: 'knowledge', asked, length: x('0:20'), viewer: x('owners of small shops'), message: x('look at it every evening'), tone: x('calm'), place: x('Facebook'), look: { is: look, why: 'one thing and one number in each picture', not: look === 'numbers' ? 'figure: too playful' : 'numbers: too dry' }, bar: [{ is: 'a calm film', from: 'https://example.org/a' }],
+    findings: [{ what: 'late payers are the first question', from: 'https://example.org/b', shot: 'hook: opens with the unpaid bill' }, { what: 'all others show coins', from: 'https://example.org/c', shot: 'end: closes with the book' }], material: ['hook', 'end'].map((scene) => ({ scene, what: 'a book', from: 'https://example.org/d', licence: 'CC0' })) }; };
+  // film.py with a studio that draws one colour, keeps the numbers of the pictures (which only somebody who looks can know) and says which files the opening asked for
+  const run = (expected, files, ...args) => { fs.writeFileSync(film('gate_probe.py'), `import sys, json, pathlib; sys.path.insert(0, ${JSON.stringify(at('tools'))}); import film, gate; USED = sys.argv[1]
+class Studio:
+    def __init__(self, *a, **k): pass
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def told(self, *a): return ""
+    def ready(self, *a): return self
+    def get(self, what, *a, **k):
+        if what == "shot": film.run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=0x204060:s={k['w']}x{k['h']}", "-frames:v", "1", k["out"])
+        if what == "video": print("DRAWN", k["from"], k["to"]); raise film.Stop("the stand-in draws no film")
+        return {"used": USED.encode(), "events": json.dumps({"shots": [{"id": "hook0", "a": 0, "b": 5}, {"id": "hook1", "a": 5, "b": 12}, {"id": "end0", "a": 12, "b": 20}], "lines": []}).encode()}.get(what, b"")
+begin = gate.begin
+def told(*a): n, key, codes = begin(*a); pathlib.Path("build/codes.json").write_text(json.dumps(codes)); return n, key, codes
+gate.begin = told; film.Studio = Studio; film.PY = pathlib.Path(sys.executable); film.parts = lambda *a, **k: film.subprocess.CompletedProcess(a, 0, "0 30 0 1\\n" if a else "hook end", ""); film.awake = lambda: None; film.time.sleep = lambda n: None
+sys.argv = ["film.py", *sys.argv[2:]]; exec(compile(pathlib.Path("tools/film.py").read_text("utf-8").split('if __name__ == "__main__":')[1].join(["if True:", ""]), "film.py", "exec"), film.__dict__)`);
+    return py([film('gate_probe.py'), JSON.stringify(Object.fromEntries(files.map((f) => [f, 'x']))), ...args], expected, film('gate')); };
+  const answer = (points = {}, all = {}) => { const { key, round } = kept().waiting, codes = json(film('gate'), 'build', 'codes.json'), films = {}; for (const [k, name] of Object.entries(key)) films[k] = { code: codes[k], fits: 8, made: 8, clear: 8, on: 8, cheap: 'no', weakest: 'picture 2: empty', ...(name === 'ours' ? points : {}) }; write(`build/gate/round-${round}/answer.json`, { by: 'another agent', films, ...all }); };
+  const stops = (wanted) => { for (const step of [['draft'], ['draft', 'end'], ['render'], ['render', 'end'], ['finish'], ['all']]) { const said = run(1, [], ...step); assert.match(said, wanted, step.join(' ')); assert.doesNotMatch(said, /DRAWN/, step.join(' ')); } };
+  before(() => {
+    py([script('new_film.py'), 'gate', '--length', '0:20', '--title', 'Cash']); const S = json(film('gate'), 'script', 'script.json'), words = (t) => [{ t, big: false, text: 'x', row: 0 }];
+    S.scenes = [{ id: 'hook', lines: [{ say: 'Who owes you money?', show: 'Who owes you money?' }] }, { id: 'end', lines: [{ say: 'Look at it.', show: 'Look at it.' }] }]; write('script/script.json', S); write('script/brief.json', brief('answered'));
+    write('build/timeline.json', { duration: 20, scenes: [{ id: 'hook', t0: 0, t1: 12, lines: [{ t0: 1, t1: 2, words: words(1) }] }, { id: 'end', t0: 12, t1: 20, lines: [{ t0: 13, t1: 14, words: words(13) }] }] }); write('film/scenes/hook.js', '// one'); fs.writeFileSync(at('build', 'dot'), '');
+  });
+
+  test('without a judgement only the opening may be drawn', () => {
+    stops(/STOPPED: only the opening \(hook\) may be drawn now\. nobody has looked at the opening yet/);
+    assert.match(run(1, [], 'draft', 'hook'), /DRAWN 0 12/); assert.match(run(1, [], 'render', 'hook'), /DRAWN/);
+  });
+
+  test('ours lies among the others, and an answer without the numbers in the pictures does not count', () => {
+    write('build/bar/bank/1.png', 'x'); assert.match(run(1, [], 'gate'), /at least four pictures/);
+    for (let i = 1; i < 5; i++) execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x806020:s=320x180', '-frames:v', '1', at('build', 'bar', 'bank', `${i}.png`)]);
+    const said = run(0, [], 'gate'), { waiting } = kept(); assert.match(said, /round 1: hook beside 1 good films[\s\S]*Somebody who did not build it/); assert.deepEqual(Object.values(waiting.key).sort(), ['bank', 'ours']);
+    const paper = fs.readFileSync(at('build', 'gate', 'round-1', 'READ.md'), 'utf8'); assert.match(paper, /owners of small shops/); assert.doesNotMatch(paper + said, /\bours\b|one thing and one number/); assert.deepEqual(fs.readdirSync(at('build', 'gate', 'round-1')).sort(), ['A.jpg', 'B.jpg', 'READ.md']);
+    for (const code of Object.values(json(film('gate'), 'build', 'codes.json'))) assert.ok(!paper.includes(code) && !fs.readFileSync(at('script', 'gate.json'), 'utf8').includes(code), 'the number stands only in the picture');
+    stops(/round 1 waits for somebody who did not build it/);
+    answer({ code: '1' }); assert.match(run(1, [], 'gate'), /does not count[\s\S]*not the number that stands in the picture/); answer({ fits: 11 }); assert.match(run(1, [], 'gate'), /fits from 1 to 10/); answer({}, { by: 'me' }); assert.match(run(1, [], 'gate'), /by: another agent/); assert.equal(kept().rounds.length, 0);
+  });
+
+  test('what does not suit the viewers, looks cheap or stays behind is not passed, and the rest stays shut', () => {
+    for (const [points, wanted] of [[{ cheap: 'picture 1: a coin with eyes, for children' }, /NOT PASSED[\s\S]*looks cheap: picture 1/], [{ fits: 6 }, /does not suit the viewers \(6 of 10\)/], [{ fits: 7, made: 6, clear: 6, on: 6 }, /too far behind/], [{ on: 5 }, /on 5: below 6/]]) {
+      if (!kept().waiting) run(0, [], 'gate'); answer(points); assert.match(run(1, [], 'gate'), wanted); stops(/was not passed: /);
+    }
+    assert.match(run(0, [], 'gate'), /round 5/); answer({ cheap: 'too dark' }); assert.match(run(1, [], 'gate'), /Show the user the pictures with what is weak, and ask/);
+  });
+
+  test('passed, everything may be drawn, until the opening or the look is another one', () => {
+    run(0, [], 'gate'); answer({ on: 7 }); assert.match(run(0, [], 'gate'), /passed in round 6, judged by another agent: 7\.8 points, the good films 8\.0/);
+    for (const step of [['draft'], ['render']]) assert.match(run(1, [], ...step), /DRAWN/); assert.doesNotMatch(run(1, [], 'finish'), /STOPPED/);
+    write('film/scenes/end.js', '// a later scene'); assert.match(run(1, [], 'draft'), /DRAWN/);
+    write('film/scenes/hook.js', '// two'); stops(/the opening has changed since it passed/); assert.match(run(1, [], 'gate', '--same', 'x'), /say what was changed/); run(0, [], 'gate', '--same', 'the second line stands lower'); assert.match(run(1, [], 'draft'), /DRAWN/); assert.deepEqual(kept().fits.since, ['the second line stands lower']);
+    write('script/brief.json', { ...brief('answered', 'figure') }); stops(/the look or the viewers in the brief are others/); assert.match(run(1, [], 'gate', '--same', 'only another look'), /no small correction/); write('script/brief.json', brief('answered'));
+  });
+
+  test('a look of real things without real things is refused before anybody is asked', () => {
+    forget(); write('script/brief.json', brief('answered', 'real things')); const plain = ['film/kit.js', 'assets/hdri/hall_2k.hdr', 'assets/tex/wood_diff.jpg', 'assets/models/book/textures/book.jpg'];
+    assert.match(run(1, plain, 'gate'), /the opening shows 0 real things/); assert.ok(!fs.existsSync(at('script', 'gate.json'))); run(0, [...plain, 'assets/models/book/book.gltf', 'assets/photo/desk.webp'], 'gate'); write('script/brief.json', brief('answered'));
+  });
+
+  test('the word of the user counts, but only for pictures that they could see', () => {
+    forget(); assert.match(run(1, [], 'gate', '--go', 'I like it, go on'), /the user has to see it first/); run(0, [], 'gate'); write('film/scenes/hook.js', '// three'); assert.match(run(1, [], 'gate', '--go', 'I like it, go on'), /is another one than the one in the pictures/);
+    run(0, [], 'gate'); run(0, [], 'gate', '--go', 'I like it, go on'); assert.match(run(1, [], 'draft'), /DRAWN/); assert.match(kept().fits.how, /the user saw the opening and said: I like it, go on/); assert.equal(kept().fits.weak, false);
+  });
+
+  test('where nobody can be asked it never waits: two different openings, then on with what stays weak, and that is said at the end', () => {
+    forget(); write('script/brief.json', brief('nobody there')); run(0, [], 'gate'); answer({ on: 4 }); assert.match(run(1, [], 'gate'), /Throw the weakest shot away/); assert.match(run(1, [], 'gate', '--go', 'the coin is plain'), /two different openings have to be tried first \(1 so far\)/);
+    run(0, [], 'gate'); answer({ on: 4 }); run(1, [], 'gate'); assert.match(run(1, [], 'gate', '--go', 'the coin is plain'), /1 so far/);
+    write('film/scenes/hook.js', '// four'); run(0, [], 'gate'); answer({ on: 5 }); assert.match(run(1, [], 'gate'), /Nobody can be asked: go on with the better one/); run(0, [], 'gate', '--go', 'the coin is plain'); assert.match(run(1, [], 'draft'), /DRAWN/); assert.equal(kept().fits.weak, true);
+    assert.match(py(['-c', "import sys; sys.path.insert(0, 'tools'); import film; print(film.G.how(film.CFG))"], 0, film('gate')), /still weak: the coin is plain', True/);
+  });
+
+  test('judged by its builder, or without a good film beside it, everything has to be better', () => {
+    forget(); fs.rmSync(at('build', 'bar'), { recursive: true }); write('script/brief.json', brief('nobody there')); assert.match(run(0, [], 'gate'), /Without one beside it everything has to be 7/); answer({ on: 6 }); assert.match(run(1, [], 'gate'), /on 6: below 7 \(no good film beside it\)/);
+    run(0, [], 'gate'); answer({ on: 7 }, { by: 'myself' }); assert.match(run(1, [], 'gate'), /on 7: below 8 \(judged by its builder\)/);
+    run(0, [], 'gate'); answer({}, { by: 'myself' }); assert.match(run(0, [], 'gate'), /judged by its builder: 8\.0 points, without a good film beside it/); assert.equal(kept().fits.weak, true);
+  });
+
+  test('the example needs none', () => {
+    if (!fs.existsSync(film('example'))) py([script('new_film.py'), 'example', '--example']);
+    assert.match(py(['tools/film.py', 'gate'], 0, film('example')), /the example needs no judge/); assert.doesNotMatch(py(['tools/film.py', 'draft'], 1, film('example')), /STOPPED/);
+  });
+});
+
 describe('the craft', () => {
   // The scripts look for a Python with numpy and Pillow by themselves; what is asked here directly needs one too: this one, else the one that env.py makes for the scripts
   let counts; const numbers = (args) => {
