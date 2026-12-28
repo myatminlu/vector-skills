@@ -21,6 +21,9 @@ All notable changes to `vector-skills` will be documented in this file.
 ### Changed
 - `video-editing` and `motion-design` send narrated films made from nothing to `video-maker`.
 
+### Fixed
+- `page-audit.mjs` and `flow-walk.mjs`: two checks that went wrong on a slow machine. A Tab that a script threw back by drawing the control anew just before is seen as such and the walk goes on, and the second press of a button is waited for until its request has left.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added

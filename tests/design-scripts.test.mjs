@@ -441,6 +441,25 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(read('anew/signals.md'), /a script draws it anew each time it gets the focus: nobody can press it by keyboard or get past it/);
   });
 
+  test('page-audit.mjs sees when Tab was thrown back because a script drew the control anew just before', { skip: needs.browser }, async () => {
+    // Drawn anew as the key goes down: always between the look at the control and the Tab that leaves it, however slow the machine is.
+    write('late.html', `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Books</title><style>
+      body{margin:16px;font:16px/1.5 sans-serif;color:#222;background:#fff}button{min-height:48px;padding:12px;font:inherit;color:#114;background:#fff;border:1px solid #555}:focus-visible{outline:3px solid #1a4fa0}</style>
+      <h1>Books</h1><p id="once"></p><p id="always"></p><button>Pay now</button><script>
+      const draw = (id, names) => { document.querySelector(id).innerHTML = names.map((name) => '<button>' + name + '</button>').join(' '); };
+      draw('#once', ['All books', 'Log in']); draw('#always', ['Terms', 'Sign out']);
+      addEventListener('keydown', ({ key }) => {
+        if (key !== 'Tab') return;
+        const at = document.activeElement.textContent;
+        if (at === 'Log in' && !window.told) { window.told = true; draw('#once', ['All books', 'Log in']); }
+        if (at === 'Sign out') draw('#always', ['Terms', 'Sign out']);
+      }, true);</script></html>`);
+    await run(path.join(audit, 'scripts/page-audit.mjs'), ['late.html', '--out', 'late', '--widths', '1280']);
+    const [{ signals, facts }] = JSON.parse(read('late/signals.json')).pages;
+    assert.deepEqual(facts.focusOrder, ['All books', 'Log in', 'Terms', 'Sign out', 'Pay now']);
+    assert.deepEqual(signals.map(({ check, text }) => `${check} ${text}`), ['focus-trap Sign out'], read('late/signals.md'));
+  });
+
   test('page-audit.mjs says each fault once, takes no hidden line, text cursor or name in a sentence for one, and tells a refused page from the product', { skip: needs.browser }, async () => {
     const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Parts</title><style>
       body{margin:16px;font:16px/1.5 sans-serif;color:#222;background:#fff}ul{list-style:none;padding:0}li{padding:12px 0}[id^=row]{color:#8c8c8c}.small-print{color:#8c8c8c;font-size:14px}
