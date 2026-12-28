@@ -54,6 +54,24 @@ async function comes(look, wanted, message) {
   assert.deepEqual(seen, wanted, message);
 }
 
+/**
+ * What a check keeps holds only for the browser that it was made with, and Chrome can replace itself by a newer version
+ * in the middle of a run. What went wrong is then asked again with the new one; with the same browser it is a fault.
+ */
+async function withOneBrowser(ask) {
+  const version = async () => { const browser = await launch(); await browser.close(); return browser.version; };
+  for (let before = await version(); ;) {
+    try {
+      return await ask();
+    } catch (error) {
+      const now = await version();
+      if (now === before) throw error;
+      console.log(`${before} was replaced by ${now}: asked again`);
+      before = now;
+    }
+  }
+}
+
 /** A bundled prototype with the guide beside it: what stands there, and presses with the mouse in the guide and in the phones. */
 async function openGuide(browser, file, query = '', view = {}) {
   const page = await browser.newPage({ width: 1280, height: 900, ...view });
@@ -810,21 +828,23 @@ stock.<button>take</button>(4)</code></pre><div>Address: <button>Change</button>
     write('sides/clean.html', read(index));
     const report = () => read('sides/review/check.md');
 
-    // Drawn while the shell tells of the new screen: it goes on by itself.
-    page({});
-    const out = await run(script, ['check', 'sides/prototype', '--no-dark']);
-    assert.match(out, /1 flows? walked\. Must be fixed: nothing found/, `${out}${report()}`);
-    for (const name of ['flow-1', 'states', 'states-desktop', 'phone-desktop', 'wide']) assert.ok(fs.existsSync(path.join(tmp, `sides/review/${name}.jpg`)), name);
-    // Nothing has changed, so nothing is done again.
-    assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /All \d+ sheets show what they showed before/);
-    // One word on one screen: the other one still holds.
-    write(index, read(index).replace('Orders of today', 'All orders'));
-    assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /then look at (?!.*states\.jpg).*states-desktop\.jpg/);
-    const [, kept, all] = report().match(/(\d+) of (\d+) looks and walks are from an earlier check/) ?? [];
-    assert.ok(kept > all / 4 && kept < all, report().slice(0, 900));
-    // What was left out is said, and what it showed before is not taken for true.
-    write(index, read(index).replace('All orders', 'Orders'));
-    assert.match(await run(script, ['check', 'sides/prototype', '--no-dark', '--fast']), /Not looked at since the last change: (?!.*order)/);
+    await withOneBrowser(async () => {
+      // Drawn while the shell tells of the new screen: it goes on by itself.
+      page({});
+      const out = await run(script, ['check', 'sides/prototype', '--no-dark']);
+      assert.match(out, /1 flows? walked\. Must be fixed: nothing found/, `${out}${report()}`);
+      for (const name of ['flow-1', 'states', 'states-desktop', 'phone-desktop', 'wide']) assert.ok(fs.existsSync(path.join(tmp, `sides/review/${name}.jpg`)), name);
+      // Nothing has changed, so nothing is done again.
+      assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /All \d+ sheets show what they showed before/);
+      // One word on one screen: the other one still holds.
+      write(index, read(index).replace('Orders of today', 'All orders'));
+      assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /then look at (?!.*states\.jpg).*states-desktop\.jpg/);
+      const [, kept, all] = report().match(/(\d+) of (\d+) looks and walks are from an earlier check/) ?? [];
+      assert.ok(kept > all / 4 && kept < all, report().slice(0, 900));
+      // What was left out is said, and what it showed before is not taken for true.
+      write(index, read(index).replace('All orders', 'Orders'));
+      assert.match(await run(script, ['check', 'sides/prototype', '--no-dark', '--fast']), /Not looked at since the last change: (?!.*order)/);
+    });
 
     // Added too late and never handed to the shell: people wait for ever.
     page({ dress: null });
