@@ -7,11 +7,11 @@ That word is the usual size: `full` (all questions), `short` (without the finer 
 **Why so many?** A film that nobody was asked about looks like the last one: same dark table, same voice, same music. The user sees it only when it is finished, and then it is expensive. So all of it is asked, but so that it costs them one minute: every question has choices, the recommended one is ticked already, each takes their own words too, and "OK" is an answer to all of it.
 
 ## Contents
-The way · What is asked · What to recommend · The one question that stops the work · When nobody answers
+The way · What is asked · The questions of this film · What to recommend · The one question that stops the work · When nobody answers
 
 ## The way
 1. **Open what was given first**: the link, the logo, the recording, the folder (a few minutes, nothing is built). A question whose answer lies in there makes you look careless.
-2. **Fill in the plan.** `python3 SKILL/scripts/ask.py plan ask.json --order "their words" --kind product --lang my` (kinds: knowledge, story, product, brand, event, children, memorial, health, talk, remake). In it: how you understand the order, what it answers already (`known`: shown, not asked), viewers and lengths for this subject, three styles, what you recommend elsewhere, up to three questions that only this film has. `ask.py --help` explains each field. What `house-style.md` says is in it by itself.
+2. **Fill in the plan.** `python3 SKILL/scripts/ask.py plan ask.json --order "their words" --kind product --lang my` (kinds: knowledge, howto, story, product, brand, event, children, celebration, memorial, health, talk, remake; the kind changes the questions and the choices). In it: how you understand the order, what it answers already (`known`: shown, not asked), viewers and lengths for this subject, three styles, what you recommend elsewhere, the questions of this film (`extra`), what it does not need (`skip`). `ask.py --help` explains each field. What `house-style.md` says is in it by itself.
 3. **Show it once, all together**, in the first way that works here:
 
 | Can you | Then |
@@ -33,9 +33,28 @@ The way · What is asked · What to recommend · The one question that stops the
 | What is there, what must be in it | material of theirs `have`, what must be in it `must`, what must not `never`, may we use what belongs to somebody `rights` (only when something shall be used) |
 | How we work | what they want to see before it is finished `see`, by when `by`, what it may cost `cost` |
 
-One to three more come by themselves for a kind: product (price, proof, a photo of what is sold now), event (day and hour, place and link), brand (who says yes at the end), children (how old, where they watch), health, money and law (who checks the facts), memorial (names and years, pictures that must not be in it), a recording (what may be left out), remake (what is bad in the old one).
+**No two films get the same form.** Four things change it:
+
+| What | How |
+|---|---|
+| The kind | its own questions: product (price, proof, a photo of what is sold now), event (day and hour, place and link), brand (who says yes at the end), children (how old, who watches with them), health, money and law (who checks the facts), howto (who does it in the picture, where beginners go wrong), celebration and memorial (names and dates, pictures that must not be in it), a recording (what may be left out), remake (what is bad in the old one). And its own choices for what shall happen afterwards, the tone, and what they do not want: a farewell is not asked whether it shall be funny, a film for children not whether somebody shall buy |
+| The answers | a question that hangs on an answer comes only after it: the own voice: is it recorded already? · upright and wide: which first? · buy, write or come: where shall they go? · a figure: who is it? · photos or clips of theirs: where are they, and do the people in them agree to be shown? · bought pictures: how much at most? |
+| The subject | `extra`, two to six questions that only this film has |
+| What it does not need | `skip`, with what you take instead. They read it and can say no |
 
 **Never ask** what can be found out (their colours when there is a website, what others film about it, facts, formats) nor what is your trade (3D or photos, fonts, number of scenes, effects). **Never ask for a password or a key**: only where it lies; what looks like one in an answer is not written down.
+
+## The questions of this film
+The best questions are the ones that nobody could have asked about another film. Before you write them, see the finished film in your head and stop where you have to guess:
+- **What is the hero?** Which of the things, people, places; from which side does one see it? (tea: the ice and the drops · the pouring · the face at the first sip)
+- **Which variant?** Hot or iced, the old recipe or the new one, the whole field or one tree.
+- **Where does it begin and end?** With the first meeting or with today; asleep or awake in the morning.
+- **What do they know that no search tells?** Why they began, what customers always ask, the one thing that went wrong.
+- **What can go wrong between you and them?** The word that nobody in their trade uses, the rival that must not be seen.
+
+Each has two to six choices **in the words of this subject**, the recommended one first, each with a few words on what one would see, or only a field for text when nothing can be guessed. `changes` says what another answer makes different in the film: when you cannot write that, do not ask it. An answer that calls for another question gets it with `if`. Also give the fixed questions choices of this subject where it helps (`options`: for `must` the name of the shop, the address, the hours). Twenty-four questions at most: for each one of yours look for one that this film does not need.
+
+What they answered stands in the brief as `film`, and each line has to be seen in the film.
 
 ## What to recommend
 - **Style:** three that are really different and suit these viewers (styles.md, *The twelve*), the best one first. Not the one of the film before: look at what lies beside this one. The style is asked also when everything else is known. For grown-ups a figure with a face is never the first.

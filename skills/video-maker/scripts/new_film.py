@@ -33,7 +33,7 @@ if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name): sys.exit("--name: small letter
 shutil.copytree(START, D, dirs_exist_ok=True, ignore=shutil.ignore_patterns("node_modules", "__pycache__", "build", ".venv", "out", ".DS_Store"))
 for f in ("env.py", "edit.py", "sheets.py", "find.py", "taste.py", "video_check.py"): shutil.copy(HERE / f, D / "tools" / f)
 f = D / "film.json"; j = json.loads(f.read_text(encoding="utf-8")); j |= {"size": [int(x) for x in a.size.split("x")], "lang": lang, "font": fonts(lang)}
-BRIEF = {"order": "", "kind": "", "asked": "", "form": "full", **{k: {"is": "", "from": ""} for k in ("length", "viewer", "message", "tone", "place", "voice", "music", "words", "also")}, "liked": [], "disliked": [], "must": [], "never": [], "original": {"link": "", "used": [], "leave": ""}, "look": {"is": "", "style": "", "why": "", "not": "", "from": ""}, "bar": [], "findings": [], "material": []}
+BRIEF = {"order": "", "kind": "", "asked": "", "form": "full", **{k: {"is": "", "from": ""} for k in ("length", "viewer", "message", "tone", "place", "voice", "music", "words", "also")}, "film": [], "liked": [], "disliked": [], "must": [], "never": [], "original": {"link": "", "used": [], "leave": ""}, "look": {"is": "", "style": "", "why": "", "not": "", "from": ""}, "bar": [], "findings": [], "material": []}
 if a.example: j |= {"example": True} | {k: v for k, v in (("name", a.name), ("title", a.title)) if v}
 else:
     BRIEF["length"]["is"] = a.length; put(D / "script/brief.json", json.dumps(BRIEF, ensure_ascii=False, indent=1) + "\n")
