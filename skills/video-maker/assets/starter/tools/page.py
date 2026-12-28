@@ -10,7 +10,7 @@ R = pathlib.Path(__file__).resolve().parent.parent; TL = json.loads((R / "build/
 def used():
     f = set()
     for n in (R / "build/parts").glob("*.json"): f |= set(json.loads(n.read_text("utf-8")).get("files", {}))
-    clips = {f"footage: {json.loads(c.read_text('utf-8'))['file']}": 1 for c in (R / "build/clips").glob("*/clip.json")} if (R / "build/clips").exists() else {}
+    clips = {f"footage: {json.loads(c.read_text('utf-8'))['file']}": 1 for c in (R / "build/clips").glob("*/clip.json") if not f or any(x.startswith(f"build/clips/{c.parent.name}/") for x in f)} if (R / "build/clips").exists() else {}
     p = R / "sound/plan.json"; own = json.loads(p.read_text("utf-8")).get("file") if p.exists() else None
     return {x for x in f if x.startswith("assets/") and not x.startswith(("assets/voice/", "assets/fonts/"))} | {c[9:] for c in clips} | ({own} if own else set()), {x for x in f if x.startswith("assets/fonts/")}
 files, faces = used(); K = json.loads(p.read_text("utf-8")) if (p := R / "assets/credits.json").exists() else {}

@@ -330,13 +330,16 @@ def layout(a):
     if p.returncode: raise Stop("nothing was looked at" if p.returncode == 2 else "correct these places, or say why one is meant (g.userData.ok = true)")
 
 
-def measure(files, shots, long):
+def measure(files, shots, long, look=""):
     """What the film shows, beside the films that people liked (references/built-film.md, The measure). No mistake by itself: it tells where a short cut was taken."""
-    photo = {re.sub(r"_[bp]$", "", pathlib.Path(f).stem) for f in files if re.fullmatch(r"assets/(?!hdri/|tex/|fonts?/|voice/).+\.(jpe?g|png|webp|avif)", f, re.I)}; cut = [f for f in files if re.fullmatch(r"assets/photo/.+\.webp", f)]; clip = {f.split("/")[2] for f in files if f.startswith("build/clips/")}
+    photo = {re.sub(r"_[bp]$", "", pathlib.Path(f).stem) for f in files if re.fullmatch(r"assets/(?!hdri/|sky/|models/|tex/|fonts?/|voice/).+\.(jpe?g|png|webp|avif)", f, re.I)}; cut = [f for f in files if re.fullmatch(r"assets/photo/.+\.webp", f)]; clip = {f.split("/")[2] for f in files if f.startswith("build/clips/")}
     seen = sum(max(1, s.get("views", 1)) for s in shots); each = long / max(1, seen); real = (len(photo) + len(clip)) * 60 / max(1, long); out = f"measure: {len(shots)} shots" + (f" with {seen} views" if seen > len(shots) else "") + f", another one every {each:.1f} s; {len(photo)} real photos ({len(cut)} cut out), {len(clip)} clips = {real:.0f} for each minute (good films: a shot every 4 to 5 s; with real pictures 8 to 13 of them for each minute)"
     built = sum(s.get("kind") == "3d" for s in shots) > .5 * len(shots)                          # one world in 3D from the first to the last picture needs no photos: they would tear it apart
+    source = {json.loads(j.read_text("utf-8"))["file"] if (j := R / "build/clips" / c / "clip.json").exists() else c for c in clip}; whole = sum(s.get("kind") == "full" for s in shots); own = len(source) + len(photo)
+    if clip and long >= 20 and whole > 1.5 * own: out += f"\nlook  {whole} shots over the whole screen come from only {own} files: the same clip again and again looks cheap, as if nothing else was there. Search on (tools/find.py), or fewer shots in which more happens"
     if each > 6: out += "\nlook  few shots: people see one picture for too long (a shot through which the camera flies: say `views: 3` in its options)"
-    if each < 3.2 and long >= 20 and len(clip) * 2 <= len(shots): out += f"\nlook  {len(shots)} shots of {each:.1f} s: too many for a film that is built, each has only a part of the work and nothing has time to happen in it. Make one good shot out of two (built-film.md, One world)"
+    if each < 3.2 and long >= 20 and not (clip and max(whole, len(clip)) * 2 > len(shots)): out += f"\nlook  {len(shots)} shots of {each:.1f} s: too many for a film that is built, each has only a part of the work and nothing has time to happen in it. Make one good shot out of two (built-film.md, One world)"
+    if look in ("numbers", "drawn", "words") and long >= 20 and not clip and not any(s.get("kind") == "full" for s in shots): return out + f"\nlook  {long:.0f} seconds of {look} and nowhere a real place or a person: near to a lesson. Open and end in a real picture of the viewer's own day, full() with a clip or a photo (their shelf, a hand that puts the thing down), and let the {'signs' if look == 'words' else 'drawing'} grow out of it (styles.md, A place and a person)"
     return out + ("\nlook  few real pictures: whatever lives, is eaten, worn or made by hand should not come from code (tools/find.py, film.py photo). A film that plays inside of something, where no camera comes, is one world in 3D instead: then most shots are 3D and this line stays away" if real < 7 and not built else "")
 
 
@@ -346,7 +349,7 @@ def draft(a):
     gated([x["id"] for x in S])
     with Studio() as s:
         for x in S: said = s.get("video", 7200, **{"from": x["t0"], "to": x["t1"]}, w=w, h=h, fps=30, n=a.n or 2, crf=18, preset="veryfast", out=f"build/draft/{x['id']}.mp4").decode().strip(); print(said, flush=True)
-        print(end=(s.told(True) + "\n").lstrip("\n")); used = [f for f, h in json.loads(s.get("used")).items() if h]; E = json.loads(s.get("events")); told = measure(used, E["shots"], T["duration"]) if len(S) == len(T["scenes"]) else ""
+        print(end=(s.told(True) + "\n").lstrip("\n")); used = [f for f, h in json.loads(s.get("used")).items() if h]; E = json.loads(s.get("events")); told = measure(used, E["shots"], T["duration"], ((json.loads(b.read_text("utf-8")) if (b := R / "script/brief.json").exists() else {}).get("look") or {}).get("is", "")) if len(S) == len(T["scenes"]) else ""
     (R / "build/draft/join.txt").write_text("".join(f"file '{x['id']}.mp4'\n" for x in S), encoding="utf-8"); snd = next((f for f in ("build/sound/mix.wav", "build/voice/voice.wav") if (R / f).exists()), None)
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "build/draft/join.txt", *(["-ss", S[0]["t0"], "-i", snd, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "160k", "-shortest"] if snd and S == [x for x in T["scenes"] if S[0]["t0"] <= x["t0"] <= S[-1]["t0"]] else []), "-c:v", "copy", "build/draft.mp4")
     for f in (R / "build/look").glob("draft-*.jpg"): f.unlink()
@@ -535,7 +538,8 @@ def clip(a):
     run("ffmpeg", "-v", "error", "-ss", t0, "-to", t1, "-i", f, "-an", "-vf", ",".join(filter(None, [edit.sdr(i, R / "build"), None if a.slow else "fps=30", f"scale={w}:{h}:flags=lanczos:out_color_matrix=bt601:out_range=pc"])), *(["-fps_mode", "passthrough"] if a.slow else []), "-q:v", "2", "-pix_fmt", "yuvj444p", d / "%05d.jpg")
     n = len(list(d.glob("*.jpg"))); (d / "clip.json").write_text(json.dumps({"file": str(f.relative_to(R)) if f.is_relative_to(R) else str(f), "from": t0, "fps": 30, "frames": n, "w": w, "h": h}, indent=1), encoding="utf-8"); print(f"build/clips/{name}: {n} pictures {w}x{h}, {n / 30:.1f} s")
     if a.slow: print(f"every picture once: it runs at {30 / i['fps']:.0%} of its speed" if i["fps"] else "")
-    elif abs(30 / max(i["fps"], 1) % 1) > .02 and i["fps"] < 29: print(f"it has {i['fps']:.0f} pictures a second, some stand twice now: a camera that glides along will stutter a little. --slow takes each picture once ({i['fps'] / 30:.0%} of the speed, calm hands and dough look better for it)")
+    elif abs(30 / max(i["fps"], 1) % 1) > .02 and i["fps"] < 29: print(f"it has {i['fps']:.0f} pictures a second, some stand twice now: a camera that glides along will stutter a little. --slow takes each picture once: it glides, but runs a quarter faster and is as much shorter; good for calm hands and dough, not for people who walk or talk")
+    elif i["fps"] > 45: print(f"it has {i['fps']:.0f} pictures a second: with --slow it becomes true slow motion ({30 / i['fps']:.0%} of the speed)")
     if not f.is_relative_to(R): print("the file lies outside this folder: copy it into footage/ so that the film can be made again")
 
 

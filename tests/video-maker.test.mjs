@@ -54,7 +54,7 @@ describe('a new film', () => {
   test('is told after its draft when it has few real pictures or few shots', () => {
     if (!fs.existsSync(film('count'))) py([script('new_film.py'), 'count', '--length', '60', '--lang', 'en', '--title', 'Count']);
     const measure = (files, shots, long) => py(['-c', `import sys, json; sys.path.insert(0, 'tools'); import film; print(film.measure(*json.loads(sys.argv[1])))`, JSON.stringify([files, Array(shots).fill({}), long])], 0, film('count'));
-    const photo = (n) => Array.from({ length: n }, (_, i) => [`assets/bg/p${i}.jpg`, `assets/bg/p${i}_b.jpg`, `assets/bg/p${i}_p.jpg`]).flat(), rest = ['assets/tex/soil_diff.jpg', 'assets/hdri/hall_2k.hdr', 'film/kit.js', 'build/clips/oven/00001.jpg', 'build/clips/oven/00002.jpg'];
+    const photo = (n) => Array.from({ length: n }, (_, i) => [`assets/bg/p${i}.jpg`, `assets/bg/p${i}_b.jpg`, `assets/bg/p${i}_p.jpg`]).flat(), rest = ['assets/tex/soil_diff.jpg', 'assets/models/pot/textures/pot_diff.jpg', 'assets/sky/hall.jpg', 'assets/hdri/hall_2k.hdr', 'film/kit.js', 'build/clips/oven/00001.jpg', 'build/clips/oven/00002.jpg'];
     const good = measure([...photo(9), 'assets/photo/p1.webp', 'assets/photo/p1.json', ...rest], 14, 60);
     assert.match(good, /14 shots, another one every 4\.3 s; 9 real photos \(1 cut out\), 1 clips = 10 for each minute/); assert.doesNotMatch(good, /^look/m);
     const poor = measure([...photo(3), ...rest], 6, 60); assert.match(poor, /look {2}few shots/); assert.match(poor, /look {2}few real pictures/);
@@ -440,6 +440,8 @@ describe('what goes to the platforms', { skip: process.platform === 'win32' ? 't
     asked('film/film.js', 'film/scenes/paths.json', 'assets/voice/a.wav', 'assets/photo/worm.webp'); known('assets/photo/worm.webp'); py([page]);
     known(); assert.match(py([page], 1), /NO LICENCE KNOWN[^\n]*json:\n {2}assets\/photo\/worm\.webp/);
     asked('assets/map/roads.json'); assert.match(py([page], 1), /move it to film\/scenes\/\):\n {2}assets\/map\/roads\.json/);
+    const clip = (n) => { fs.mkdirSync(at('build', 'clips', n), { recursive: true }); fs.writeFileSync(at('build', 'clips', n, 'clip.json'), JSON.stringify({ file: `footage/${n}.mp4` })); }; clip('seen'); clip('left');
+    asked('build/clips/seen/00001.jpg'); assert.match(py([page], 1), /json:\n {2}footage\/seen\.mp4\s*$/, 'a clip that no scene shows needs no line'); fs.rmSync(at('build', 'clips'), { recursive: true });
     fs.rmSync(at('build', 'parts'), { recursive: true }); fs.rmSync(at('assets', 'credits.json'));
   });
 
@@ -503,6 +505,14 @@ def file_of(x):
     try: return find.file_of(x)
     except OSError as e: return str(e)
 net(); X = find.mixkit("dough", 5, False); good = file_of(X[0])
+counts = [len(find.mixkit("dough", 1, False)), sorted(find.SEEN.values())]; find.SEEN.clear()
+def shut(u, *a, **k):
+    if "/discover/" in u: return (card(7) + card(8)).encode()
+    raise find.urllib.error.HTTPError(u, 403, "no", {}, None)
+import contextlib, io
+find.get = shut
+with contextlib.redirect_stdout(io.StringIO()) as told: none = find.mixkit("dough", 5, False)
+closed = [len(none), "no more pages" in told.getvalue(), "personal" in told.getvalue()]
 net("videoRestricted"); bad = file_of(X[0]); net("videoFree", restricted); hidden = file_of(X[0])
 # Wikimedia refuses the original after a few: the largest ready-made size comes, never one larger than the photo; another refusal stays one
 asked = []; code = 429; find.time.sleep = lambda s: None
@@ -523,15 +533,16 @@ def ask(u, **k):
     return {"query": {"pages": {str(n): {"title": f"File:{t}", "imageinfo": i} for n, (t, i) in enumerate([("Moth.jpg", info("image/jpeg")), ("Moth.svg", info("image/svg+xml")), ("Moth.webm", info("video/webm")), ("Closed.jpg", info("image/jpeg", "CC BY-NC 2.0"))])}}}
 find.ask = ask; names = lambda q, photo: [x["title"] for x in find.commons(q, 9, photo)]
 lists = [names("category:Bombyx mori", True), names("category:Bombyx mori", False)]; names("moth", True)
-print(json.dumps([free, other, said, [x["title"] for x in X], good, bad, hidden, got, asked, lists, room, inside]))
+print(json.dumps([free, other, said, [x["title"] for x in X], good, bad, hidden, got, asked, lists, room, inside, counts, closed]))
 `);
-  const [free, other, said, titles, good, bad, hidden, got, asked, lists, room, inside] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[[')));
+  const [free, other, said, titles, good, bad, hidden, got, asked, lists, room, inside, counts, closed] = JSON.parse(py([probe]).split('\n').find((line) => line.startsWith('[[')));
   assert.deepEqual(free.map((x) => x[1]), [false, false, true, true]); assert.deepEqual(other, [null, null, null, null, null, null]);
   assert.deepEqual(said, ['refused', 'refused', 'refused']);
   assert.deepEqual(titles, ['Hands knead & fold']); assert.equal(good, 'https://assets.mixkit.co/videos/7/7-1080.mp4');
   assert.match(bad, /personal use only/); assert.match(hidden, /personal use only/);
   assert.equal(got[0], 'photo'); assert.match(got[1], /\/1280px-Pot\.jpg$/); assert.equal(got[2], null); assert.equal(got[3], 404);
   assert.match(asked[1], /\/3840px-Pot\.jpg$/); assert.equal(asked.length, 3);
+  assert.deepEqual(counts, [1, [false, true]]); assert.deepEqual(closed, [0, true, false], 'a place that shuts is not told as a licence');
   assert.deepEqual(lists, [['Moth'], ['Moth']]); assert.deepEqual(room[0], { generator: 'categorymembers', gcmtitle: 'Category:Bombyx mori', gsrsearch: null });
   assert.deepEqual(inside, ['Category:Bombyx mori', 'Category:Bombyx mori']); assert.equal(room[2].generator, 'search'); assert.match(room[2].gsrsearch, /^filetype:bitmap moth$/);
 });
@@ -672,11 +683,15 @@ print(json.dumps([r.joins(E(["cut"]))[1], r.joins(mixed)[1], r.joins(E(["zoom", 
 
   test('a film of one world in 3D is not asked for photos, and shots that are too short are named', () => {
     if (!fs.existsSync(film('count'))) py([script('new_film.py'), 'count', '--length', '60', '--lang', 'en', '--title', 'Count']);
-    const measure = (files, kinds, long) => py(['-c', `import sys, json; sys.path.insert(0, 'tools'); import film; print(film.measure(*json.loads(sys.argv[1])))`, JSON.stringify([files, kinds.map((kind) => ({ kind })), long])], 0, film('count')), photos = Array.from({ length: 6 }, (_, i) => `assets/bg/p${i}.jpg`);
+    const measure = (files, kinds, long, look = '') => py(['-c', `import sys, json; sys.path.insert(0, 'tools'); import film; print(film.measure(*json.loads(sys.argv[1])))`, JSON.stringify([files, kinds.map((kind) => ({ kind })), long, look])], 0, film('count')), photos = Array.from({ length: 6 }, (_, i) => `assets/bg/p${i}.jpg`);
     assert.doesNotMatch(measure([], Array(8).fill('3d'), 32), /^look/m, 'eight shots in one 3D world are fine without a photo');
     assert.match(measure(photos, Array(13).fill('board'), 30), /look {2}13 shots of 2\.3 s: too many/);
     assert.doesNotMatch(measure(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((c) => `build/clips/${c}/00001.jpg`), Array(13).fill('full'), 30), /too many/, 'a film of clips may cut faster');
     assert.doesNotMatch(measure(photos, Array(7).fill('board'), 14), /too many/, 'an opening alone may be quicker');
+    const clips = (n) => Array.from({ length: n }, (_, i) => `build/clips/c${i}/00001.jpg`), again = /look {2}18 shots over the whole screen come from only 5 files/;
+    assert.match(measure(clips(5), Array(18).fill('full'), 45), again); assert.doesNotMatch(measure(clips(5), Array(18).fill('full'), 45), /too many/); assert.doesNotMatch(measure(clips(14), Array(18).fill('full'), 45), /come from only/);
+    const place = /look {2}45 seconds of numbers and nowhere a real place or a person/, flat = Array(10).fill('board');
+    assert.match(measure(photos, flat, 45, 'numbers'), place); assert.doesNotMatch(measure(photos, ['full', ...flat], 45, 'numbers'), place); assert.doesNotMatch(measure(photos, flat, 45, 'real things'), place); assert.doesNotMatch(measure(photos, flat, 12, 'numbers'), place);
   });
 
   test('a sign on the subject that was told to be silent is told all the same', { skip }, () => {

@@ -5,7 +5,7 @@
 // All of them fit 9:16, 1:1 and 16:9. `ui: (ui, s, B) => …` adds signs of your own; `via`, `hit`, `land`, `tone` and `sfx` as in every shot.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth, E, hash, discOf } from './util.js';
-import { ACCENT, WHITE, INK, BAD, PAPER, cut, plate, load, sheet, disc, ring, dots, frameBox, box, line, pill, label, cross, star, digits, veil, counter } from './kit.js';
+import { ACCENT, WHITE, INK, BAD, PAPER, cut, plate, load, sheet, disc, ring, dots, frameBox, box, line, pill, label, cross, star, digits, veil, counter, middle } from './kit.js';
 import { D0 } from './stage.js';
 import { W, H, HH } from './config.js';
 const M = Math.min(W, H), glow = { hdr: true }, far = 1.16, seconds = s => s.tb - s.ta;
@@ -81,7 +81,7 @@ export async function card(ui, rows, at, { y = H * .06, title: head = null, w = 
   const plateOf = new THREE.Mesh(new THREE.ShapeGeometry(sh, 24), new THREE.MeshBasicMaterial({ color: paper, transparent: true, depthTest: false })); ui.add(plateOf, { y, up: first, order: 1 }); if (head) ui.add(label(head, px * 1.15, { weight: 800, color, align: 'left', shadow: 0 }), { x: -w / 2 + px * 1.3, y: y + h / 2 - px * 2.1, t0: first + .3, d0: .5, from: {}, order: 2, sfx: 'none' });
   for (const [i, [name, text]] of rows.entries()) {
     const cy = y + h / 2 - top - row * (i + .5), x = -w / 2 + px * 2.3; if (i) ui.add(box(w - px * 2.6, 2, ink, { a: .14 }), { y: cy + row / 2, t0: first + .3, d0: .4, from: {}, order: 2 });
-    if (name) ui.add(await cut(name, row * .82, { shadow: .3 }), { x, y: cy, pop: t(i), order: 3 }); else { const g = new THREE.Group(), l = label(own(i + 1), px, { weight: 800, align: 'center', color: WHITE, shadow: 0 }); l.position.y = (l.userData.a - l.userData.d) / -2; l.children[0].renderOrder = 2; g.add(disc(px * .92, color), l); ui.add(g, { x, y: cy, pop: t(i), order: 3 }); }
+    if (name) ui.add(await cut(name, row * .82, { shadow: .3 }), { x, y: cy, pop: t(i), order: 3 }); else { const g = new THREE.Group(), l = label(own(i + 1), px, { weight: 800, align: 'center', color: WHITE, shadow: 0 }); l.position.y = middle(own(i + 1), l, px, 800); l.children[0].renderOrder = 2; g.add(disc(px * .92, color), l); ui.add(g, { x, y: cy, pop: t(i), order: 3 }); }
     const l = label(text, px, { weight: 600, color: ink, shadow: 0, align: 'left' }), g = new THREE.Group(), room = w - px * 5.2; l.scale.setScalar(Math.min(1, room / l.userData.w)); l.userData.ok = false; g.add(l); ui.add(g, { x: x + px * 1.7, y: cy - px * .32, t0: t(i) + .06, d0: .45, from: { x: px }, order: 3, sfx: 'none' });
   } return { y, h, w };
 }

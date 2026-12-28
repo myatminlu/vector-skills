@@ -52,19 +52,29 @@ def mixkit_free(page):
     return 'data-license="videoFree"' in page and not re.search(r"videoRestricted|Restricted License|personal use only", page, re.I)
 
 
+SEEN = {}                       # which clips a company may use, kept beside the lists: who asks for the same pages again and again is soon refused by the place. Who takes a clip has its licence read again (file_of)
+
+
 def mixkit(q, n, photo):
     if photo: return []
     t = get(f"https://mixkit.co/free-stock-video/discover/{urllib.parse.quote_plus(q)}/").decode(errors="replace"); found = []           # one word leads to the page of a category, which looks a little different
     for part in re.split(r'class="item-grid-card[ "]', t)[1:]:
         a = re.search(r'href="(/free-stock-video/[\w-]+-(\d+)/)"', part); im = re.search(r'<img src="(https://assets\.mixkit\.co/[^"]+)"', part); v = re.search(r'<video src="(https://assets\.mixkit\.co/[^"]+)"', part); name = re.search(r'overlay-link">\s*(.*?)\s*</a>', part, re.S)
         if a and im and v: found.append({"title": plain(name[1] if name else a[1]), "author": "Mixkit", "licence": "Mixkit Stock Video Free License", "name": False, "source": "https://mixkit.co" + a[1], "small": im[1], "look": v[1], "file": None, "place": "mixkit"})
-    found = found[:n + 6]
+    found = found[:n + 6]; told = []; shut = []
     def free(x):
-        try: return mixkit_free(get(x["source"], 2).decode(errors="replace"))
-        except OSError: return False
-    with cf.ThreadPoolExecutor(3) as ex: F = [x for x, ok in zip(found, ex.map(free, found)) if ok]
-    if len(F) < len(found): print(f"mixkit: {len(found) - len(F)} of {len(found)} left out, they are for personal use only")
-    return F[:n]
+        k = x["source"]
+        if k not in SEEN and not shut:
+            try: SEEN[k] = mixkit_free(get(k, 2).decode(errors="replace"))
+            except urllib.error.HTTPError as e: shut.extend([1] if e.code in (403, 429, 503) else [])
+            except OSError: pass
+        return SEEN.get(k)
+    with cf.ThreadPoolExecutor(3) as ex:
+        while len(told) < len(found) and not shut and (more := n - sum(map(bool, told))) > 0: told += ex.map(free, found[len(told):len(told) + more])       # no page more than is needed
+    if no := sum(ok is False for ok in told): print(f"mixkit: {no} of {len(told)} left out, they are for personal use only")
+    if shut: print("mixkit lets no more pages pass for a while: use what the lists before this one have (build/find), another place with --from, or come back in a quarter of an hour. Searching on only makes it longer")
+    elif None in told: print(f"mixkit: {sum(ok is None for ok in told)} left out, their licence could not be read")
+    return [x for x, ok in zip(found, told) if ok]
 
 
 def commons(q, n, photo):
@@ -166,7 +176,8 @@ def main():
             except (OSError, ValueError, StopIteration) as e: print(f"{k}: {e}"); bad = 1
         if not a.photo: print(f"next: look at it (tools/sheets.py footage/… build/look/f --every 1), then python3 tools/film.py clip {a.name or slug} footage/… --from 2 --to 8")
         sys.exit(bad)
-    X, lost = [], False
+    X, lost = [], False; pages = D / "mixkit.pages.json"
+    if pages.exists(): SEEN.update(json.loads(pages.read_text(encoding="utf-8")))
     if a.thing:
         try: X = things(q, a.n)
         except (OSError, ValueError, KeyError) as e: sys.exit(f"polyhaven: no answer ({str(e)[:140]})")
@@ -174,6 +185,7 @@ def main():
     for w in [] if a.thing else a.places or (["openverse", "commons"] if a.photo else ["mixkit", "commons"]):
         try: X += FROM[w](q, a.n, a.photo)
         except (OSError, ValueError, KeyError) as e: lost = True; print(f"{w}: " + ("too many searches at once or for today (it lets only a few pass without an account): one search after the other, later again, or another place with --from" if getattr(e, "code", 0) == 429 else f"no answer ({str(e)[:140]})"))
+    if SEEN: D.mkdir(parents=True, exist_ok=True); pages.write_text(json.dumps(SEEN, indent=1), encoding="utf-8")
     if not X and lost: sys.exit("no list this time, the words are not the reason")
     if not X: sys.exit("nothing found: fewer or more common English words ('dough', 'river', 'hands typing'), another place (--from), or take photos (--photo)")
     def small(x):

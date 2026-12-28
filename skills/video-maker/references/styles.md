@@ -24,12 +24,15 @@ Choosing · The twelve · What holds for all · Recipes · Ground, hand and pape
 | `plan` | drawn | how a thing is built, machines, houses, technology | feelings, people | measures that are not true |
 | `story` | drawn | tales, tradition, nature, a gentle brand | numbers, urgent things | a sharp photo stands in it |
 | `bold` | words | one strong sentence, an offer, an event, reels without sound | long explanations | more than six words in a picture |
-| `chart` | numbers | comparisons, results, reports, news | subjects without checked numbers | decoration, a cut axis, five colours |
+| `chart` | numbers | comparisons, results, reports, news | subjects without checked numbers | decoration, a cut axis, five colours, nothing real from beginning to end |
 | `figure` | figure | small children, humour, mascots | money, illness, work, people who must be convinced | it is for grown-ups (brief.md, *The look*) |
 
 ## What holds for all
 - **Everything in a picture comes from one hand:** the same few colours, the same edge, the same light, the same way to move. One photo as it was, a glow, a soft shadow, a camera that flies, and paper is no paper any more.
 - What a film needs does not change with the style: something happens in every shot, another distance than before, few words, a beginning and an end (built-film.md). A style is no excuse for a row of cards.
+- **A place and a person.** A film of 45 seconds that was only a chart won against one of clips over the whole screen, clearly, with three of three (blind, 7.4 against 5.7 points): one thing, one idea that the picture proves, words on clean ground. And all three had the same wish: "a diagram for 45 seconds, no hand, no shop, near to a lesson". So a film in `chart`, `plan`, `ink` or `bold` of 20 seconds or more **opens and ends in a real picture of the viewer's own day**: the shelf of such a shop, a hand that puts the thing down, `full()` with a clip or a photo, calm and in the colours of the style. The drawing grows out of the thing in that picture and goes back into it. Together no more than a third, and the same thing in both: a pot from the shelf is the pot on the bars. `draft` says when it is missing.
+- **Numbers that belong together run on one clock.** At every moment the pair has to be true: the price at 9,500 and the profit at 1,500, never the price ready and the profit still on its way. A block leaves while its number changes. A colour keeps its meaning also inside of a change: the red profit never grows into the price.
+- **No empty picture between two charts.** What comes is there before the last one has gone, and a calm film changes calmly: no zoom that rushes at the viewer. The names under bars and piles are words too: as large as the small words of the film (`small` in `words`), else a phone does not show them.
 - The styles of flat things (`paper` to `chart`) move **by hand**: `twos(t)` for twelve pictures a second, `laid()` for what is put down, `boil()` for a line that lives. The camera hardly moves, there is no `vig` and no `bloom`; `sheetOf()` sees to it.
 - The pictures are 16:9. Upright the thing stands above, 60 to 70 % of the width, the words below it, clear of the buttons (design.md).
 - The fonts have Latin letters. With another script `film.py style` takes them as the partner of the Noto font; for `ink` and `print` look for a free font of that script with the same temper, else the style is only half there.
@@ -47,7 +50,7 @@ Choosing · The twelve · What holds for all · Recipes · Ground, hand and pape
 | `plan` | `page('plan')`, `treat NAME plan` | capitals of one width, `measure()` | lines grow, parts come apart, names with fine lines | small clicks, a low hum |
 | `story` | `page('wash')`, hills with `snip()`, `treat NAME paint` | a quiet serif | layers glide past each other, birds, a sun that rises | strings, wood, wind |
 | `bold` | `page('flat')`, one loud colour, another one for each part | `giant()`, up to three rows | rows push each other away, hard cuts on the word | beat, silence before the last word |
-| `chart` | `page('flat')` in cream | the question at the top, the answer in the bar | `bars()` grow while the number is spoken; the same scale stays | very little |
+| `chart` | `page('flat')` in cream; a real picture at the beginning and the end | the question at the top, the answer in the bar | `bars()` grow while the number is spoken; the same scale stays, all numbers of a sum on one clock | very little |
 | `figure` | `lamps()` in pastel, clay with `mat()` | round letters | `jelly()`, `hop()`, a face that reacts (`cast.js`) | plucked, funny, short |
 
 `night`, `day`, `world` and `figure` need a room (`"rooms"` in film.json); the clock of the pictures is `"models": ["alarm_clock_01"]`, the desk `"grounds": ["smoked_walnut_veneer"]`.

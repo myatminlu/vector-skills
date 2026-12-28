@@ -49,7 +49,7 @@ The request always wins. What it leaves open: first the owner's `house-style.md`
 
 When the subject and the place want different lengths, the place wins: the same way from beginning to end is 1 to 3 minutes for a feed or a shop screen and 4 to 8 for YouTube; offer the long one as the second choice.
 
-Each minute of film: 10 to 13 lines (100 to 120 English words, 250 Burmese letters; for people who learn the language about 65 words), 2 to 3 scenes, 2 to 9 minutes of drawing, and its share of the price (section 6). How to ask it: questions.md, *What to recommend*.
+Each minute of film: 10 to 13 lines (100 to 120 English words, 250 to 280 Burmese letters without their vowel signs; for people who learn the language about 65 words), 2 to 3 scenes, 2 to 9 minutes of drawing, and its share of the price (section 6). How to ask it: questions.md, *What to recommend*.
 
 ### A plan that somebody can say yes to
 Often the first answer is a plan or a script, no film yet. The user has to act on it today. The list is a check for you, not a form to fill in: take what this request needs, about 300 to 500 words for an ordinary one, the table included. A casual question gets a casual answer. It holds, short:
