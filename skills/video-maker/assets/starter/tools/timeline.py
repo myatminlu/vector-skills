@@ -4,6 +4,7 @@ The chosen take of a scene is matched to the reference reading (its word times a
 without a reading (no internet, or "reader": false because the text must not leave this computer) the words are spread over the sounding parts by their number of letters: good to about a quarter of a second.
 In : script/script.json, the takes (tools/voice.py) and the readings (tools/edge_ref.py).
      A scene: "before" and "after" (seconds of quiet), "take" (number of the chosen one). A line: "say", "show", "wait" (seconds more before it, may be negative), "secs" (how long it stands, only without a voice).
+     With the voice "recording" (film.py recording: one finished recording of everything) each line says itself when it is spoken, "at" and "to" in seconds of the recording; nothing is moved or cut.
 Out: build/timeline.json (scenes, lines, words with seconds in the film; src = where the line starts in its take) and build/voice/voice.wav (48 kHz, the whole voice in its place).
      The chosen takes are kept in assets/voice/takes, so that the same film can be made in every copy of this folder.
 """
@@ -141,9 +142,25 @@ def silent(scene):
         lines.append({"say": l.get("say") or " ".join(c["text"] for c in chunks), "t0": round(t, 3), "t1": round(t + long, 3), "words": chunks}); t += long + .35
     return None, lines, t
 
+def recorded():
+    """One recording for the whole film: its second 12.4 is second 12.4 of the film. The words of a line share its time by their letters."""
+    x = load(ROOT / voice.V["file"], 48000); end = round(len(x) / 48000 * FPS) / FPS; begin = [0.] + [round((sc["lines"][0]["at"] - .12) * FPS) / FPS for sc in S["scenes"][1:]] + [end]; out = []; last = 0
+    for sc, a, b in zip(S["scenes"], begin, begin[1:]):
+        L = []
+        for l in sc["lines"]:
+            say = bare(l["say"]); p = 0; words = []
+            if not last - .01 <= l["at"] < l["to"] <= end + 1: sys.exit(f"{sc['id']}: \"{l['say'][:40]}\" is at {l['at']} to {l['to']}: after the line before it, and inside of the recording ({end:.1f} s)?")
+            for txt, big, row in pieces(l["show"]):
+                key = spoken(txt); q = say.find(key, p)
+                if q < 0: missing.append(f'{sc["id"]}: "{txt}" is on the screen, but nothing like it is spoken there'); q = p
+                words.append({"text": txt, "big": big, "row": row, "t": round(l["at"] + (l["to"] - l["at"]) * q / max(1, len(say)), 3)}); p = q + len(key)
+            L.append({"say": voice.plain(l["say"]), "t0": l["at"], "t1": round(min(l["to"], b), 3), "src": l["at"], "words": words}); last = l["at"]
+        out.append({"id": sc["id"], "t0": round(a, 3), "t1": round(b, 3), "lines": L})
+    return out, x, end
+
 if __name__ == "__main__":
     (ROOT / "build/voice").mkdir(parents=True, exist_ok=True); t, out, clips = 0.0, [], []; up = lambda x: np.ceil(x * FPS - .05) / FPS
-    for sc in S["scenes"]:
+    for sc in S["scenes"] if voice.ENGINE != "recording" else []:
         mute = voice.ENGINE == "none"; take, lines, dur = silent(sc) if mute else align(sc); x = np.zeros(1, np.float32) if mute else load(take, 48000)
         start = t + sc.get("before", .8 if t else .3); shift = start - lines[0]["t0"]; L = []
         for i, l in enumerate(lines):
@@ -157,8 +174,11 @@ if __name__ == "__main__":
         end = L[-1]["t1"] + sc.get("after", 1.2); was = PHASE.get(sc["id"])
         end = was + np.ceil((end - was) * FPS - .05) / FPS if was is not None and abs(end - was) > .001 else was if was is not None else up(end)      # scenes begin with a whole picture; those after a changed one move by whole pictures: what was drawn of them still fits
         out.append({"id": sc["id"], "t0": round(float(t), 3), "t1": round(float(end), 3), "lines": L}); t = float(end)
+    whole = None
+    if voice.ENGINE == "recording": out, whole, t = recorded()
     if missing: sys.exit("words of the screen that are not in the spoken text (numbers and foreign words need their reading under \"read\" in script/script.json):\n  " + "\n  ".join(missing))
     n = int(t * 48000) + 1; v = np.zeros(n, np.float32)
+    if whole is not None: v[:len(whole)] = whole[:n]
     for at, x in clips:
         x = x.copy(); f = min(len(x) // 3, 480); x[:f] *= np.linspace(0, 1, f); x[-f:] *= np.linspace(1, 0, f)
         i = max(0, int(at * 48000)); m = min(len(x), n - i); v[i:i + m] += x[:m]

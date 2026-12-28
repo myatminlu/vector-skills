@@ -31,7 +31,10 @@ In a shot: `sfx: [[second, 'name', length]]`. Things that come (`pop`, `rise`, `
 - Water: `plop drip pour slosh splash water bubble rain`
 - Materials: `crack crackle knock thud roll scrape brush buff wipe peel rip snip foil squish dust`
 - Machines, light: `hum buzz beam rattle steps clock sizzle heart wind`
+- Real things, quiet: `clink coins wood fall needle sub swell` (`sub` a low blow under a strong word, `swell` a chord that rises to a change), `bed` a low hum under a whole shot or scene, for a film without music
 - Your own: `[second, 'file', 'assets/sfx/x.wav', 0.5]`
+
+While somebody speaks, every effect is held 9 dB under the voice by itself (`below` in `sound/make.py`); between the sentences it has its full strength. In a film of real things few and low ones (*Real things*), no `pop`, no `boing`.
 
 One sound for one event, on the moment it is seen (water: when it touches). Not every movement needs one; two at the same time are mud. A name that does not exist is told by `sound`.
 

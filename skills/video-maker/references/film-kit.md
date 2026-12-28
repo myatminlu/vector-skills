@@ -3,17 +3,17 @@
 Read the `example/` folder of a new film first: `hook.js` (a real place), `why.js` (signs that follow things), `end.js` (flat board), `cover.js` and `things.js`. They are short and show every pattern below at work (in a film they would lie in `film/scenes/` and `film/things.js`). This file is the list to look things up in.
 
 ## Contents
-Files · A scene · Shots · Words · Somebody with a face · Stage: how things come and go · Shapes and signs · A real place · Outdoors · Light, rays, dark space · Materials · Flat board · Photos and footage (where to find it) · Numbers over time · The look of the picture · Rules · When something is wrong
+Files · A scene · Shots · Words · Somebody with a face · Stage: how things come and go · Shapes and signs · A real place · Outdoors · Real things · Light, rays, dark space · Materials · Flat board · Photos and footage (where to find it) · Numbers over time · The look of the picture · Rules · When something is wrong
 
 ## Files
 ```
-film.json              size, name, title, fonts, colours, chapters, rooms, grounds
+film.json              size, name, title, fonts, colours, chapters, rooms, grounds, models
 script/brief.json      for whom, which look, made of what (brief.md)
 script/script.json     what is said and shown        script/facts.md   sources        script/page.md   text for the page ({{chapters}}, {{credits}})
 film/scenes/<id>.js    one file for each scene, the same id as in script.json; cover.js is the cover
 film/things.js         things that several scenes show (never import one scene from another: a change would not be noticed)
 sound/plan.json        moods                          assets/           photos, fonts, voice, credits.json
-film/{film,main,engine,stage,kit,looks,cast,set,light,model,gate,util,clock,config}.js     the machine. Change it only when every scene should change: all are drawn again then
+film/{film,main,engine,stage,kit,looks,cast,real,set,light,model,gate,util,clock,config}.js     the machine. Change it only when every scene should change: all are drawn again then
 ```
 A scene without a file is an empty picture with its words, so the film can be watched from the first minute (`film.py draft`).
 
@@ -112,6 +112,32 @@ return t => ({ ...P.look(t, { at: [0, .5, 0], az: P.sunAz + 140, el: 4, d: 7, fo
 ```
 `P.sunAz` = the side of the sun: `+ 180` looks at it from behind the camera's subject (evening light, silhouettes), `+ 40` has the light from beside the camera, `+ 140` a bright edge. Turn `az` until the background is calm behind the words. The photo is soft close to the camera: fine behind words, not as a subject. Landscapes and people built from code (grass of cones, figures of capsules) look like toys: take a photo, a hand, an object, or a small dark figure far away.
 `*_puresky` names have no ground: only for looking up.
+
+## Real things (real.js)
+The look for people who decide about money, a profession or something grave (brief.md, *The look*): scanned things on a real desk in the light of a few lamps, a photograph or a clip behind, a few words at one side. `example/real_things.js` is one whole scene of 14 seconds; read it first. One unit is one centimetre and a scan has its true size, so two things beside each other are right by themselves.
+
+1. **Get the thing:** `python3 tools/find.py "pocket watch" --thing` (Poly Haven, CC0, about 500 things), `--take 1`, a desk into `"grounds"` (`wood_table_001`, `smoked_walnut_veneer`), `film.py setup`. Is it not there: a real photograph cut out (`film.py photo`), a clip, or another thing that says the same. No plain cylinder in its place.
+2. **Write the scene.** A shot hangs on the words with which the *next* one begins, not on a second:
+```js
+import { play, lamps, desk, scan, centred, behind, type, shade } from '../real.js';
+export default S => {
+  S.lines.forEach((_, i) => S.words(i, null));                       // the words come with type(), at the side
+  const { $, shot, reel } = play(S);                                 // $('one year') = the second in which this is said
+  shot('and then the bill', s => lamps(s, { key: 8, front: 2 }), {}, async K => {
+    await desk(K.P, 'wood_table_001'); K.keep(K.add(centred(await scan('pocket_watch')), 2, 0, 0), 'the watch');
+    type(K.ui, [['It took', $('It took')], ['one year', $('one year'), 'big']]);
+    return K.view({ d: 30, at: [-3, 3, 0] }, { d: 24, az: 84 });      // from here to there while the shot lasts; or a list [[second, view], …]
+  });
+  reel(null, 'market', { from: 2 }, K => { shade(K.ui); type(K.ui, [['Nobody', $('Nobody'), 'big']]); });      // a clip over the whole picture; null = to the end of the scene
+};
+```
+- **K** in a shot: `P` the place, `ui` the signs, `a b d` begin, end, length, `add(thing, x, y, z, turn)`, `keep(thing, name)`, `run(t => …)` for every picture, `sfx(second, name)`, `view(…)`.
+- **Things:** `scan(name, { nodes: ['king'], look })` some of its parts, in another finish: `IVORY LACQUER GOLDEN STEEL`; `out.userData.parts` has them by name. `grounded`, `centred` stand it on the desk. `coin(colour)`, `pile(n)` with `userData.show(k)`: no real money on it. `struck((x, S) => …)` presses any drawing into metal (a seal, a medal), `coin(colour, { maps: struck(…) })`.
+- **Light:** `lamps(s, { key, front, edge, top, side, sun, env, fill, bg })`. `key` is the warm lamp at the upper left, `edge` the thin light in the accent colour from behind. An office by day: more `key` and `front`. `side: 0` where the words stand: a shining desk shows that lamp as a stripe. The lamp may wander: `K.P.rig.dir`.
+- **Behind:** `behind(P, photo)` and `footage(K, clip)` bring a photograph or a clip into the light of the desk, `far(P)` the lights of a street.
+- **Signs:** `type(ui, rows)` small words and one strong one, `shade(ui)` darkens that side over a clip, `mark(ui, P, point, name, second)` a fine line to a thing, `climb` a line like a price, `tally` a number that runs, `ruler` days or years.
+
+What keeps it from looking cheap: one thing in each shot and one idea; one warm lamp, not five; two finishes in a film, not four; the camera moves slowly and never stands; three to six words on the screen; the dark part of the picture is wanted (`film.py look` on a phone: the thing must still be seen). `front` a little higher when it is lost.
 
 ## Light, rays, dark space (light.js)
 For what cannot be photographed (light, molecules, signals, stars): `const P = await space('#07142e')`, in the shot `P.drift(t)` · `spot(colour, size, { a, add, gain })` a ball of light; `add: false` before a bright sky · `const ray = P.add(beam(colour, width))`, `ray.set([x, y, z], [x, y], 0..1)` for a camera at `az` near 90 · `const s = sparks(P, colour, { n, far })`, `s.at([x, y, z], t - start)`. Words there: `on: 'dark'`. `grade: { bloom: .45 }` lets them shine. Solid things in it are lit by the painted studio (`room: 'name'` takes a photographed one); keep them light in colour.

@@ -689,6 +689,67 @@ test('a change makes exactly the scenes old that show it', { skip }, () => {
   assert.match(py([path.join(skill, 'assets', 'starter', 'tools', 'parts_test.py')]), /parts fine/);
 });
 
+describe('real things and a finished recording', { skip }, () => {
+  const kit = path.join(skill, 'assets', 'starter', 'film'), at = (...parts) => path.join(film('reel'), ...parts), run = (code) => py(['-c', code], 0, film('reel'));
+  const subs = '\ufeffWEBVTT\r\n\r\n1\r\n00:00:00.400 --> 00:00:03.900 align:left\r\n<c>This camera took</c>\r\na thousand pictures.\r\n\r\n00:00:03,600 --> 00:00:06,000\r\nNobody knows the names.\r\n\r\n2\r\n00:00:07.000 --> 00:00:09.500\r\nWrite them on the back.\r\n';
+  before(() => { py([script('new_film.py'), 'reel', '--length', '10', '--lang', 'en', '--title', 'Names', '--size', '1920x1080']); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=220:r=48000:d=10', at('talk.wav')]); fs.writeFileSync(at('talk.vtt'), subs); });
+
+  test('a recording stays as it is: its seconds are the seconds of the film, its subtitles the text', () => {
+    fs.writeFileSync(at('script', 'script.json'), JSON.stringify({ voice: { engine: 'gemini' }, read: { x: 'y' }, private: {}, scenes: [{ id: 'old', lines: [{ say: 'written before', show: '' }] }] }));
+    py([at('tools', 'film.py'), 'recording', at('talk.wav'), at('talk.vtt'), 'hook=0', 'end=0:07']); const j = json(film('reel'), 'script', 'script.json');
+    assert.deepEqual(j.scenes.map((s) => [s.id, s.lines.length]), [['hook', 2], ['end', 1]]); assert.deepEqual(j.scenes[0].lines[0], { say: 'This camera took a thousand pictures.', show: 'This camera took a thousand pictures.', at: 0.4, to: 3.6 }, 'the longer subtitle ends where the next one begins');
+    assert.equal(j.voice.engine, 'recording'); assert.deepEqual(j.read, { x: 'y' }); assert.match(fs.readFileSync(at('script', 'script.before.json'), 'utf8'), /written before/);
+    assert.deepEqual(fs.readFileSync(at('assets', 'voice', 'recording.wav')), fs.readFileSync(at('talk.wav')));
+    j.scenes[0].lines[0].show = 'This camera took | *a thousand* | pictures.'; fs.writeFileSync(at('script', 'script.json'), JSON.stringify(j));
+    py([at('tools', 'timeline.py')]); const t = json(film('reel'), 'build', 'timeline.json'), [hook, end] = t.scenes, w = hook.lines[0].words;
+    assert.equal(t.duration, 10); assert.equal(hook.t0, 0); assert.equal(hook.t1, end.t0); assert.ok(Math.abs(end.t0 - 6.88) < 0.04, `${end.t0}`); assert.equal(end.t1, 10); assert.deepEqual([hook.lines[0].t0, hook.lines[1].t0, end.lines[0].t0], [0.4, 3.6, 7]);
+    assert.equal(w.length, 3); assert.equal(w[0].t, 0.4); assert.ok(w[1].t > 1.5 && w[1].t < 2.2 && w[2].t > w[1].t && w[2].t < 3.6, JSON.stringify(w)); assert.equal(w[1].big, true);
+  });
+
+  test('what cannot be a recording of this film is told', () => {
+    const say = (...x) => py([at('tools', 'film.py'), 'recording', ...x], 1);
+    assert.match(say(at('talk.wav'), at('talk.vtt')), /recording FILE SUBTITLES hook=0/); assert.match(say(at('no.wav'), at('talk.vtt'), 'hook=0'), /not there: .*no\.wav/);
+    assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=1'), /the first one at 0/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', '../end=7'), /simple names/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'end=0:09.9'), /no subtitle in end/);
+    const j = json(film('reel'), 'script', 'script.json'), was = JSON.stringify(j); j.scenes[1].lines[0].at = 2; fs.writeFileSync(at('script', 'script.json'), JSON.stringify(j)); assert.match(py([at('tools', 'timeline.py')], 1), /after the line before it/);
+    fs.writeFileSync(at('script', 'script.json'), was);
+  });
+
+  test('an effect stays under the voice while somebody speaks, and keeps its strength between the sentences', () => {
+    const told = run(`import ast, pathlib, numpy as np
+s = pathlib.Path('sound/make.py').read_text('utf-8'); f = next(n for n in ast.parse(s).body if getattr(n, 'name', '') == 'below'); exec(ast.get_source_segment(s, f))
+SR = 48000; t = np.arange(SR * 6) / SR; v = np.vstack([.2 * np.sin(1400 * t) * (t < 3)] * 2); fx = np.vstack([.5 * np.sin(9000 * t) * ((t % 3 > 1) & (t % 3 < 1.5))] * 2); out = below(fx, v); db = lambda x, a, b: 20 * np.log10(np.sqrt((x[:, int(a * SR):int(b * SR)] ** 2).mean()) + 1e-9)
+print(out.shape == fx.shape, round(db(out, 1.1, 1.4) - db(v, 1.1, 1.4)), round(db(out, 4.1, 4.4) - db(fx, 4.1, 4.4), 1))`).trim().split(' ');
+    assert.equal(told[0], 'True'); assert.ok(Number(told[1]) <= -8 && Number(told[1]) >= -14, `${told[1]} dB against the voice`); assert.ok(Math.abs(Number(told[2])) < 0.5, `${told[2]} dB lost in the pause`);
+  });
+
+  test('a scanned thing is found by whole words, written into the film, and fetched into its own folder only', () => {
+    const list = { chess_set: { name: 'Chess Set', tags: ['game'], authors: { A: 'All' }, dimensions: [550, 550, 110], thumbnail_url: 'https://cdn.polyhaven.com/x.png' }, treasure_chest: { name: 'Treasure Chest', tags: ['wood'], authors: { B: 'All' }, dimensions: [960, 520, 620] }, pocket_watch: { name: 'Pocket Watch', tags: ['time'], authors: { C: 'All' }, dimensions: [58, 16, 76] }, '../evil': { name: 'Watch', tags: [], authors: {} } };
+    const find = (args, ok = 0) => { const r = spawnSync(python, ['-c', `import sys, json; sys.path.insert(0, 'tools'); import find; find.ask = lambda url, **q: json.loads(${JSON.stringify(JSON.stringify(list))}); find.get = lambda *a, **k: (_ for _ in ()).throw(OSError('no net')); sys.argv = ['find.py', *${JSON.stringify(args)}]; find.main()`], { cwd: film('reel'), encoding: 'utf8', env }); assert.equal(r.status, ok, r.stdout + r.stderr); return r.stdout + r.stderr; };
+    const told = find(['chess', '--thing']); assert.match(told, /1 chess_set .*CC0, 55x55x11 cm/); assert.ok(!/treasure/.test(told)); assert.match(find(['watches', '--thing']), /1 pocket_watch/); assert.ok(!/evil/.test(find(['watches', '--thing']))); assert.match(find(['tooth', '--thing'], 1), /no such thing/);
+    find(['watches', '--thing', '--take', '1']); assert.deepEqual(json(film('reel'), 'film.json').models, ['pocket_watch']); find(['watches', '--thing', '--take', '9'], 1);
+    const fetched = (include) => spawnSync(python, ['-c', `import sys, json; sys.path.insert(0, 'tools'); import fetch
+fetch.get = lambda u, *a: json.dumps({'gltf': {'2k': {'gltf': {'url': 'https://dl.polyhaven.org/a.gltf', 'include': {${include}: {'url': 'https://dl.polyhaven.org/b'}}}}}, 'name': 'W', 'authors': {'C': 'All'}}).encode()
+print(fetch.thing('pocket_watch'))`], { cwd: film('reel'), encoding: 'utf8', env });
+    const bad = fetched("'../../../tools/film.py'"); assert.equal(bad.status, 1); assert.match(bad.stderr, /a file outside of its folder/); assert.ok(fs.readFileSync(at('tools', 'film.py'), 'utf8').length > 5000, 'nothing was written over'); assert.ok(!fs.existsSync(at('assets', 'models', 'pocket_watch', 'pocket_watch.gltf')));
+    const good = fetched("'textures/a.jpg'"); assert.equal(good.status, 0, good.stderr); assert.match(good.stdout, /assets\/models\/pocket_watch\/\*.*CC0/); for (const f of ['pocket_watch.gltf', 'textures/a.jpg']) assert.ok(fs.existsSync(at('assets', 'models', 'pocket_watch', f)), f);
+  });
+
+  test('shots hang on the spoken words and leave no hole', () => {
+    const code = fs.readFileSync(path.join(kit, 'real.js'), 'utf8'), play = new Function('lerp', 'full', `${code.slice(code.indexOf('export function play(S)')).replace('export ', '')}; return play;`)((a, b, k) => a + (b - a) * k, (name, o) => ({ name, ...o }));
+    const shots = [], S = { id: 'hook', t0: 0, t1: 12, lines: [{ t1: 4, words: [{ text: 'one year', t: 1 }, { text: 'one bill', t: 3 }] }, { t1: 10, words: [{ text: 'and one door', t: 6 }] }], shot: (a, b, o) => shots.push([a, b, o]) }, { $, shot, reel } = play(S);
+    assert.equal($('one bill'), 3); assert.equal($('one'), 1); assert.equal($('one', 0, 2), 3); assert.equal($('bill', 0.5), 3 + 3 / 7 + 0.5); assert.throws(() => $('two years'), /hook: "two years" is not in the words of this scene/); assert.throws(() => $('one', 0, 9), /9 times/);
+    shot('one bill', null, {}, null); reel('and one', 'market', {}, null); shot(null, null, {}, null); assert.deepEqual(shots.map(([a, b]) => [a, b].map((x) => Math.round(x * 100) / 100)), [[0, 2.84], [2.84, 5.84], [5.84, 12]]); assert.equal(shots[1][2].name, 'market');
+    assert.throws(() => shot('one year', null, {}, null), /would last/, 'a shot that ends before it begins');
+  });
+
+  test('everything of the kit is explained, and the example uses only what is there', () => {
+    const code = fs.readFileSync(path.join(kit, 'real.js'), 'utf8'), names = [...code.matchAll(/export (?:async )?(?:function|const) (\w+)|, ([A-Z]{3,}) = finish/g)].map((m) => m[1] || m[2]), guide = fs.readFileSync(path.join(skill, 'references', 'film-kit.md'), 'utf8'), text = guide.slice(guide.indexOf('## Real things'), guide.indexOf('## Light, rays'));
+    assert.ok(names.length >= 22, names.join()); for (const n of names.filter((n) => !['NIGHT', 'SOFT', 'EDGE'].includes(n))) assert.ok(new RegExp(`\\b${n}\\b`).test(text), `film-kit.md, Real things, does not name ${n}`);
+    const example = fs.readFileSync(at('example', 'real_things.js'), 'utf8'); for (const n of example.match(/import \{([^}]*)\} from '\.\/real\.js'/)[1].split(',')) assert.ok(names.includes(n.trim()), n); assert.ok(fs.existsSync(at('film', 'real.js')) && !fs.existsSync(at('film', 'real_things.js')));
+    const mix = fs.readFileSync(path.join(skill, 'assets', 'starter', 'sound', 'make.py'), 'utf8'), sound = fs.readFileSync(path.join(skill, 'references', 'sound.md'), 'utf8').match(/Real things, quiet: `([^`]*)`/)[1].split(' '); for (const n of [...sound, ...[...example.matchAll(/K\.sfx\([^']*(?:'[^']*'[^']*?)?, '(\w+)'/g)].map((m) => m[1])]) assert.ok(mix.includes(`"${n}"`), `no sound ${n}`);
+  });
+});
+
 describe('footage', { skip }, () => {
   if (!process.env.VIDEO_MAKER_VENV) env.VIDEO_MAKER_VENV = path.join(tmp, 'venv');
   const make = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { cwd: tmp });

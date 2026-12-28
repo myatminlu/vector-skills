@@ -3,6 +3,7 @@
   "font": {"get": {"assets/fonts/x.ttf": "https://..."}}     fonts (take only free ones: SIL Open Font License)
   "rooms": ["brown_photostudio_02"]     light and picture of a real place from Poly Haven (CC0): assets/hdri/NAME_2k.hdr, assets/sky/NAME.jpg      polyhaven.com/hdris
   "grounds": ["wood_table_001"]         a scanned surface from Poly Haven (CC0): assets/tex/NAME_{diff,nor,rough}.jpg      polyhaven.com/textures
+  "models": ["chess_set"]               a scanned thing from Poly Haven (CC0) for scan() of film/real.js: assets/models/NAME/NAME.gltf      polyhaven.com/models
 Writes who made each of them into assets/credits.json.
 """
 import concurrent.futures as cf, io, json, pathlib, sys, urllib.parse, urllib.request
@@ -36,6 +37,19 @@ def surface(n):
     j = json.loads(get(f"{API}/files/{n}")); [put(f, get(j[k]["2k"]["jpg"]["url"])) for k, f in want.items() if not f.exists()]; c = by(n); return {str(f.relative_to(R)): c for f in want.values()}
 
 
+def thing(n):
+    d = A / f"models/{n}"; f = d / f"{n}.gltf"
+    if f.exists(): return {}
+    j = json.loads(get(f"{API}/files/{n}")).get("gltf")
+    if not j: sys.exit(f"{n}: polyhaven.com/models has no such thing")
+    g = (j.get("2k") or j["1k"])["gltf"]
+    for k, v in g["include"].items():
+        p = (d / k).resolve()
+        if d.resolve() not in p.parents: sys.exit(f"{n}: a file outside of its folder, {k}")
+        if not p.exists(): put(p, get(v["url"]))
+    put(f, get(g["url"])); return {f"assets/models/{n}/*": by(n)}
+
+
 def font(f, url):
     if (R / f).exists(): return {}
     b = get(url)
@@ -44,7 +58,7 @@ def font(f, url):
 
 
 if __name__ == "__main__":
-    jobs = [(room, n) for n in C.get("rooms", [])] + [(surface, n) for n in C.get("grounds", [])] + [(font, *x) for x in C.get("font", {}).get("get", {}).items()]; f = A / "credits.json"; K = json.loads(f.read_text("utf-8")) if f.exists() else {}; n = 0
+    jobs = [(room, n) for n in C.get("rooms", [])] + [(surface, n) for n in C.get("grounds", [])] + [(thing, n) for n in C.get("models", [])] + [(font, *x) for x in C.get("font", {}).get("get", {}).items()]; f = A / "credits.json"; K = json.loads(f.read_text("utf-8")) if f.exists() else {}; n = 0
     with cf.ThreadPoolExecutor(6) as ex:
         for new in ex.map(lambda j: j[0](*j[1:]), jobs):
             for k, v in new.items(): K.setdefault(k, v); n += 1; print("new:", k, flush=True)

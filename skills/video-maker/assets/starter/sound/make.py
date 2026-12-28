@@ -71,6 +71,16 @@ def music():
     return hush(out, END, 2.2)
 
 # ------------------------------------------------------------------ effects: the names that scenes use in sfx: [[second, name, length], ...]
+def clink(seed=1, long=.7):
+    q = np.random.default_rng(seed); u = np.arange(int(SR * long)) / SR; f0 = q.uniform(3300, 4300)
+    return sum(np.sin(TAU * f0 * k * u + q.uniform(0, 6)) * np.exp(-u * (9 + 9 * i)) * g for i, (k, g) in enumerate(((1, 1), (1.47, .7), (2.09, .5), (2.56, .3), (3.4, .16)))) * np.minimum(1, u * 2500) * .45
+
+
+def wood(k=1., fall=34):
+    u = np.arange(int(SR * .3)) / SR; q = np.random.default_rng(int(k * 100)).standard_normal(len(u))
+    return (np.sin(TAU * 235 * k * u) * np.exp(-u * fall) + .7 * np.sin(TAU * 512 * k * u) * np.exp(-u * fall * 1.5) + .4 * np.sin(TAU * 1130 * k * u) * np.exp(-u * fall * 2.6) + .5 * q * np.exp(-u * 420)) * np.minimum(1, u * 4000) * .7
+
+
 def effects():
     b = np.zeros((2, N)); r = np.random.default_rng(11); D = lambda x: x[2] if len(x) > 3 and isinstance(x[2], (int, float)) else 1.; ting = lambda t, m, g=.3, p=0.: add(b, t, glock(m, .8), g, p)
     for i, s in enumerate(EV["shots"][1:], 1):
@@ -147,6 +157,14 @@ def effects():
         elif k == "clock": [add(b, t + j * .25, tick(1. if j % 2 else .7, 1500 if j % 2 else 1150), .20, .15 * (-1) ** j) for j in range(int(d / .25))]
         elif k == "tick": add(b, t, tick(1., 2300 + 200 * r.integers(0, 4)), .16, r.uniform(-.3, .3)); add(b, t, uke(77, .5), .14)
         elif k == "tap": add(b, t, tick(1., 1500), .24); add(b, t, pop(260, .8), .16)
+        elif k == "clink": add(b, t, clink(int(t * 10)), .22)
+        elif k == "coins": m = max(4, int(d * 13)); [add(b, t + d * j / m + r.uniform(0, .03), clink(int(r.integers(1, 99)), .28), r.uniform(.05, .11), r.uniform(-.5, .5)) for j in range(m)]
+        elif k == "sub": u = sec(1.5); add(b, t, np.sin(TAU * (46 * u + 9 * (1 - np.exp(-u * 9)))) * np.exp(-u * 3.2) * np.minimum(1, u * 90), .46)
+        elif k == "swell": u = sec(d + 1.2); e = np.minimum(1, u / d) ** 2 * np.exp(-np.maximum(0, u - d) * 3.2); add(b, t, sum(np.sin(TAU * f * u + i) * g for i, (f, g) in enumerate(((146.8, 1), (220, .7), (293.7, .5), (440, .22)))) * e, .085)
+        elif k == "needle": m = int(d * 5); [add(b, t + d * (j / m) ** .8, tick(r.uniform(.4, .8), 3600), .05, r.uniform(-.2, .2)) for j in range(m)]
+        elif k == "wood": add(b, t, wood(), .40)
+        elif k == "fall": add(b, t, wood(.8), .55); add(b, t + .10, wood(1.1), .26); add(b, t + .19, wood(1.25), .14); add(b, t, thump(.4), .30)
+        elif k == "bed": u = sec(d); e = np.minimum(1, u / 2.5) * np.minimum(1, (d - u) / 2.); q = np.random.default_rng(77); add(b, t, np.vstack([(band(q.standard_normal(len(u)), 50, 260) * .5 + (np.sin(TAU * 73.4 * u + s) + .6 * np.sin(TAU * 110.1 * u + s * 2) + .28 * np.sin(TAU * 146.9 * u + s * 3)) * (.6 + .4 * np.sin(TAU * u / 11 + s)) * .5) * e for s in (0, .7)]), .050)
         elif k in ("file", "clip", "none"): pass
         else: unknown.add(k)
     late = sorted({f"{x[1]} at {x[0]:.1f} s" for x in EV["log"] if END - .45 < x[0] and x[1] not in ("none", "file", "clip")})
@@ -160,6 +178,13 @@ def effects():
     return b
 
 
+def below(fx, v, db=9., h=1200):
+    """While somebody speaks, an effect stays db under the voice: measured in windows of 0.3 s, so that a loud one is made quieter and the others stay."""
+    n = fx.shape[1] // h + 1; level = lambda x: np.sqrt(np.convolve(np.pad((x ** 2).mean(0), (0, n * h - x.shape[1])).reshape(n, h).mean(1), np.ones(12) / 12, "same")) + 1e-6
+    a, b = level(v), level(fx); talk = np.clip((a / np.percentile(a, 60) - .12) / .25, 0, 1); g = 1 - talk * (1 - np.minimum(1, a * 10 ** (-db / 20) / b)); g = np.array([g[max(0, i - 3):i + 4].min() for i in range(n)]); g = np.convolve(np.pad(g, 3, "edge"), np.ones(7) / 7, "valid")
+    return fx * np.interp(np.arange(fx.shape[1]), np.arange(n) * h + h / 2, g)
+
+
 if __name__ == "__main__":
     f = ROOT / "build/voice/voice.wav"; script = json.loads((ROOT / "script/script.json").read_text("utf-8")); has = script["voice"].get("engine") != "none"
     own = PLAN.get("file"); m = hush(fill(stereo(ROOT / own), N), END, 2.2) if own else music(); s = hush(effects(), END, .6);      # an effect that still rings when the film ends goes out softly
@@ -167,7 +192,7 @@ if __name__ == "__main__":
     if np.abs(m).max() > 1e-4: m *= 10 ** ((PLAN.get("music", -20.0 if has else -15.5) - lufs(m)[0]) / 20)
     if has:
         v = press(band(load(f, N), 75, None, 2)); v2 = np.vstack([v, v]); v2 *= 10 ** ((-16.5 - lufs(v2)[0]) / 20); e = env(v)
-        low = sosfiltfilt(butter(1, [300, 4200], "bandpass", fs=SR, output="sos"), m); duck = (m - low * (.52 * e)) * (1 - .57 * e); fx = s * (1 - .30 * e) * .9                    # the music goes down where the voice is, most in the range of speech
+        low = sosfiltfilt(butter(1, [300, 4200], "bandpass", fs=SR, output="sos"), m); duck = (m - low * (.52 * e)) * (1 - .57 * e); fx = below(s * (1 - .30 * e) * .9, v2)                    # the music goes down where the voice is, most in the range of speech
     else: v2 = 0; duck = m; fx = s * .9; e = np.zeros(N)
     save(OUT / "music.wav", m); save(OUT / "sfx.wav", s * .9); x = v2 + duck + fx; x *= 10 ** ((loud - lufs(x)[0]) / 20)
     from scipy.ndimage import minimum_filter1d, uniform_filter1d

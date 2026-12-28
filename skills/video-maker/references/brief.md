@@ -34,6 +34,8 @@ Each answers one question and ends in a change of a shot. What changes nothing i
 | 6 ● | **The material:** what can really be had, free and in this quality? | `tools/find.py`, Poly Haven, the user's own things | what carries each scene; it decides the look with |
 | 7 | **The recording or the old film,** when there is one | the file | what stays, what goes, what was weak |
 
+`tools/find.py WORDS --thing` tells in a second whether a scanned thing is there; `film-kit.md`, *Real things*, how a film is made of them.
+
 With helpers that work at the same time: 1 + 7, 2 + 4, 3, 5 + 6. Each gets the question, the subject and the viewers, and gives back three sentences with links, no essay. Without the net: the user's things, your own knowledge marked "to check", files as `bar`; say so.
 
 ## Looking at a good film

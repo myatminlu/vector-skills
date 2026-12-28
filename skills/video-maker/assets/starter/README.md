@@ -5,6 +5,7 @@ A film of {{size}} that is drawn by code (three.js in a headless Chrome), with a
     python3 tools/film.py doctor     # ffmpeg, node, Chrome there?
     python3 tools/film.py setup      # packages, room, fonts
     python3 tools/film.py all        # times, layout, drawing, sound, joining, checks; goes on where it was stopped
+    python3 tools/film.py piece      # the opening alone with its sound, out/piece.mp4: to show it before the rest is drawn
     python3 tools/film.py --help     # the single steps
 
 - `out/{{name}}.mp4` to publish, `out/{{name}}-small.mp4` to send, `out/cover.jpg`, subtitles, `out/description.txt`

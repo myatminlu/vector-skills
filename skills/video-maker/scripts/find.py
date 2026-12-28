@@ -3,10 +3,11 @@
   python tools/find.py "bread in oven"                        videos: a numbered sheet build/find/bread-in-oven.jpg and a list
   python tools/find.py "yeast microscope" --photo             photos
   python tools/find.py "bread in oven" --take 2 5 --as oven   the numbers of that list -> footage/oven-2.mp4 (photos: assets/bg/oven-2.jpg), each with its line in assets/credits.json
+  python tools/find.py "pocket watch" --thing                 scanned things in 3D, for a film of real things (film/real.js); --take 1 writes the name into "models" of film.json, film.py setup fetches it
   python tools/find.py "category:Bombyx mori" --photo --from commons      all of a category of Wikimedia Commons: for rare things, and when its search says "too busy"
   --from mixkit commons nasa openverse     only these places        --n 12     how many        --folder DIR     another place than this film (credits.json lies in it then)
 
-Where: videos from Mixkit (its free licence: also for companies, no name needed), Wikimedia Commons and, only when asked with --from, NASA; photos from Openverse (Flickr, museums, Commons).
+Where: videos from Mixkit (its free licence: also for companies, no name needed), Wikimedia Commons and, only when asked with --from, NASA; photos from Openverse (Flickr, museums, Commons); things from Poly Haven (CC0; about 500: furniture, tools, books, plants, food, lamps, watches, a chess set; no people, no cars, no telephones of today).
 Taken are only CC0, public domain, CC BY (the name then goes into the description by itself) and Mixkit's free licence. Not taken: NC, ND, SA, "restricted".
 The words that you search for go to these sites: no names of clients or persons. A licence says nothing about people in the picture: nobody recognisable as if they recommend something, no logos, no other shop as the client's own.
 """
@@ -16,7 +17,7 @@ from env import need; need("PIL")
 from PIL import Image
 import sheets
 HERE = pathlib.Path(__file__).resolve().parent.parent; UA = {"User-Agent": "video-maker/1.0 (python-urllib)"}; BIG = 900_000_000; Image.MAX_IMAGE_PIXELS = 300_000_000
-PLACES = ("mixkit.co", "assets.mixkit.co", "commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org", "images-api.nasa.gov", "images-assets.nasa.gov", "api.openverse.org")
+PLACES = ("mixkit.co", "assets.mixkit.co", "commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org", "images-api.nasa.gov", "images-assets.nasa.gov", "api.openverse.org", "api.polyhaven.com", "cdn.polyhaven.com")
 
 
 def get(url, tries=3, anywhere=False):
@@ -96,6 +97,15 @@ def openverse(q, n, photo):
     return [{"title": x["title"] or "photo", "author": x.get("creator") or "unknown", "licence": ("CC0" if x["license"] == "cc0" else "public domain" if x["license"] == "pdm" else f"CC BY {x.get('license_version') or ''}").strip(), "name": x["license"] == "by", "source": x["foreign_landing_url"], "small": x["thumbnail"], "file": x["url"], "size": f"{x.get('width')}x{x.get('height')}", "place": "openverse"} for x in r["results"]]
 
 
+def things(q, n):
+    """Poly Haven gives its whole list; a word counts most in the name, then in the tags, then in the description."""
+    W = [re.compile(rf"\b{re.sub(r'(?<=[^s]{2})(?<=s|x|h)es$|(?<=[^s])s$', '', w)}(e?s)?\b") for w in re.findall(r"[a-z0-9]+", q.lower())]; found = []
+    for k, x in ask("https://api.polyhaven.com/assets", type="models").items():
+        name, tags, text = (" ".join(t).lower().replace("_", " ") for t in ([k, x["name"]], x.get("tags") or [], [x.get("description") or "", x.get("category") or ""])); p = sum(9 * bool(w.search(name)) + 3 * bool(w.search(tags)) + bool(w.search(text)) for w in W)
+        if p and re.fullmatch(r"[\w-]+", k): d = [round(v / 10) for v in x.get("dimensions") or []]; found.append((p, k, {"title": k, "author": ", ".join(x.get("authors") or {}), "licence": "CC0", "name": False, "source": f"https://polyhaven.com/a/{k}", "small": x.get("thumbnail_url"), "file": None, "size": "x".join(map(str, d)) + " cm", "place": "polyhaven"}))
+    best = max((p for p, *_ in found), default=0); return [x for p, _, x in sorted(found, key=lambda y: (-y[0], y[1])) if p * 3 >= best][:n]
+
+
 FROM = {"mixkit": mixkit, "commons": commons, "openverse": openverse, "nasa": nasa}
 
 
@@ -135,11 +145,16 @@ def credit(folder, f, x):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("words", nargs="+"); p.add_argument("--photo", action="store_true"); p.add_argument("--n", type=int, default=15); p.add_argument("--from", dest="places", nargs="+", choices=FROM); p.add_argument("--take", type=int, nargs="+"); p.add_argument("--as", dest="name"); p.add_argument("--folder"); a = p.parse_args()
-    q = " ".join(a.words); R = pathlib.Path(a.folder).resolve() if a.folder else HERE if (HERE / "film.json").exists() else pathlib.Path.cwd(); slug = re.sub(r"[^\w]+", "-", q.lower()).strip("-")[:50] + ("-photo" if a.photo else ""); D = R / "build/find"; note = D / f"{slug}.json"
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("words", nargs="+"); p.add_argument("--photo", action="store_true"); p.add_argument("--thing", action="store_true"); p.add_argument("--n", type=int, default=15); p.add_argument("--from", dest="places", nargs="+", choices=FROM); p.add_argument("--take", type=int, nargs="+"); p.add_argument("--as", dest="name"); p.add_argument("--folder"); a = p.parse_args()
+    q = " ".join(a.words); R = pathlib.Path(a.folder).resolve() if a.folder else HERE if (HERE / "film.json").exists() else pathlib.Path.cwd(); slug = re.sub(r"[^\w]+", "-", q.lower()).strip("-")[:50] + ("-thing" if a.thing else "-photo" if a.photo else ""); D = R / "build/find"; note = D / f"{slug}.json"
     if a.take:
-        if not note.exists(): sys.exit(f"search first, then take with the numbers of its sheet: find.py \"{q}\"{' --photo' if a.photo else ''}" + (f" --folder {a.folder}" if a.folder else ""))
+        if not note.exists(): sys.exit(f"search first, then take with the numbers of its sheet: find.py \"{q}\"{' --thing' if a.thing else ' --photo' if a.photo else ''}" + (f" --folder {a.folder}" if a.folder else ""))
         X = json.loads(note.read_text(encoding="utf-8")); bad = 0
+        if a.thing:
+            if bad := [k for k in a.take if not 1 <= k <= len(X)]: sys.exit(f"{bad[0]}: the list has {len(X)}")
+            f = R / "film.json"; new = [X[k - 1]["title"] for k in a.take]
+            if not f.exists(): sys.exit(f'no film.json here: "models": {json.dumps(new)} belongs into it')
+            j = json.loads(f.read_text(encoding="utf-8")); j["models"] = list(dict.fromkeys([*j.get("models", []), *new])); f.write_text(json.dumps(j, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"); sys.exit(print(f'"models": {json.dumps(j["models"])} in film.json. Next: python3 tools/film.py setup, then scan("{new[0]}") of film/real.js'))
         for k in a.take:
             if not 1 <= k <= len(X): print(f"{k}: the list has {len(X)}"); bad = 1; continue
             x = X[k - 1]
@@ -152,7 +167,11 @@ def main():
         if not a.photo: print(f"next: look at it (tools/sheets.py footage/… build/look/f --every 1), then python3 tools/film.py clip {a.name or slug} footage/… --from 2 --to 8")
         sys.exit(bad)
     X, lost = [], False
-    for w in a.places or (["openverse", "commons"] if a.photo else ["mixkit", "commons"]):
+    if a.thing:
+        try: X = things(q, a.n)
+        except (OSError, ValueError, KeyError) as e: sys.exit(f"polyhaven: no answer ({str(e)[:140]})")
+        if not X: sys.exit("no such thing: a more common English word ('watch', 'chair', 'book'), or a real photograph cut out (--photo, then film.py photo)")
+    for w in [] if a.thing else a.places or (["openverse", "commons"] if a.photo else ["mixkit", "commons"]):
         try: X += FROM[w](q, a.n, a.photo)
         except (OSError, ValueError, KeyError) as e: lost = True; print(f"{w}: " + ("too many searches at once or for today (it lets only a few pass without an account): one search after the other, later again, or another place with --from" if getattr(e, "code", 0) == 429 else f"no answer ({str(e)[:140]})"))
     if not X and lost: sys.exit("no list this time, the words are not the reason")

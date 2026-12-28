@@ -5,6 +5,7 @@
   brief                  for whom, what for, which look, made of what: is script/brief.json complete? voice, draft, render, finish and all ask it and stop
   gate                   may the rest be drawn? Pictures of the opening and of good films for somebody who did not build it (tools/gate.py; --same WHAT after a small correction, --go WORDS of the user)
   voice [scene ...]      let the text of script/script.json be spoken; with Gemini three takes of each scene (--takes 5 for more), and a listener chooses the best one; "take" in script.json overrules it
+  recording FILE SUBTITLES hook=0 story=0:45 ...   one finished recording (a talk, a film that gets new pictures) becomes the voice as it is, its .srt or .vtt the text; each scene with the second at which it begins
   time                   when is every word spoken: build/timeline.json. After each change of the text or the takes
   look NAME WHEN ...     pictures of these moments on one sheet: build/look/NAME.jpg. WHEN: 12.4, or hook+1.5 (seconds from the start of a scene), or a scene: start, middle and end of its shots and lines
                          (cut: the pictures around each change of shot of the whole film)
@@ -15,6 +16,7 @@
   sound                  music, effects and mix
   music                  a piece of music for this film by Google's Lyria, about $0.10, with the account of the voice; without it `sound` plays its own
   cover                  only the cover: out/cover.jpg
+  piece [scene ...]      the opening (or these scenes, one after the other) as it will be, with its sound: out/piece.mp4, to show it before the rest is drawn
   finish                 out/<name>.mp4, a small one to send, cover, subtitles, text for the page, CREDITS.md
   check                  is the finished film fit to be published
   all                    everything from here on that is not done yet, up to `check`
@@ -126,13 +128,31 @@ def voice(a):
     if e == "gemini":                                                                                   # last: a listener who is not there costs neither the takes nor the reading
         try: tool("voice_check", *(a.names or ([s["id"] for s in load("script/script.json")["scenes"]] if a.takes else [])))
         except Stop as x: print(f"look  the listener did not come to an end ({x}). The takes are there: python3 tools/film.py voice asks again, or choose yourself")
-    if e in ("file", "none"): print(f'the voice is "{e}": nothing to make')
+    if e in ("file", "none", "recording"): print(f'the voice is "{e}": nothing to make')
     if w := flat(): print("look  " + w)
 
 
 def flat():
     """The free voice is there to build with. People hear it at once, so nobody gets a film with it who has not agreed."""
     if engine() == "edge" and not load("script/script.json")["voice"].get("agreed"): return 'this is the free voice: flat, dull, 48 kbit/s. Ask the user for an account for Gemini (tools/vertex.py) or a recording of their own; when they heard it and want it as it is: "agreed": true under "voice" in script/script.json'
+
+
+def recording(a):
+    """Nothing is spoken again and nothing is moved: second 12.4 of the recording is second 12.4 of the film."""
+    if len(a.names) < 3 or not all("=" in x for x in a.names[2:]): raise Stop("recording FILE SUBTITLES hook=0 story=0:45 ...")
+    file, subs = (pathlib.Path(x).expanduser() for x in a.names[:2]); sec = lambda x: sum(float(p) * 60 ** k for k, p in enumerate(reversed(x.strip().split(" ")[0].replace(",", ".").split(":")))); at = [(k, sec(v)) for k, v in (x.split("=", 1) for x in a.names[2:])]; L = []
+    if bad := [str(f) for f in (file, subs) if not f.exists()]: raise Stop("not there: " + ", ".join(bad))
+    if [t for _, t in at] != sorted(t for _, t in at) or at[0][1] != 0 or any(not re.fullmatch(r"[a-z][\w-]*", k) for k, _ in at): raise Stop("the scenes one after the other, the first one at 0, with simple names: hook=0 story=0:45")
+    for block in re.split(r"\n\s*\n", subs.read_text("utf-8-sig").replace("\r", "")):
+        rows = [r.strip() for r in block.split("\n") if r.strip()]; i = next((i for i, r in enumerate(rows) if "-->" in r), None); t = " ".join(re.sub(r"<[^>]+>", "", r) for r in rows[i + 1:]).strip() if i is not None else ""
+        if t: x, y = rows[i].split("-->"); L.append({"say": t, "show": t.replace("|", " "), "at": round(sec(x), 3), "to": round(sec(y), 3)})
+    L.sort(key=lambda l: l["at"])
+    for l, m in zip(L, L[1:]): l["to"] = min(l["to"], m["at"])                                              # subtitles of some makers overlap
+    ends = [t for _, t in at[1:]] + [1e9]; scenes = [{"id": k, "lines": [l for l in L if t - .5 <= l["at"] < e - .5]} for (k, t), e in zip(at, ends)]
+    if bad := [s["id"] for s in scenes if not s["lines"]]: raise Stop("no subtitle in " + ", ".join(bad))
+    f = R / "script/script.json"; S = json.loads(f.read_text("utf-8")) if f.exists() else {}; f.with_suffix(".before.json").write_text(json.dumps(S, ensure_ascii=False, indent=1), encoding="utf-8") if any(l.get("say") for s in S.get("scenes", []) for l in s["lines"]) else None
+    to = R / f"assets/voice/recording{file.suffix.lower()}"; to.parent.mkdir(parents=True, exist_ok=True); file.resolve() == to.resolve() or shutil.copy(file, to); f.write_text(json.dumps({"voice": {"engine": "recording", "file": str(to.relative_to(R))}, "read": S.get("read", {}), "private": S.get("private", {}), "scenes": scenes}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"script/script.json: {len(L)} lines in {len(scenes)} scenes. Correct what the subtitles heard wrong (say and show), then film.py time. Is the recording yours, or may you use it? script/brief.json, original")
 
 
 def music(a): timeline(); tool("music", "--takes", a.takes or 1)
@@ -168,7 +188,7 @@ def modules():
 
 
 def there():
-    f = CFG.get("font", {}); want = [*f.get("files", {}).values(), *f.get("latin", {}).values(), *(f"assets/hdri/{n}_2k.hdr" for n in CFG.get("rooms", [])), *(f"assets/tex/{n}_diff.jpg" for n in CFG.get("grounds", []))]; miss = [x for x in want if not (R / x).exists()]
+    f = CFG.get("font", {}); want = [*f.get("files", {}).values(), *f.get("latin", {}).values(), *(f"assets/hdri/{n}_2k.hdr" for n in CFG.get("rooms", [])), *(f"assets/tex/{n}_diff.jpg" for n in CFG.get("grounds", [])), *(f"assets/models/{n}/{n}.gltf" for n in CFG.get("models", []))]; miss = [x for x in want if not (R / x).exists()]
     if miss: raise Stop("not here yet: " + ", ".join(miss) + "\npython3 tools/film.py setup gets what has an address; your own files belong into this folder")
 
 
@@ -425,6 +445,16 @@ def sound(a=None):
 
 
 # ---------------------------------------------------------------- the finished files
+def piece(a):
+    """What somebody shall see who decides whether the whole is made."""
+    T = timeline(); ids = [s["id"] for s in T["scenes"]]; a.names = a.names or G.opening()
+    if a.names != ids[(i := ids.index(a.names[0]) if a.names[0] in ids else 0):i + len(a.names)]: raise Stop("scenes that follow each other: " + " ".join(ids))
+    render(a)
+    if not sound_fits(): sound()
+    t0 = T["scenes"][i]["t0"]; long = T["scenes"][i + len(a.names) - 1]["t1"] - t0; (R / "out").mkdir(exist_ok=True); (R / "build/piece.txt").write_text("".join(f"file 'parts/{x}.mp4'\n" for x in a.names), encoding="utf-8")
+    run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "build/piece.txt", "-ss", t0, "-t", long, "-i", "build/sound/mix.wav", "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", 18, "-pix_fmt", "yuv420p", "-af", f"afade=t=out:st={max(0, long - .4):.3f}:d=0.4", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest", "out/piece.mp4"); print(f"out/piece.mp4: {' '.join(a.names)}, {long:.1f} s")
+
+
 def finish(a):
     briefed(); gated(); old, why = old_scenes()
     if old: raise Stop("scenes are missing or old, draw them first (python3 tools/film.py render):\n" + why.rstrip())
@@ -507,7 +537,7 @@ def everything(a):
     check(a)
 
 
-COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "gate": gate, "voice": voice, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "freeze": freeze}
+COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "gate": gate, "voice": voice, "recording": recording, "piece": piece, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "freeze": freeze}
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("--same"); p.add_argument("--go"); p.add_argument("names", nargs="*")
     for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"studios": 2}.get(k))
