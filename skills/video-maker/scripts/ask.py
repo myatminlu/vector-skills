@@ -183,7 +183,7 @@ def main():
     try: P = load(f)
     except (OSError, ValueError) as x: fail(f"{f} cannot be read: {x}")
     if not isinstance(P, dict): fail(f"{f}: has to begin with {{")
-    if a.what == "page": out = pathlib.Path(a.out or f.with_name("questions.html")); out.write_text(page(P), encoding="utf-8", newline="\n"); print(f"{out}: show it to the user; they copy one line back, then: ask.py answers {f} \"…\" --film FOLDER"); return
+    if a.what == "page": out = pathlib.Path(a.out or f.with_name("questions.html")); out.write_text(page(P), encoding="utf-8", newline="\n"); print(f"{out}: show this file to the user (the file, not its contents: half a megabyte); they copy one line back, then: ask.py answers {f} \"…\" --film FOLDER"); return
     if a.what != "answers": print(text(P) if a.what == "text" else json.dumps(cards(P), ensure_ascii=False, indent=1)); return
     if not a.line: fail('answers PLAN "OK | 5c | 8: own words"')
     Q, got = read(P, a.line)

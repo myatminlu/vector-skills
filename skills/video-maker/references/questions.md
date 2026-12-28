@@ -16,7 +16,7 @@ The way · What is asked · What to recommend · The one question that stops the
 
 | Can you | Then |
 |---|---|
-| show a page, or give a file that they open in a browser | `ask.py page ask.json`: one page with the pictures of the styles. They tap, write where they like, press "Copy my answer" and paste one line into the chat. It works without the net and can send nothing |
+| show a page, or give a file that they open in a browser | `ask.py page ask.json`: one page with the pictures of the styles. They tap, write where they like, press "Copy my answer" and paste one line into the chat. It works without the net and can send nothing. Hand over the file, never its contents: with twelve pictures it is half a megabyte |
 | ask with a tool that has choices | `ask.py cards ask.json`: groups of four questions with four choices. `answer` is what a choice means; for the style show the `picture` of each. What has only a field for text goes into the message |
 | only write | `ask.py text ask.json`: numbers and letters; with it the pictures of the three styles, when the chat shows pictures |
 
