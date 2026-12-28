@@ -76,7 +76,7 @@ def on_battery():
 
 
 def busy():
-    l = os.getloadavg()[0] / (os.cpu_count() or 1); s = swap() or 0; free = shutil.disk_usage(R).free / 1e9; out = []
+    l = getattr(os, "getloadavg", lambda: (0,))()[0] / (os.cpu_count() or 1); s = swap() or 0; free = shutil.disk_usage(R).free / 1e9; out = []
     if l > 1.2: out.append(f"load {l:.1f} for each core")
     if s > 6000: out.append(f"{s / 1000:.0f} GB swapped to the disk")
     if free < 8: out.append(f"only {free:.0f} GB free on the disk")
@@ -558,7 +558,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("--same"); p.add_argument("--go"); p.add_argument("--alone", action="store_true"); p.add_argument("names", nargs="*")
     for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"studios": 2}.get(k))
     p.add_argument("--from", type=float); p.add_argument("--black", nargs="*", default=[]); p.add_argument("--photo", nargs="*"); p.add_argument("--fresh", action="store_true"); p.add_argument("--slow", action="store_true"); p.add_argument("--only"); p.add_argument("--crop"); p.add_argument("--without", action="append", default=[]); p.add_argument("--no-cut", action="store_true"); a = p.parse_args(); sys.stdout.reconfigure(line_buffering=True)
-    for k in (signal.SIGTERM, signal.SIGHUP): signal.signal(k, lambda *_: sys.exit(143))
+    for k in filter(None, (signal.SIGTERM, getattr(signal, "SIGHUP", None))): signal.signal(k, lambda *_: sys.exit(143))
     with contextlib.suppress(Exception): os.nice(10)   # the user goes on working: everything started from here lets other programs go first
     try: COMMANDS[a.command](a)
     except Stop as e: sys.exit(f"{e}" + ("\nSTOPPED here, the film is not finished: correct this and run `all` again, it goes on" if a.command == "all" else ""))

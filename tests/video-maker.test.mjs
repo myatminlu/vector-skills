@@ -21,11 +21,17 @@ function py(args, expected = 0, cwd = tmp, input = undefined, program = python) 
   const run = spawnSync(program, args, { cwd, encoding: 'utf8', env, input, timeout: 300_000 });
   assert.equal(run.status, expected, `${args.join(' ')}\n${run.stdout}\n${run.stderr}`);
   assert.ok(!run.stderr.includes('Traceback'), `an expected problem must not print a stack trace\n${run.stderr}`);
-  return run.stdout + run.stderr;
+  return (run.stdout + run.stderr).replaceAll('\r\n', '\n');
 }
 const script = (name) => path.join(skill, 'scripts', name);
 const film = (name) => path.join(tmp, name);
 const json = (...parts) => JSON.parse(fs.readFileSync(path.join(...parts), 'utf8'));
+// The scripts look for a Python with numpy and Pillow by themselves; what is asked here directly needs one too: this one, else the one that env.py makes for the scripts
+let counts; const withNumbers = () => {
+  if (!counts) { const probe = film('need.py'); fs.writeFileSync(probe, `import sys; sys.path.insert(0, ${JSON.stringify(path.join(skill, 'scripts'))}); import env; env.need("numpy", "PIL"); print("python:" + sys.executable)`); counts = py([probe]).match(/^python:(.+)$/m)[1].trim(); }
+  return counts;
+};
+const numbers = (args, expected = 0, cwd = tmp) => py(args, expected, cwd, undefined, withNumbers());
 
 describe('a new film', () => {
   test('is not begun before somebody has said how long it shall be', () => {
@@ -93,6 +99,10 @@ describe('the brief', () => {
     assert.equal(json(dir(), 'script', 'brief.json').length.is, '1:00');
     for (const step of steps) assert.match(run(1, ...step), /STOPPED: the brief is not complete[\s\S]*viewer: is missing[\s\S]*look: one of real things/, step.join(' '));
     assert.ok(!fs.existsSync(path.join(dir(), 'build')), 'nothing was made');
+  });
+
+  test('the kit starts on a system that lacks some signals, as Windows does', () => {
+    const told = py(['-c', "import signal, os, sys, runpy\nfor k in ('SIGHUP',):\n  if hasattr(signal, k): delattr(signal, k)\nif hasattr(os, 'getloadavg'): del os.getloadavg\nsys.argv = ['tools/film.py', 'brief']; sys.path.insert(0, 'tools'); runpy.run_path('tools/film.py', run_name='__main__')"], 1, dir()); assert.match(told, /the brief is not complete/);
   });
 
   test('without the file they stop as well, and a file that cannot be read says so', () => {
@@ -555,11 +565,6 @@ sys.argv = ["film.py", *sys.argv[2:]]; exec(compile(pathlib.Path("tools/film.py"
 });
 
 describe('the craft', () => {
-  // The scripts look for a Python with numpy and Pillow by themselves; what is asked here directly needs one too: this one, else the one that env.py makes for the scripts
-  let counts; const numbers = (args) => {
-    if (!counts) { const probe = film('need.py'); fs.writeFileSync(probe, `import sys; sys.path.insert(0, ${JSON.stringify(path.join(skill, 'scripts'))}); import env; env.need("numpy", "PIL"); print("python:" + sys.executable)`); counts = py([probe]).match(/^python:(.+)$/m)[1].trim(); }
-    return py(args, 0, tmp, undefined, counts);
-  };
   const tool = (name) => path.join(skill, 'assets', 'starter', 'tools', name), film3 = path.join(skill, 'assets', 'starter', 'film');
   const story = (name, lang, ...lines) => { fs.writeFileSync(film(name), JSON.stringify({ lang, scenes: [{ id: 'a', lines: lines.map((say) => ({ say, show: say })) }] })); return py([tool('story.py'), name]); };
 
@@ -767,7 +772,7 @@ describe('the taste of the owner', () => {
 });
 
 describe('real things and a finished recording', { skip }, () => {
-  const kit = path.join(skill, 'assets', 'starter', 'film'), at = (...parts) => path.join(film('reel'), ...parts), run = (code) => py(['-c', code], 0, film('reel'));
+  const kit = path.join(skill, 'assets', 'starter', 'film'), at = (...parts) => path.join(film('reel'), ...parts), run = (code) => numbers(['-c', code], 0, film('reel'));
   const subs = '\ufeffWEBVTT\r\n\r\n1\r\n00:00:00.400 --> 00:00:03.900 align:left\r\n<c>This camera took</c>\r\na thousand pictures.\r\n\r\n00:00:03,600 --> 00:00:06,000\r\nNobody knows the names.\r\n\r\n2\r\n00:00:07.000 --> 00:00:09.500\r\nWrite them on the back.\r\n';
   before(() => { py([script('new_film.py'), 'reel', '--length', '10', '--lang', 'en', '--title', 'Names', '--size', '1920x1080']); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=220:r=48000:d=10', at('talk.wav')]); fs.writeFileSync(at('talk.vtt'), subs); });
 
@@ -778,7 +783,7 @@ describe('real things and a finished recording', { skip }, () => {
     assert.equal(j.voice.engine, 'recording'); assert.deepEqual(j.read, { x: 'y' }); assert.match(fs.readFileSync(at('script', 'script.before.json'), 'utf8'), /written before/);
     assert.deepEqual(fs.readFileSync(at('assets', 'voice', 'recording.wav')), fs.readFileSync(at('talk.wav')));
     j.scenes[0].lines[0].show = 'This camera took | *a thousand* | pictures.'; fs.writeFileSync(at('script', 'script.json'), JSON.stringify(j));
-    py([at('tools', 'timeline.py')]); const t = json(film('reel'), 'build', 'timeline.json'), [hook, end] = t.scenes, w = hook.lines[0].words;
+    numbers([at('tools', 'timeline.py')]); const t = json(film('reel'), 'build', 'timeline.json'), [hook, end] = t.scenes, w = hook.lines[0].words;
     assert.equal(t.duration, 10); assert.equal(hook.t0, 0); assert.equal(hook.t1, end.t0); assert.ok(Math.abs(end.t0 - 6.88) < 0.04, `${end.t0}`); assert.equal(end.t1, 10); assert.deepEqual([hook.lines[0].t0, hook.lines[1].t0, end.lines[0].t0], [0.4, 3.6, 7]);
     assert.equal(w.length, 3); assert.equal(w[0].t, 0.4); assert.ok(w[1].t > 1.5 && w[1].t < 2.2 && w[2].t > w[1].t && w[2].t < 3.6, JSON.stringify(w)); assert.equal(w[1].big, true);
   });
@@ -788,7 +793,7 @@ describe('real things and a finished recording', { skip }, () => {
     assert.match(say(at('talk.wav'), at('talk.vtt')), /recording FILE SUBTITLES hook=0/); assert.match(say(at('no.wav'), at('talk.vtt'), 'hook=0'), /not there: .*no\.wav/);
     assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=1'), /the first one at 0/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', '../end=7'), /a simple name of its own/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'end=0:09.9'), /no subtitle in end/);
     assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'hook=7'), /a simple name of its own/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'end=abc'), /"abc" is no time/); fs.writeFileSync(at('latin.srt'), Buffer.from('1\n00:00:01,000 --> 00:00:02,000\ncaf\xe9\n', 'latin1')); assert.match(say(at('talk.wav'), at('latin.srt'), 'hook=0'), /not UTF-8/); fs.writeFileSync(at('empty.srt'), ''); assert.match(say(at('talk.wav'), at('empty.srt'), 'hook=0'), /no subtitle in it/);
-    const j = json(film('reel'), 'script', 'script.json'), was = JSON.stringify(j); j.scenes[1].lines[0].at = 2; fs.writeFileSync(at('script', 'script.json'), JSON.stringify(j)); assert.match(py([at('tools', 'timeline.py')], 1), /after the line before it/);
+    const j = json(film('reel'), 'script', 'script.json'), was = JSON.stringify(j); j.scenes[1].lines[0].at = 2; fs.writeFileSync(at('script', 'script.json'), JSON.stringify(j)); assert.match(numbers([at('tools', 'timeline.py')], 1), /after the line before it/);
     fs.writeFileSync(at('script', 'script.json'), was);
   });
 
@@ -811,7 +816,7 @@ print(out.shape == fx.shape, round(db(out, 1.1, 1.4) - db(v, 1.1, 1.4)), round(d
     const find = (args, ok = 0) => { const r = spawnSync(python, ['-c', `import sys, json; sys.path.insert(0, 'tools'); import find; find.ask = lambda url, **q: json.loads(${JSON.stringify(JSON.stringify(list))}); find.get = lambda *a, **k: (_ for _ in ()).throw(OSError('no net')); sys.argv = ['find.py', *${JSON.stringify(args)}]; find.main()`], { cwd: film('reel'), encoding: 'utf8', env }); assert.equal(r.status, ok, r.stdout + r.stderr); return r.stdout + r.stderr; };
     const told = find(['chess', '--thing']); assert.match(told, /1 chess_set .*CC0, 55x55x11 cm/); assert.ok(!/treasure/.test(told)); assert.match(find(['watches', '--thing']), /1 pocket_watch/); assert.ok(!/evil/.test(find(['watches', '--thing']))); assert.match(find(['tooth', '--thing'], 1), /no such thing/);
     find(['watches', '--thing', '--take', '1']); assert.deepEqual(json(film('reel'), 'film.json').models, ['pocket_watch']); find(['watches', '--thing', '--take', '9'], 1);
-    const fetched = (include) => spawnSync(python, ['-c', `import sys, json; sys.path.insert(0, 'tools'); import fetch
+    const fetched = (include) => spawnSync(withNumbers(), ['-c', `import sys, json; sys.path.insert(0, 'tools'); import fetch
 fetch.get = lambda u, *a: json.dumps({'gltf': {'2k': {'gltf': {'url': 'https://dl.polyhaven.org/a.gltf', 'include': {${include}: {'url': 'https://dl.polyhaven.org/b'}}}}}, 'name': 'W', 'authors': {'C': 'All'}}).encode()
 print(fetch.thing('pocket_watch'))`], { cwd: film('reel'), encoding: 'utf8', env });
     const bad = fetched("'../../../tools/film.py'"); assert.equal(bad.status, 1); assert.match(bad.stderr, /a file outside of its folder/); assert.ok(fs.readFileSync(at('tools', 'film.py'), 'utf8').length > 5000, 'nothing was written over'); assert.ok(!fs.existsSync(at('assets', 'models', 'pocket_watch', 'pocket_watch.gltf')));
