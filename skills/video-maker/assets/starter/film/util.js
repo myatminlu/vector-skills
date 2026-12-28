@@ -28,3 +28,15 @@ export const noise3 = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y),
 export const onFootage = ({ outline, first, hi }) => ({ on: 'dark', by: 'row', ...(outline ? {} : { small: 74, wSmall: 700, wBig: 800, shadow: .95, dark: .74, hi }), ...(first ? { from: -.5 } : {}) });
 // where the disc of a poster stands: a held one keeps the place and size of the first of its row (looks.js). Told by the shots alone, for any picture may be drawn first
 export const discOf = s => s.held && s.prev?.disc ? discOf(s.prev) : s.disc;
+
+// the ground a word stands on: the middle light of the points around its letters that are not the letters themselves (0..1, linear), and that of the letters
+const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+export function textGround(b, x, W, H) {
+  const w = W / 2, h = H / 2, c = x.rgb, L = [], pad = 5, x0 = Math.max(0, Math.floor((x.x0 + W / 2) / 2) - pad), x1 = Math.min(w - 1, Math.ceil((x.x1 + W / 2) / 2) + pad), y0 = Math.max(0, Math.floor((H / 2 - x.y1) / 2) - pad), y1 = Math.min(h - 1, Math.ceil((H / 2 - x.y0) / 2) + pad);          // the first row is the top one
+  const ink = .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
+  // During an exit the whole label can be outside the frame. JSON omits undefined,
+  // but layout.py needs a null luminance to report clipping and skip only contrast.
+  if (x1 < x0 || y1 < y0) return { l: null, ink };
+  for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const k = (j * w + i) * 4, d = Math.abs(b[k] - c[0]) + Math.abs(b[k + 1] - c[1]) + Math.abs(b[k + 2] - c[2]); if (d > 190) L.push(.2126 * lin(b[k]) + .7152 * lin(b[k + 1]) + .0722 * lin(b[k + 2])); }
+  L.sort((a, b) => a - b); const all = (x1 - x0 + 1) * (y1 - y0 + 1); return { l: L.length > all * .12 ? L[L.length >> 1] : null, ink };
+}

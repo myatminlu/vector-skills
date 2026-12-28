@@ -460,6 +460,22 @@ x = np.ones((2, int(3.5 * kit.SR))); y = kit.hush(x, 3, .6); at = lambda t: floa
     assert.deepEqual(line, { on: 'dark', by: 'row', from: -.5 }); assert.equal(plain.from, -.5); assert.equal(plain.on, 'dark'); assert.equal(plain.small, 74); assert.equal(plain.dark, .74); assert.ok(!('from' in onFootage({ outline: true, first: false })));
   });
 
+  test('labels moving off screen keep a null background in the layout JSON', async () => {
+    const { textGround } = await import(pathToFileURL(path.join(film3, 'util.js')).href);
+    const pixels = new Uint8Array(32 * 32 * 4);
+    const sample = (x, y) => {
+      const box = { rgb: [255, 255, 255], x0: x - 6, x1: x + 6, y0: y - 6, y1: y + 6 };
+      return JSON.parse(JSON.stringify(textGround(pixels, box, 64, 64)));
+    };
+    for (const [x, y] of [[0, -3000], [100, 0], [-100, 0], [0, 100], [100, 100]]) {
+      assert.deepEqual(sample(x, y), { l: null, ink: 1 });
+    }
+    assert.equal(sample(0, 0).l, 0);
+    assert.equal(sample(32, 0).l, 0);
+    pixels.fill(255);
+    assert.equal(sample(0, 0).l, null);
+  });
+
   test('a dark line around the letters is a ground of its own, without it pale words on a pale subject are told', { skip }, () => {
     const dir = film('hush'); fs.mkdirSync(path.join(dir, 'tools'), { recursive: true }); fs.copyFileSync(tool('layout.py'), path.join(dir, 'tools', 'layout.py')); fs.writeFileSync(path.join(dir, 'film.json'), '{"size": [1080, 1920]}');
     const box = (line) => ({ text: 'words', ok: false, safe: true, own: 'words0-1', who: 'words0-', x0: -200, x1: 200, y0: -480, y1: -400, rgb: [255, 255, 255], line, ground: { l: .8, ink: 1 } }), ask = (line) => JSON.parse(py(['-c', `import sys, json; sys.argv = ['x']; sys.path.insert(0, 'tools'); import layout; print(json.dumps(layout.judge(json.load(sys.stdin))))`], 0, dir, JSON.stringify({ t: 1, scene: 'hook', keep: [], boxes: [box(line)] })));
