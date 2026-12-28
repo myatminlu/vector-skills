@@ -26,7 +26,7 @@
   clip NAME FILE         a piece of real footage for the kit's clip(): --from 12 --to 40 [--height 1920]
   freeze                 keeps the present times for scenes that are written with fixed seconds (film/scenes/timeline.json)
 """
-import argparse, concurrent.futures as cf, contextlib, hashlib, html, json, os, pathlib, platform, re, secrets, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import argparse, array, concurrent.futures as cf, contextlib, hashlib, html, json, os, pathlib, platform, re, secrets, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 R = pathlib.Path(__file__).resolve().parent.parent; os.chdir(R)
 PY = R / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"); TL = R / "build/timeline.json"
 load = lambda f: json.loads((R / f).read_text("utf-8"))
@@ -138,6 +138,13 @@ def flat():
     if engine() == "edge" and not load("script/script.json")["voice"].get("agreed"): return 'this is the free voice: flat, dull, 48 kbit/s. Ask the user for an account for Gemini (tools/vertex.py) or a recording of their own; when they heard it and want it as it is: "agreed": true under "voice" in script/script.json'
 
 
+def spoken(file):
+    """Speech has pauses. What is equally loud from beginning to end is a tone, a noise or a loop: nobody shall ever hear such a stand-in in a film."""
+    p = subprocess.run(["ffmpeg", "-v", "error", "-i", str(file), "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True); x = array.array("h", p.stdout[:len(p.stdout) // 2 * 2]); n = 800
+    if p.returncode or len(x) < 2 * n: raise Stop(f"{file.name}: no sound can be read from it")
+    e = sorted(sum(v * v for v in x[i:i + n:4]) / (n / 4) for i in range(0, len(x) - n, n)); return e[int(len(e) * .9)] > 6 * e[int(len(e) * .1)] and e[-1] > 100
+
+
 def recording(a):
     """Nothing is spoken again and nothing is moved: second 12.4 of the recording is second 12.4 of the film."""
     if len(a.names) < 3 or not all("=" in x for x in a.names[2:]): raise Stop("recording FILE SUBTITLES hook=0 story=0:45 ...")
@@ -148,6 +155,7 @@ def recording(a):
     if bad := [str(f) for f in (file, subs) if not f.is_file()]: raise Stop("not there: " + ", ".join(bad))
     at = [(k, sec(v)) for k, v in (x.split("=", 1) for x in a.names[2:])]; ids = [k for k, _ in at]
     if [t for _, t in at] != sorted({t for _, t in at}) or at[0][1] != 0 or len(set(ids)) < len(ids) or any(not re.fullmatch(r"[a-z][\w-]*", k) for k in ids): raise Stop("the scenes one after the other, the first one at 0, each with a simple name of its own: hook=0 story=0:45")
+    if not spoken(file): raise Stop(f"{file.name} is no speech: it is equally loud from beginning to end, like a test tone or a noise. A stand-in is never put under a film, not for a trial either")
     raw = subs.read_bytes()
     try: T = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig").splitlines()
     except UnicodeDecodeError: raise Stop(f"{subs.name} is not UTF-8: save it as UTF-8 first (iconv -f WINDOWS-1252 -t UTF-8), and look whether its letters are right")

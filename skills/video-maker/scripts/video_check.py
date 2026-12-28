@@ -1,7 +1,7 @@
 """Is a finished video fit to be published? python video_check.py film.mp4 [--black 12.5-13.1 ...] [--mix mix.wav] [--lufs -14] [--any-loudness]      needs ffmpeg and numpy
 
 Looks for: black pictures, one picture that does not fit between its neighbours (a glitch), a picture of another shot left over between two cuts, pictures that stand still for more than a second, flashing that is dangerous for people with photosensitive epilepsy
-(WCAG 2.3.1, ITU-R BT.1702: more than three flashes in a second), loudness, peaks, holes in the sound, sound that is late, a format that phones do not play, a file that starts late on a website, a dark first picture.
+(WCAG 2.3.1, ITU-R BT.1702: more than three flashes in a second), loudness, peaks, holes in the sound, a tone or a hum that never stops, sound that is late, a format that phones do not play, a file that starts late on a website, a dark first picture.
 --black names black moments that are meant (a fade through black). --mix compares the sound with the file it was made from. Prints one line for each check, ends with 1 when something is wrong.
 """
 import argparse, json, pathlib, re, subprocess, sys
@@ -78,11 +78,22 @@ def flashing(path, w, h):
     red = (a[..., 0] / np.maximum(a.sum(-1), 1e-6) >= .8) * np.maximum(0, a[..., 0] - a[..., 1] - a[..., 2]); rd = share(changes(red * 1.), 4); tell = lambda s, lim: ", ".join("%.1f-%.1f s (%d %% of the picture)" % (x / F, y / F, 100 * s[x:y + 1].max()) for x, y in runs(np.flatnonzero(s > lim)))
     much = (over > .25).any(); say(not much if not much or together(ev) else None, "not more than three flashes in a second", tell(over, .25) + (": something moves or flickers fast there (pouring, hands, leaves are fine). Does the light itself go on and off? Then take it out" if much and not together(ev) else "")); say(not (rd > .25).any(), "no red flashing", tell(rd, .25)); near = tell(over, .125); near and not (over > .25).any() and say(None, "close to the limit of flashing", near)
 
+def tones(a, SR):
+    """Hertz of what sounds all the time on one height: a test tone, a hum, a whistle. Music and voices move: in nine finished films nothing stood out by more than 18 dB, a tone that hurts by 30 to 68."""
+    N = 4096; X = np.stack([np.abs(np.fft.rfft(a[i:i + N] * np.hanning(N))) ** 2 for i in range(0, max(1, len(a) - N), N // 2) if len(a) >= N] or [np.zeros(N // 2 + 1)]) / (N * N * .1875); X = X[X.sum(1) > 1e-7]
+    if len(X) < 12: return []
+    q = np.percentile(X, 20, axis=0); out = []
+    for f in range(10, len(q) - 45):
+        if q[f] == q[f - 6:f + 7].max() and (up := q[f] / (np.median(np.r_[q[max(0, f - 40):f - 5], q[f + 6:f + 41]]) + 1e-15)) > 250 and (level := q[f - 2:f + 3].sum()) > 2e-6: out.append((level, round(f * SR / N)))
+    return [f for _, f in sorted(out, reverse=True)[:3]]
+
+
 def sound(path, want, free, mix):
     SR = 16000; load = lambda f: np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-vn", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True).stdout, np.float32).astype(float); a = load(path)
     s = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr; s = s[s.rindex("Summary"):]; I, R, P = (float(re.search(k + r"\s+(-?[\d.]+|-inf)", s).group(1)) for k in ("I:", "LRA:", "Peak:"))
     say(True if free else abs(I - want) <= 1, "loudness", f"{I:.1f} LUFS" + ("" if free else f", wanted {want:.0f}") + f", range {R:.1f}" + ("" if free or abs(I - want) <= 1 else " (edit.py loud)")); say(P <= -.5, "no overdriven peaks", f"true peak {P:.1f} dB")
     e = np.sqrt((a[: len(a) // 1600 * 1600].reshape(-1, 1600) ** 2).mean(1)); q = [r for r in runs(np.flatnonzero(e < 1e-4), 1) if r[1] - r[0] >= 3 and r[1] < len(e) - 8]; say(True if not q else None, "no holes in the sound", ", ".join(f"{x / 10:.1f}-{(y + 1) / 10:.1f} s" for x, y in q[:8]))
+    t = tones(a, SR); say(not t, "no tone that sounds all the time", f"{t[0]} Hz from beginning to end: a test tone, a hum or a whistle, it hurts the ears. Take it out of the voice, the music or the effects" if t else "")
     end, usual = np.sqrt((a[-SR // 12:] ** 2).mean()), np.percentile(e, 75); say(True if end < .25 * usual else None, "the sound comes to an end", "" if end < .25 * usual else "it stops in the middle of something: is the end of the video missing?")
     if mix:
         b = load(mix); late = []; n = min(len(a), len(b)) / SR

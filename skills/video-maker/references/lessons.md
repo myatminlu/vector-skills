@@ -80,6 +80,7 @@ From three finished films (five to six minutes, upright, Burmese voice, 3D and p
 | Effects were late or missing | the list of events was older than the scenes | Tool: `finish` makes the sound again when anything changed |
 | Music covered the voice | same loudness all the time | Tool: music goes down only where the voice is, most between 300 and 4200 Hz |
 | Pauses sounded dead | absolute silence | Tool: a very quiet room tone |
+| A trial was shown with a whistle from beginning to end, and the check said "all fine" | a test tone stood where the voice belonged; its loudness was right | Tool: `check` finds a tone, a hum or a whistle that never stops, `recording` refuses what is no speech. You: never show a film with a stand-in for its sound, better a silent one that says so |
 | Quiet next to other videos | not measured | Tool: −14 LUFS, true peak under −1 dB |
 
 ## 6. Facts, rights, privacy

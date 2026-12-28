@@ -774,7 +774,7 @@ describe('the taste of the owner', () => {
 describe('real things and a finished recording', { skip }, () => {
   const kit = path.join(skill, 'assets', 'starter', 'film'), at = (...parts) => path.join(film('reel'), ...parts), run = (code) => numbers(['-c', code], 0, film('reel'));
   const subs = '\ufeffWEBVTT\r\n\r\n1\r\n00:00:00.400 --> 00:00:03.900 align:left\r\n<c>This camera took</c>\r\na thousand pictures.\r\n\r\n00:00:03,600 --> 00:00:06,000\r\nNobody knows the names.\r\n\r\n2\r\n00:00:07.000 --> 00:00:09.500\r\nWrite them on the back.\r\n';
-  before(() => { py([script('new_film.py'), 'reel', '--length', '10', '--lang', 'en', '--title', 'Names', '--size', '1920x1080']); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=220:r=48000:d=10', at('talk.wav')]); fs.writeFileSync(at('talk.vtt'), subs); });
+  before(() => { py([script('new_film.py'), 'reel', '--length', '10', '--lang', 'en', '--title', 'Names', '--size', '1920x1080']); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='.3*sin(1400*t)*gt(mod(t,1),.3)':s=48000:d=10", at('talk.wav'), '-f', 'lavfi', '-i', 'sine=f=220:r=48000:d=10', '-map', '1', at('tone.wav')]); fs.writeFileSync(at('talk.vtt'), subs); });
 
   test('a recording stays as it is: its seconds are the seconds of the film, its subtitles the text', () => {
     fs.writeFileSync(at('script', 'script.json'), JSON.stringify({ voice: { engine: 'gemini' }, read: { x: 'y' }, private: {}, scenes: [{ id: 'old', lines: [{ say: 'written before', show: '' }] }] }));
@@ -790,7 +790,7 @@ describe('real things and a finished recording', { skip }, () => {
 
   test('what cannot be a recording of this film is told', () => {
     const say = (...x) => py([at('tools', 'film.py'), 'recording', ...x], 1);
-    assert.match(say(at('talk.wav'), at('talk.vtt')), /recording FILE SUBTITLES hook=0/); assert.match(say(at('no.wav'), at('talk.vtt'), 'hook=0'), /not there: .*no\.wav/);
+    assert.match(say(at('talk.wav'), at('talk.vtt')), /recording FILE SUBTITLES hook=0/); assert.match(say(at('no.wav'), at('talk.vtt'), 'hook=0'), /not there: .*no\.wav/); assert.match(say(at('tone.wav'), at('talk.vtt'), 'hook=0'), /tone\.wav is no speech: it is equally loud/);
     assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=1'), /the first one at 0/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', '../end=7'), /a simple name of its own/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'end=0:09.9'), /no subtitle in end/);
     assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'hook=7'), /a simple name of its own/); assert.match(say(at('talk.wav'), at('talk.vtt'), 'hook=0', 'end=abc'), /"abc" is no time/); fs.writeFileSync(at('latin.srt'), Buffer.from('1\n00:00:01,000 --> 00:00:02,000\ncaf\xe9\n', 'latin1')); assert.match(say(at('talk.wav'), at('latin.srt'), 'hook=0'), /not UTF-8/); fs.writeFileSync(at('empty.srt'), ''); assert.match(say(at('talk.wav'), at('empty.srt'), 'hook=0'), /no subtitle in it/);
     const j = json(film('reel'), 'script', 'script.json'), was = JSON.stringify(j); j.scenes[1].lines[0].at = 2; fs.writeFileSync(at('script', 'script.json'), JSON.stringify(j)); assert.match(numbers([at('tools', 'timeline.py')], 1), /after the line before it/);
@@ -856,7 +856,7 @@ describe('footage', { skip }, () => {
 
   test('a check names every planted fault with its second', () => {
     const told = py([script('video_check.py'), 'talk.mp4'], 1);
-    for (const wanted of [/WRONG.*6\.5/s, /WRONG[^\n]*black[^\n]*8\.0/i, /WRONG[^\n]*loud/i, /location/]) assert.match(told, wanted);
+    for (const wanted of [/WRONG.*6\.5/s, /WRONG[^\n]*black[^\n]*8\.0/i, /WRONG[^\n]*loud/i, /WRONG no tone that sounds all the time: 30\d Hz/, /location/]) assert.match(told, wanted);
   });
 
   test('pauses go out, only the wanted part stays, and the source is never touched', () => {

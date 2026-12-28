@@ -164,7 +164,7 @@ def effects():
         elif k == "needle": m = int(d * 5); [add(b, t + d * (j / m) ** .8, tick(r.uniform(.4, .8), 3600), .05, r.uniform(-.2, .2)) for j in range(m)]
         elif k == "wood": add(b, t, wood(), .40)
         elif k == "fall": add(b, t, wood(.8), .55); add(b, t + .10, wood(1.1), .26); add(b, t + .19, wood(1.25), .14); add(b, t, thump(.4), .30)
-        elif k == "bed": u = sec(d); e = np.minimum(1, u / 2.5) * np.minimum(1, (d - u) / 2.); q = np.random.default_rng(77); add(b, t, np.vstack([(band(q.standard_normal(len(u)), 50, 260) * .5 + (np.sin(TAU * 73.4 * u + s) + .6 * np.sin(TAU * 110.1 * u + s * 2) + .28 * np.sin(TAU * 146.9 * u + s * 3)) * (.6 + .4 * np.sin(TAU * u / 11 + s)) * .5) * e for s in (0, .7)]), .050)
+        elif k == "bed": u = sec(d); e = np.minimum(1, u / 2.5) * np.minimum(1, (d - u) / 2.); q = np.random.default_rng(77); air = lambda lo, hi, w, s: band(q.standard_normal(len(u)), lo, hi) * (.62 + .38 * np.sin(TAU * u / w + s)); add(b, t, np.vstack([(air(70, 240, 11, s) + .55 * air(240, 700, 7, s * 2) + .16 * air(700, 2200, 5, s * 3)) * e for s in (0, .7)]), .050)      # the air of a room. No tone in it: one that stands still hurts the ears after a few seconds
         elif k in ("file", "clip", "none"): pass
         else: unknown.add(k)
     late = sorted({f"{x[1]} at {x[0]:.1f} s" for x in EV["log"] if END - .45 < x[0] and x[1] not in ("none", "file", "clip")})
