@@ -18,6 +18,18 @@ blur = lambda x, s: cv2.GaussianBlur(x, (0, 0), s)
 step = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1)
 
 
+def hush(file, *spots):
+    """film.py blur FILE x0,y0,x1,y1 ...: faces of people who only pass by, number plates, labels of a brand made unreadable, with soft edges; the corners in parts of the photo (0 ... 1) from the left and from above. FILE-soft.jpg beside it, its licence goes along."""
+    f = pathlib.Path(file); f = (f if f.is_absolute() else R / f).resolve(); x = np.asarray(Image.open(f).convert("RGB"), np.float32); h, w = x.shape[:2]
+    for s in spots:
+        try: a, b, c, d = (float(v) for v in s.split(",")); assert 0 <= a < c <= 1 and 0 <= b < d <= 1
+        except (ValueError, AssertionError): sys.exit(f'"{s}": four numbers between 0 and 1, left, top, right, bottom: 0.62,0.10,0.71,0.22')
+        r = max((c - a) * w, (d - b) * h); m = np.zeros((h, w), np.float32); m[int(b * h):int(np.ceil(d * h)), int(a * w):int(np.ceil(c * w))] = 1; e = max(1, r * .05); m = step(blur(m, e), .02, .5)[..., None]; x = x * (1 - m) + blur(x, max(6, r * .16)) * m
+    out = f.with_name(f.stem + "-soft.jpg"); Image.fromarray(np.uint8(np.clip(x, 0, 255))).save(out, "JPEG", quality=94); c = R / "assets/credits.json"; K = json.loads(c.read_text("utf-8")) if c.exists() else {}; rel = lambda p: p.relative_to(R).as_posix() if p.is_relative_to(R) else str(p)
+    if e := K.get(rel(f)): K[rel(out)] = {**e, "changed": "cropped, colours changed, parts blurred"}; c.write_text(json.dumps(K, indent=1, ensure_ascii=False) + "\n", "utf-8")
+    print(f"{rel(out)}: {len(spots)} places blurred. Look at it at full size: can anybody still be known?" + ("" if e else " No licence is known for the photo: assets/credits.json"))
+
+
 def noise(shape, s, seed=1):
     """Soft spots of about s pixels, -1 to 1, always the same."""
     h, w = shape; r = np.random.default_rng(seed).standard_normal((int(h / s) + 3, int(w / s) + 3)).astype(np.float32); x = cv2.resize(r, None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC)[:h, :w]; return np.clip(x / 2, -1, 1)
@@ -78,4 +90,4 @@ def main(a):
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("name"); p.add_argument("kinds", nargs="*"); p.add_argument("--inks"); main(p.parse_args())
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("name"); p.add_argument("kinds", nargs="*"); p.add_argument("--inks"); p.add_argument("--blur", action="store_true"); a = p.parse_args(); hush(a.name, *a.kinds) if a.blur else main(a)

@@ -25,6 +25,7 @@
   photo NAME FILE        a found photo made ready for the looks (poster, living, burst …): sharp, soft, and its subject cut out (--only 2, --crop x0,y0,x1,y1, --without x,y,x,y,x,y = corners of a piece to take off, --no-cut)
   style [NAME]           how the film looks, twelve ways: without a name the list (pictures: styles/*.jpg); with one its font and colours into film.json (tools/style.py)
   treat NAME KIND ...    a cut-out photo as paper, print, ink, plan or paint, for such a style (tools/treat.py; --inks "#e4572e,#1d2a44")
+  blur FILE x,y,x,y ...  faces of passers-by, plates and labels in a photo made unreadable: corners in parts of the photo, 0 ... 1 (FILE-soft.jpg)
   clip NAME FILE         a piece of real footage for the kit's clip(): --from 12 --to 40 [--height 1920]
   freeze                 keeps the present times for scenes that are written with fixed seconds (film/scenes/timeline.json)
 """
@@ -339,7 +340,7 @@ def measure(files, shots, long, look=""):
     if clip and long >= 20 and whole > 1.5 * own: out += f"\nlook  {whole} shots over the whole screen come from only {own} files: the same clip again and again looks cheap, as if nothing else was there. Search on (tools/find.py), or fewer shots in which more happens"
     if each > 6: out += "\nlook  few shots: people see one picture for too long (a shot through which the camera flies: say `views: 3` in its options)"
     if each < 3.2 and long >= 20 and not (clip and max(whole, len(clip)) * 2 > len(shots)): out += f"\nlook  {len(shots)} shots of {each:.1f} s: too many for a film that is built, each has only a part of the work and nothing has time to happen in it. Make one good shot out of two (built-film.md, One world)"
-    if look in ("numbers", "drawn", "words") and long >= 20 and not clip and not any(s.get("kind") == "full" for s in shots): return out + f"\nlook  {long:.0f} seconds of {look} and nowhere a real place or a person: near to a lesson. Open and end in a real picture of the viewer's own day, full() with a clip or a photo (their shelf, a hand that puts the thing down), and let the {'signs' if look == 'words' else 'drawing'} grow out of it (styles.md, A place and a person)"
+    if look in ("numbers", "drawn", "words") and long >= 20 and not clip and not any(f.startswith("assets/bg/") for f in files) and not any(s.get("kind") == "full" for s in shots): return out + f"\nlook  {long:.0f} seconds of {look} and nowhere a real place or a person: near to a lesson. Open and end in a real picture of the viewer's own day, place() with a photo or full() with a clip (their shelf, a hand that puts the thing down), and let the {'signs' if look == 'words' else 'drawing'} grow out of it (styles.md, A place and a person)"
     return out + ("\nlook  few real pictures: whatever lives, is eaten, worn or made by hand should not come from code (tools/find.py, film.py photo). A film that plays inside of something, where no camera comes, is one world in 3D instead: then most shots are 3D and this line stays away" if real < 7 and not built else "")
 
 
@@ -555,6 +556,12 @@ def treat(a):
     tool("treat", *a.names, *(["--inks", a.inks] if a.inks else []))
 
 
+def blur(a):
+    if len(a.names) < 2: raise Stop("blur FILE x0,y0,x1,y1, for instance: blur assets/bg/shop-3.jpg 0.62,0.10,0.71,0.22")
+    if not PY.exists(): raise Stop("this copy is not ready yet: python3 tools/film.py setup")
+    tool("treat", "--blur", *a.names)
+
+
 def style(a):
     import style as s; s.main(a.names)
 
@@ -578,7 +585,7 @@ def everything(a):
     check(a)
 
 
-COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "gate": gate, "voice": voice, "recording": recording, "piece": piece, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "treat": treat, "style": style, "freeze": freeze}
+COMMANDS = {"doctor": doctor, "setup": setup, "brief": brief, "gate": gate, "voice": voice, "recording": recording, "piece": piece, "time": when, "look": look, "model": model, "layout": layout, "draft": draft, "render": render, "sound": sound, "music": music, "finish": finish, "cover": cover, "check": check, "all": everything, "status": status, "studio": studio, "clip": clip, "photo": photo, "treat": treat, "blur": blur, "style": style, "freeze": freeze}
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("command", choices=COMMANDS, metavar="COMMAND"); p.add_argument("--same"); p.add_argument("--go"); p.add_argument("--alone", action="store_true"); p.add_argument("names", nargs="*")
     for k, t in dict(takes=int, studios=int, width=int, height=int, n=int, every=float, to=float).items(): p.add_argument(f"--{k}", type=t, default={"studios": 2}.get(k))

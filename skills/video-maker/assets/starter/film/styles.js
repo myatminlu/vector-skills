@@ -4,7 +4,7 @@
 // What makes such a look believable is that ALL of it follows one hand: the same few colours, the same edge, the same way to move. A photo as it is, a glow, a soft shadow of the screen or a camera that flies breaks it at once.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth, E, hash, noise, rng } from './util.js';
-import { ACCENT, SECOND, INK, PAPER, label, box, line, ribbon, paint, sheet } from './kit.js';
+import { ACCENT, SECOND, INK, PAPER, label, box, line, ribbon, paint, sheet, plate } from './kit.js';
 import { Board } from './stage.js';
 import { W, H, HW, HH, ASP } from './config.js';
 const tex = (c, own) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (own) own.userData.tex = [t]; return t; };
@@ -35,6 +35,21 @@ export function page(kind = 'paper', { color = TONE[kind], to = '#f7ead0', seed 
 }
 // a shot on such a ground: the page lies still, the camera hardly moves, nothing glows and no edge goes dark. build(B, ui, s) adds the things and may return t => ({ cam, grade, keep })
 export const sheetOf = (kind, build, { ground = {}, ...more } = {}) => ({ via: 'cut', plain: true, ...more, board: async (B, ui, s) => { const p = page(kind, ground); B.add(p, { z: p.userData.z, order: 0 }); const run = await build(B, ui, s); return t => { const r = run?.(t) || {}; return { ...r, cam: { push: 1, shake: .25, ...(r.cam || {}) }, grade: { vig: 0, bloom: 0, ...(r.grade || {}) } }; }; } });
+
+// a real place on the page: a photo that runs out into the ground at its upper end (there stand the words) and, with a table, a plank before it on which the thing of the film stands: its feet at g.userData.y. The colour is the one of the ground.
+// blur: the place is a little out of focus, as behind a thing that a camera looks at; then labels and passers-by cannot be read or known, and the thing belongs to the picture. 0: sharp, when the place itself is what one looks at
+//   const shop = await place('shop', { color: PAPER, table: '#5b3a26' }); B.add(shop, { t0: a, t1: b, order: 1 })
+export async function place(name, { color = TONE.flat, top = H * .32, soft = H * .13, w = W * 1.14, table = null, high = H * .19, fx = .5, fy = .5, zoom = 1, blur = .007 } = {}) {
+  const g = new THREE.Group(), low = -H * .54, h = top - low, p = await plate(name, h, { w, fx, fy, zoom, blur }), c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), v = x.createLinearGradient(0, 0, 0, 256);
+  for (const [k, z] of [[0, 255], [.12, 255], [.35, 205], [.6, 110], [.82, 32], [1, 0]]) v.addColorStop(k, `rgb(${z},${z},${z})`); x.fillStyle = v; x.fillRect(0, 0, 4, 256);
+  const m = paint(color, { hdr: true }); m.alphaMap = new THREE.CanvasTexture(c); const veil = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.1, soft), m); veil.userData.base = 1; veil.userData.tex = [m.alphaMap]; veil.position.y = top - soft / 2 + 3; p.position.y = (top + low) / 2; g.add(over(p, 0), over(veil, 1)); let y = low;
+  if (table) {                                                                    // its front gets darker towards the floor and has a grain, what lies behind it a soft shadow: a flat strip looks pasted on
+    y = -H / 2 + high; const n = Math.round(high + H * .05), k = document.createElement('canvas'), q = (k.width = 1024, k.height = n, k.getContext('2d')), [a, b, d] = rgb(table), z = q.createLinearGradient(0, 0, 0, n), r = rng(5); for (const [u, l] of [[0, 1.12], [.25, .95], [1, .45]]) z.addColorStop(u, `rgb(${Math.min(255, a * l)},${Math.min(255, b * l)},${Math.min(255, d * l)})`); q.fillStyle = z; q.fillRect(0, 0, 1024, n);
+    for (let i = 0; i < 90; i++) { q.fillStyle = r() > .6 ? `rgba(255,235,210,${.02 + .03 * r()})` : `rgba(10,5,0,${.04 + .08 * r()})`; q.fillRect(r() * 1024 - 300, r() * n, 300 + 700 * r(), 1 + 2 * r()); }
+    const t = tex(k), front = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.1, n), sheet(t)); front.material.uniforms.hdr.value = 1; front.userData.tex = [t]; front.position.y = y - n / 2; g.add(over(front, 2)); [[H * .007, -H * .0035, '#fff0d8', .38], [H * .006, -H * .010, '#120a05', .35], [H * .012, H * .006, '#120a05', .22], [H * .030, H * .015, '#120a05', .14]].forEach(([e, f, c, o], i) => { const m = box(w * 1.1, e, c, { hdr: true, a: o }); m.position.y = y + f; g.add(over(m, i < 2 ? 3 : 1)); });
+  }
+  g.userData = { w, h, y, photo: p }; return g;
+}
 
 // ---------------------------------------------------------------- paper
 const edgeOf = (w, h, rough, seed) => { const P = [], n = v => Math.max(3, Math.round(v / 11)), go = (x0, y0, x1, y1, k) => { const l = Math.hypot(x1 - x0, y1 - y0), m = n(l), nx = (y1 - y0) / l, ny = -(x1 - x0) / l; for (let i = 0; i < m; i++) { const u = i / m, d = noise(u * l * .012 + seed * 7.1 + k * 31) * rough + (hash(i * 1.7 + seed + k * 13) - .5) * rough * .5; P.push([lerp(x0, x1, u) + nx * d, lerp(y0, y1, u) + ny * d]); } }; go(-w / 2, -h / 2, w / 2, -h / 2, 1); go(w / 2, -h / 2, w / 2, h / 2, 2); go(w / 2, h / 2, -w / 2, h / 2, 3); go(-w / 2, h / 2, -w / 2, -h / 2, 4); return P; };

@@ -690,8 +690,8 @@ print(json.dumps([r.joins(E(["cut"]))[1], r.joins(mixed)[1], r.joins(E(["zoom", 
     assert.doesNotMatch(measure(photos, Array(7).fill('board'), 14), /too many/, 'an opening alone may be quicker');
     const clips = (n) => Array.from({ length: n }, (_, i) => `build/clips/c${i}/00001.jpg`), again = /look {2}18 shots over the whole screen come from only 5 files/;
     assert.match(measure(clips(5), Array(18).fill('full'), 45), again); assert.doesNotMatch(measure(clips(5), Array(18).fill('full'), 45), /too many/); assert.doesNotMatch(measure(clips(14), Array(18).fill('full'), 45), /come from only/);
-    const place = /look {2}45 seconds of numbers and nowhere a real place or a person/, flat = Array(10).fill('board');
-    assert.match(measure(photos, flat, 45, 'numbers'), place); assert.doesNotMatch(measure(photos, ['full', ...flat], 45, 'numbers'), place); assert.doesNotMatch(measure(photos, flat, 45, 'real things'), place); assert.doesNotMatch(measure(photos, flat, 12, 'numbers'), place);
+    const place = /look {2}45 seconds of numbers and nowhere a real place or a person/, flat = Array(10).fill('board'), pots = Array.from({ length: 6 }, (_, i) => `assets/photo/p${i}.webp`);
+    assert.match(measure(pots, flat, 45, 'numbers'), place); assert.doesNotMatch(measure(pots, ['full', ...flat], 45, 'numbers'), place); assert.doesNotMatch(measure([...pots, 'assets/bg/shop.jpg'], flat, 45, 'numbers'), place); assert.doesNotMatch(measure(pots, flat, 45, 'real things'), place); assert.doesNotMatch(measure(pots, flat, 12, 'numbers'), place);
   });
 
   test('a sign on the subject that was told to be silent is told all the same', { skip }, () => {
@@ -879,6 +879,14 @@ describe('real things and a finished recording', { skip }, () => {
     assert.equal(t.duration, 10); assert.equal(hook.t0, 0); assert.equal(hook.t1, end.t0); assert.ok(Math.abs(end.t0 - 6.88) < 0.04, `${end.t0}`); assert.equal(end.t1, 10); assert.deepEqual([hook.lines[0].t0, hook.lines[1].t0, end.lines[0].t0], [0.4, 3.6, 7]);
     assert.equal(w.length, 3); assert.equal(w[0].t, 0.4); assert.ok(w[1].t > 1.5 && w[1].t < 2.2 && w[2].t > w[1].t && w[2].t < 3.6, JSON.stringify(w)); assert.equal(w[1].big, true);
     j.scenes[0].lines[0].hits = { 'a thousand': 2.75 }; fs.writeFileSync(at('script', 'script.json'), JSON.stringify(j)); numbers([at('tools', 'timeline.py')]); assert.deepEqual(json(film('reel'), 'build', 'timeline.json').scenes[0].lines[0].words.map((x) => x.t), [w[0].t, 2.75, w[2].t], 'the second of a word by hand');
+  });
+
+  test('what nobody shall read in a photo is blurred, the rest stays, and its licence goes along', (t) => {
+    if (numbers(['-c', 'import importlib.util as u; print(bool(u.find_spec("cv2")))']).trim() !== 'True') return t.skip('no cv2 here');
+    fs.mkdirSync(at('assets', 'bg'), { recursive: true }); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=800x600,noise=alls=80', '-frames:v', '1', at('assets', 'bg', 'shop.jpg')]); fs.writeFileSync(at('assets', 'credits.json'), JSON.stringify({ 'assets/bg/shop.jpg': { title: 'Shop', licence: 'CC BY 3.0', name: true } }));
+    const blur = (...x) => [at('tools', 'treat.py'), '--blur', at('assets', 'bg', 'shop.jpg'), ...x]; assert.match(numbers(blur('0.5,0.1,0.4,0.3'), 1), /four numbers between 0 and 1/); assert.doesNotMatch(numbers(blur('0.5,0.1,0.8,0.4')), /No licence/);
+    const [inside, outside] = JSON.parse(run(`import json, numpy as np; from PIL import Image; a, b = (np.asarray(Image.open(f"assets/bg/shop{n}.jpg").convert("L"), float) for n in ("", "-soft")); rough = lambda x, y, z, w: float(np.abs(np.diff(x[y:y + 60, z:z + w])).mean()); print(json.dumps([rough(b, 100, 450, 140) / rough(a, 100, 450, 140), float(np.abs(a - b)[400:, :].mean())]))`)); assert.ok(inside < 0.35, `${inside}`); assert.ok(outside < 3, `${outside}`);
+    assert.deepEqual(json(film('reel'), 'assets', 'credits.json')['assets/bg/shop-soft.jpg'].licence, 'CC BY 3.0'); fs.rmSync(at('assets', 'bg'), { recursive: true }); fs.rmSync(at('assets', 'credits.json'));
   });
 
   test('what cannot be a recording of this film is told', () => {
