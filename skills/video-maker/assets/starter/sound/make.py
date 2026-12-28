@@ -26,7 +26,7 @@ MOODS = {
 }
 TUNE = [(0, 5, .5), (.5, 7, .5), (1, 8, 1), (2.5, 7, .5), (3, 5, 1), (4, 6, .5), (4.5, 7, .5), (5, 6, 1), (6.5, 5, .5), (7, 3, 1), (8, 5, .5), (8.5, 7, .5), (9, 8, 1), (10, 10, 1), (11, 8, 1), (12, 7, 1.5), (13.5, 6, .5), (14, 5, 1.8)]     # beat, step of the scale, length
 def music():
-    KEYS = ("pad", "uke", "pizz", "marimba", "piano", "glock", "bass", "drums", "pluck", "flute"); bus = {k: np.zeros((2, N), np.float32) for k in KEYS}; r = np.random.default_rng(3); count = len(TL["scenes"])
+    KEYS = ("pad", "uke", "pizz", "marimba", "piano", "glock", "bass", "drums", "pluck", "flute"); bus = {k: np.zeros((2, N), np.float32) for k in KEYS}; r = np.random.default_rng(3); count = len(TL["scenes"]); held = set()
     for number, s in enumerate(TL["scenes"]):
         mood = PLAN.get("scenes", {}).get(s["id"]) or ("curious" if number == 0 else "bright" if number == count - 1 else ("light", "warm", "light", "calm")[number % 4]); rows, lv = MOODS[mood]; ch = rows[number % len(rows)].split(); T = s["t1"] - s["t0"]; n = max(1, round(T / (4 * 60 / PLAN.get("bpm", 106)))); end = number == count - 1; bar = T / n; b = bar / 4; g = lambda: 1 + r.uniform(-.08, .08)
         for i in range(n):
@@ -36,7 +36,11 @@ def music():
                 add(bus["pad"], t - .2, pad(53, 1, bar + .4), .8); [add(bus["pad"], t - .2, pad(m, 1, bar + .4), .45) for m in (65, 69, 72)]
                 if i == n - 2: add(bus["bass"], t, bass(41, 1, 2.4), .8); [add(bus["glock"], t + j * b / 2, glock(m, .7), .4, -.4 + .16 * j) for j, m in enumerate(SIX)]
                 continue
-            if L("pad"): [add(bus["pad"], t - .25, pad(m, 1, bar + .3), L("pad") * (.60 if j < 3 else .5) * grow) for j, m in enumerate(notes[:3] + [root + 12])]
+            if L("pad"):
+                P = notes[:3] + [root + 12]; now = [m for m in P if m % 12 not in held]                    # a note that most chords share must not stay for bars: it becomes a hum. It rests every second bar
+                if len(now) < 2: now += [m + 12 if m < 66 else m - 12 for m in P if m % 12 in held][:2 - len(now)]
+                for j, m in enumerate(now): add(bus["pad"], t - .25, pad(m, 1, bar + .3), L("pad") * (.60 if j < 3 else .5) * (1 + .12 * (4 - len(now))) * grow)
+                held = {m % 12 for m in now}
             if L("bass"):
                 for q, d, v, o in ((0, .9, 1, 0), (1.5, .4, .6, 7), (2, .9, .85, 0), (3.5, .4, .6, 12)) if L("bass") > .6 else ((0, 1.4, .9, 0), (2, 1.2, .7, 7)): add(bus["bass"], t + q * b, bass((root - 12 if root > 48 else root) + (o if o != 12 else 12), 1, d * b), L("bass") * v * quiet)
             if L("uke"):                                                                                 # down, down-up, up-down-up

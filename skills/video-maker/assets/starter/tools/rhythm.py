@@ -77,7 +77,7 @@ def judge(file, E, at=0, footage=False, end=False):
     if part > .15 or (q and q[0][1] - q[0][0] >= 4): look.insert(0, f"{100 * part:.0f} % of the seconds stand still" + (", " + ", ".join(f"{a:.0f}-{b:.0f} s" for a, b in q[:5]) if q else "") + " (good films: 1 to 12 %): the camera drifts, the thing lives (wind, turning, growing), a sign is drawn while it is said")
     last = d[-int(1.6 * FPS):-1]
     if end and len(d) > 5 * FPS and np.median(last) < QUIET: look.insert(0, (f"the last {r:.1f} seconds stand still" if (r := rest(d)) >= .8 else "most of the last 1.5 seconds stands still") + ": the end lives to its last moment (the figure of the first picture, changed, does something; then the first picture again). Only a card with the logo of a brand may stand")
-    return f"motion: {np.nanmedian(s):.1f} (good films 2.4 to 6.6), {100 * part:.0f} % of the seconds still; " + told, look
+    return f"motion: {np.nanmedian(s):.1f} (good films 2.4 to 6.6; a flat page with a camera that rests, such as chart or plan, has less: there something new has to happen every two or three seconds), {100 * part:.0f} % of the seconds still; " + told, look
 
 
 if __name__ == "__main__":

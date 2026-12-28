@@ -221,7 +221,7 @@ describe('the questions before a film', () => {
     const said = ask(0, 'text', 'ask.json'), list = (t) => [...t.matchAll(/^ *([\d.]+)\. (?:\(only with .*?\) )?(.+?)(?: \((?:may stay|only you|please choose).*\))?$/gm)], numbers = list(said).filter((m) => !m[1].includes('.')).map((m) => m[2]); ask(0, 'page', 'ask.json'); const page = fs.readFileSync(at('questions.html'), 'utf8'), legends = [...page.matchAll(/<legend><i>([\d.]+)<\/i>(.*?)<\/legend>/g)].map((m) => `${m[1]} ${m[2].replaceAll('&#x27;', "'")}`); assert.deepEqual(legends, list(said).map((m) => `${m[1]} ${m[2]}`));
     const cards = JSON.parse(ask(0, 'cards', 'ask.json')); assert.ok(cards.cards.every((c) => c.length <= 4 && c.every((q) => q.options.length <= 4))); assert.equal(cards.cards.flat().length + cards['in the message'].length, numbers.length); assert.equal(cards.then.length, legends.length - numbers.length); const style = cards.cards.flat().find((q) => /style/.test(q.question)); assert.equal(style.options.length, 4); assert.ok(fs.existsSync(style.options[0].picture)); assert.equal(style.options[0].answer, `${numbers.findIndex((x) => /style/.test(x)) + 1}a`);
     assert.equal((page.match(/<img alt="" src="data:image\/jpeg/g) ?? []).length, 12); assert.ok(numbers.some((x) => /price/.test(x)) && numbers.some((x) => /Hot or iced/.test(x)) && !numbers.some((x) => /May we use/.test(x)));
-    changed((J) => { J.known = { place: 'the screen in our shop' }; J.ask = ['rights']; }); const other = ask(0, 'text', 'ask.json'); assert.match(other, /the screen in our shop/); assert.doesNotMatch(other, /Where will it be shown/); assert.match(other, /May we use its voice/); changed((J) => { J.form = 'one'; J.kind = 'knowledge'; J.extra = []; }); assert.equal((ask(0, 'text', 'ask.json').match(/^\d+\. /gm) ?? []).length, 1); put(good);
+    changed((J) => { J.known = { place: 'the screen in our shop' }; J.ask = ['rights']; }); const other = ask(0, 'text', 'ask.json'); assert.match(other, /Where will it be shown\? the screen in our shop/); assert.doesNotMatch(other, /^\d+\. Where will it be shown/m); assert.match(other, /May we use its voice/); changed((J) => { J.form = 'one'; J.kind = 'knowledge'; J.extra = []; }); assert.equal((ask(0, 'text', 'ask.json').match(/^\d+\. /gm) ?? []).length, 1); put(good);
   });
 
   test('the page can send nothing and shows a text as text', () => {
@@ -863,6 +863,7 @@ describe('real things and a finished recording', { skip }, () => {
     numbers([at('tools', 'timeline.py')]); const t = json(film('reel'), 'build', 'timeline.json'), [hook, end] = t.scenes, w = hook.lines[0].words;
     assert.equal(t.duration, 10); assert.equal(hook.t0, 0); assert.equal(hook.t1, end.t0); assert.ok(Math.abs(end.t0 - 6.88) < 0.04, `${end.t0}`); assert.equal(end.t1, 10); assert.deepEqual([hook.lines[0].t0, hook.lines[1].t0, end.lines[0].t0], [0.4, 3.6, 7]);
     assert.equal(w.length, 3); assert.equal(w[0].t, 0.4); assert.ok(w[1].t > 1.5 && w[1].t < 2.2 && w[2].t > w[1].t && w[2].t < 3.6, JSON.stringify(w)); assert.equal(w[1].big, true);
+    j.scenes[0].lines[0].hits = { 'a thousand': 2.75 }; fs.writeFileSync(at('script', 'script.json'), JSON.stringify(j)); numbers([at('tools', 'timeline.py')]); assert.deepEqual(json(film('reel'), 'build', 'timeline.json').scenes[0].lines[0].words.map((x) => x.t), [w[0].t, 2.75, w[2].t], 'the second of a word by hand');
   });
 
   test('what cannot be a recording of this film is told', () => {
@@ -953,6 +954,11 @@ describe('footage', { skip }, () => {
   test('a check names every planted fault with its second', () => {
     const told = py([script('video_check.py'), 'talk.mp4'], 1);
     for (const wanted of [/WRONG.*6\.5/s, /WRONG[^\n]*black[^\n]*8\.0/i, /WRONG[^\n]*loud/i, /WRONG no tone that sounds all the time: 30\d Hz/, /location/]) assert.match(told, wanted);
+  });
+
+  test('a tone that hurts is told, a soft chord under a voice is not', () => {
+    const heard = numbers(['-c', `import sys, numpy as np; sys.path.insert(0, ${JSON.stringify(path.dirname(script('video_check.py')))}); import video_check as v; t = np.arange(16000 * 20) / 16000; w = np.random.default_rng(1).normal(size=len(t)); box = np.ones(40) / 40; voice = 3 * np.convolve(np.convolve(w, box, 'same'), box, 'same') * (1 + np.sin(2 * np.pi * 3 * t)) + w * .003; print([len(v.tones(voice + hum * np.sin(2 * np.pi * 3000 * t), 16000)) for hum in (0, .003, .009, .06)])`]);
+    assert.match(heard, /\[0, 0, 1, 1\]/);
   });
 
   test('pauses go out, only the wanted part stays, and the source is never touched', () => {

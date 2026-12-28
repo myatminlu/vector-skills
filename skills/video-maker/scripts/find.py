@@ -182,6 +182,7 @@ def main():
         im.thumbnail((380, 260)); c = Image.new("RGB", (380, 260), "#181818"); c.paste(im, ((380 - im.width) // 2, (260 - im.height) // 2)); return c
     with cf.ThreadPoolExecutor(6) as ex: P = list(ex.map(small, X))
     D.mkdir(parents=True, exist_ok=True); note.write_text(json.dumps(X, indent=1, ensure_ascii=False), encoding="utf-8"); sheets.lay([(f"{i}  {x['place']}", im) for i, (x, im) in enumerate(zip(X, P), 1)], D / f"{slug}.jpg", 4)
+    if not a.folder and not (R / "film.json").exists(): print(f"kept in {D} (no film in this folder: --folder FILM keeps it with the film)")
     for i, x in enumerate(X, 1): print(f"{i:3} {x['title'][:70]}  [{x['place']}, {x['licence'][:34]}{', ' + x['size'] if x.get('size') else ''}]")
 
 

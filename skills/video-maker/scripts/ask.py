@@ -142,9 +142,9 @@ def skipped(P):
     return {k: v for k, v in ({k: say(v[lang]) for k, v in load(DATA)["kinds"].get(P.get("kind"), {}).get("skip", {}).items()} | (P.get("skip") or {})).items() if k not in (P.get("known") or {})}
 
 
-def decided(P):
-    """The lines for what is not asked: [question: what is taken]."""
-    D = load(DATA); lang = "my" if bare(P.get("lang")).startswith("my") else "en"; say = lambda x: (P.get("words") or {}).get(x) or x; Q = {q["id"]: q for q in [*D["questions"], *D["kinds"].get(P.get("kind"), {}).get("ask", []), *D["follow"]]}; return [f"{say(Q[k][lang])} {bare(v)}" for k, v in skipped(P).items()]
+def decided(P, taken=None):
+    """The lines for what is not asked: [question: what is taken]. taken: what the order answers already."""
+    D = load(DATA); lang = "my" if bare(P.get("lang")).startswith("my") else "en"; say = lambda x: (P.get("words") or {}).get(x) or x; Q = {q["id"]: q for q in [*D["questions"], *D["kinds"].get(P.get("kind"), {}).get("ask", []), *D["follow"]]}; return [f"{say(Q[k][lang])} {', '.join(map(bare, v)) if isinstance(v, list) else bare(v)}" for k, v in (skipped(P) if taken is None else taken).items()]
 
 
 def met(q, got, by): return all(any(set(w) & {o["key"] for o in by[n]["options"] if o["id"] in (got.get(by[n]["id"]) or {"is": []})["is"]} for n, w in c) for c in q.get("if") or [])
@@ -154,7 +154,7 @@ def when(q, T): return f" {T['and']} ".join("/".join(n + k for n, w in c for k i
 
 
 def text(P):
-    Q, T, G = questions(P); D = decided(P); out = [T["understood"]] + [f"- {x}" for x in P["understood"] if bare(x)] + ([T["known"] + ": " + "; ".join(", ".join(v) if isinstance(v, list) else str(v) for v in P["known"].values())] if P.get("known") else []) + ([T["decided"] + ":"] + [f"- {x}" for x in D] if D else []) + ["", T["text"], T["secret"]]; was = ""
+    Q, T, G = questions(P); D = decided(P); out = [T["understood"]] + [f"- {x}" for x in P["understood"] if bare(x)] + ([T["known"] + ": " + "; ".join(decided(P, P["known"]))] if P.get("known") else []) + ([T["decided"] + ":"] + [f"- {x}" for x in D] if D else []) + ["", T["text"], T["secret"]]; was = ""
     for q in Q:
         if q["group"] != was: was = q["group"]; out += ["", f"**{G[was]}**"]
         pad = "   " if q.get("if") else ""
@@ -246,7 +246,7 @@ def page(P):
         else: box = '<div class="o">' + "".join(f'<label class="c">{item(x)}</label>' for x in q["options"]) + "</div>" if q["options"] else ""
         note = T["needed"] if q.get("sure") and q.get("text") else T["sure"] if q.get("sure") else T["optional"] if q.get("text") else ""
         out.append(f'<fieldset id="q{q["n"]}"{" class=sub hidden" if q.get("if") else ""}><legend><i>{q["n"]}</i>{e(q["ask"])}</legend>{"<p class=soft>" + e(note) + "</p>" if note else ""}{box}' + (f'<input type="text" maxlength="600" aria-label="{e(q["ask"])} {e(T["own"])}" placeholder="{e(T["write"] if q.get("text") else T["own"] + (": 2:00" if q["id"] == "length" else ""))}">') + "</fieldset>")
-    safe = lambda x: json.dumps(x, ensure_ascii=False).replace("<", "\\u003c"); known = "".join(f"<li>{e(x)}</li>" for x in P["understood"] if bare(x)); there = "; ".join(e(", ".join(v) if isinstance(v, list) else v) for v in (P.get("known") or {}).values())
+    safe = lambda x: json.dumps(x, ensure_ascii=False).replace("<", "\\u003c"); known = "".join(f"<li>{e(x)}</li>" for x in P["understood"] if bare(x)); there = "; ".join(map(e, decided(P, P.get("known") or {})))
     return PAGE.format(lang=e(P.get("lang") or "en"), title=e(T["title"]), lead=e(T["lead"]), secret=e(T["secret"]), answer=e(T["answer"]), copy=e(T["copy"]), body="".join(out), known=(f'<section class="known"><b>{e(T["understood"])}</b><ul>{known}</ul>' + (f'<p class="soft" style="margin:10px 0 0">{e(T["known"])}: {there}</p>' if there else "") + (f'<p class="soft" style="margin:10px 0 0">{e(T["decided"])}:</p><ul class="soft">' + "".join(f"<li>{e(x)}</li>" for x in decided(P)) + "</ul>" if decided(P) else "") + "</section>") if known or there else "", data=safe([{k: q[k] for k in ("n", "multi", "most", "if") if q.get(k)} for q in Q]), texts=safe({k: T[k] for k in ("of", "all", "more", "fewer", "copied", "copyhand")}))
 
 

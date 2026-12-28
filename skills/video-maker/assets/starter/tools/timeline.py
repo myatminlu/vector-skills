@@ -3,7 +3,7 @@
 The chosen take of a scene is matched to the reference reading (its word times are known) with dynamic time warping on log-mel frames. With the voice "edge" the reading is the voice itself;
 without a reading (no internet, or "reader": false because the text must not leave this computer) the words are spread over the sounding parts by their number of letters: good to about a quarter of a second.
 In : script/script.json, the takes (tools/voice.py) and the readings (tools/edge_ref.py).
-     A scene: "before" and "after" (seconds of quiet), "take" (number of the chosen one). A line: "say", "show", "wait" (seconds more before it, may be negative), "secs" (how long it stands, only without a voice).
+     A scene: "before" and "after" (seconds of quiet), "take" (number of the chosen one). A line: "say", "show", "wait" (seconds more before it, may be negative), "secs" (how long it stands, only without a voice), "hits" (seconds in the take, or in the recording, of words whose measured time is wrong: {"thousand": 3.42}).
      With the voice "recording" (film.py recording: one finished recording of everything) each line says itself when it is spoken, "at" and "to" in seconds of the recording; nothing is moved or cut.
 Out: build/timeline.json (scenes, lines, words with seconds in the film; src = where the line starts in its take) and build/voice/voice.wav (48 kHz, the whole voice in its place).
      The chosen takes are kept in assets/voice/takes, so that the same film can be made in every copy of this folder.
@@ -114,7 +114,7 @@ def align(scene):
         for txt, big, line_no in pieces(l["show"]):
             key = spoken(txt); q = say.find(key, p)
             if q < 0: missing.append(f'{scene["id"]}: "{txt}" is on the screen, but nothing like it is spoken there'); q = p
-            chunks.append({"text": txt, "big": big, "row": line_no, "t": round(snap(time(pos + q)), 3)}); p = q + len(key) if q >= p else p
+            chunks.append({"text": txt, "big": big, "row": line_no, "t": round(l.get("hits", {}).get(txt, snap(time(pos + q))), 3)}); p = q + len(key) if q >= p else p
         a = snap(time(pos)); pos += len(say); b = time(pos); ends = [s0 for s0, e in sil if s0 - .3 <= b <= e + .25]; b = ends[0] if ends else b
         lines.append({"say": voice.plain(l["say"]), "t0": round(a, 3), "t1": round(b, 3), "words": chunks})
     for l in lines:
@@ -153,7 +153,7 @@ def recorded():
             for txt, big, row in pieces(l["show"]):
                 key = spoken(txt); q = say.find(key, p)
                 if q < 0: missing.append(f'{sc["id"]}: "{txt}" is on the screen, but nothing like it is spoken there'); q = p
-                words.append({"text": txt, "big": big, "row": row, "t": round(l["at"] + (l["to"] - l["at"]) * q / max(1, len(say)), 3)}); p = q + len(key)
+                words.append({"text": txt, "big": big, "row": row, "t": round(l.get("hits", {}).get(txt, l["at"] + (l["to"] - l["at"]) * q / max(1, len(say))), 3)}); p = q + len(key)
             L.append({"say": voice.plain(l["say"]), "t0": l["at"], "t1": round(min(l["to"], b), 3), "src": l["at"], "words": words}); last = l["at"]
         out.append({"id": sc["id"], "t0": round(a, 3), "t1": round(b, 3), "lines": L})
     return out, x, end
