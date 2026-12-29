@@ -175,7 +175,7 @@ def recording(a):
     if bad := [s["id"] for s in scenes if not s["lines"]]: raise Stop("no subtitle in " + ", ".join(bad))
     f = R / "script/script.json"; S = json.loads(f.read_text("utf-8")) if f.exists() else {}; old = R / "script/script.before.json"
     if any(l.get("say") for s in S.get("scenes", []) for l in s["lines"]):                                 # what was written by hand is never lost, also when this runs twice
-        while old.exists(): old = old.with_name(f"script.before-{int(m[1]) + 1 if (m := re.search(r'before-(\d+)', old.name)) else 2}.json")
+        while old.exists(): m = re.search(r"before-(\d+)", old.name); old = old.with_name(f"script.before-{int(m[1]) + 1 if m else 2}.json")
         old.write_text(json.dumps(S, ensure_ascii=False, indent=1), encoding="utf-8")
     to = R / f"assets/voice/recording{file.suffix.lower()}"; to.parent.mkdir(parents=True, exist_ok=True); file.resolve() == to.resolve() or shutil.copy(file, to); f.write_text(json.dumps({"voice": {"engine": "recording", "file": to.relative_to(R).as_posix()}, "read": S.get("read", {}), "private": S.get("private", {}), "scenes": scenes}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"script/script.json: {len(L)} lines in {len(scenes)} scenes. Correct what the subtitles heard wrong (say and show), then film.py time. Whose is the recording? script/brief.json, original: nothing is drawn before that is said")

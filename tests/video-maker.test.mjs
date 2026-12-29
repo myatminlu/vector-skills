@@ -197,6 +197,32 @@ print(n, B.shape([1])["wrong"][0][:34], B.shape({**G, "viewer": "owners"})["wron
   });
 });
 
+describe('what the skill promises about itself', () => {
+  test('its scripts can be read by Python 3.10: no quotes of the f-string and no backslash inside its braces', () => {
+    // From 3.12 on both are allowed, so that a newer Python does not tell; an older one refuses the whole file.
+    fs.writeFileSync(film('old.py'), `import io, pathlib, sys, token, tokenize
+for f in sorted(pathlib.Path(sys.argv[1]).rglob("*.py")):
+    if "node_modules" in f.parts: continue
+    text = f.read_text("utf-8"); inside = []
+    try: compile(text, str(f), "exec", dont_inherit=True)
+    except SyntaxError as x: print(f"{f.name}:{x.lineno}: {x.msg}"); continue
+    for t in tokenize.generate_tokens(io.StringIO(text).readline) if sys.version_info >= (3, 12) else ():
+        kind = token.tok_name[t.type]; around = inside[:-1] if kind in ("FSTRING_MIDDLE", "FSTRING_END") else inside
+        if any(q in t.string for q in around) or around and "\\\\" in t.string: print(f"{f.name}:{t.start[0]}: {t.string}")
+        if kind == "FSTRING_START": inside.append(t.string.lstrip("rRfFbB"))
+        if kind == "FSTRING_END": inside.pop()
+`);
+    fs.mkdirSync(film('older'), { recursive: true }); fs.writeFileSync(film('older/a.py'), 'x = ["a"]\nprint(f"{", ".join(x)}")\n'); fs.writeFileSync(film('older/b.py'), 'import re\nprint(f"{re.sub(r\'\\d\', \'\', \'a1\')}")\n'); fs.writeFileSync(film('older/c.py'), 'x = {"a": 1}\nprint(f"""{x["a"]}\\n""", f"{x[\'a\']}\\n", f"{f\'{x}\'}")\n');
+    const told = py([film('old.py'), film('older')]); assert.match(told, /^a\.py:2:/m); assert.match(told, /^b\.py:2:/m); assert.doesNotMatch(told, /^c\.py/m); assert.equal(py([film('old.py'), skill]), '');
+  });
+
+  test('every look that a brief may have is explained, and can be kept as the taste of the owner', () => {
+    const looks = JSON.parse(py(['-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import brief; print(json.dumps(list(brief.LOOKS)))', path.join(skill, 'assets', 'starter', 'tools')])), styles = json(skill, 'assets', 'starter', 'styles', 'styles.json');
+    assert.deepEqual([...new Set(Object.values(styles).map((s) => s.look))].sort(), [...looks].sort()); const [who, what] = fs.readFileSync(path.join(skill, 'references', 'brief.md'), 'utf8').split('## The look')[1].split('| Look | What it is |'); fs.mkdirSync(film('looks'), { recursive: true }); fs.writeFileSync(film('looks/house-style.md'), '# x\n');
+    for (const look of looks) { assert.ok(who.includes(`\`${look}\``), `whom it suits: ${look}`); assert.match(what, new RegExp(`^\\| \`${look}\` \\|`, 'm'), look); py([script('taste.py'), '--set', `look=${look}`], 0, film('looks')); assert.match(fs.readFileSync(film('looks/house-style.md'), 'utf8'), new RegExp(`^look: ${look}$`, 'm')); }
+  });
+});
+
 describe('the questions before a film', () => {
   const at = (...parts) => path.join(film('ask'), ...parts), ask = (expected, ...args) => py([script('ask.py'), ...args], expected, film('ask'));
   const good = { lang: 'en', order: 'a video about our tea', kind: 'product', form: 'full', understood: ['people who pass the shop'], known: {}, options: { viewer: [['people who pass by', 'have two minutes'], ['regulars', '']], length: [['0:30', 'one cup'], ['1:30', 'the whole way']] }, recommend: { style: ['paper', 'day', 'ink'], tone: 'warm' }, ask: [], extra: [{ ask: 'Hot or iced?', options: [['hot', 'steam, close'], 'iced'], changes: 'the first shot' }, { ask: 'Whose hands pour it?', options: ['nobody is seen', 'the owner'], changes: 'who is filmed' }] };
@@ -233,6 +259,21 @@ describe('the questions before a film', () => {
     const n = (what) => { const hit = ask(0, 'answers', 'ask.json', 'OK').split('\n').find((l) => what.test(l)); return Number(hit.trim().split(' ')[0]); }, style = n(/style/), tone = n(/tone/), long = n(/long/), must = n(/must be in it\?/i);
     assert.match(ask(0, 'answers', 'ask.json', 'OK'), /cut paper.*\(recommended\)|paper.*\(recommended\)/i); const told = ask(0, 'answers', 'ask.json', `OK | ${style}c,a | ${long}: 2:00 | ${must}: our name; 5 apples`); assert.match(told, /2:00$/m); assert.match(told, /our name; 5 apples$/m); assert.doesNotMatch(told.split('\n').find((l) => /style/.test(l)), /recommended/);
     for (const [line, wanted] of [[`${style}a,b,c`, /2 at most/], [`${tone}a,b`, /one only/], ['99a', /there is no question 99/], [`${tone}z`, /has no z/], [`${long}: two minutes`, /minutes:seconds/], ['the dark one please', /is not understood/], [`${must}: ${'AIza' + 'Sy0123456789abcdefghij'}`, /looks like a key/]]) assert.match(ask(1, 'answers', 'ask.json', line), wanted, line); assert.doesNotMatch(ask(1, 'answers', 'ask.json', `${must}: ${'AIza' + 'Sy0123456789abcdefghij'}`), /AIza/);
+  });
+
+  test('yes in Burmese is a yes, but nothing that is said after it is swallowed', () => {
+    const plain = ask(0, 'answers', 'ask.json', 'OK');
+    for (const yes of ['သဘောတူပါတယ်', 'သဘောတူတယ်', 'သဘောတူပါတယ် ခင်ဗျာ။', 'အကုန်သဘောတူပါတယ်', 'အကြံပြုချက်အတိုင်း', 'အကြံပြုချက်အတိုင်းပဲ လုပ်ပေးပါ', 'အကုန်လုံး အကြံပြုချက်အတိုင်းပါ', 'OKပါ', 'အိုကေပါတယ်', 'okay.', 'Yes!']) assert.equal(ask(0, 'answers', 'ask.json', yes), plain, yes);
+    for (const more of ['သဘောတူပါတယ်ဒါပေမဲ့အသံကိုပြောင်းပါ', 'သဘောတူပါတယ် ဒါပေမဲ့ အသံကို ပြောင်းပါ', 'သဘောမတူဘူး', 'အကြံပြုချက်အတိုင်းမလုပ်ပါနဲ့', 'အကြံပြုချက်ကိုမကြိုက်ဘူး', 'yesterday']) assert.match(ask(1, 'answers', 'ask.json', more), /is not understood/, more);
+  });
+
+  test('the example that the form shows is an answer that can be read, in both languages', () => {
+    const lines = ask(0, 'answers', 'ask.json', 'OK').split('\n'), n = (what) => lines.find((l) => what.test(l)).trim().split(' ')[0], [tone, style, must] = [n(/tone/), n(/style/), n(/must be in it\?/i)];
+    for (const l of ['en', 'my']) {
+      const [, one, two, own] = D.texts[l].text.match(/ (1b) (5c,d) (8: [^.။]+)[.။]/); const line = `${one.replace('1', tone)} ${two.replace('5', style)} ${own.replace('8', must)}`, told = ask(0, 'answers', 'ask.json', line);
+      assert.equal(told, ask(0, 'answers', 'ask.json', line.replace(` ${two.replace('5', style)} `, ` | ${two.replace('5', style)} | `)), l); assert.ok(told.includes(own.slice(3)), l); assert.notEqual(told, ask(0, 'answers', 'ask.json', 'OK'));
+    }
+    assert.match(ask(0, 'answers', 'ask.json', `${must}: 3 cups 2: no more`), /3 cups 2: no more$/m, 'own words may have numbers in them'); assert.match(ask(0, 'answers', 'ask.json', `${style}c. 1:30 in the morning`), /1:30 in the morning/);
   });
 
   test('the answers fill the brief of the film: what was chosen, what was left as offered, what the order said', () => {
