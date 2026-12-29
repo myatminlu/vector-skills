@@ -1,0 +1,9 @@
+{
+  "name": "film-engine",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}

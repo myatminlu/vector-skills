@@ -1,7 +1,7 @@
 {
   "name": "vector-skills",
   "displayName": "Vector Skills",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Production-grade agent skills for designing, building and shipping products: UI/UX design and audits, graphic, motion and video work, Expo/React Native apps, App Store and Google Play submission, NestJS backends, and senior engineering workflows.",
   "author": {
     "name": "Myat Min Lu",
@@ -26,7 +26,8 @@
     "accessibility",
     "graphic-design",
     "motion-design",
-    "video-editing"
+    "video-editing",
+    "video-maker"
   ],
   "skills": "skills"
 }

@@ -1,0 +1,12 @@
+.venv
+build/
+node_modules
+__pycache__/
+.DS_Store
+.env*
+# from Poly Haven (CC0), tools/fetch.py gets them again
+assets/hdri/
+assets/sky/
+assets/tex/
+# large recordings stay on this computer
+footage/

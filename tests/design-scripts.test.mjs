@@ -54,6 +54,24 @@ async function comes(look, wanted, message) {
   assert.deepEqual(seen, wanted, message);
 }
 
+/**
+ * What a check keeps holds only for the browser that it was made with, and Chrome can replace itself by a newer version
+ * in the middle of a run. What went wrong is then asked again with the new one; with the same browser it is a fault.
+ */
+async function withOneBrowser(ask) {
+  const version = async () => { const browser = await launch(); await browser.close(); return browser.version; };
+  for (let before = await version(); ;) {
+    try {
+      return await ask();
+    } catch (error) {
+      const now = await version();
+      if (now === before) throw error;
+      console.log(`${before} was replaced by ${now}: asked again`);
+      before = now;
+    }
+  }
+}
+
 /** A bundled prototype with the guide beside it: what stands there, and presses with the mouse in the guide and in the phones. */
 async function openGuide(browser, file, query = '', view = {}) {
   const page = await browser.newPage({ width: 1280, height: 900, ...view });
@@ -441,6 +459,25 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     assert.match(read('anew/signals.md'), /a script draws it anew each time it gets the focus: nobody can press it by keyboard or get past it/);
   });
 
+  test('page-audit.mjs sees when Tab was thrown back because a script drew the control anew just before', { skip: needs.browser }, async () => {
+    // Drawn anew as the key goes down: always between the look at the control and the Tab that leaves it, however slow the machine is.
+    write('late.html', `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Books</title><style>
+      body{margin:16px;font:16px/1.5 sans-serif;color:#222;background:#fff}button{min-height:48px;padding:12px;font:inherit;color:#114;background:#fff;border:1px solid #555}:focus-visible{outline:3px solid #1a4fa0}</style>
+      <h1>Books</h1><p id="once"></p><p id="always"></p><button>Pay now</button><script>
+      const draw = (id, names) => { document.querySelector(id).innerHTML = names.map((name) => '<button>' + name + '</button>').join(' '); };
+      draw('#once', ['All books', 'Log in']); draw('#always', ['Terms', 'Sign out']);
+      addEventListener('keydown', ({ key }) => {
+        if (key !== 'Tab') return;
+        const at = document.activeElement.textContent;
+        if (at === 'Log in' && !window.told) { window.told = true; draw('#once', ['All books', 'Log in']); }
+        if (at === 'Sign out') draw('#always', ['Terms', 'Sign out']);
+      }, true);</script></html>`);
+    await run(path.join(audit, 'scripts/page-audit.mjs'), ['late.html', '--out', 'late', '--widths', '1280']);
+    const [{ signals, facts }] = JSON.parse(read('late/signals.json')).pages;
+    assert.deepEqual(facts.focusOrder, ['All books', 'Log in', 'Terms', 'Sign out', 'Pay now']);
+    assert.deepEqual(signals.map(({ check, text }) => `${check} ${text}`), ['focus-trap Sign out'], read('late/signals.md'));
+  });
+
   test('page-audit.mjs says each fault once, takes no hidden line, text cursor or name in a sentence for one, and tells a refused page from the product', { skip: needs.browser }, async () => {
     const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Parts</title><style>
       body{margin:16px;font:16px/1.5 sans-serif;color:#222;background:#fff}ul{list-style:none;padding:0}li{padding:12px 0}[id^=row]{color:#8c8c8c}.small-print{color:#8c8c8c;font-size:14px}
@@ -791,21 +828,23 @@ stock.<button>take</button>(4)</code></pre><div>Address: <button>Change</button>
     write('sides/clean.html', read(index));
     const report = () => read('sides/review/check.md');
 
-    // Drawn while the shell tells of the new screen: it goes on by itself.
-    page({});
-    const out = await run(script, ['check', 'sides/prototype', '--no-dark']);
-    assert.match(out, /1 flows? walked\. Must be fixed: nothing found/, `${out}${report()}`);
-    for (const name of ['flow-1', 'states', 'states-desktop', 'phone-desktop', 'wide']) assert.ok(fs.existsSync(path.join(tmp, `sides/review/${name}.jpg`)), name);
-    // Nothing has changed, so nothing is done again.
-    assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /All \d+ sheets show what they showed before/);
-    // One word on one screen: the other one still holds.
-    write(index, read(index).replace('Orders of today', 'All orders'));
-    assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /then look at (?!.*states\.jpg).*states-desktop\.jpg/);
-    const [, kept, all] = report().match(/(\d+) of (\d+) looks and walks are from an earlier check/) ?? [];
-    assert.ok(kept > all / 4 && kept < all, report().slice(0, 900));
-    // What was left out is said, and what it showed before is not taken for true.
-    write(index, read(index).replace('All orders', 'Orders'));
-    assert.match(await run(script, ['check', 'sides/prototype', '--no-dark', '--fast']), /Not looked at since the last change: (?!.*order)/);
+    await withOneBrowser(async () => {
+      // Drawn while the shell tells of the new screen: it goes on by itself.
+      page({});
+      const out = await run(script, ['check', 'sides/prototype', '--no-dark']);
+      assert.match(out, /1 flows? walked\. Must be fixed: nothing found/, `${out}${report()}`);
+      for (const name of ['flow-1', 'states', 'states-desktop', 'phone-desktop', 'wide']) assert.ok(fs.existsSync(path.join(tmp, `sides/review/${name}.jpg`)), name);
+      // Nothing has changed, so nothing is done again.
+      assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /All \d+ sheets show what they showed before/);
+      // One word on one screen: the other one still holds.
+      write(index, read(index).replace('Orders of today', 'All orders'));
+      assert.match(await run(script, ['check', 'sides/prototype', '--no-dark']), /then look at (?!.*states\.jpg).*states-desktop\.jpg/);
+      const [, kept, all] = report().match(/(\d+) of (\d+) looks and walks are from an earlier check/) ?? [];
+      assert.ok(kept > all / 4 && kept < all, report().slice(0, 900));
+      // What was left out is said, and what it showed before is not taken for true.
+      write(index, read(index).replace('All orders', 'Orders'));
+      assert.match(await run(script, ['check', 'sides/prototype', '--no-dark', '--fast']), /Not looked at since the last change: (?!.*order)/);
+    });
 
     // Added too late and never handed to the shell: people wait for ever.
     page({ dress: null });
