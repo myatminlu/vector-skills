@@ -169,17 +169,27 @@ def cards(P):
     return {"cards": [C[i:i + 4] for i in range(0, len(C), 4)], "then": [{"when": when(q, T | {"and": "and"}), **(card(q) if q["options"] else {"in the message": f"{q['n']}. {q['ask']}"})} for q in Q if q.get("if")], "in the message": [f"{q['n']}. {q['ask']}" for q in Q if not q["options"] and not q.get("if")]}
 
 
+# "OK" and what people write for it. In Burmese only whole words of agreement with their polite endings: what goes on after them ("but change the voice", "not") must not be swallowed.
+POLITE = r"(?:\s*(?:ပါ|တယ်|သည်|ပြီ|မယ်|ပဲ|လုပ်|ပေး|လိုက်|ခင်ဗျာ|ခင်ဗျ|ဗျာ|ဗျ|ရှင့်|ရှင်|နော်|၊|။))*"
+AGREED = r"(?:အကုန်လုံး|အားလုံး|အကုန်)?\s*(?:သဘောတူ|အိုကေ|အကြံပြု(?:(?:ထား|ချက်|တာ|သည့်|တဲ့|တွေ|များ)*\s*အတိုင်း)?)"
+# "1b 5c,d" at the beginning, when own words to another question follow without a line between them: 1b 5c,d 8: own words
+CHOSEN = re.compile(r"((?:\d+(?:\.\d+)?\s*[a-z](?:\s*,\s*[a-z])*[\s,;.]+)+)(?=\d+(?:\.\d+)?\s*(?:(?:[a-z]\s*,\s*)*[a-z])?\s*[:.)](?!\d))", re.I)
+
+
 def read(P, line):
     """What a line like "OK | 1b | 5c,d | 8: own words" means: {id: {"is": [...], "own": "...", "from": "answered" | "recommended"}}"""
-    Q, T, _ = questions(P); by = {q["n"]: q for q in Q}; got = {}; ok = re.compile(r"(ok|okay|yes|as recommended|go on|" + re.escape(T["all"]) + r"|သဘောတူ\w*|အကြံပြု\w*)[.!။]?\s*", re.I)
-    for part in filter(None, (x.strip() for x in re.split(r"[|\n]|;(?=\s*\d+(?:\.\d+)?\s*(?:[a-z](?![a-z])|:))", line))):
-        part = ok.sub("", part, 1) if ok.match(part) else part
-        if not part: continue
+    Q, T, _ = questions(P); by = {q["n"]: q for q in Q}; got = {}; ok = re.compile(r"(?:okay|ok|yes|as recommended|go on|" + re.escape(T["all"]) + "|" + AGREED + ")" + POLITE + r"(?![a-z\u1000-\u103f\u104c-\u109f])[.!]?\s*", re.I)
+    parts = []
+    for part in re.split(r"[|\n]|;(?=\s*\d+(?:\.\d+)?\s*(?:[a-z](?![a-z])|:))", line):
+        part = ok.sub("", part.strip(), 1) if ok.match(part.strip()) else part.strip()
+        if m := CHOSEN.match(part): parts.append(m[1].strip()); part = part[m.end():]
+        parts.append(part)
+    for part in filter(None, parts):
         if re.fullmatch(r"(\d+(?:\.\d+)?\s*[a-z](\s*,\s*[a-z])*[\s,;.]*)+", part, re.I): pairs = [(n, re.findall(r"[a-z]", k.lower()), "") for n, k in re.findall(r"(\d+(?:\.\d+)?)\s*([a-z](?:\s*,\s*[a-z](?![a-z]))*)", part, re.I)]
         elif m := re.match(r"(\d+(?:\.\d+)?)\s*((?:[a-z]\s*,\s*)*[a-z])?\s*[:.)]\s*(.+)$", part, re.I | re.S): pairs = [(m[1], re.findall(r"[a-z]", (m[2] or "").lower()), m[3].strip())]
         else: fail(f'"{part}" is not understood: 5b, or 5b,c, or 5: own words; between two answers |. When the user wrote free sentences, write this line yourself from them')
         for n, keys, own in pairs:
-            if n not in by: fail(f"there is no question {n}, there are {", ".join(by)}")
+            if n not in by: fail(f"there is no question {n}, there are {', '.join(by)}")
             if re.search(KEY, re.sub(r"https?://\S+", "", own)): fail(f"question {n}: this looks like a key or a password. It is not written down. Tell the user to take it out of the chat, to make a new one, and to keep that in a file or in the settings (references/script-voice.md)")
             q = by[n]; O = {x["key"]: x for x in q["options"]}
             if bad := [k for k in keys if k not in O]: fail(f"question {n} has no {bad[0]}" + (f", it goes from a to {max(O)}" if O else ", it wants own words"))

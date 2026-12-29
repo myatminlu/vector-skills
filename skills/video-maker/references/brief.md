@@ -46,9 +46,11 @@ Decided by who watches and what it is about, not by what this kit does best. The
 
 | | They decide about money, a client, a profession; older people; the brand is calm | Everybody who is curious, families, school | Children |
 |---|---|---|---|
-| **Money, work, law, property, technology for companies** | `real things`, with `numbers` where a comparison is the point | `numbers`; `figure` when the tone may smile and a film of this kind is liked by them | `figure` |
+| **Money, work, law, property, technology for companies** | `real things`, with `numbers` where a comparison is the point; `drawn` as a blueprint when it is about how something is built or runs | `numbers`; `drawn` with a pen for one idea or a lesson; `figure` when the tone may smile and a film of this kind is liked by them | `figure` |
 | **Body, nature, machines from inside** | `one world`, nobody with a face | `one world`; `figure` when nothing grave happens | `figure` (its place may be one world) |
 | **Food, craft, places, people, a product that is there** | `footage` or `real things` | `footage` or `real things` | `footage`; `figure` when it is a guide with a face |
+| **A tale, a tradition, a memory, something that is told and not explained** | `drawn` in paint, or `real things` when photographs of it are there | `drawn` in paint | `drawn` in paint |
+| **One strong sentence: an offer, an event, a reel that is watched without sound** | `words` when the brand is loud, else `real things` with few words | `words` | `figure`: small children cannot read |
 | **Illness, grief, war, faith** | `footage` or `real things`, quiet | the same | the same, never a joke |
 
 | Look | What it is | Looks cheap when |
@@ -58,6 +60,10 @@ Decided by who watches and what it is about, not by what this kit does best. The
 | `footage` | clips over the whole picture, hard cuts | clips do not fit each other, a clip shows something else than the sentence |
 | `numbers` | figures, lines, comparisons that move, one thing in each picture | it is a table that is read aloud |
 | `one world` | one place in 3D where no camera comes (built-film.md, *One world*) | the main thing looks like plastic |
+| `drawn` | everything from one hand: a pen (`ink`), a blueprint (`plan`) or paint (`story`) | a sharp photo lies in it, the letters are printed, the lines stand quite still, a blueprint has measures that are not true |
+| `words` | giant letters on flat colour, one thing between them (`bold`) | more than six words stand in a picture, or something long is explained with it |
+
+Which of the twelve styles belongs to which look, with a picture of each: styles.md.
 
 Then three things to check it, all in the brief: **why** it suits these viewers, why **not** the second best, and **from** where you know that they like it: the user said it, or finding 2 is a film of this kind that they watch. A figure with a face is never only assumed or recommended for grown-ups, and never taken when "like a cartoon" stands under what they dislike: the program refuses both. And one question that has stopped wrong films: *would this viewer send it to a colleague under their own name?* A drawn face in any look but `figure` is refused by the program, for that was the mistake.
 

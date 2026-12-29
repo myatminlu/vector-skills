@@ -2,6 +2,11 @@
 
 All notable changes to `vector-skills` will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- `video-maker`: `ask.py` and `film.py` could not be started with Python 3.10 and 3.11, which the skill promises. The form of questions takes "yes" in Burmese (သဘောတူပါတယ်, အကြံပြုချက်အတိုင်း) as well, refuses a yes with something else behind it instead of swallowing that, and reads the example that it shows itself (`1b 5c,d 8: my own words`). The looks `drawn` and `words` are explained in `references/brief.md` and can be kept with `taste.py --set look=`.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added
