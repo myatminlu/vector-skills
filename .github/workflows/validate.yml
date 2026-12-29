@@ -31,7 +31,18 @@ jobs:
       - name: Install ffmpeg for the video and motion tests
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
-      # Chrome can replace itself by a newer version in the middle of a run. Then these two lines differ.
+      # The Chrome of the macOS runner replaces itself by a newer version while the tests use it. The one for testing beside it never does.
+      - name: Take the Chrome that does not update itself
+        if: runner.os == 'macOS'
+        run: |
+          chrome="/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+          if [ -x "$chrome" ]; then
+            echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+            echo "CHROME=$chrome" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Chrome for Testing is not on this runner. The tests take the Chrome that can replace itself."
+          fi
+      # A browser can replace itself by a newer version in the middle of a run. Then these two lines differ.
       - name: Which browser before the tests
         run: node -e "import('./skills/ui-ux-audit/scripts/lib/browser.mjs').then(async ({ launch }) => { const one = await launch(); console.log(one.version); await one.close(); })"
       - name: Run script tests
