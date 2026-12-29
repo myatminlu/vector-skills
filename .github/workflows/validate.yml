@@ -45,8 +45,10 @@ jobs:
       # A browser can replace itself by a newer version in the middle of a run. Then these two lines differ.
       - name: Which browser before the tests
         run: node -e "import('./skills/ui-ux-audit/scripts/lib/browser.mjs').then(async ({ launch }) => { const one = await launch(); console.log(one.version); await one.close(); })"
+      # The macOS runner has 3 cores. With two files at once up to eight browsers shared them, and now and then a test that
+      # waits for something short came too late, each time another one. There one file runs after the other.
       - name: Run script tests
-        run: node --test "tests/*.test.mjs"
+        run: node --test ${{ runner.os == 'macOS' && '--test-concurrency=1' || '' }} "tests/*.test.mjs"
       - name: Which browser after the tests
         if: always()
         run: node -e "import('./skills/ui-ux-audit/scripts/lib/browser.mjs').then(async ({ launch }) => { const one = await launch(); console.log(one.version); await one.close(); })"
