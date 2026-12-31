@@ -43,7 +43,8 @@ look at the whole screen, not only at the thing you were waiting for. What has g
 all is as you said, go on. If not, you have a lead, and it goes into the notebook.
 
 The sentence has to come first. Afterwards everything looks normal, because the eye finds a reason for whatever is
-there. A script that presses for you says no such sentence: look at its picture from before and from after each press.
+there. On a website `step.mjs` presses nothing before it has your sentence. A script that walks the whole way for you
+says none: look at its pictures from before and from after each press.
 
 - **A link is checked when you have pressed it,** not when you have read where it leads. A menu that you opened and
   listed is not checked.

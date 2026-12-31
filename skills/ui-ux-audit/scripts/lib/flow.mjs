@@ -46,7 +46,7 @@ export const EXAMPLE = {
   ],
 };
 
-const KEYS = ['Tab', 'Shift+Tab', 'Enter', 'Escape', 'Space', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
+export const KEYS = ['Tab', 'Shift+Tab', 'Enter', 'Escape', 'Space', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
 const ONE_OR_MORE = (value) => (typeof value === 'string' && value.trim()) || (Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string' && item.trim()));
 /** What a step may say, how its value is checked, and what to write when it is wrong. */
 const STEP = {
@@ -359,6 +359,8 @@ function install() {
   };
   /** The head and the foot that stand on every page. */
   const framed = (node) => !!closest(node, 'nav,[role=navigation],[role=banner],[role=contentinfo]') || (!!closest(node, 'header,footer') && !closest(node, 'main,article,section,[role=main]'));
+  /** In them, or in anything that stays in the window while the page moves. */
+  const inBar = (el) => framed(el) || !!up(el, (node) => /^(fixed|sticky)$/.test(getComputedStyle(node).position));
   const look = () => {
     const main = pane();
     const over = dialog();
@@ -367,7 +369,7 @@ function install() {
     const focus = active();
     const el = target();
     return {
-      url: location.href, born: performance.timeOrigin, title: clean(document.title), heading: headings[0] ? inner(headings[0]).slice(0, 120) : '', dialog: over ? clean(over.getAttribute('aria-label')) || labelled(over) || inner(over.querySelector(HEADING) ?? over).slice(0, 60) : null,
+      url: location.href, born: performance.timeOrigin, title: clean(document.title), lang: document.documentElement.lang, heading: headings[0] ? inner(headings[0]).slice(0, 120) : '', dialog: over ? clean(over.getAttribute('aria-label')) || labelled(over) || inner(over.querySelector(HEADING) ?? over).slice(0, 60) : null,
       y: Math.round(main?.scrollTop ?? 0), room: Math.round((main?.scrollHeight ?? 0) - (main?.clientHeight ?? 0)), height: innerHeight,
       lines: lines().map(({ el: node, text }) => {
         const box = node.getBoundingClientRect();
@@ -586,10 +588,21 @@ function install() {
       const over = dialog();
       return [...new Set(pressable().filter(({ el }) => !el.matches(TEXT) && !(el.matches('label') && el.control) && !isOff(el) && (!over || holds(over, el))).map(({ el }) => names(el)[0]).filter(Boolean).map((name) => name.slice(0, 40)))].slice(0, max);
     },
+    /** Everything that can be pressed here, once: `name` as a press finds it, `says` as people call it, and whether it stands in a bar. */
+    controls() {
+      const over = dialog();
+      const met = new Map();
+      for (const { el } of pressable()) {
+        if (el.matches(TEXT) || (el.matches('label') && el.control) || isOff(el) || (over && !holds(over, el))) continue;
+        const name = nameOf(el);
+        const says = /[\p{L}\p{N}]{2}/u.test(name) && names(el).length ? name : accessible(el) || `<${el.localName}>`;
+        if (!met.has(low(name))) met.set(low(name), { name, says: says.slice(0, 60), bar: inBar(el) });
+      }
+      return [...met.values()];
+    },
     /** What can be pressed or filled in in the head, the foot and the bars that stay in the window. By the names that are read out: a button with a picture has no words. */
     bars() {
-      const stays = (el) => !!up(el, (node) => /^(fixed|sticky)$/.test(getComputedStyle(node).position));
-      return [...new Set(all(CONTROL).filter((el) => !el.matches('label') && drawn(el) && (framed(el) || stays(el))).map((el) => accessible(el).slice(0, 60) || `<${el.localName}>`))].sort((a, b) => a.startsWith('<') - b.startsWith('<'));
+      return [...new Set(all(CONTROL).filter((el) => !el.matches('label') && drawn(el) && inBar(el)).map((el) => accessible(el).slice(0, 60) || `<${el.localName}>`))].sort((a, b) => a.startsWith('<') - b.startsWith('<'));
     },
     /** The frames people see: what stands in them is another page. */
     frames: () => all('iframe').filter((el) => shown(el) && area(el) > 4000).map((el) => clean(el.title) || (el.getAttribute('src') ?? '').slice(0, 60) || 'without a name'),
@@ -690,7 +703,7 @@ const TRACKING = /(^|[/._-])(analytics|telemetry|beacon|pixel|insights|web-vital
 const ASKING = /\/(_?search|query|queries|lookup)\/?$/i;
 const TYPING = /\/(suggest(ions)?|autocomplete|typeahead)\/?$/i;
 /** What a page sends by itself to learn again who is there: a new key for the one that has run out. */
-const KNOWS = /\/(sessions?|auth|token|refresh|me)(\/|$)|refresh/i;
+export const KNOWS = /\/(sessions?|auth|token|refresh|me)(\/|$)|refresh/i;
 const PATIENCE = { control: 3000, words: 5000, wait: 30_000, data: 10_000, page: 30_000 }; // ms
 const SET_DIRECTLY = ['select', 'select-one', 'select-multiple', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'range'];
 const FORMAT = { date: '2027-03-15', time: '10:30', 'datetime-local': '2027-03-15T10:30', month: '2027-03', week: '2027-W11', color: '#336699', range: '5' };
@@ -1233,4 +1246,37 @@ export function difference(before, after, scale, skip = []) {
     }
   }
   return count;
+}
+
+// ------------------------------------------------------------------------------------------------ how a run begins
+
+const VIEWS = { phone: { width: 390, height: 844, scale: 2, touch: true }, desktop: { width: 1280, height: 800, scale: 1, touch: false } };
+/** "phone", "desktop" or a size, as the numbers of a window. */
+export function viewOf(text) {
+  const [, width, height] = text.match(/^(\d{3,4})x(\d{3,4})$/) ?? [];
+  if (!VIEWS[text] && !width) throw new UserError(`--view takes phone, desktop or a size such as 768x1024, not "${text}".`);
+  const view = VIEWS[text] ?? { width: Number(width), height: Number(height), scale: width < 900 ? 2 : 1, touch: width < 900 };
+  return { ...view, label: `${VIEWS[text] ? `${text} ` : ''}${view.width} × ${view.height}`, short: VIEWS[text] ? text : `${width}x${height}` };
+}
+
+/** Cookies and storage of a profile that is signed in, for the windows of this run. Stops when the site keeps its session somewhere else. */
+export async function carry(browser, setup, folder) {
+  const { origin } = new URL(setup.start);
+  const { cookies } = await browser.call('Storage.getCookies');
+  const page = await browser.newPage({ width: setup.view.width, height: setup.view.height, mobile: setup.view.touch, lang: setup.lang });
+  const signs = () => ({ path: location.pathname, words: document.body.innerText.replace(/\s+/g, ' ').trim().toLowerCase() });
+  let there;
+  try {
+    await page.goto(setup.start);
+    there = await page.evaluate(signs);
+    const [storage, short] = await page.evaluate(() => [Object.entries(localStorage), sessionStorage.length]);
+    setup.profile = { origin, storage, short, cookies: cookies.map(({ size, session, ...cookie }) => ({ ...cookie, ...(session ? { expires: undefined } : {}) })) };
+  } finally { await page.close(); }
+  const visitor = await newVisitor(browser, setup);
+  try {
+    await visitor.open(setup.start);
+    const here = await visitor.ask(signs);
+    const [a, b] = [there, here].map(({ words }) => new Set(words.split(' ')));
+    if (there.path !== here.path || [...a].filter((word) => b.has(word)).length < a.size * 0.7) throw new UserError(`The session of ${folder} does not live in the cookies and the local storage of ${origin}, so the fresh windows of this script are not signed in (they came to ${here.path}, the profile to ${there.path}). Let the flow begin with the steps that sign in.`);
+  } finally { await visitor.close(); }
 }

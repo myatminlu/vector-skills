@@ -40,6 +40,8 @@ no tick stands in the report under "not checked".
 ## 3. Web
 
 ```bash
+node <this skill>/scripts/step.mjs open http://localhost:3000/ --view phone
+node <this skill>/scripts/step.mjs press "Get started" --expect "the list of tools" --stays "Menu, Log in"
 node <this skill>/scripts/page-audit.mjs https://shop.example/ https://shop.example/basket
 node <this skill>/scripts/page-audit.mjs https://shop.example/ --name menu-open --eval "document.querySelector('[aria-controls=menu]').click()"
 node <this skill>/scripts/page-audit.mjs https://shop.example/ --name home-my --lang my --cookie lang=my
@@ -48,6 +50,12 @@ node <this skill>/scripts/failure-states.mjs https://shop.example/orders --api /
 node <this skill>/scripts/flow-walk.mjs flows.json
 ```
 
+- **`step.mjs` for the first walk,** before anything is measured. The browser stays open between the calls. Each press
+  wants to know first what should come and what should stay; then you read what came, what is new, what has gone, and
+  whether the page is the same for people who open its address, with a picture from before and one from after. `look`
+  shows the whole page, `end` names what you have seen and never pressed. On a live product it holds back whatever
+  would save, order, pay or sign in, and names it. Two people at once (`--out ux-audit/counter`) are the customer and
+  the counter.
 - **`page-audit.mjs` on every page you judge,** not on the first two. It opens each at 390, 768 and 1280 px and sets the
   text to 200 %. It looks for sideways scrolling at every width from 1440 down to 320, and on both sides of each width at
   which the styles change for what has no room there: cut away by a frame, sticking out of its box, a word torn in two.
@@ -60,9 +68,9 @@ node <this skill>/scripts/flow-walk.mjs flows.json
   "Show more" hides on purpose.
 - **Beside each picture** lies `<picture>.boxes.json`: where every text and control stands. So the report can mark and
   cover a place by its words.
-- **A state that only a walk reaches** (a full basket, a payment that is running): `flow-walk.mjs` takes a picture of
-  every step. For anything else write a small script in the project's folder, with the same browser. Take a picture
-  before and after every press, and look at both before you write the next line:
+- **A state that only a walk reaches** (a full basket, a payment that is running): `step.mjs` and `flow-walk.mjs` take a
+  picture of every step. For what they cannot do (dragging, a clock that is moved on, an answer that is changed) write a
+  small script in the project's folder, with the same browser. Take a picture before and after every press there too:
 
 ```js
 import { launch, sleep } from '<this skill>/scripts/lib/browser.mjs';

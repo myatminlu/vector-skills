@@ -17,6 +17,8 @@ skill does not edit the product. Offer the next step at the end.
 ## Quick start
 
 ```bash
+node <this skill>/scripts/step.mjs open http://localhost:3000/
+node <this skill>/scripts/step.mjs press "Get started" --expect "the list of tools" --stays "Menu, Log in"
 node <this skill>/scripts/page-audit.mjs https://shop.example/ https://shop.example/basket
 node <this skill>/scripts/failure-states.mjs https://shop.example/orders --api /api/
 node <this skill>/scripts/flow-walk.mjs flows.json
@@ -60,7 +62,7 @@ downloaded. `--help` explains each one.
 
 | You have | Start with | Read |
 |---|---|---|
-| A web address, or a web project that runs here | the main task, pressed step by step, then `scripts/page-audit.mjs` | `references/capture.md` 3 |
+| A web address, or a web project that runs here | the main task with `scripts/step.mjs`, one press at a time, then `scripts/page-audit.mjs` | `references/capture.md` 3 |
 | An app: build, simulator, emulator, device | pictures and tree of each screen | `references/capture.md` 4, `references/app-audit.md` |
 | "Does this look native?", "custom or native?", an app's source | `scripts/native-parts.mjs`, `scripts/screen-measure.mjs` | `references/app-audit.md` |
 | A recording, with or without voice | `scripts/walkthrough.mjs`, then account for every minute | `references/capture.md` 5 |
@@ -124,9 +126,11 @@ Do the tasks as `references/tasks-and-heuristics.md` describes, with a picture o
 
 - **At every page:** what does this person want to know here, and is it answered?
 - **At every press:** what should come, and what should stay? Press, then look at the whole screen: what has gone, what
-  is new, what is different? Each difference is an open box in the notebook. Before you walk on, change one thing at a
-  time until you can say when it happens and when not.
-- **Press what you judge.** A link that you have only read is not checked.
+  is new, what is different? On a website `scripts/step.mjs` goes with you: it wants your sentence first, presses, and
+  names what has gone. Each difference is an open box in the notebook. Before you walk on, change one thing at a time
+  until you can say when it happens and when not.
+- **Press what you judge.** A link that you have only read is not checked. At its `end` the script names those you
+  never pressed.
 
 Then again in a hurry, with wrong input, with Back in the middle, and with every press that saves, sends or pays: twice,
 slowly, with its answer lost, with an error, offline. Come back to pages that have gone stale, put two rules together
@@ -214,9 +218,7 @@ tickets, or retest later.
 | Temptation | Instead |
 |---|---|
 | Listing the links of a menu | Press each; the page behind it is what counts |
-| Reading a rule and nodding | Do its check here and write down what came out |
 | "That must be a cache" | A lead: change one thing at a time until you can switch it on and off |
-| The same report for every request | The form that their next step needs |
 | Thirty findings to look thorough | The ones that matter, in order, and a short list of small things |
 | Everything is high | Rank against each other; high means many people fail at something important |
 | Redesigning the product in the text | Say what must be true afterwards; the drawing belongs to `ui-ux-designer` |

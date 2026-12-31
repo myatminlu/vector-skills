@@ -19,8 +19,9 @@ Not "use the reschedule function". Agree on the list if someone is there to ask;
 
 ## 2. Walk and note
 
-Start where the person starts (search result, message, home screen), not on the right page. At every step answer five
-questions:
+Start where the person starts (search result, message, home screen), not on the right page. On a website walk with
+`step.mjs`: it wants to know before each press what should come and what should stay, and then says what has gone. At
+every step answer five questions:
 
 1. Is what they want to know here on the page? You have named it before you read the page (`thinking.md` 2).
 2. Do they know what to do next, and do they see the thing to press, without scrolling or hunting?
