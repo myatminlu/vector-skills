@@ -2,9 +2,17 @@
 
 All notable changes to `vector-skills` will be documented in this file.
 
-## [Unreleased]
+## [1.3.1] - 2026-12-31
 
 ### Fixed
+- Fonts by their name work again. Since 2026-12-25 the packages of Fontsource come in a new form (6.x), without the two files that say which letters and weights are in them. With it `report.mjs` of `ui-ux-audit` stopped before it had written anything, unless it was called with a font file or `--font none`; `fonts.mjs` of `ui-ux-designer` and `type-sheet.mjs` of `graphic-design` stopped with every font asked for by name. All three take the newest package in the form they know, and say so when a font is there only in the new one.
+- `ui-ux-designer`: thirteen faults that an independent review of the prototype scripts found with rare inputs.
+  - `check` walks files, lists, two buttons with the same words and a search that draws its results anew while somebody types. A value that a field does not take breaks the flow and says why. Flows with the same name are all walked. Contrast is measured under the bar of a sheet and far down a long list. A change in a file beside the folder makes it look again.
+  - `bundle` takes along every picture, in whatever way a script or a style sheet names it.
+  - `texts` leaves a link or an icon in a translated sentence alone and says where the key belongs, and a column for notes is no language.
+  - `tests` writes steps that pass for fields that already hold a value, for files and lists, and for the second of two equal buttons.
+  - `tokens.mjs check` says when it has measured nothing, and `build --rn` writes names such as `seat-free` and `2xl` and an own colour for Android correctly into `theme.ts`.
+  - The guide waits for a form that refuses, fills in lists and files, and goes on where something is only written.
 - `video-maker`: `ask.py` and `film.py` could not be started with Python 3.10 and 3.11, which the skill promises. The form of questions takes "yes" in Burmese (သဘောတူပါတယ်, အကြံပြုချက်အတိုင်း) as well, refuses a yes with something else behind it instead of swallowing that, and reads the example that it shows itself (`1b 5c,d 8: my own words`). The looks `drawn` and `words` are explained in `references/brief.md` and can be kept with `taste.py --set look=`.
 
 ## [1.3.0] - 2026-12-26

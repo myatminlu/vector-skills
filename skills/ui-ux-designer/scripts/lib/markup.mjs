@@ -3,6 +3,7 @@
  * begins and ends in the file. So a word or a file name can be changed in its place, and nothing around it moves.
  * What stands in a comment or in a script is no element.
  */
+import path from 'node:path';
 
 /** Elements without an end tag. */
 const EMPTY = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
@@ -80,6 +81,16 @@ export function runsIn(html, { name, start, end }) {
   return [...html.slice(start, end).matchAll(pieces)].filter(([piece]) => piece.trim() && (TEXT_ONLY.test(name) || !/^<[!/a-z]/i.test(piece)))
     .map(({ 0: piece, index }) => ({ from: start + index + piece.search(/\S/), to: start + index + piece.trimEnd().length }));
 }
+
+/** The file behind a name as it stands in a page or in its styles: "a%20boat.png" is "a boat.png", but "50%.png" is called just that. */
+export function fileOf(name, from) {
+  const written = name.replace(/[?#].*$/, '');
+  try { return path.resolve(path.dirname(from), decodeURIComponent(written)); } catch { return path.resolve(path.dirname(from), written); }
+}
+
+/** In styles: comments and strings, which are no files, and between them what is imported or named by its address. */
+export const PARTS_OF_CSS = /\/\*[\s\S]*?\*\/|@import\s+(?:url\(\s*)?(?<imports>"[^"]+"|'[^']+'|[^'"\s);]+)\s*\)?(?<when>[^;]*);|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|url\(\s*(?<url>"[^"]+"|'[^']+'|[^'")\s]+)\s*\)/g;
+export const unquoted = (name) => name?.replace(/^(["'])(.*)\1$/s, '$2');
 
 /** Where the comments of a page stand, { from, to }. What looks like one in a script or a style sheet is none. */
 export function commentsIn(html) {

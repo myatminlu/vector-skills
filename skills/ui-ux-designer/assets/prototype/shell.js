@@ -274,6 +274,9 @@
         for (const { name, value: key } of [...el.attributes]) {
           if (!/^data-t(-|$)/.test(name)) continue;
           const place = name === 'data-t' ? null : name.slice(7);
+          // Words would take the place of everything in the element, also of a link or an icon: it stays as it is, and `check` says so.
+          const inner = !place && [...el.children].find((child) => !/^(whole-text|w?br)$/.test(child.localName));
+          if (inner) { missing.add(`${view.lang}: ${key} (<${inner.localName}> stands in it, so put data-t on a <span> around the words alone)`); continue; }
           el.firstWords ??= {};
           el.firstWords[name] ??= place ? el.getAttribute(place) : el.textContent;
           const words = view.lang === firstLanguage ? el.firstWords[name] : strings[view.lang]?.[key];

@@ -14,7 +14,7 @@ import { around, decode, encode, encodeValue, patch, readElements, runsIn, says 
 import { openPrototype } from './prototype-check.mjs';
 
 const show = (file) => path.relative(process.cwd(), file) || '.';
-const languageName = (code) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
+const languageName = (code) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code); } catch { return code; } }; // "en-12" is none
 const listed = (words) => (words ?? '').split(/[\s,]+/).filter(Boolean);
 const few = (items, most = 5) => `${items.slice(0, most).join(', ')}${items.length > most ? ` and ${items.length - most} more` : ''}`;
 const short = (text, most = 60) => (text.length <= most ? text : `${text.slice(0, most).replace(/\s+\S*$/, '')} …`);
@@ -273,8 +273,13 @@ function readTable(file) {
 
 /** The language of a column: "Burmese (my)", or only the code or the name of a language that the prototype has. */
 function languageOf(head, languages) {
-  const code = head.match(/\(([a-z]{2,3}(?:-[a-z\d]{2,8})*)\)\s*$/i)?.[1] ?? head.trim();
-  return languages.find((lang) => [lang, languageName(lang)].some((name) => name.toLowerCase() === code.toLowerCase())) ?? (/\(.*\)\s*$/.test(head) && code !== head.trim() ? code : undefined);
+  const [, said, inBrackets] = head.match(/^\s*(.*?)\s*\(([a-z]{2,3}(?:-[a-z\d]{2,8})*)\)\s*$/i) ?? [];
+  const code = inBrackets ?? head.trim();
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const has = languages.find((lang) => same(lang, code) || same(languageName(lang), code));
+  // A new one: "Myanmar (my)". Three letters may be a word, as in "Burmese (old)", so there the name has to fit too.
+  const isNew = inBrackets && (/^..(-|$)/.test(code) ? !same(languageName(code), code) : same(languageName(code), said));
+  return has ?? (isNew ? code : undefined);
 }
 
 /** Whether a program has put a question mark in the place of every letter it does not know. */

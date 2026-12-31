@@ -260,6 +260,7 @@ function check(tokens, themes) {
       const better = fitContrast(map.get(name), map.get(under), target);
       console.log(`✖ ${theme}: ${name} on ${under} is ${ratioText(ratio)}, needs ${target}:1${better ? ` (nearest that passes: ${toHex(better)})` : ''}`);
     }
+    if (!results.length) { console.log(`! ${theme}: nothing measured, because none of these names is in a pair that this script knows`); continue; }
     const closest = results.reduce((a, b) => (a.ratio / a.target <= b.ratio / b.target ? a : b));
     console.log(`${bad.length ? '✖' : '✔'} ${theme}: ${results.length - bad.length} of ${results.length} pairs pass, closest ${closest.name} on ${closest.under} ${ratioText(closest.ratio)}`);
   }
