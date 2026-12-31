@@ -911,18 +911,34 @@ function install() {
   };
   /** The control that got the focus last, with its name and place: a script may take it away before anybody asks for it. */
   let got = null;
-  document.addEventListener('focusin', (event) => { const [el] = event.composedPath(); got = { el, told: false, stop: { selector: nameOf(el), text: words(el), tag: el.localName, ...round(boxOf(el)) } }; }, true);
+  document.addEventListener('focusin', (event) => { const [el] = event.composedPath(); got = { el, told: false, thrown: got && !got.el.isConnected ? got.stop : null, stop: { selector: nameOf(el), text: words(el), tag: el.localName, ...round(boxOf(el)) } }; }, true);
   /** That control, or the one that stands in its place now that a script has drawn it anew. */
-  const heir = () => {
-    if (!got || got.el.isConnected) return got?.el;
-    const at = center(got.stop);
+  const heir = (last = got) => {
+    if (!last || last.el.isConnected) return last?.el;
+    const at = center(last.stop);
     const away = (el) => { const [x, y] = center(boxOf(el)); return Math.hypot(x - at[0], y - at[1]); };
-    try { return [...document.querySelectorAll(got.stop.selector)].sort((a, b) => away(a) - away(b))[0]; } catch { return null; /* the name of a control inside a component is no selector */ }
+    try { return [...document.querySelectorAll(last.stop.selector)].sort((a, b) => away(a) - away(b))[0]; } catch { return null; /* the name of a control inside a component is no selector */ }
   };
   /** Gives the focus to the new one when a script has drawn anew what had it. */
-  const follow = () => { if (got && !got.el.isConnected) heir()?.focus({ preventScroll: true, focusVisible: true }); };
-  /** Takes the control that had the focus last out of the way of the Tab key, without touching it: it would be drawn anew again. */
-  const skip = () => { const el = heir(); if (el) el.inert = true; };
+  const follow = () => {
+    if (!got || got.el.isConnected) return;
+    const { thrown } = got; // it stays where Tab has put it
+    heir()?.focus({ preventScroll: true, focusVisible: true });
+    got.thrown = thrown;
+  };
+  /** Takes the control that had the focus last out of the way of the Tab key, without touching it: it would be drawn anew again. So is each one that a script still puts in its place. */
+  const skip = () => {
+    const last = got;
+    const away = () => { const el = heir(last); if (el) el.inert = true; };
+    away();
+    new MutationObserver(away).observe(document, { childList: true, subtree: true });
+  };
+  /** Does a script take away the control that has just got the focus? */
+  const leaves = async () => {
+    const { el } = got;
+    for (let i = 0; i < 20 && el.isConnected; i += 1) await new Promise((resolve) => { setTimeout(resolve, 20); });
+    return !el.isConnected;
+  };
   let held = null; // the control that was asked last
   /** Takes the focus away without moving the page, and gives it back. False when the control does not have it then. */
   const release = () => { const at = [scrollX, scrollY]; held.blur(); scrollTo(...at); };
@@ -935,7 +951,7 @@ function install() {
     if (!el) {
       if (!got || got.told || got.el.isConnected) return null;
       got.told = true;
-      return { gone: true, visible: true, inView: true, coveredBy: null, changed: 0, ...got.stop };
+      return { gone: true, thrown: got.thrown, visible: true, inView: true, coveredBy: null, changed: 0, ...got.stop };
     }
     const same = held === el;
     held = el;
@@ -956,7 +972,7 @@ function install() {
       if (node === document.body || both.bottom - both.top > box.height + 120 || both.right - both.left > 1600) break;
       around = both;
     }
-    return { same, types: el.matches('input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=image]),textarea,[contenteditable]:not([contenteditable=false])'), around: { x: around.left + scrollX, y: around.top + scrollY, width: around.right - around.left, height: around.bottom - around.top }, selector: nameOf(el), text: words(el), tag: el.localName, visible: shown(drawn), inView, outline: getComputedStyle(drawn).outlineStyle !== 'none' && Number.parseFloat(getComputedStyle(drawn).outlineWidth) > 0, coveredBy: inView && points.length && !hits.some(mine) ? nameOf(hits[0] ?? document.body) : null, ...round(boxOf(drawn)) };
+    return { same, thrown: got?.thrown, types: el.matches('input:not([type=button],[type=submit],[type=reset],[type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=image]),textarea,[contenteditable]:not([contenteditable=false])'), around: { x: around.left + scrollX, y: around.top + scrollY, width: around.right - around.left, height: around.bottom - around.top }, selector: nameOf(el), text: words(el), tag: el.localName, visible: shown(drawn), inView, outline: getComputedStyle(drawn).outlineStyle !== 'none' && Number.parseFloat(getComputedStyle(drawn).outlineWidth) > 0, coveredBy: inView && points.length && !hits.some(mine) ? nameOf(hits[0] ?? document.body) : null, ...round(boxOf(drawn)) };
   };
 
   const cover = new CSSStyleSheet();
@@ -968,7 +984,7 @@ function install() {
     }
   };
 
-  window.__measure = { hideText, floating, liftFloating, putBack, sight, reveal, rest, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, spill, overflow, clipped, outside, splits, torn, cutAway, noRoom, spaceOut, enlarge, outline, scripts, fields, moving, focused, follow, skip, release, giveBack, places, habits };
+  window.__measure = { hideText, floating, liftFloating, putBack, sight, reveal, rest, nameOf, boxOf: (el) => round(boxOf(el)), targets, fakeControls, texts, spill, overflow, clipped, outside, splits, torn, cutAway, noRoom, spaceOut, enlarge, outline, scripts, fields, moving, focused, follow, skip, leaves, release, giveBack, places, habits };
 }
 
 export async function prepare(page) {
@@ -1257,20 +1273,37 @@ export async function focusWalk(page, lens, limit = 40) {
   const stops = [];
   const isAt = (stop) => (other) => other?.selector === stop.selector && other.x === stop.x && other.y === stop.y;
   const pass = () => page.evaluate(() => window.__measure.skip());
+  const threw = new Set(); // stops that were drawn anew after they had been looked at, just before the next Tab
   let [lost, back, twice] = [null, false, false];
   for (let step = 0; stops.length < limit && step < limit * 3; step += 1) {
     await page.evaluate(() => window.__measure.follow());
     await page.press('Tab');
     const stop = await page.evaluate(() => window.__measure.focused());
     if (!stop) break;
+    if (stop.thrown) {
+      // This Tab did not go on: it began again where the part of the page begins that was drawn anew. That may happen once.
+      const from = stops.findIndex(isAt(stop.thrown));
+      if (threw.has(from)) stops[from].torn = true;
+      else if (from >= 0) threw.add(from);
+      back = true;
+    }
+    delete stop.thrown;
+    const known = stops.findIndex(isAt(stop));
     if (stop.gone) {
       // The first time it may only have been drawn anew. The second time nobody gets past it.
-      if (isAt(stop)(lost)) { stops.push({ ...stop, torn: true }); await pass(); }
+      if (isAt(stop)(lost)) {
+        if (known < 0) stops.push({ ...stop, torn: true });
+        else stops[known].torn = true;
+        await pass();
+      }
       [lost, back] = [stop, true];
       continue;
     }
-    const known = stops.findIndex(isAt(stop));
-    if (back && known >= 0) { if (stops[known].torn) await pass(); continue; }
+    if (back && known >= 0) {
+      if (threw.has(known) && !stops[known].torn) stops[known].torn = await page.evaluate(() => window.__measure.leaves());
+      if (stops[known].torn) await pass();
+      continue;
+    }
     back = false;
     if (known === 0) break;
     const again = known >= 0 && known === stops.length - 1;

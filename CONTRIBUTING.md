@@ -12,6 +12,7 @@ Thank you for contributing! Whether you are fixing an Expo SDK compatibility qui
 - `tests/starter-scripts.test.mjs` — Node unit/integration tests for starter scripts, build guards, and repo signals.
 - `tests/design-scripts.test.mjs`, `tests/native-parts.test.mjs`, `tests/flow-walk.test.mjs`, `tests/screen-measure.test.mjs`, `tests/expo-walk.test.mjs` — Node tests for the scripts of the two UI/UX skills. `UX_EXPO_WALK=58 node --test tests/expo-walk.test.mjs` walks a real app on that Expo SDK (about 1 GB from npm).
 - `tests/media-scripts.test.mjs`, `tests/video-commands.test.mjs` — the same for the graphic, motion and video skills; the second one runs the commands of `references/ffmpeg.md` as they stand there. What needs a browser or ffmpeg is skipped on a machine without them.
+- `tests/video-maker.test.mjs` — the folder of a new film, which scenes a change makes old, and editing and checking on small films with planted faults.
 
 ## Authoring & compatibility rules
 

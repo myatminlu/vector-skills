@@ -529,7 +529,9 @@ async function pressedTwice(context) {
       await visitor.setMode('hold');
       under = await twoPresses(visitor, go, target.spot);
       await until(() => visitor.writes.length > at, 2500);
-      await sleep(700);
+      // On a slow machine the second one leaves late. A page that sends only one costs this wait.
+      await until(() => visitor.writes.length > at + 1, 2500);
+      await sleep(300);
     });
     const left = visitor.writes.slice(at);
     const shown = left.length > 1 && !left.some(({ form }) => form) && !doubled(left, record[i]) ? await keep(visitor, setup, flow.folder, `${picture}-twice`) : null;

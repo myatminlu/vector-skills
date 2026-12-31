@@ -1,0 +1,15 @@
+// One world: the film is inside the thing. Wheels of brass, the camera between them; everything that happens, happens here.
+import * as THREE from 'three';
+import { play, lamps, type } from '../real.js';
+import { mat, mesh } from '../set.js';
+import { TAU, DEG } from '../util.js';
+const wheel = (r, n, { w = 1.1, spokes = 5, color = '#d9a850' } = {}) => {
+  const s = new THREE.Shape(), d = TAU * r / n * .42; for (let i = 0; i < n; i++) { const a = i / n * TAU, p = (R, q) => [Math.cos(a + q / r) * R, Math.sin(a + q / r) * R]; for (const [R, q] of [[r - d, -d * .62], [r + d * .3, -d * .5], [r + d, -d * .16], [r + d, d * .16], [r + d * .3, d * .5], [r - d, d * .62]]) { const [x, y] = p(R, q); i || R !== r - d || q > 0 ? s.lineTo(x, y) : s.moveTo(x, y); } }
+  for (let i = 0; i < spokes; i++) { const h = new THREE.Path(), a0 = (i + .11) / spokes * TAU, a1 = (i + .89) / spokes * TAU, R = r * .82, q = r * .30; h.absarc(0, 0, R, a0, a1, false); h.absarc(0, 0, q, a1 - .12, a0 + .12, true); s.holes.push(h); }
+  const g = new THREE.Group(), m = mat({ color, metalness: 1, roughness: .30, env: 1.2 }), e = mesh(new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelSize: .10, bevelThickness: .10, bevelSegments: 2, curveSegments: 40 }).translate(0, 0, -w / 2), m), steel = mat({ color: '#aab4bf', metalness: 1, roughness: .22 }), axle = mesh(new THREE.CylinderGeometry(r * .07, r * .07, w * 9, 32).rotateX(Math.PI / 2), steel), hub = mesh(new THREE.CylinderGeometry(r * .17, r * .17, w * 1.5, 48).rotateX(Math.PI / 2), m); g.add(e, axle, hub); return g;
+};
+export default S => { S.words(0, null); const { $, shot } = play(S); shot(null, s => lamps(s, { key: 10, front: 4, edge: 5, top: 2.4, side: 1.2, sun: 1.6, bg: '#120b06', tint: '#ffb866', fog: .006, keyAt: [-.5, .5, .7] }), { grade: { vig: .5, bloom: .3 } }, async K => {
+  const plate = mesh(new THREE.PlaneGeometry(400, 260), mat({ color: '#5a3f22', metalness: 1, roughness: .48 })); plate.position.z = -14; K.P.add(plate); const L = [[0, 0, 0, 11, 44, 1], [16.6, 5.2, 1.2, 6.2, 25, -44 / 25], [-8.6, 16.2, -4.5, 7.2, 29, -44 / 29], [10, -15.4, -5.2, 7.4, 30, -44 / 30], [25.5, -9.5, -8, 12, 48, .5], [27, 17.5, -7, 8.8, 36, .8], [-15, -21, -9, 11, 44, -.6], [2, 23, -9, 10, 40, .7]].map(([x, y, z, r, n, k], i) => { const w = K.add(wheel(r, n, { w: 1.3, color: i % 3 === 1 ? '#c9854a' : i % 3 ? '#e0b868' : '#d29a45' }), x, y, z); return [w, k, i]; });
+  const ruby = mat({ color: '#a80f2c', roughness: .08, clearcoat: 1, env: 1.4 }); for (const [x, y] of [[0, 0], [16.6, 5.2]]) K.add(mesh(new THREE.SphereGeometry(1.35, 32, 20).scale(1, 1, .6), ruby), x, y, 6.2); K.run(t => L.forEach(([w, k, i]) => { const tick = Math.floor(t * 4) + Math.min(1, (t * 4 % 1) * 5); w.rotation.z = tick * k * .07 + i * .4; }));
+  type(K.ui, [['Where does', $('Where')], ['the morning', $('the'), 'big'], ['go?', $('go'), 'accent']], { y: 0, big: 150, small: 78 }); return K.view({ d: 66, az: 62, el: 6, at: [-17, 1, 0], fov: 30, lens: .5 }, { d: 58, az: 68, el: 4 });
+}); };
