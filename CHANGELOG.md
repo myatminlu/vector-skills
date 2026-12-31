@@ -2,6 +2,19 @@
 
 All notable changes to `vector-skills` will be documented in this file.
 
+## [1.4.0] - 2026-12-31
+
+### Added
+- `ui-ux-audit` learns to think while it looks, instead of only holding rules against a page. Three whole audits with and without the skill had shown where it was weak: it did not start from what the client wants to do, it passed odd things by, it gave 127 rules the same weight, and its script said "nothing broke" while a menu had disappeared.
+  - `references/thinking.md`: three questions before the product is opened (what will they do on the day after they have read it, what do they need for that, what would they be sorry to learn only afterwards), one sentence before every press (what should come, and what should stay), one thing changed at a time until an odd thing can be switched on and off, and five directions for each finding (where else, whom has it hit already, together with the others, what does my repair touch, what would make it right as it is). A notebook keeps what is still open, and `report.mjs` names it.
+  - `scripts/step.mjs` goes through a website one press at a time. It presses nothing before it is told what should come and what should stay. Then it says what came, what is new, what has gone from the bars and the page, and whether the page is the same for people who open its address. The browser stays open between the calls, two folders are two people, and at the end it names what was seen and never pressed. On anything that is no test system it holds back what would save, order, pay or sign in.
+  - `scripts/rules.mjs` looks rules up. About ten are chosen for a product after it has been seen, instead of reading all of them.
+  - The report follows what they do next: for a page that is going to be changed it shows the page after the repairs beside the page of today, the new order of its parts and every text (`pages`, `assets/findings.page.json`).
+- Three evals for it: an odd thing that nobody can reproduce, a page that is rebuilt next week, a repair that broke its neighbour.
+
+### Changed
+- `flow-walk.mjs` opens every page that a press led to once more by its address, and names what is missing on the one that people reach by the press: a menu, a search, a way to sign in.
+
 ## [1.3.1] - 2026-12-31
 
 ### Fixed
