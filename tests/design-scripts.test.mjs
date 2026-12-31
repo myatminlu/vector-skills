@@ -25,6 +25,8 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
 const has = (command, args) => spawnSync(command, args, { stdio: 'ignore' }).status === 0;
 /** The test runner of Playwright, where a machine has one: the tests that `tests` writes are run with it. */
 const playwright = (() => { try { return createRequire(import.meta.url).resolve('playwright/test'); } catch { return null; } })();
+/** Small packages in the place of the network, for the scripts that fetch fonts by name. */
+const registry = pathToFileURL(path.join(root, 'tests/fake-registry.mjs')).href;
 const needs = {
   browser: (() => { try { return findBrowser() ? false : 'no browser'; } catch { return 'no browser'; } })(),
   ffmpeg: has('ffmpeg', ['-version']) && has('ffprobe', ['-version']) ? false : 'no ffmpeg',
@@ -2010,24 +2012,9 @@ General,nowhere,Nobody says this,ဘယ်သူမှ,16,"not seen on any scree
   });
 
   test('fonts.mjs leaves the Latin letters to a family for them that is named after the font of a script', async () => {
-    // Two small packages take the place of the network: a font for Burmese that has Latin letters too, and one with nothing else.
-    write('registry.mjs', `import { createHash } from 'node:crypto';
-      import zlib from 'node:zlib';
-      process.env.TMPDIR = process.env.TEMP = process.env.TMP = ${JSON.stringify(path.join(tmp, 'kept'))};
-      const file = (name, text) => { const head = Buffer.alloc(512); head.write('package/' + name); head.write(Buffer.byteLength(text).toString(8).padStart(11, '0'), 124); const body = Buffer.alloc(Math.ceil(Buffer.byteLength(text) / 512) * 512); body.write(text); return Buffer.concat([head, body]); };
-      const pack = (family, id, ranges) => zlib.gzipSync(Buffer.concat([
-        file('metadata.json', JSON.stringify({ family, weights: [400], styles: ['normal'], license: { type: 'OFL-1.1' } })), file('unicode.json', JSON.stringify(ranges)), file('LICENSE', 'free'),
-        ...Object.keys(ranges).map((part) => file('files/' + id + '-' + part + '-400-normal.woff2', part)), Buffer.alloc(1024)]));
-      const packages = { 'leaf-script': pack('Leaf Script', 'leaf-script', { myanmar: 'U+1000-109F', latin: 'U+0000-00FF', 'latin-ext': 'U+0100-02BA' }), 'plain-sans': pack('Plain Sans', 'plain-sans', { latin: 'U+0000-00FF', cyrillic: 'U+0400-045F' }) };
-      globalThis.fetch = async (url) => {
-        const id = Object.keys(packages).find((name) => url.includes(name));
-        if (!id || url.includes('variable')) return new Response('', { status: 404 });
-        const bytes = packages[id];
-        return url.endsWith('.tgz') ? new Response(bytes) : Response.json({ dist: { tarball: 'https://registry.npmjs.org/' + id + '-1.0.0.tgz', integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64') } });
-      };`);
     const fonts = async (folder, ...args) => {
       fs.mkdirSync(path.join(tmp, folder), { recursive: true });
-      const out = await run('--import', [pathToFileURL(path.join(tmp, 'registry.mjs')).href, path.join(designer, 'scripts/fonts.mjs'), folder, ...args]);
+      const out = await run('--import', [registry, path.join(designer, 'scripts/fonts.mjs'), folder, ...args]);
       return { out, faces: [...read(`${folder}/fonts.css`).matchAll(/font-family: "([^"]+)".*?url\("fonts\/[a-z]+-[a-z]+-([a-z-]+?)-400.*?unicode-range: ([^;]+);/g)].map(([, family, part, range]) => `${family} ${part} ${range.split(',')[0]}`) };
     };
     const both = await fonts('face/one', 'Leaf Script', 'Plain Sans');
@@ -2044,6 +2031,23 @@ General,nowhere,Nobody says this,ဘယ်သူမှ,16,"not seen on any scree
     for (const { out } of [both, await fonts('face/five', 'Leaf Script'), await fonts('face/six', 'Plain Sans')]) assert.doesNotMatch(out, hint);
     assert.match((await fonts('face/four', 'Plain Sans', 'Leaf Script')).out, hint);
     assert.match((await fonts('face/six', 'Leaf Script')).out, hint);
+  });
+
+  test('fonts by name: the newest package in the form that is known, and plain words when there is only another', { skip: needs.browser }, async () => {
+    fs.mkdirSync(path.join(tmp, 'form'), { recursive: true });
+    await run('--import', [registry, path.join(designer, 'scripts/fonts.mjs'), 'form', 'Leaf Script']);
+    assert.match(read('form/fonts.css'), /font-family: "Leaf Script"/, 'neither 5.0.9 nor 6.0.0');
+    assert.match(await run('--import', [registry, path.join(designer, 'scripts/fonts.mjs'), 'form', 'New Sans'], 2), /"New Sans" only in a form that this script cannot read yet/);
+    // The report comes with its own font without being asked. When that cannot be had, it is written all the same.
+    const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.example.json'), 'utf8'));
+    const report = (name, language) => {
+      write(`form/${name}.json`, JSON.stringify({ ...example, language, findings: example.findings.map((finding) => ({ ...finding, evidence: [] })) }));
+      return run('--import', [registry, path.join(audit, 'scripts/report.mjs'), `form/${name}.json`, '--out', `form/${name}`, '--no-pdf']);
+    };
+    assert.doesNotMatch(await report('own', 'en'), /could not be loaded/);
+    assert.match(read('form/own/report.html'), /@font-face \{ font-family: "Source Sans 3"/);
+    assert.match(await report('without', 'th'), /Noto Sans Thai could not be loaded, so the report uses the letters of this computer/);
+    assert.match(read('form/without/report.html').replaceAll('\u00a0', ' '), /too pale to read in daylight/);
   });
 
   test('tokens.mjs adds a colour of its own only if it can be read', async () => {

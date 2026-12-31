@@ -313,6 +313,17 @@ ${pair(100, 0.03)}${pair(500, 0.08)}${pair(900, 0.15)}
 
   // ---- motion-design
 
+  test('a font fetched by name comes from the newest package that holds files which can be unpacked', async () => {
+    write('fetch.mjs', `import { fetchFont } from ${JSON.stringify(pathToFileURL(graphic('lib/font.mjs')).href)};
+      try { console.log(JSON.stringify(await fetchFont({ name: process.argv[2], text: 'မြန်မာ Ab' }, 'type'))); } catch ({ message }) { console.log(message); }`);
+    const fetched = (name) => run('--import', [pathToFileURL(path.join(root, 'tests/fake-registry.mjs')).href, 'fetch.mjs', name]);
+    const { family, files, licence } = JSON.parse(await fetched('Leaf Script'));
+    assert.deepEqual([family, files.map((file) => path.basename(file)), licence], ['Leaf Script', ['leaf-script-myanmar-400.ttf', 'leaf-script-latin-400.ttf'], 'OFL-1.1']);
+    const font = fs.readFileSync(path.join(tmp, 'type/leaf-script-myanmar-400.ttf'));
+    assert.deepEqual([font.readUInt32BE(0), font.toString('latin1', 12, 16), font.toString('latin1', 28, 35)], [0x00010000, 'name', 'myanmar']);
+    assert.match(await fetched('New Sans'), /^Fontsource has "New Sans" only in a form that this script cannot read yet/);
+  });
+
   test('easing.mjs says what a curve does and writes it for each platform', async () => {
     assert.match(await run(motion('easing.mjs'), ['standard', '--for', 'css']), /cubic-bezier\(0\.2, 0, 0, 1\)/);
     const spring = await run(motion('easing.mjs'), ['physics:380,30', '--for', 'css,swiftui,compose,reanimated']);

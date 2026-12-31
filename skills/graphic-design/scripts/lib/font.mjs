@@ -107,18 +107,30 @@ function untar(packed) {
 
 const covers = (ranges, code) => ranges.split(',').some((range) => { const [from, to] = range.trim().replace(/^U\+/i, '').split('-'); const low = Number.parseInt(from.replace(/\?/g, '0'), 16); return code >= low && code <= (to ? Number.parseInt(to, 16) : Number.parseInt(from.replace(/\?/g, 'F'), 16)); });
 
+/** A package that comes in another form than the one that is read here. */
+const otherForm = (name) => new UserError(`Fontsource has "${name}" only in a form that this script cannot read yet. Take another font, or pass a font file.`);
+
+/** The newest 5.x of a package. From 6.0.0 on they come without the two files that say which letters and weights are in them. */
+function newest(about, name) {
+  const { versions } = JSON.parse(about);
+  const known = Object.keys(versions).filter((version) => /^5\.\d+\.\d+$/.test(version)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  if (!known.length) throw otherForm(name);
+  return versions[known.at(-1)];
+}
+
 /**
  * Puts the files of one font that hold these letters into a folder: static .ttf files, the licence and the lines for the
  * style sheet. Returns { family, weight, files, css, licence, credit }.
  */
 export async function fetchFont({ name, weight, italic = false, text }, folder) {
   const id = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-');
-  const about = await download(`https://registry.npmjs.org/@fontsource%2F${id}/latest`);
+  const about = await download(`https://registry.npmjs.org/@fontsource%2F${id}`);
   if (!about) throw new UserError(`Fontsource has no font called "${name}". Look it up on fontsource.org or fonts.google.com, or pass a font file.`);
-  const { dist } = JSON.parse(about);
+  const { dist } = newest(about, name);
   const packed = await download(dist.tarball);
   if (!packed || `sha512-${createHash('sha512').update(packed).digest('base64')}` !== dist.integrity) throw new UserError(`The download of "${name}" is damaged. Try again.`);
   const files = untar(packed);
+  if (!files.has('package/metadata.json')) throw otherForm(name);
   const meta = JSON.parse(files.get('package/metadata.json'));
   const ranges = JSON.parse(files.get('package/unicode.json') ?? '{}');
   const heavy = weight ?? (meta.weights.includes(700) ? 700 : meta.weights.at(-1));

@@ -42,12 +42,23 @@ function untar(packed) {
   return files;
 }
 
+/** A package that comes in another form than the one that is read here. */
+const otherForm = (name) => new UserError(`Fontsource has "${name}" only in a form that this script cannot read yet. Take another font, or its file from fontsource.org.`);
+
+/** The newest 5.x of a package. From 6.0.0 on they come without the two files that say which letters and weights are in them. */
+function newest(about, name) {
+  const { versions } = JSON.parse(about);
+  const known = Object.keys(versions).filter((version) => /^5\.\d+\.\d+$/.test(version)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  if (!known.length) throw otherForm(name);
+  return versions[known.at(-1)];
+}
+
 /** { id, files, meta, ranges, variable } of a font family, or null when there is none of that name. */
 export async function fontPackage(name, { variable = false } = {}) {
   const id = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-');
-  const about = await download(`https://registry.npmjs.org/@fontsource${variable ? '-variable' : ''}%2F${id}/latest`);
+  const about = await download(`https://registry.npmjs.org/@fontsource${variable ? '-variable' : ''}%2F${id}`);
   if (!about) return null;
-  const { dist } = JSON.parse(about);
+  const { dist } = newest(about, name);
   const sound = (bytes) => bytes && `sha512-${createHash('sha512').update(bytes).digest('base64')}` === dist.integrity;
   const kept = path.join(os.tmpdir(), 'skill-fonts', path.basename(dist.tarball));
   let packed = fs.existsSync(kept) ? fs.readFileSync(kept) : null;
@@ -57,6 +68,7 @@ export async function fontPackage(name, { variable = false } = {}) {
     try { fs.mkdirSync(path.dirname(kept), { recursive: true }); fs.writeFileSync(kept, packed); } catch { /* then without a copy */ }
   }
   const files = untar(packed);
+  if (!files.has('package/metadata.json')) throw otherForm(name);
   return { id, files, variable, meta: JSON.parse(files.get('package/metadata.json')), ranges: JSON.parse(files.get('package/unicode.json') ?? '{}') };
 }
 
