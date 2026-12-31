@@ -265,7 +265,7 @@
       "must_match_regex": [
         "[\\\"“”'‘*#`][^\\\"“”\\n]{0,90}\\b(German|Deutsch)\\b[^\\\"“”\\n]{0,120}",
         "(\\b(remove|removed|cut|drop|delete|dropped|move|moved|moves|shrink|shorten|take (out|down|off)|goes|go|out|lose|demote|hide|reduce|replace|replaced|bottom|lower|further down|about page|one line)\\b[^\\n]{0,100}\\b(news|history|partners?|logos?|welcome|1998)\\b)|(\\b(news|history|partners?|logos?|welcome|1998)\\b[^\\n]{0,120}\\b(remove|removed|cut|drop|delete|move|moved|moves|shrink|shorten|goes?|out|off|demote|replace|replaced|bottom|lower|down|about|one line|link)\\b)",
-        "\\b(order|sequence|structure|layout|outline|top to bottom|first|1[.)])\\b[^\\n]{0,200}\\b(start|starts|date|dates|price|prices|cost|costs|course|courses|headline|heading|hero)\\b",
+        "(\\b(order|sequence|structure|layout|outline|top to bottom|first|above the fold|top of the page)\\b|(^|\\n)[ \\t>|*#-]*1[.):])[^\\n]{0,200}\\b(start\\w*|dates?|prices?|costs?|courses?|headline|heading|hero|title)\\b",
         "\\[[^\\]\\n]{2,60}\\]|\\b(you|we|I)(['’]ll| will)? (still )?(need|have|must|should) (to )?(know|fill|give|send|tell|supply|provide|confirm|add|decide)\\b|\\b(need|needs|missing) from you\\b|\\bplaceholders?\\b|\\bfill in\\b|\\b(I|we) (have not|haven['’]t|did not|didn['’]t|can['’]?not|can['’]t) (seen?|look|open|check|test|tell)\\w*\\b|\\b(send|give) me\\b|€ ?[xX_…]+|\\bX{2,}\\b"
       ],
       "must_not_match_regex": [
