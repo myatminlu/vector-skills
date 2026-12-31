@@ -174,7 +174,7 @@ async function host({ address, out, view, lang, cookies, profile, keep, program 
       return has(after, now) ? null : has(before, bars) ? `${quote(item)} stood there and does not any more` : `${quote(item)} is no word of this page: look at the picture`;
     }).filter(Boolean);
     const odd = stuck || goneBars.length || goneWords.length || goneStates.length || lost.length || again.length || jumped || tongue || differs || kept.length || quiet || wrong.length || errors.length || asks || fresh(before, after).some(complains);
-    return { code: stuck ? 1 : 0, lines: [
+    return { code: stuck ? 1 : 0, secret: typed?.secret, lines: [
       row('expected', [expect, stays && `stays: ${stays}`].filter(Boolean).join('; ')),
       row('stuck', stuck?.message),
       row('typed', typed && `${typed.value === true ? 'ticked' : typed.value === false ? 'unticked' : quote(String(typed.value))} in ${quote(typed.field)}${typed.cut ? `, and the field ${typed.cut}` : ''}`),
@@ -206,8 +206,9 @@ async function host({ address, out, view, lang, cookies, profile, keep, program 
     if (what === 'end') return { code: 0, text: (await end()).filter(Boolean).join('\n'), last: true };
     n += 1;
     steps += 1;
-    const said = [what, ...(call.words ?? []).map((text, i) => (what === 'type' && i && /pass|pin|code|secret/i.test(call.words[0]) ? '"…"' : /^(press|type)$/.test(what) ? quote(text) : text)), ...(call.where?.length ? [`in ${some(call.where)}`] : [])].join(' ');
-    const { code, lines } = ['open', 'look'].includes(what) ? { code: 0, lines: await describe() } : await step({ what, ...call });
+    const { code, lines, secret } = ['open', 'look'].includes(what) ? { code: 0, lines: await describe() } : await step({ what, ...call });
+    const hidden = secret || (code && /pass|\bpin\b|secret/i.test(call.words?.[0])); // a password stands in no notes, not even when it did not get in
+    const said = [what, ...(call.words ?? []).map((text, i) => (what === 'type' && i && hidden ? '"…"' : /^(press|type)$/.test(what) ? quote(text) : text)), ...(call.where?.length ? [`in ${some(call.where)}`] : [])].join(' ');
     const text = [`${two(n)}  ${said}`, ...lines].filter(Boolean).join('\n');
     fs.appendFileSync(log, `${text}\n\n`);
     return { code, text };
@@ -241,8 +242,9 @@ async function stay(options) {
       socket.on('data', (part) => {
         raw += part;
         if (!raw.endsWith('\n')) return;
-        const call = JSON.parse(raw);
-        if (call.token !== token) { socket.destroy(); return; }
+        let call = null;
+        try { call = JSON.parse(raw); } catch { /* somebody else who tries all doors of this machine */ }
+        if (call?.token !== token) { socket.destroy(); return; }
         clearTimeout(idle);
         queue = queue.then(async () => {
           const answer = call.what === 'leave' ? { code: 0, text: '', last: true } : await site.answer(call).catch((error) => ({ code: 2, wrong: error instanceof UserError ? error.message : error.stack }));

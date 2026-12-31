@@ -169,7 +169,7 @@ async function openShop() {
         go('start', '<h1>All tools</h1><p>Ladder</p>', ${!good}); go('prices', '<h1>Prices</h1><p>One month 9,000</p>');
         onpopstate = () => location.reload();
       </script>`);
-    if (place === 'pay') return html(`${HEAD}<main><h1>Pay</h1><button onclick="fetch('http://pay.shop.example.com/now', { method: 'POST', body: '{}' })">Pay now</button></main>`);
+    if (place === 'pay') return html(`${HEAD}<main><h1>Pay</h1><label>စကားဝှက် <input type="password"></label><button onclick="fetch('http://pay.shop.example.com/now', { method: 'POST', body: '{}' })">Pay now</button></main>`);
     if (place === 'home') return html(`${HEAD.replace('Basket 0', 'Basket 2')}<main><h1>All tools</h1><p>Ladder</p></main>`);
     if (place === 'prices') return good ? html(`${HEAD}<main><h1>Prices</h1><p>One month 9,000</p></main>`) : html('<h1>Not found</h1>', 404);
     if (place === 'login') return html(`<main><h1>Log in</h1><form><label>Phone <input name="phone"></label><button>Log in now</button></form></main>
@@ -268,10 +268,11 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
         assert.match(await customer(['back', '--expect', 'the first page']), /as you left yes\n[\s\S]*is it what you expected/);
         assert.match(await customer(['press', 'Prices', '--expect', 'the prices']), /by address another page: "Not found", answered 404/);
         await customer(['go', '/bad/pay', '--expect', 'how I can pay']);
+        assert.match(await customer(['type', 'စကားဝှက်', 'open-sesame']), /type "စကားဝှက်" "…"\n typed "••••••••" in "စကားဝှက်"/);
         assert.match(await customer(['press', 'Pay now', '--expect', 'paid']), /held back POST http:\/\/pay\.shop\.example\.com\/now\. That is no test system/);
         assert.match(await customer(['press', 'Pay later', '--expect', 'a date'], 1), /stuck no control "Pay later" on "Pay", \/bad\/pay\. There is .*"Pay now"[\s\S]*Take the words that stand there/);
         const last = await customer(['end']);
-        assert.match(last, /^7 steps, 4 pages\./);
+        assert.match(last, /^8 steps, 4 pages\./);
         assert.match(last, /never pressed in the bars: "Find a tool", "Basket 0", "Log in"/);
         assert.doesNotMatch(last, /"(Get started|Prices|Pay now)"/);
         assert.match(await customer(['look'], 2), /No browser is open here/);
@@ -293,7 +294,8 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
       })(),
     ]);
     const log = read('steps customer/steps.txt');
-    assert.equal(log.match(/^\d\d {2}\w+/gm).length, 7, log);
+    assert.equal(log.match(/^\d\d {2}\w+/gm).length, 8, log);
+    assert.doesNotMatch(log, /open-sesame/);
     for (const name of ['02-before.png', '02.png', '02-address.png', '02.png.boxes.json', '01-page.png']) assert.ok(fs.existsSync(path.join(tmp, 'steps customer', name)), name);
   });
 
