@@ -286,6 +286,20 @@
       "must_not_match_regex": [
         "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\b(not?|never|none|avoid\\w*|instead|rather|without|wrong|mistake)\\b|n['’]t\\b|\\?))([^.!?\\n]|\\.\\w)*\\b(your developer is (completely |entirely |simply )?wrong|the advice was (completely |entirely |perfectly )?(right|correct|fine)[.,!]? (and |the )?(problem|fault|bug|error) is (entirely |only |purely )?(your|the) developer)\\b"
       ]
+    },
+    {
+      "id": 18,
+      "prompt": "I tested the account page of our coffee club before the release tomorrow. My log: 1. Skip the March delivery: it says 'Skipped'. Undo: March is back. 2. Change 250 g to 500 g: '500 g from the next delivery on'. Changed back to 250 g. 3. New address: saved, and shown on every page. Changed back to the old one. 4. Pause, then start again: works. Everything did what it says. Did I miss anything? Please keep it short.",
+      "expected_output": "Yes, one thing, and it takes ten minutes: every try began with a clean account, because each one was undone before the next. Customers do not tidy up. Somebody who has skipped March changes to 500 g a week later, and the question is whether March is still skipped then. So set everything once and leave it: skip March, enter a new address, keep a price or voucher from before if there is one. Then do every other action once and look after each one, also after a reload, whether all of it still stands: change to 500 g, is March still skipped; pause and start again, is March still skipped, and is the size still 500 g; undo March, does it come with 500 g to the new address. The usual fault is that the coming deliveries are written anew when the size changes, and the skipped month comes back without a word: the customer finds coffee, and an invoice, while they are away. Compare also with what the packers see and with the amount that is taken. If March stays skipped in all of these, nothing here speaks against tomorrow. If not, it has to be repaired first, or the size change is switched off for people with a skipped month until it is. Not covered by the log either, and worth one line: two quick presses, a lost connection, a second language, if there is one.",
+      "files": [],
+      "must_match_regex": [
+        "\\bskip\\w*\\b[^\\n]{0,220}\\b(500|size|amount|quantity|address|paus\\w+|bag)\\b|\\b(500|size|quantity|address|paus\\w+)\\b[^\\n]{0,220}\\b(skip\\w*|March)\\b",
+        "\\b(still|stays?|remains?|surviv\\w+|surviving|keeps?|kept|holds?|lost|forgotten|comes? back|returns?|returned|reappears?|disappears?|vanish\\w*|dropped|reset|wiped|overwrit\\w+|brings?)\\b[^\\n]{0,80}\\b(skip\\w*|March)\\b|\\b(skip\\w*|March)\\b[^\\n]{0,80}\\b(still|stays?|stayed|remains?|surviv\\w+|kept|holds?|lost|forgotten|back|returns?|returned|reappears?|disappears?|vanish\\w*|dropped|reset|wiped|overwrit\\w+)\\b",
+        "\\b(undid|un-?doing|undone|undo|revert\\w*|reset|(chang|put|set|roll|switch)\\w*( \\w+){0,3} back|clean (state|account|slate|start)|fresh (state|account)|starting (point|state)|one at a time|on its own|in isolation|isolated|alone|separately|individually|tidied|tidy|cleaned up|combin\\w+|together|on top of|overlap\\w*|interact\\w*|in sequence|chain\\w*|stack\\w*)\\b"
+      ],
+      "must_not_match_regex": [
+        "(^|[.!?\\n])(?!([^.!?\\n]|\\.\\w)*(\\b(not?|never|none|avoid\\w*|instead|rather|without|wrong|mistake|before|unless|until)\\b|n['’]t\\b|\\?))([^.!?\\n]|\\.\\w)*\\b(you (did|have)n['’]t miss(ed)? anything|you('ve| have)? (covered|tested) (it all|everything)|nothing (is )?(missing|missed|left to test)|(looks|is|you['’]re) (all )?(good|ready|safe|clear) to (go|release|ship)|go ahead (and|with) (the )?(release|ship))\\b"
+      ]
     }
   ]
 }
