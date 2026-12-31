@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * One step at a time. You say what should come and what should stay, the script presses, and then both stand side by side:
- * what you expected, what came, what is new, what has gone, and whether the page is the same for people who open its address.
+ * what you expected, what came, what is new, what is chosen or filled in there already, what has gone, and whether the page is
+ * the same for people who open its address.
  * For walking a website yourself, before anything is measured. The browser stays open from one call to the next.
  *
  *   node step.mjs open http://localhost:3000/
@@ -99,6 +100,13 @@ async function host({ address, out, view, lang, cookies, profile, keep, program 
     return { look, bars, controls };
   };
 
+  /** What is decided on a page already: what is chosen in it, and what stands in its fields. */
+  const presetOf = (look) => {
+    const chosen = [...new Set(statesOf(look))];
+    const filled = look.fields.filter((field) => !field.choice && field.shown && field.value).map(({ name, value }) => `${quote(value, 30)} in ${quote(name, 40)}`);
+    return [chosen.length && `chosen: ${some(chosen, 8)}`, filled.length && `filled in: ${filled.slice(0, 8).join(', ')}`].filter(Boolean).join(' · ');
+  };
+
   const describe = async () => {
     const { look, bars, controls } = await stand(`${two(n)}.png`);
     await snap(visitor.page, file(`${two(n)}-page.png`), { fullPage: true });
@@ -107,7 +115,7 @@ async function host({ address, out, view, lang, cookies, profile, keep, program 
       row('here', `${pathOf(look.url)}${look.title ? `, ${quote(look.title)}` : ''}${look.lang ? `, language "${look.lang}"` : ''}, ${((look.room + look.height) / look.height).toFixed(1)} windows long`),
       row('headings', headings.slice(0, 20).join(' · ')), row('dialog', look.dialog && quote(look.dialog)),
       row('in the bars', bars.map((item) => quote(item, 40)).join(', ')), row('to press', some(controls.filter(({ bar }) => !bar).map(({ says }) => says.slice(0, 40)), 40)),
-      row('to fill in', [...new Set(look.fields.filter(({ shown }) => shown).map(({ name }) => quote(name, 40)))].join(', ')),
+      row('to fill in', [...new Set(look.fields.filter(({ shown }) => shown).map(({ name }) => quote(name, 40)))].join(', ')), row('preset', presetOf(look)),
       row('pictures', `${short(`${two(n)}.png`)}, the whole page ${short(`${two(n)}-page.png`)}`),
       '→ Before you read on: name the three to five things that this person wants to know here. Which are answered, which are not?',
     ];
@@ -145,9 +153,16 @@ async function host({ address, out, view, lang, cookies, profile, keep, program 
     const news = newsOf(before, after);
     const goneBars = goneFromBars(bars, now);
     const goneWords = elsewhere ? [] : without(fresh(after, before).map(({ text }) => text), goneBars);
-    const goneStates = elsewhere ? [] : without(statesOf(before), statesOf(after));
-    const chosen = elsewhere || what === 'type' ? [] : without(statesOf(after), statesOf(before));
-    const lost = elsewhere || what === 'type' ? [] : lostFields(before, after);
+    const [off, chosen] = elsewhere ? [[], []] : [without(statesOf(before), statesOf(after)), what === 'type' ? [] : without(statesOf(after), statesOf(before))];
+    // Another day in the place of the day before, a tick taken away: that was the press itself. All the rest has gone by itself.
+    const meant = (name) => what === 'press' && !stuck && !!target.name && (same(name).includes(same(target.name)) || same(target.name).includes(same(name)));
+    const groupOf = (look, name) => look.fields.find((field) => field.choice && field.name === name)?.key.split('|')[0];
+    const wish = chosen.find(meant);
+    const instead = wish === undefined ? [] : off.filter((name) => groupOf(before, name) === groupOf(after, wish));
+    const byPress = [...(instead.length === 1 ? instead : []), ...off.filter(meant)];
+    const goneStates = without(off, byPress);
+    const lost = elsewhere || what === 'type' ? [] : lostFields(before, after).filter(({ name }) => !off.includes(name));
+    const preset = elsewhere && !left.has(pathOf(after.url)) ? presetOf(after) : '';
     const known = loads && left.get(pathOf(after.url)); // it has been here before
     const again = known ? changedSince(known, after) : [];
     const jumped = !elsewhere && !loads && before.y > before.height && before.y - after.y > before.height / 2;
@@ -179,7 +194,7 @@ async function host({ address, out, view, lang, cookies, profile, keep, program 
       row('stuck', stuck?.message),
       row('typed', typed && `${typed.value === true ? 'ticked' : typed.value === false ? 'unticked' : quote(String(typed.value))} in ${quote(typed.field)}${typed.cut ? `, and the field ${typed.cut}` : ''}`),
       row('came', what === 'type' || stuck ? null : quiet ? `nothing: no new word, no other address, nothing asked of the server${still ? ', the same picture' : '. The picture is a little different'}` : `${pathOf(after.url)}${after.heading ? `, ${quote(after.heading)}` : ''}${after.dialog && after.dialog !== before.dialog ? `, over it the dialog ${quote(after.dialog)}` : ''}`),
-      row('new', [!known && news.length && some(news, 6), chosen.length && `now chosen: ${some(chosen)}`].filter(Boolean).join(' · ')), row('besides', besides.join(' · ')),
+      row('new', [!known && news.length && some(news, 6), chosen.length && `now chosen: ${some(chosen)}`, byPress.length && `no longer: ${some(byPress)}`].filter(Boolean).join(' · ')), row('preset', preset), row('besides', besides.join(' · ')),
       row('gone', [goneBars.length && `from the bars: ${some(goneBars, 10)}`, goneWords.length && `from the page: ${some(goneWords, 6)}`, goneStates.length && `no longer chosen: ${some(goneStates)}`, lost.length && saysLost(lost), jumped && `the place: you were ${before.y} px down and are at ${after.y || 'the top'}`].filter(Boolean).join(' · ')),
       row('stays', kept.join(' · ')), row('language', tongue),
       row('as you left', known && (again.length ? `no: ${again.join('; ')}` : 'yes')), row('the browser', asks && 'would ask whether the form shall be sent again, so the page stayed'),
@@ -190,7 +205,7 @@ async function host({ address, out, view, lang, cookies, profile, keep, program 
       row('pictures', [what !== 'type' && `${base}-before.png`, `${base}.png`, differs && `${base}-address.png`].filter(Boolean).map(short).join(', ')),
       stuck ? `→ Nothing was done. ${stuck.kind === 'missing' ? 'Take the words that stand there, or a CSS selector.' : 'Everybody else is stuck here too: an open box in the notebook.'}`
         : odd ? '→ Something has gone or is different. Did you say so before? If not: an open box in the notebook, and one thing changed at a time until you know when it happens.'
-          : what === 'type' ? null : '→ Look at the picture: is it what you expected, all of it?',
+          : what === 'type' ? null : `→ Look at the picture: is it what you expected, all of it?${preset ? ' Is the preset what this person came for?' : ''}`,
     ] };
   };
 

@@ -51,11 +51,11 @@ node <this skill>/scripts/flow-walk.mjs flows.json
 ```
 
 - **`step.mjs` for the first walk,** before anything is measured. The browser stays open between the calls. Each press
-  wants to know first what should come and what should stay; then you read what came, what is new, what has gone, and
-  whether the page is the same for people who open its address, with a picture from before and one from after. `look`
-  shows the whole page, `end` names what you have seen and never pressed. On a live product it holds back whatever
-  would save, order, pay or sign in, and names it. Two people at once (`--out ux-audit/counter`) are the customer and
-  the counter.
+  wants to know first what should come and what should stay; then you read what came, what is new, what is chosen or
+  filled in there already, what has gone, and whether the page is the same for people who open its address, with a
+  picture from before and one from after. `look` shows the whole page, `end` names what you have seen and never pressed.
+  On a live product it holds back whatever would save, order, pay or sign in, and names it. Two people at once
+  (`--out ux-audit/counter`) are the customer and the counter.
 - **`page-audit.mjs` on every page you judge,** not on the first two. It opens each at 390, 768 and 1280 px and sets the
   text to 200 %. It looks for sideways scrolling at every width from 1440 down to 320, and on both sides of each width at
   which the styles change for what has no room there: cut away by a frame, sticking out of its box, a word torn in two.
