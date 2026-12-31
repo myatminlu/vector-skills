@@ -144,6 +144,40 @@ function flowsOf(origin, side) {
   };
 }
 
+/**
+ * Three pages that a press leads to. In /bad each is another one for people who open its address: the head has gone after
+ * "Get started", the server does not know /prices, and who is signed in is known only to the window it happened in.
+ */
+async function openShop() {
+  const HEAD = '<header><button aria-label="Find a tool">⌕</button><a href="#">Basket 0</a><a href="login">Log in</a></header>';
+  const written = [];
+  const server = http.createServer((request, response) => {
+    const { pathname } = new URL(request.url, 'http://x');
+    const [, side, place = ''] = pathname.split('/');
+    const good = side === 'good';
+    const signedIn = /who=su/.test(request.headers.cookie ?? '');
+    const html = (body, status = 200) => { response.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }); response.end(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Tools</title>${body}</html>`); };
+    if (request.method !== 'GET') {
+      written.push(`${request.method} ${pathname}`);
+      response.writeHead(200, { 'content-type': 'application/json', ...(good ? { 'set-cookie': 'who=su; Path=/' } : {}) });
+      return response.end('{}');
+    }
+    if (place === '') return html(`${HEAD}<main><h1>Borrow a tool</h1><p><a id="start" href="/${side}/home">Get started</a></p><p><a id="prices" href="/${side}/prices">Prices</a></p></main>
+      <script>
+        const go = (id, words, bare) => { document.getElementById(id).onclick = (event) => { event.preventDefault(); history.pushState(null, '', event.target.href); if (bare) document.querySelector('header').remove(); document.querySelector('main').innerHTML = words; }; };
+        go('start', '<h1>All tools</h1><p>Ladder</p>', ${!good}); go('prices', '<h1>Prices</h1><p>One month 9,000</p>');
+        onpopstate = () => location.reload();
+      </script>`);
+    if (place === 'home') return html(`${HEAD.replace('Basket 0', 'Basket 2')}<main><h1>All tools</h1><p>Ladder</p></main>`);
+    if (place === 'prices') return good ? html(`${HEAD}<main><h1>Prices</h1><p>One month 9,000</p></main>`) : html('<h1>Not found</h1>', 404);
+    if (place === 'login') return html(`<main><h1>Log in</h1><form><label>Phone <input name="phone"></label><button>Log in now</button></form></main>
+      <script>document.querySelector('form').onsubmit = async (event) => { event.preventDefault(); await fetch('/${side}/session', { method: 'POST', body: '{}' }); ${good ? "location.href = 'me';" : "sessionStorage.who = 'su'; location.href = 'me';"} };</script>`);
+    return html(`<main><h1>Please log in</h1></main><script>if (${signedIn} || sessionStorage.who) document.querySelector('main').innerHTML = '<h1>Your tools</h1><p>Ladder until Friday</p>';</script>`);
+  });
+  await new Promise((resolve) => { server.listen(0, resolve); });
+  return { written, origin: `http://localhost:${server.address().port}`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
 // ------------------------------------------------------------------------------------------------ the tests
 
 describe('flow-walk.mjs', { concurrency: 3 }, () => {
@@ -179,6 +213,32 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
     assert.ok(compareWrites(one, { ...one, body: one.body.replace('0f8b', '77aa') }).same);
     assert.deepEqual(compareWrites({ ...one, body: '{"id":5,"on":true}' }, { ...one, body: '{"id":5,"on":false}' }), { same: false, record: true });
     assert.deepEqual(compareWrites({ ...one, path: '/orders/5' }, { ...one, path: '/orders/6' }), { same: false, record: false });
+  });
+
+  test('a page that a press leads to is held against the same page opened by its address', { skip: noBrowser }, async (context) => {
+    const site = await openShop();
+    context.after(site.close);
+    const flowsFor = (side) => ({ start: `${site.origin}/${side}/`, flows: [
+      { name: 'Begin', steps: [{ press: 'Get started', sees: 'All tools' }] },
+      { name: 'Prices', steps: [{ press: 'Prices', sees: 'One month' }] },
+      { name: 'My tools', steps: [{ open: `/${side}/login`, type: { Phone: '09 123 456' }, press: 'Log in now', sees: 'Your tools' }] },
+    ] });
+    const [bad, good] = await Promise.all(['bad', 'good'].map(async (side) => {
+      const said = await run([write(`shop ${side}.json`, flowsFor(side)), '--out', `shop ${side}`, '--no-trouble', '--no-keyboard']);
+      return { said, report: read(`shop ${side}/flows.md`), flows: JSON.parse(read(`shop ${side}/flows.json`)).flows };
+    }));
+    const found = ({ flows }) => flows.map(({ findings }) => findings.map(({ step, kind }) => `${step} ${kind}`).join(' '));
+    assert.deepEqual(found(bad), ['1 frame', '1 address', '1 address'], bad.report);
+    assert.match(bad.report, /after "Get started" the page has no "Find a tool", "Basket 2", "Log in"\.\*\*/);
+    assert.match(bad.report, /\/bad\/prices is another page when it is opened by its address\.\*\* After "Prices" it is "Prices"\. In a window of its own comes "Not found", answered 404\./);
+    assert.match(bad.report, /After "Log in now" it is "Your tools"\. In a window of its own comes "Please log in"\./);
+    assert.match(bad.report, /\[after the press\]\(1-begin\/01-get-started-came\.png\), \[opened by its address\]\(1-begin\/01-get-started-address\.png\)/);
+    assert.ok(fs.existsSync(path.join(tmp, 'shop bad/1-begin/01-get-started-address.png.boxes.json')));
+    // A basket that has filled meanwhile is the same button, and nobody is signed out by a second window.
+    assert.deepEqual(found(good), ['', '', ''], good.report);
+    assert.match(good.report, /Opened once more by its address, in a window of its own: \/good\/home \(step 1\)\. It is the same page/);
+    assert.match(good.report, /\/good\/me \(step 1\)\. It is the same page/);
+    for (const side of ['bad', 'good']) assert.equal(site.written.filter((one) => one === `POST /${side}/session`).length, Number((side === 'bad' ? bad : good).report.match(/POST \/\w+\/session \((\d+) times?\)/)[1]));
   });
 
   for (const [side, expected] of [

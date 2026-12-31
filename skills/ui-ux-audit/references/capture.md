@@ -61,7 +61,8 @@ node <this skill>/scripts/flow-walk.mjs flows.json
 - **Beside each picture** lies `<picture>.boxes.json`: where every text and control stands. So the report can mark and
   cover a place by its words.
 - **A state that only a walk reaches** (a full basket, a payment that is running): `flow-walk.mjs` takes a picture of
-  every step. For anything else write a small script in the project's folder, with the same browser:
+  every step. For anything else write a small script in the project's folder, with the same browser. Take a picture
+  before and after every press, and look at both before you write the next line:
 
 ```js
 import { launch, sleep } from '<this skill>/scripts/lib/browser.mjs';
@@ -92,9 +93,11 @@ await browser.close();
 - **`failure-states.mjs`** changes the answers of the server only inside its own browser: late, 500, offline, empty,
   very long. It cannot change data that the server writes into the HTML; there, use an account without data and one with
   too much. It is about loading; what happens when saving fails, `flow-walk.mjs` finds out.
-- **`flow-walk.mjs`** walks whole tasks and disturbs them (`tasks-and-heuristics.md`, 2). It really presses, sends and
-  books, several times: only on a test system, or on tasks that write nothing. With `--profile` or `--cookie` it begins
-  signed in. It does not look into frames, so a payment form from another company has to be tried by hand.
+- **`flow-walk.mjs`** walks whole tasks, disturbs them, and holds every page that a press led to against the same page
+  opened by its address (`tasks-and-heuristics.md`, 2). It really presses, sends and books, several times: only on a
+  test system, or on tasks that write nothing. With `--no-trouble --no-keyboard` it only walks and compares. With
+  `--profile` or `--cookie` it begins signed in. It does not look into frames, so a payment form from another company
+  has to be tried by hand.
 - **Long pages:** a full-page picture does not trigger what appears on scrolling. Judge such pages by scrolling with a
   real browser.
 - Session expiry, countdowns, "only 2 left": open the page twice in fresh sessions some seconds apart and compare. Fresh

@@ -2,7 +2,8 @@
 /**
  * Walks a task through a running website the way a person does: presses the words on the screen, fills in the fields, looks
  * where that leads. Then the same again with everything going wrong: pressed twice, a slow answer, a lost answer, a server
- * that refuses, no connection, the keyboard alone, the Back button.
+ * that refuses, no connection, the keyboard alone, the Back button. And every page that a press led to is held against the
+ * same page opened by its address: is it another one, is its menu missing?
  *
  * IT REALLY DOES WHAT THE STEPS SAY, SEVERAL TIMES. A flow that reserves a ladder reserves up to six of them, and what it
  * sends on the way there, a sign-in or an earlier form, goes out about a dozen times. It belongs on a test system with test data,
@@ -21,7 +22,7 @@
  *   too. A list takes its visible words, a date 2027-03-15. {n} in a text is a number that differs in every run.
  *
  * Options: --out <dir> (default ux-audit/flows) · --view phone | desktop | 768x1024 · --flow <words in its name> · --test <file.spec.ts>
- *          --no-trouble · --no-keyboard · --no-back      leave out what goes wrong, the keyboard, the Back button
+ *          --no-trouble · --no-keyboard · --no-back      leave out what goes wrong, the keyboard, Back and the addresses
  *          --api <text>       tries what is sent to addresses with this text too. Another port of the site and a sister of its
  *                             name (api.shop.example beside www.shop.example) belong to it without that
  *          --cookie <name=value> (may be repeated) · --lang <code> · --profile <dir> a browser profile that is signed in
@@ -246,14 +247,15 @@ async function keep(visitor, setup, folder, name) {
 /** What can be found, and how bad it is. The first group breaks the task or tells people something untrue. */
 const KINDS = {
   stops: 100, claim: 95, records: 90, forgotten: 88, lost: 85, silent: 80, stuck: 78, sees: 75, seesNot: 74, refused: 72, keyboard: 71,
-  twice: 64, slow: 60, back: 58, resend: 57, nothing: 56, unsaid: 55, message: 52, late: 51, answer: 50, script: 48, 'message-outside': 47, machine: 46, outside: 45, cut: 43, half: 40, way: 39, focus: 30,
+  twice: 64, frame: 63, slow: 60, address: 59, back: 58, resend: 57, nothing: 56, unsaid: 55, message: 52, late: 51, answer: 50, script: 48, 'message-outside': 47, machine: 46, outside: 45, cut: 43, half: 40, way: 39, focus: 30,
 };
 const BROKEN = 70;
 
 /**
  * The flow from its first step to its last, for real. When a press sends something that writes, the request is held back
  * before it leaves, and `onWrite(i, record)` may try the same press elsewhere while the server knows nothing of it yet.
- * `back` presses Back once at the very end, when the last step has sent something, and only looks at what comes.
+ * `back` looks at the last page once more by its address and presses Back at the very end, when the last step has sent
+ * something. The pages before it are looked at in a round of their own.
  */
 async function walk(browser, setup, flow, { onWrite, back } = {}) {
   const visitor = await newVisitor(browser, setup, { first: true });
@@ -363,6 +365,11 @@ async function walk(browser, setup, flow, { onWrite, back } = {}) {
     const final = record.at(-1);
     if (back && !result.broken && final.writes.length && final.picture && movesOn(final)) {
       const { step } = final.move;
+      if (hasAddress(final)) {
+        const { findings: found, ...page } = await byAddress({ visitor, setup, flow, own: final, step, name: `${two(step.n)}-${nameFor(step)}` });
+        result.opened = page;
+        findings.push(...found);
+      }
       await visitor.turn('back');
       const now = await visitor.look();
       result.then = {
@@ -1152,14 +1159,65 @@ const leadsOn = ({ before, after }) => !!after && (placeOf(before.url) !== place
 /** The same, or only another heading: a thank-you in the place of the form. */
 const movesOn = (own) => !!own.after && (leadsOn(own) || own.before.heading !== own.after.heading);
 
-/** Goes the way of the first walk. After every step that leads on it presses Back, looks, and goes forward again. */
+/** What the bars of a page have when its address is opened, and have not after the press that led there. A counter that has moved on is no other button. */
+const lostBars = (had, has) => { const plain = (name) => same(name).replace(/\p{N}+/gu, '0'); const known = new Set(had.map(plain)); return has.filter((name) => !known.has(plain(name))); };
+
+/** Did a press lead to a page with an address of its own? What answers a form has none: opened by its address the form comes. */
+const hasAddress = ({ move, before, after, writes }) => ['press', 'key'].includes(move.kind) && !!after && /^http/.test(after.url) && placeOf(before.url) !== placeOf(after.url) && !writes.some(({ form, status }) => form && status === 200);
+const onlySignsIn = ({ writes }) => writes.every((write) => SIGN_IN.test(write.path));
+
+/**
+ * The page that a press led to, beside the same address opened in a window of its own: a bookmark, a link that somebody
+ * sent. It has to be the same page with the same way to everything else. Looks more than once, for either may be late.
+ */
+async function byAddress({ visitor, setup, flow, own, step, name }) {
+  const again = await visitor.afresh();
+  try {
+    let here;
+    let there;
+    let lost;
+    const other = () => !there.heading !== !here.heading || placeOf(here.url) !== placeOf(there.url) || (there.status ?? 200) >= 400 || (same(here.heading) !== same(there.heading) && !!otherLines(here, there));
+    for (let tries = 0; ; tries += 1) {
+      const bars = await visitor.bars();
+      [here, there] = [await visitor.look(), await again.look()];
+      lost = lostBars(bars, await again.bars());
+      if ((!lost.length && !other()) || tries > 5) break;
+      await sleep(400);
+    }
+    const [address, pressed] = [pathOf(here.url), quote(nameIn(own))];
+    const pictures = async () => {
+      const file = `${flow.folder}/${name}-address.png`;
+      await again.page.screenshot({ path: path.join(setup.out, file) });
+      await keepPlaces(again.page, path.join(setup.out, file)).catch(() => {});
+      return [await keep(visitor, setup, flow.folder, `${name}-came`), file];
+    };
+    const out = { step: step.n, address, same: true, findings: [] };
+    // A page that thanks for an order may show itself only once.
+    if (other() && !onlySignsIn(own)) return out;
+    if (other()) {
+      const comes = /^chrome-error:/.test(there.url) ? 'the error page of the browser' : [placeOf(here.url) !== placeOf(there.url) && pathOf(there.url), there.heading ? quote(there.heading) : 'a page without a heading', there.status >= 400 && `answered ${there.status}`].filter(Boolean).join(', ');
+      out.findings.push({ kind: 'address', step: step.n, title: `${address} is another page when it is opened by its address`, detail: `After ${pressed} it is ${here.heading ? quote(here.heading) : 'a page without a heading'}. In a window of its own comes ${comes}. The same meets people who reload, keep a bookmark or get the link sent.`, pictures: await pictures() });
+    } else if (lost.length) {
+      out.findings.push({ kind: 'frame', step: step.n, title: `after ${pressed} the page has no ${some(lost, 4)}`, detail: `Opened by its address, ${address} has ${lost.length > 1 ? 'them' : 'it'}. How do people go on from here who want something else: find, sign in, go back? Look where else the same press leads.`, pictures: await pictures() });
+    }
+    out.same = !out.findings.length;
+    return out;
+  } finally { await again.close(); }
+}
+
+/**
+ * Goes the way of the first walk. Every page that a press leads to is opened once more by its address, and after every step
+ * that leads on it presses Back, looks, and goes forward again.
+ */
 async function withBack(context) {
   const { browser, setup, flow, record, end, quiet = QUICK } = context;
   const moves = movesAgain(flow, record).slice(0, end);
   // A form that was sent may be empty or gone afterwards, and is not sent again for this.
   const leads = moves.map((move, i) => ['press', 'key'].includes(move.kind) && !record[i].writes.length && moves[i + 1]?.kind !== 'back' && leadsOn(record[i]));
-  const last = leads.lastIndexOf(true);
-  const out = { tried: [], findings: [], stopped: null };
+  // What was sent on the way to it is not sent again for this, except a sign-in. The page after the last thing that is sent was looked at in the first walk.
+  const pages = moves.map((move, i) => hasAddress(record[i]) && onlySignsIn(record[i]) && !(record[i].writes.length && i === moves.length - 1));
+  const last = Math.max(leads.lastIndexOf(true), pages.lastIndexOf(true));
+  const out = { tried: [], opened: [], findings: [], stopped: null };
   if (last < 0) return out;
   let visitor = await newVisitor(browser, setup, { quiet });
   let i = 0;
@@ -1175,6 +1233,11 @@ async function withBack(context) {
       await make(visitor, moves[i], async (target, go) => { if (leads[i]) { before = await visitor.look(); left = await keep(visitor, setup, flow.folder, `${name}-left`); } await visitor.act(go); });
       visitor.pace = quiet;
       if (moves[i].kind !== 'type') await arrived(visitor, record[i]);
+      if (pages[i]) {
+        const { findings, ...page } = await byAddress({ visitor, setup, flow, own: record[i], step, name });
+        out.opened.push(page);
+        out.findings.push(...findings);
+      }
       if (!leads[i]) continue;
       await visitor.turn('back');
       let now;
@@ -1347,7 +1410,7 @@ async function runFlow(browser, setup, flow, { trouble, keyboard, back }, tell) 
 // ------------------------------------------------------------------------------------------------ what is written
 
 /** What the end of a picture's name means. */
-const SHOWN = { left: 'before Back', 'then-back': 'Back at the end', back: 'after Back', before: 'before the press', twice: 'pressed twice', slow: `${WAITING / 1000} s without an answer`, lost: 'the answer is lost', 'lost-again': 'the answer lost, then pressed again', error: 'the server refuses', 'error-back': 'refused, then Back', 'error-reloaded': 'that page reloaded', offline: 'no connection', 'offline-back': 'no connection, then Back', 'offline-reloaded': 'that page reloaded' };
+const SHOWN = { came: 'after the press', address: 'opened by its address', left: 'before Back', 'then-back': 'Back at the end', back: 'after Back', before: 'before the press', twice: 'pressed twice', slow: `${WAITING / 1000} s without an answer`, lost: 'the answer is lost', 'lost-again': 'the answer lost, then pressed again', error: 'the server refuses', 'error-back': 'refused, then Back', 'error-reloaded': 'that page reloaded', offline: 'no connection', 'offline-back': 'no connection, then Back', 'offline-reloaded': 'that page reloaded' };
 const shownIn = (file) => Object.entries(SHOWN).filter(([end]) => file.endsWith(`-${end}.png`)).sort(([a], [b]) => b.length - a.length)[0]?.[1] ?? 'after the step';
 const cellOf = (text) => String(text).replaceAll('|', '\\|').replace(/\s+/g, ' ');
 const sumOf = ({ steps, presses, fields, characters, scrolls, seconds }) => `${plural(steps, 'step')}, ${plural(presses, 'press', 'presses')}, ${plural(fields, 'field')}, ${plural(characters, 'character')}, ${plural(scrolls, 'scroll')}, about ${seconds} s for somebody who knows the way`;
@@ -1370,7 +1433,7 @@ function kept(flow, view, { walked, findings, rows, untried, rounds: { keyboard,
     outside: steps.flatMap((step) => [...step.pressed.map(({ name, spot }) => ({ name, step: step.n, px: spot.out })), ...step.typed.map(({ field, out }) => ({ name: field, step: step.n, px: out }))]).filter(({ px }) => Math.abs(px) > 40),
     findings: findings.map(({ kind, broken: bad, step, also, part, title, detail, pictures }) => ({ kind, broken: bad, step, ...(also ? { also } : {}), ...(part ? { part } : {}), title, detail, pictures })),
     trouble: rows, untried, keyboard: keyboard ? { tabs: keyboard.tabs, tried: keyboard.tried, stopped: keyboard.stopped } : null,
-    back: back ? { tried: back.tried, stopped: back.stopped, left: [...new Set(record.filter((own) => own.writes.length && movesOn(own)).map(({ move }) => move.step.n))].filter((n) => n !== walked.then?.step), last: walked.then ?? null, own: record.flatMap(({ move }) => (move.kind === 'back' ? [move.step.n] : [])) } : null,
+    back: back ? { tried: back.tried, opened: [...(back.opened ?? []), ...(walked.opened ? [walked.opened] : [])], stopped: back.stopped, left: [...new Set(record.filter((own) => own.writes.length && movesOn(own)).map(({ move }) => move.step.n))].filter((n) => n !== walked.then?.step), last: walked.then ?? null, own: record.flatMap(({ move }) => (move.kind === 'back' ? [move.step.n] : [])) } : null,
     serviceWorker: walked.worker,
   };
 }
@@ -1421,7 +1484,7 @@ function writeReport(data) {
       out.push('', '### Keyboard', '', ...[reached].filter(Boolean), ...(list.length ? [...(reached ? [''] : []), ...list.map(line)] : []), ...(stopped ? ['', `Tried ${stopped.step ? `only up to step ${stopped.step}` : 'without a result'}: ${stopped.why}`] : []));
     }
     if (flow.back) {
-      const { tried, stopped, left, last, own: itself } = flow.back;
+      const { tried, opened = [], stopped, left, last, own: itself } = flow.back;
       const says = (now) => (now.address === 'form' ? 'the browser asks on Back whether an earlier form shall be sent again' : !now.address ? 'Back leads out of the task'
         : `Back leads to ${now.address}${now.heading ? `, ${quote(now.heading, 50)}` : ''}${now.kept ? '. What was typed still stands there' : ''}${now.again ? `${now.kept ? ', and' : '.'} ${quote(now.name, 40)} can be pressed again` : ''}`);
       const other = tried.filter(({ changed }) => changed.length).map(({ step }) => step);
@@ -1430,6 +1493,8 @@ function writeReport(data) {
         last ? `After step ${last.step}, which has sent something, ${says(last)} ([picture](${last.picture})).` : '',
         left?.length ? `Not pressed after step ${left.join(', ')}, because something had been sent there and the flow goes on: try by hand what Back shows.` : '', !tried.length && !left?.length && !itself?.length && !last ? 'No step leads to another page.' : '',
         stopped ? `Tried ${stopped.step ? `only up to step ${stopped.step}` : 'without a result'}: ${stopped.why}` : ''].filter(Boolean).join(' '));
+      const others = opened.filter((page) => !page.same).map(({ step }) => step);
+      if (opened.length) out.push('', `Opened once more by ${opened.length > 1 ? 'their' : 'its'} address, in a window of ${opened.length > 1 ? 'their' : 'its'} own: ${opened.map(({ step, address }) => `${address} (step ${step})`).join(', ')}. ${!others.length ? `${opened.length > 1 ? 'Each is' : 'It is'} the same page, with everything that its head and its bars offer.` : `Not the same after step ${others.join(', ')}: see above.`}`);
     }
     if (flow.serviceWorker) out.push('', 'The site has a service worker. It was left out of these walks, so what it does without a connection has to be tried by hand.');
   });

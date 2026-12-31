@@ -3,8 +3,8 @@
 An audit that starts with a checklist finds small faults and misses the big one: that people cannot do what they came
 for. So walk real tasks first, as a particular person, and write down every moment of doubt. The lists come after that.
 
-Contents: 1 Choose the tasks · 2 Walk and log · 3 Read the log · 4 Heuristics · 5 Words · 6 Forms · 7 Pressure and trust
-· 8 Easy and fast · 9 Comparing with other products
+Contents: 1 Choose the tasks · 2 Walk and note · 3 Read the notes · 4 Heuristics · 5 Words · 6 Forms · 7 Pressure and
+trust · 8 Easy and fast · 9 Comparing with other products
 
 ## 1. Choose the tasks
 
@@ -17,18 +17,19 @@ Write each as a wish with a person and a situation, without the words of the int
 
 Not "use the reschedule function". Agree on the list if someone is there to ask; otherwise state it in the report.
 
-## 2. Walk and log
+## 2. Walk and note
 
-Start where the person starts (search result, message, home screen), not on the right page. At every step answer four
+Start where the person starts (search result, message, home screen), not on the right page. At every step answer five
 questions:
 
-1. Do they know what to do next, and does it match what they want?
-2. Do they see the thing to press, without scrolling or hunting?
+1. Is what they want to know here on the page? You have named it before you read the page (`thinking.md` 2).
+2. Do they know what to do next, and do they see the thing to press, without scrolling or hunting?
 3. Do they understand from its words that this is the one?
 4. After pressing: do they see that it worked and that they are closer?
+5. Is everything still there that should have stayed: menu, language, basket, place, who they are?
 
-Write down every "no" and every "well…" with five things: step, picture, what I expected, what happened, what it costs
-the person. For a long task keep them in `ux-audit/friction.md`.
+Every "no" and every "well…" is an open box in the notebook (`ux-audit/notes.md`): step, what I expected, what happened,
+the picture. Follow it before you walk on (`thinking.md` 3).
 
 Then walk it again in a hurry, with one hand on a phone, with the wrong input, with Back in the middle, with the
 connection cut before the last step, and as a guest or a second role. After each action look at three things: this page,
@@ -70,19 +71,24 @@ signed in: does it still ask for what it knows?
 On a website `flow-walk.mjs` does all of this for you. Write each task as a flow in the words on the screen (`--example`
 prints one to start from) and let it walk: as on a phone, with the keyboard alone, with Back from every new page unless
 something was sent on the way to it, and each writing press again twice, slowly, with its answer lost, with an error and
-offline. `flows.md` says for every flow what broke, what to look at and what was sent, and leads to the pictures. It
-really does what the steps say: what a flow sends last goes out up to six times, and what it sends on the way there, a
-sign-in or an earlier form, about a dozen times. So run it on a test system only, and write `{n}` where something may
-exist only once, such as `su-{n}@example.com`. Then look at its pictures yourself, and walk the main task once by hand:
-a script does not hesitate, and it cannot tell whether the words make sense.
+offline. Every page that a press led to is opened once more by its address and compared: is it another page, or the same
+without its menu? `flows.md` says for every flow what broke, what to look at and what was sent, and leads to the
+pictures. It really does what the steps say: what a flow sends last goes out up to six times, and what it sends on the
+way there, a sign-in or an earlier form, about a dozen times. So run it on a test system only, and write `{n}` where
+something may exist only once, such as `su-{n}@example.com`.
+
+**It does not replace your own walk.** It presses only what you wrote down, it does not hesitate, it expects nothing,
+and it cannot tell whether the words make sense. Walk the main task yourself first, press the entries of the menu and
+the second button too, and look at the pictures of the script as at your own. "Nothing stood out" means that nothing
+stood out to a script.
 
 If a flow is worth keeping, `--test flows.spec.ts` writes it as a Playwright test for the project, so that it is noticed
 when it breaks.
 
-## 3. Read the log
+## 3. Read the notes
 
 - **Look for the cause above the symptoms.** Five notes about lost input are one finding: the form does not keep what
-  was typed.
+  was typed. Then turn it in five directions (`thinking.md` 4).
 - **Where would they give up?** Mark that step. It is usually the first finding of the report.
 - **What did they have to know beforehand?** Internal words, order of steps, where things live.
 - **What was good?** Note it with the picture. It goes into the report, so that nobody breaks it while repairing.
@@ -105,7 +111,8 @@ prove that there is one.
 | 9 Recognise, diagnose, recover from errors | Does the message say what to do, at the place, in everyday words? |
 | 10 Help and documentation | Is help where the question comes up? |
 
-Then the lists of this collection: `product-patterns.md`, for tools people work in all day also `work-tools.md`,
+Then about ten rules of this collection, chosen by their names with `scripts/rules.mjs` after what you have seen, each
+done on this product: they are P1 to P75 in `product-patterns.md` and W1 to W52 in `work-tools.md`. Then
 `platform-rules.md`, and for apps `app-audit.md`. One evaluator finds about a third of the problems, and two evaluators
 often agree on less than half. So make a second pass with fresh eyes, another role or another agent before you write the
 report, and never call a list complete.

@@ -1,6 +1,6 @@
 /** The same papers as text: for tickets, for Word through pandoc, and for an assistant that goes on with the work. */
 
-import { byTheme, dateWords, laterOnes, list, PARTS, PRIORITIES, quoted, spanWords, waitsFor } from './report-words.mjs';
+import { byTheme, dateWords, laterOnes, list, newOrder, PARTS, PRIORITIES, quoted, spanWords, todayFirst, waitsFor } from './report-words.mjs';
 
 export function markdown(data, t, kind = 'report') {
   const { teams } = data;
@@ -36,7 +36,10 @@ export function markdown(data, t, kind = 'report') {
   const [first, second] = [data.findings.filter((f) => !late.has(String(f.id))), data.findings.filter((f) => late.has(String(f.id)))];
 
   const write = {
-    worst: () => part(t.worst, items(list(data.worst).map((item) => `${item.text ?? item}${item.finding ?? item.findings ? ` (${ids(item.finding ?? item.findings)})` : ''}`))),
+    worst: () => part(t.worst, items(list(data.worst).map((item) => `${item.text ?? item}${item.finding ?? item.findings ? ` (${ids(item.finding ?? item.findings)})` : ''}${item.fix ? ` → ${item.fix}` : ''}`))),
+    pages: () => { for (const one of list(data.pages)) part(one.title ?? t.pages, text(one.text), ...todayFirst(one.evidence).flatMap((e, i, all) => [(!i || all[i - 1].after !== e.after) && `**${e.after ? t.after : t.today}**`, ...pictures(e)]),
+      ...(list(one.parts).length ? [`### ${t.parts}`, table(['#', t.part, t.today, t.reason], newOrder(one.parts, t), [4, 24, 8, 40])] : []),
+      ...(list(one.texts).length ? [`### ${t.newTexts}`, table([t.where, t.now, t.fix], one.texts.map((item) => [`${item.where}${item.finding ? ` (${ids(item.finding)})` : ''}`, item.now ?? t.isNew, item.fix ?? t.gone]), [24, 30, 30])] : [])); },
     use: () => part(t.use, items(head.use, '1')),
     order: () => part(teams.length > 1 ? t.order : t.orderOne, items(list(data.order).map((step) => `**${step.name}** (${ids(step.findings)})${step.goal ? `: ${step.goal}` : ''}${step.teams ? ` ${teams.filter((team) => step.teams[team]).map((team) => `${team}: ${step.teams[team]}`).join(' ')}` : ''}`), '1')),
     decisions: () => part(t.decisions, ...list(data.decisions).flatMap((d) => [`**${d.id}. ${d.question}** (${[until(d), `${t.affects}: ${ids(d.findings) || '–'}`].filter(Boolean).join('; ')})`, d.today && `${t.today}: ${d.today}`, items(d.options), d.advice && `${t.advice}: ${d.advice}`, kind === 'owners' && `${t.answer}: ……………`, ...pictures(d.evidence)])),

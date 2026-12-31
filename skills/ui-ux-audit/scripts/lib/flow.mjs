@@ -586,6 +586,11 @@ function install() {
       const over = dialog();
       return [...new Set(pressable().filter(({ el }) => !el.matches(TEXT) && !(el.matches('label') && el.control) && !isOff(el) && (!over || holds(over, el))).map(({ el }) => names(el)[0]).filter(Boolean).map((name) => name.slice(0, 40)))].slice(0, max);
     },
+    /** What can be pressed or filled in in the head, the foot and the bars that stay in the window. By the names that are read out: a button with a picture has no words. */
+    bars() {
+      const stays = (el) => !!up(el, (node) => /^(fixed|sticky)$/.test(getComputedStyle(node).position));
+      return [...new Set(all(CONTROL).filter((el) => !el.matches('label') && drawn(el) && (framed(el) || stays(el))).map((el) => accessible(el).slice(0, 60) || `<${el.localName}>`))].sort((a, b) => a.startsWith('<') - b.startsWith('<'));
+    },
     /** The frames people see: what stands in them is another page. */
     frames: () => all('iframe').filter((el) => shown(el) && area(el) > 4000).map((el) => clean(el.title) || (el.getAttribute('src') ?? '').slice(0, 60) || 'without a name'),
     /** The fields people see, for the same sentence. */
@@ -684,6 +689,8 @@ const TRACKING = /(^|[/._-])(analytics|telemetry|beacon|pixel|insights|web-vital
 /** Asking something with POST: a search, and what a script asks while people type. */
 const ASKING = /\/(_?search|query|queries|lookup)\/?$/i;
 const TYPING = /\/(suggest(ions)?|autocomplete|typeahead)\/?$/i;
+/** What a page sends by itself to learn again who is there: a new key for the one that has run out. */
+const KNOWS = /\/(sessions?|auth|token|refresh|me)(\/|$)|refresh/i;
 const PATIENCE = { control: 3000, words: 5000, wait: 30_000, data: 10_000, page: 30_000 }; // ms
 const SET_DIRECTLY = ['select', 'select-one', 'select-multiple', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'range'];
 const FORMAT = { date: '2027-03-15', time: '10:30', 'datetime-local': '2027-03-15T10:30', month: '2027-03', week: '2027-W11', color: '#336699', range: '5' };
@@ -936,6 +943,35 @@ export async function newVisitor(browser, setup, { keyboard = false, quiet = 400
           await other.act(() => other.evaluate(() => { window.__again(); }));
           return answer;
         },
+      };
+    },
+
+    bars: async () => await inPage('bars') ?? [],
+
+    /**
+     * The page as somebody meets it who opens its address: another window of the same person. Nothing is written from it,
+     * except what tells the page again who that is. Returns { page, look, bars, close }; `look` also knows the status.
+     */
+    async afresh() {
+      const other = await browser.newPage({ context, width: view.width, height: view.height, scale: view.scale, mobile: view.touch && !keyboard, lang: setup.lang, reducedMotion: true });
+      let status = null;
+      other.on('Network.responseReceived', ({ type, response }) => { if (type === 'Document') status = response.status; });
+      other.on('Fetch.requestPaused', ({ requestId, request, resourceType }) => {
+        const writes = ownWrite(request, resourceType === 'Document');
+        const goes = !writes || KNOWS.test(new URL(request.url).pathname) || setup.background.has(kindOf(request.method, request.url));
+        if (writes && goes) count(writes === 'own' ? setup.sent : setup.others, `${request.method} ${writes === 'own' ? '' : new URL(request.url).origin}${new URL(request.url).pathname}`);
+        other.call(...(goes ? ['Fetch.continueRequest', { requestId }] : ['Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }])).catch(() => {});
+      });
+      await Promise.all([
+        other.addInitScript(install), other.call('Network.setBypassServiceWorker', { bypass: true }),
+        other.call('Fetch.enable', { patterns: ['XHR', 'Fetch', 'Document'].map((resourceType) => ({ urlPattern: '*', resourceType, requestStage: 'Request' })) }),
+      ]);
+      await other.goto(here, { limit: PATIENCE.wait }).catch((error) => { if (!(error instanceof UserError)) throw error; }); // the page of the browser itself says why
+      const askOther = (name) => other.evaluate((method) => window.__flow?.[method]() ?? null, name).catch((error) => { if (!GONE.test(error.message)) throw error; return null; });
+      return {
+        page: other, close: other.close,
+        look: async () => ({ status, ...known(await askOther('look') ?? { url: 'chrome-error:', heading: '', title: '', lines: [], fields: [] }) }),
+        bars: async () => await askOther('bars') ?? [],
       };
     },
 
