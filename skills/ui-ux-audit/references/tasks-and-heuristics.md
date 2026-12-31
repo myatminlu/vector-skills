@@ -64,6 +64,11 @@ there, or the page says of when it is.
 change to something dearer, then to something cheaper; pay in cash, then cancel on the phone. After each pair compare
 the amount, the ticket or receipt, the help page and the view of the staff: four places, one truth.
 
+**Do not tidy up between two tries.** A tester takes back what they have just tried and begins the next try with a clean
+account. No customer has one. So set everything that can be set on one thing, and leave it: a reminder, a note, a second
+passenger, an old price. Then use every other action on it once, and look after each one whether all of it still stands.
+That is one row of presses, not every pair, and it finds what no try with a clean account can find.
+
 **Sit down on the other side.** Everything that can be bought has to appear at the counter: each day, each place, each
 way of paying. Count both. Then do every action there three times in a row, as with a queue in front of you: where does
 the page land, what stays filled in, does a wrong number look like an error or like nothing? And do each form once more

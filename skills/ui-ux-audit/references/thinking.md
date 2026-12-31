@@ -38,9 +38,10 @@ not at all? What is missing shows up in no measurement. And the order of these q
 order of the parts, if they want one.
 
 **A press.** Say **before** it, in half a sentence, what should come and **what should stay**. What stays is what people
-forget to check: the menu, the place on the page, the language, what was typed, what lies in the basket, who I am. Then
-look at the whole screen, not only at the thing you were waiting for. What has gone? What is new, different, slower? If
-all is as you said, go on. If not, you have a lead, and it goes into the notebook.
+forget to check: the menu, the place on the page, the language, what was typed, what lies in the basket, who I am, and
+whatever I have set on this thing before. Then look at the whole screen, not only at the thing you were waiting for.
+What has gone? What is new, different, slower? If all is as you said, go on. If not, you have a lead, and it goes into
+the notebook.
 
 The sentence has to come first. Afterwards everything looks normal, because the eye finds a reason for whatever is
 there. On a website `step.mjs` presses nothing before it has your sentence. A script that walks the whole way for you

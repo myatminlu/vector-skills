@@ -133,8 +133,9 @@ Do the tasks as `references/tasks-and-heuristics.md` describes, with a picture o
   never pressed.
 
 Then again in a hurry, with wrong input, with Back in the middle, and with every press that saves, sends or pays: twice,
-slowly, with its answer lost, with an error, offline. Come back to pages that have gone stale, put two rules together
-(move, then cancel), and look at everything from the other side: what does the counter see of this order?
+slowly, with its answer lost, with an error, offline. Come back to pages that have gone stale. Put two rules together
+(move, then cancel), and do not tidy up between two tries: whatever somebody has set has to outlive every other action on
+the same thing. Look at everything from the other side: what does the counter see of this order?
 
 *Exit when* no lead is open, and you can say for each task where most people would give up, and why, what happens to it
 when the connection is bad, and that both sides show the same amount, day and state.
