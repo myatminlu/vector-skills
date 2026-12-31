@@ -85,11 +85,13 @@ recommendation; an accepted alternative in brackets. Say what has to stay as it 
   gone and its neighbours still work: three quick presses, two windows, a refused card and then a good one, the other
   way of paying, the other language, the other role. A new target for a button is reached with the same kind of link,
   and the whole page behind it is looked at. `cases` names those you ran.
-- **Never let a text promise more than the program knows.** "No money was taken" may stand only where the bank has said
-  so. Otherwise: "We do not know yet whether the payment went through. Please do not pay again", and a way to ask.
+- **Never let a text promise more than the program knows, or more than their terms grant.** "No money was taken" may
+  stand only where the bank has said so. Otherwise: "We do not know yet whether the payment went through. Please do not
+  pay again", and a way to ask. "You keep this price" needs its end, if the terms name one.
 - Name a status code, a function, a file or a browser feature only if you have seen that it exists.
-- **The largest job** gets its steps in order, each with a sign that it is done. If it hangs on another company, write
-  down how to open without it, and try that way too.
+- **The largest job** gets its steps in order, each with a sign that it is done, and its smallest version: the least that
+  keeps the promise by the date, and what can follow later. If it hangs on another company, write down how to open
+  without it, and try that way too.
 
 **Risks:** what can go wrong while building it: rights, two people at once, old data, side effects of your own advice.
 
@@ -195,6 +197,8 @@ script draws it and complains when a step begins too early or ends too late.
   numbers are from December 2026. Look them up on the day.
 - **Then the work,** in the order of `order`. Say who works how much ("two people, evenings"), and what stays in hand.
 - **It does not fit?** Then the title says so, with the earliest date that holds and with what could be left out.
+- **Not "all of it, or not at all".** Name the two or three findings without which it has to wait, the evening on which
+  that is looked at, and what they do by hand if one of the others is still open then.
 - **Money, seats or appointments go through it?** Then real people try it before it opens: `rehearsal`, with people who
   have never seen it, each on their own phone, and nobody helps them. Each step says what to do and what has to happen.
   The dangerous cases are among them: pressed twice, page closed while paying, cancelled, moved, a full house at the
@@ -205,7 +209,8 @@ script draws it and complains when a step begins too early or ends too late.
 - **`theme`:** above ten findings, group them as the business would: "Money", "The right day", "At the counter". The
   themes stand in the order of the harm they do, the heavy findings first in each.
 - **`rules`:** if four findings come from one missing decision, write the decision once at the top. Three at most.
-- **`works`:** concrete, with the place, and tried like everything else. It protects good parts.
+- **`works`:** concrete, with the place, and tried like everything else. It protects good parts. Say how far it was
+  tried ("a new size, on an account without a skipped week"), for nobody looks again at what stands here.
 - **`small`:** place, what stands there, what should stand there. One line each.
 - **`lastCheck`:** five to ten lines for the last hour before it goes live.
 - **`texts`:** the words you wrote in a language you did not grow up with, each with its meaning. Somebody who did reads

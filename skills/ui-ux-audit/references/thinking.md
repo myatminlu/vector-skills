@@ -81,7 +81,8 @@ A finding is not the end of a thought. Before it goes into the list, turn it rou
 | Against | What would make it right as it is? | Look for that: a law, a habit of these people, a reason in the code. If you find it, it is another finding or none |
 
 A repair that you have only thought of is a guess. A link that shall lead elsewhere is tried with the same kind of link,
-and a new text is read in its place, at its width.
+and a new text is read in its place, at its width, and beside their terms. "Without a word", "nowhere" and "it works"
+are the claims that turn out wrong most often: read the whole screen once more after the last press before you write one.
 
 ## 5. All of them together
 
