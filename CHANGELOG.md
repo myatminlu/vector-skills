@@ -2,7 +2,7 @@
 
 All notable changes to `vector-skills` will be documented in this file.
 
-## [1.4.0] - 2026-12-31
+## [1.4.0] - 2027-01-01
 
 ### Added
 - `ui-ux-audit` learns to think while it looks, instead of only holding rules against a page. Three whole audits with and without the skill had shown where it was weak: it did not start from what the client wants to do, it passed odd things by, it gave 127 rules the same weight, and its script said "nothing broke" while a menu had disappeared.
@@ -14,6 +14,7 @@ All notable changes to `vector-skills` will be documented in this file.
 
 ### Changed
 - `flow-walk.mjs` opens every page that a press led to once more by its address, and names what is missing on the one that people reach by the press: a menu, a search, a way to sign in.
+- From a comparison with the version before, on an invented website with 14 planted faults: nothing is tidied up between two tries, for no customer does that; "it works" says how far it was tried; a date to meet names the two or three findings without which it has to wait.
 
 ## [1.3.1] - 2026-12-31
 
