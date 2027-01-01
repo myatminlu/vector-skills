@@ -83,7 +83,7 @@ async function openGuide(browser, file, query = '', view = {}) {
   await page.goto(`${pathToFileURL(path.join(tmp, file))}${query}`, { settle: 400 });
   /** Runs in the page, with the root of the guide and the documents of its phones. */
   const look = (fn, ...args) => page.evaluate(`(${fn})(document.body.firstElementChild.shadowRoot, [...document.body.firstElementChild.shadowRoot.querySelectorAll('iframe')].map((frame) => frame.contentDocument)${args.map((arg) => `, ${JSON.stringify(arg)}`).join('')})`);
-  return {
+  const guide = {
     page, look,
     places: () => look((guide, phones) => phones.map((doc) => { const view = doc?.defaultView.prototype?.view; return view?.screen ? [view.screen, view.state, view.theme, view.lang].join(' ') : 'not there yet'; })),
     /** The steps of the open flow: ✓ is done, > is next. */
@@ -101,6 +101,9 @@ async function openGuide(browser, file, query = '', view = {}) {
     }, phone, selector),
     async tap(phone, selector) { const [left, top, right, bottom] = await this.box(phone, selector); await page.click((left + right) / 2, (top + bottom) / 2); },
   };
+  // The phones open by themselves, and on a busy machine later than the guide beside them.
+  await comes(async () => (await guide.places()).includes('not there yet'), false, 'a phone has not opened');
+  return guide;
 }
 
 /**
@@ -1892,8 +1895,8 @@ document.getElementById('own').innerHTML = '<img src="' + picture + '" alt="">' 
       await comes(() => guide.look((root, phones) => phones.map((doc) => doc.getElementById('q').value)), ['green', 'green']);
       await guide.press('A table');
       await comes(help, ['Show me where', 'Fill it in for me']);
-      await guide.press('Fill it in for me');
-      await comes(() => guide.look((root, phones) => phones.map((doc) => [doc.getElementById('people').value, doc.getElementById('photo').files[0]?.name])), [['4', 'table.jpg'], ['4', 'table.jpg']]);
+      await guide.press('Fill it in for me'); // at once: the phones of this flow may still be opening, and have no fields yet
+      await comes(() => guide.look((root, phones) => phones.map((doc) => [doc?.getElementById('people')?.value, doc?.getElementById('photo')?.files[0]?.name])), [['4', 'table.jpg'], ['4', 'table.jpg']]);
       await guide.tap(1, '[data-screen=table] .button');
       await comes(guide.places, ['done ready light en', 'done ready light en']);
       assert.deepEqual(guide.page.problems, []);
