@@ -246,6 +246,12 @@ async function stay(options) {
   const token = randomUUID();
   let site;
   const leave = async () => { fs.rmSync(state, { force: true }); await site?.close(); process.exit(0); };
+  // Nobody sees what this process prints. The next call reads here why there is no browser any more.
+  process.once('uncaughtException', async (error) => {
+    fs.writeFileSync(state, JSON.stringify({ gone: String(error?.stack ?? error).split('\n', 2).map((line) => line.trim()).join(' ') }));
+    await site?.close().catch(() => {});
+    process.exit(1);
+  });
   let idle = setTimeout(leave, REST);
   let queue = Promise.resolve();
   try {
@@ -253,6 +259,7 @@ async function stay(options) {
     const text = await site.begin();
     const server = net.createServer((socket) => {
       let raw = '';
+      socket.setEncoding('utf8');
       socket.on('error', () => {});
       socket.on('data', (part) => {
         raw += part;
@@ -270,7 +277,10 @@ async function stay(options) {
     });
     await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
     fs.writeFileSync(state, JSON.stringify({ port: server.address().port, token, pid: process.pid }), { mode: 0o600 });
-    process.send({ text }, () => process.disconnect());
+    process.send({ text }, (error) => {
+      if (error) leave(); // whoever asked for the browser is not there any more
+      else if (process.connected) process.disconnect(); // on Windows the other side may have hung up before this one hears that its words went out
+    });
   } catch (error) {
     process.send({ wrong: error instanceof UserError ? error.message : error.stack }, leave);
   }
@@ -278,23 +288,30 @@ async function stay(options) {
 
 // ------------------------------------------------------------------------------------------------ one call
 
+const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
+const stateIn = (file) => (fs.existsSync(file) ? parse(fs.readFileSync(file, 'utf8')) ?? {} : {});
+
 /** Asks the browser that is open. Null when there is none. */
-function ask(state, call) {
-  if (!fs.existsSync(state)) return null;
-  const { port, token } = JSON.parse(fs.readFileSync(state, 'utf8'));
-  return new Promise((resolve) => {
+async function ask(state, call) {
+  const { port, token } = stateIn(state);
+  const answer = port && await new Promise((resolve) => {
     let raw = '';
     const socket = net.connect(port, '127.0.0.1', () => { socket.write(`${JSON.stringify({ token, ...call })}\n`); });
+    socket.setEncoding('utf8');
     socket.on('data', (part) => { raw += part; });
-    socket.on('error', () => { fs.rmSync(state, { force: true }); resolve(null); }); // it went away without a word
-    socket.on('close', () => { resolve(raw ? JSON.parse(raw) : null); });
+    socket.on('error', () => {}); // after that it closes too
+    socket.on('close', () => { resolve(parse(raw)); });
   });
+  if (answer) return answer;
+  const { gone } = stateIn(state);
+  if (port || gone) fs.rmSync(state, { force: true });
+  return gone ? { wrong: `The browser that was open here has ended by itself: ${gone}\n\`node step.mjs open <address>\` opens a new one.` } : null;
 }
 
 const start = (options) => new Promise((resolve, reject) => {
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), STAY, JSON.stringify(options)], { detached: true, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
   child.once('error', reject);
-  child.once('exit', () => { resolve({ wrong: 'The browser did not start.' }); });
+  child.once('exit', () => { resolve({ wrong: `The browser did not start. ${stateIn(path.join(options.out, 'browser.json')).gone ?? ''}`.trim() }); });
   child.once('message', (answer) => { resolve(answer); child.unref(); if (child.connected) child.disconnect(); });
 });
 

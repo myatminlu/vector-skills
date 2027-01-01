@@ -8,6 +8,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { findBrowser } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
@@ -19,9 +20,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flow walk လမ်း '));
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
 const noBrowser = (() => { try { return findBrowser() ? false : 'no browser'; } catch { return 'no browser'; } })();
 
-async function run(args, expected = 0, script = 'flow-walk.mjs') {
+async function run(args, expected = 0, script = 'flow-walk.mjs', env = {}) {
   const { code, stdout, stderr } = await new Promise((resolve) => {
-    execFile(process.execPath, [path.join(scripts, script), ...args], { cwd: tmp, encoding: 'utf8', timeout: 400_000 }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
+    execFile(process.execPath, [path.join(scripts, script), ...args], { cwd: tmp, encoding: 'utf8', timeout: 400_000, env: { ...process.env, ...env } }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
   });
   assert.equal(code, expected, `${script} ${args.join(' ')}\n${stdout}\n${stderr}`);
   assert.ok(!/\n\s+at .+:\d+:\d+/.test(stderr), `an expected problem must not print a stack trace\n${stderr}`);
@@ -256,7 +257,7 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
     assert.match(await customer(['press', 'Get', 'started', '--expect', 'x'], 2), /"press" takes 1 word or sentence, not 2/);
 
     // Two people at the same time, each with a browser that stays open.
-    await Promise.all([
+    const ways = await Promise.allSettled([
       (async () => {
         const first = await customer(['open', `${shop.origin}/bad/`]);
         assert.match(first, /in the bars "Find a tool", "Basket 0", "Log in"\n to press "Get started", "Prices"\n/);
@@ -297,10 +298,32 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
         assert.match(await counter(['back', '--expect', 'still only ladders']), /as you left no: "Ladders" is no longer chosen/);
       })(),
     ]);
+    for (const { reason } of ways) if (reason) throw reason;
     const log = read('steps customer/steps.txt');
     assert.equal(log.match(/^\d\d {2}\w+/gm).length, 10, log);
     assert.doesNotMatch(log, /open-sesame/);
     for (const name of ['02-before.png', '02.png', '02-address.png', '02.png.boxes.json', '01-page.png']) assert.ok(fs.existsSync(path.join(tmp, 'steps customer', name)), name);
+  });
+
+  test('the browser of step.mjs stays when the other side hangs up first, and when it ends by itself the next call says why', { skip: noBrowser }, async (context) => {
+    const shop = await openShop();
+    context.after(shop.close);
+    // It hears late that its words went out, as a busy Windows does it, and it falls as soon as there is a file named "fall".
+    write('late.mjs', `import fs from 'node:fs';
+      if (process.send) {
+        const send = process.send;
+        process.send = function (words, done) { return send.call(this, words, (error) => setTimeout(done, 300, error)); };
+        setInterval(() => { if (fs.existsSync('fall')) throw new Error('planted'); }, 50);
+      }`);
+    const step = (args, code) => run([...args, '--out', 'steps late'], code, 'step.mjs', { NODE_OPTIONS: '--import=./late.mjs' });
+    context.after(() => step(['end']).catch(() => {}));
+    await step(['open', `${shop.origin}/good/`]);
+    await sleep(1000);
+    assert.match(await step(['look']), /in the bars +"Find a tool"/);
+    write('fall', '');
+    for (let i = 0; i < 100 && JSON.parse(read('steps late/browser.json')).port; i += 1) await sleep(100);
+    assert.match(await step(['look'], 2), /The browser that was open here has ended by itself: Error: planted at .*late\.mjs.*\n`node step\.mjs open <address>` opens a new one/);
+    assert.match(await step(['look'], 2), /No browser is open here/);
   });
 
   for (const [side, expected] of [
