@@ -16,6 +16,9 @@ All notable changes to `vector-skills` will be documented in this file.
 - `flow-walk.mjs` opens every page that a press led to once more by its address, and names what is missing on the one that people reach by the press: a menu, a search, a way to sign in.
 - From a comparison with the version before, on an invented website with 14 planted faults: nothing is tidied up between two tries, for no customer does that; "it works" says how far it was tried; a date to meet names the two or three findings without which it has to wait.
 
+### Fixed
+- On a machine with too much to do, Chrome now and then gives an empty picture (seen twice on a Mac of the test service). `render.mjs` of `graphic-design` had handed one over as the finished file and said that all was right, and the check of a prototype had found white words on white that were not there. The five design skills believe an empty picture only when it stays empty. `render.mjs` hands over the very picture that it has checked, and a contrast that is too low is reported only when a second picture shows it too. `tests/wrong-pictures.test.mjs` drives the scripts with a browser that gives wrong pictures on purpose.
+
 ## [1.3.1] - 2026-12-31
 
 ### Fixed

@@ -115,7 +115,7 @@ async function glance(browser, file, { width, height }, folder) {
     await page.goto(html, { settle: 0 });
     const opens = await page.evaluate(() => document.images[0].decode().then(() => true, () => false));
     if (!opens) return null;
-    const small = decodePng(await page.screenshot({ clip: box, transparent: true }));
+    const small = decodePng(await page.screenshot({ clip: box, transparent: true, looks: 4 }));
     const middle = await page.evaluate(() => {
       const [{ style, naturalWidth: w, naturalHeight: h }] = document.images;
       Object.assign(style, { width: 'auto', height: 'auto', maxWidth: 'none', position: 'absolute', left: `${Math.min(0, Math.round((1200 - w) / 2))}px`, top: `${Math.min(0, Math.round((1200 - h) / 2))}px` });

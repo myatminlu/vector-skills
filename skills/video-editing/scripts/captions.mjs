@@ -233,7 +233,7 @@ await run(async () => {
           }
         }
         await open('');
-        await page.screenshot({ path: path.join(home, 'blank.png'), clip: { x: 0, y: 0, width, height: high }, transparent: true });
+        await page.screenshot({ path: path.join(home, 'blank.png'), clip: { x: 0, y: 0, width, height: high }, transparent: true, looks: 1 });
         const command = `node captions.mjs ${process.argv.slice(2).map((part) => (/^[\w./:=-]+$/.test(part) ? part : `"${part}"`)).join(' ')}`;
         fs.writeFileSync(layer, `${JSON.stringify({ print: film.print, command, width, height, high, top, lines: [`../${name}.srt`, ...(values.with ? [path.relative(home, path.resolve(values.with)).split(path.sep).join('/')] : [])], blank: 'blank.png', images })}\n`);
         written.push(show(layer));

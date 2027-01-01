@@ -150,17 +150,21 @@ function roundOff(picture) {
   return picture;
 }
 
-/** Takes the picture of one board and writes it in the lightest way that keeps it right. Returns notes and faults. */
-async function writePicture(page, board, form, base, { type, scale, clear, quality, ppi }) {
+/**
+ * Takes the picture of one board and writes it in the lightest way that keeps it right. Returns notes and faults. `seen` is
+ * the PNG that was checked, when the file is to be just like it: then that one is handed over, and no other.
+ */
+async function writePicture(page, board, form, base, { type, scale, clear, quality, ppi, seen, flat }) {
   const [width, height] = [board.width * scale, board.height * scale].map(Math.round);
   if (width * height > LARGEST) throw new UserError(`${width} x ${height} is ${Math.round((width * height) / 1e6)} million pixels. Above ${LARGEST / 1e6} Chrome leaves parts blank. Use a PDF, or a lower --ppi or --scale.`);
   await page.setView({ scale });
-  const shot = (as) => page.screenshot({ clip: { x: board.x, y: board.y, width: board.width, height: board.height }, transparent: clear, ...as });
+  const shot = (as) => page.screenshot({ clip: { x: board.x, y: board.y, width: board.width, height: board.height }, transparent: clear, looks: 4, ...as });
   const limit = form.max ?? Infinity;
-  const png = await shot();
+  const png = seen ?? await shot();
   const small = width * height <= 24e6;
   const pixels = small ? form.round && !form.bleed && type === 'png' ? roundOff(withChannels(decodePng(png), 4)) : decodePng(png) : null;
   const faults = [];
+  if (!flat && pixels && isFlat(pixels)) faults.push('Chrome gave only empty pictures for this file. Run it again with less going on beside it.');
   if (form.alpha === 'use' && pixels && pixels.channels < 4) faults.push('Nothing in it is see-through, but this format needs an empty ground. Is there a background on html, body or the artwork?');
   if (['none', 'full'].includes(form.alpha) && pixels?.channels === 4) faults.push('It is see-through in places, which this format does not allow. Give it a ground.');
   const write = (ext, bytes, about = '') => { const file = `${base}.${ext}`; fs.writeFileSync(file, bytes); return { file, about }; };
@@ -335,11 +339,12 @@ await runMain(async () => {
         // Without a ground of its own nobody knows what will lie behind it. A logo is always taken like that: in a white box it is useless.
         const picture = path.join(temp, `${name}.png`);
         await page.setView({ scale: detail });
-        await page.screenshot({ path: picture, clip: board, transparent: values.transparent || form.mark || kinds.includes('svg') || ['use', 'free'].includes(form.alpha) });
+        await page.screenshot({ path: picture, clip: board, transparent: values.transparent || form.mark || kinds.includes('svg') || ['use', 'free'].includes(form.alpha), looks: 4 });
         const seen = decodePng(fs.readFileSync(picture));
         first ??= seen;
         const clear = seen.channels === 4; // Chrome writes no alpha when everything is covered
-        if (isFlat(seen)) say('fault', 0, 'The picture is one flat colour. Is something missing?');
+        const flat = isFlat(seen);
+        if (flat) say('fault', 0, 'The picture is one flat colour. Is something missing?');
         else if (values.transparent && !clear) say('warn', 0, 'Nothing in it is see-through: html, body or the artwork has a background.');
         if (clear) result.faults = result.faults.filter(({ topic }) => !/contrast|hidden/.test(topic));
         // How large a mark will be used is not known, and mark-sheet.mjs judges it. Its letters must be right and all there.
@@ -379,7 +384,9 @@ await runMain(async () => {
           const zoom = scale ?? (paper ? (ppi ?? 300) / 96 : form.scale ?? 1);
           // The name tells the real size whenever the format does not.
           const size = kind !== 'ico' && (form.mark || scale) ? `-${Math.round(board.width * zoom)}x${Math.round(board.height * zoom)}` : '';
-          made.push(await writePicture(page, board, form, path.join(out, `${form.key === `${form.width}x${form.height}` && size ? clean([stem, board.name].filter(Boolean).join('-')) : name}${size}`), { type: kind, scale: zoom, clear: clear && kind !== 'jpg', quality, ppi: paper ? ppi ?? 300 : undefined }));
+          made.push(await writePicture(page, board, form, path.join(out, `${form.key === `${form.width}x${form.height}` && size ? clean([stem, board.name].filter(Boolean).join('-')) : name}${size}`), {
+            type: kind, scale: zoom, clear: clear && kind !== 'jpg', quality, ppi: paper ? ppi ?? 300 : undefined, flat, seen: zoom === detail && !(clear && kind === 'jpg') ? fs.readFileSync(picture) : null,
+          }));
         }
       }
       const base = path.join(out, clean([stem, form.mark ? '' : form.key].filter(Boolean).join('-')));
