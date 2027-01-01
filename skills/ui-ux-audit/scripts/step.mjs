@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { launch, resultPath, runMain, toUrl, UserError } from './lib/browser.mjs';
-import { carry, isOwn, KEYS, KNOWS, looksLikeTest, newVisitor, pathOf, Stop, viewOf } from './lib/flow.mjs';
+import { carry, difference, isOwn, KEYS, KNOWS, looksLikeTest, newVisitor, pathOf, Stop, viewOf } from './lib/flow.mjs';
 import { beside, changedSince, complains, fresh, goneFromBars, lostFields, newsOf, placeOf, plural, quote, rest, same, sameSight, saysLost, SIGN_IN, some, statesOf, two, without } from './lib/looks.mjs';
 import { snap } from './lib/measure.mjs';
 
@@ -172,7 +172,7 @@ async function host({ address, out, view, lang, cookies, profile, keep, program 
     const errors = visitor.page.problems.slice(at.problems).filter(({ kind }) => kind === 'exception').map(({ text }) => text);
     const besides = [...visitor.files.slice(at.files).map((name) => `a file: ${quote(name)}`), ...visitor.windows.slice(at.windows).map(() => 'a second window; the walk goes on in it'), ...after.programs.slice(before.born === after.born ? before.programs.length : 0).map((url) => `another program: ${quote(url)}`), ...visitor.page.dialogs.slice(at.dialogs).map((text) => `the browser asked ${quote(text, 90)}, answered with OK`)];
     const quiet = !stuck && what !== 'type' && sameSight(before, after) && !besides.length && !back.length && visitor.requests.length === at.requests;
-    const still = quiet && was.equals(await visitor.picture());
+    const still = quiet && difference(was, await visitor.picture(), setup.view.scale) < 12; // an edge may be a shade lighter the next time
 
     // The same page for somebody who has its address: a bookmark, a link that was sent, a reload.
     let address = null;

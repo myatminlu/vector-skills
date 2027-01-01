@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Chrome on a machine with too much to do: some of its pictures are wrong. Set as CHROME_PATH it drives the real one:
 //   REAL_CHROME  the browser
-//   WRONG        which pictures: 1,4 are the first and the fourth, every:2 is every second one
+//   WRONG        which pictures: 1,4 are the first and the fourth, every:2 is every second one, beyond is every one of more than the window shows
 //   WRONG_BY     x,y: how far away from the right place such a picture is taken; 100000,0 (the default) gives an empty one
 import { spawn } from 'node:child_process';
 import net from 'node:net';
@@ -21,7 +21,7 @@ function change({ method, params, sessionId }) {
   if (method === 'Emulation.setDeviceMetricsOverride') views.set(sessionId, params);
   if (method !== 'Page.captureScreenshot') return false;
   count += 1;
-  if (every ? count % every : !numbers.includes(count)) return false;
+  if (WRONG === 'beyond' ? !params.captureBeyondViewport : every ? count % every : !numbers.includes(count)) return false;
   const { x, y, width, height, scale } = { x: 0, y: 0, scale: 1, ...views.get(sessionId), ...params.clip };
   params.clip = { x: x + right, y: y + down, width, height, scale };
   return true;

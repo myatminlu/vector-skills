@@ -317,16 +317,22 @@ export const showsNothing = (image, { width, height, kind = 'png' }) => image.le
 /**
  * The picture from take(). A machine with too much to do hands out one now and then in which nothing is drawn yet: an empty
  * flyer, or a button whose white word stands on white. It looks like the picture of a page that is empty, so an empty one
- * is only believed after so many `looks`, 2 if nothing else is said. Of the result, `empty` says whether it stayed empty.
+ * is only believed after so many `looks`, 2 if nothing else is said. A file that goes out may lack only a part, and nobody
+ * sees that in time: with `twice`, which says whether two pictures look the same, one is believed when the next one shows it
+ * too. Of the result, `empty` says whether it stayed empty, `sure` whether it is one to believe.
  */
-export async function takePicture(take, { looks = 2, ...size }) {
-  let image = await take();
-  for (let i = 1; i < looks && showsNothing(image, size); i += 1) {
-    await sleep(100 * i);
+export async function takePicture(take, { looks = 2, twice, ...size }) {
+  let image = null;
+  let last = null;
+  for (let i = 0; i < looks; i += 1) {
+    if (i) await sleep(100 * i);
     const next = await take();
-    if (next.length > image.length) image = next; // the one with a word in it, never the emptier one
+    if (!image || next.length > image.length) image = next; // the one with a word in it, never the emptier one
+    if (showsNothing(next, size)) continue;
+    if (!twice || (last && twice(last, next))) return Object.assign(next, { empty: false, sure: true });
+    last = next;
   }
-  return Object.assign(image, { empty: showsNothing(image, size) });
+  return Object.assign(image, { empty: !last, sure: false });
 }
 
 // ------------------------------------------------------------------------------------------------ page
@@ -549,13 +555,23 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
     type: (text) => call('Input.insertText', { text }),
 
     /**
+     * Does the window show all of this part of the page? To take a picture of more, Chrome makes the page 1 x 1 px large for a
+     * moment and then as large as it has to be, and with too much to do it may hand out that moment: a picture of one colour.
+     */
+    async shows({ x, y, width, height }) {
+      const { cssVisualViewport: at } = await call('Page.getLayoutMetrics').catch(() => ({})); // the page is just being replaced
+      return at?.scale === 1 && x >= at.pageX && y >= at.pageY && x + width <= at.pageX + at.clientWidth && y + height <= at.pageY + at.clientHeight;
+    },
+
+    /**
      * clip is in CSS px from the top left of the page. transparent keeps the page's own transparency.
      * rough is for measuring only: one pixel per CSS px, quick to make, not for people to look at.
      * looks: after how many of them an empty picture is believed. 1 where it has to be empty, 4 where that would be a fault.
+     * twice: for a file that goes out, (one, next) => whether they look the same. See takePicture.
      * Returns the image; also writes it when path is given. Chrome cannot draw more than 16384 device px on a side,
      * so a longer full page is cut there (the result then has .cut = true). .area is what it shows, null for the window.
      */
-    async screenshot({ path: file, clip, fullPage = false, transparent = false, rough = false, looks = 2, format, quality } = {}) {
+    async screenshot({ path: file, clip, fullPage = false, transparent = false, rough = false, looks = 2, twice, format, quality } = {}) {
       const type = format ?? (/\.jpe?g$/i.test(file ?? '') ? 'jpeg' : /\.webp$/i.test(file ?? '') ? 'webp' : 'png');
       let area = clip;
       let cut = false;
@@ -565,11 +581,12 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
         cut = cssContentSize.height > longest;
         area = { x: 0, y: 0, width: Math.max(view.width, Math.min(cssContentSize.width, longest)), height: Math.min(Math.ceil(cssContentSize.height), longest) };
       }
+      const beyond = area && !await page.shows(area);
       if (transparent) await call('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
       try {
         const take = () => call('Page.captureScreenshot', {
           format: type, ...(type === 'png' ? {} : { quality: quality ?? 92 }), optimizeForSpeed: rough,
-          ...(area ? { clip: { ...area, scale: rough ? 1 / view.scale : 1 }, captureBeyondViewport: true } : {}),
+          ...(area ? { clip: { ...area, scale: rough ? 1 / view.scale : 1 }, captureBeyondViewport: beyond } : {}),
         }, 60_000);
         // A busy Mac has no picture for a moment, and so has a page that is just being replaced by the next one.
         const patient = async () => {
@@ -581,7 +598,7 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
           }
         };
         const [{ width, height }, each] = [area ?? view, rough && area ? 1 : view.scale];
-        const image = await takePicture(patient, { width: width * each, height: height * each, kind: rough && type === 'png' ? 'rough' : type, looks });
+        const image = await takePicture(patient, { width: width * each, height: height * each, kind: rough && type === 'png' ? 'rough' : type, looks, twice });
         Object.assign(image, { cut, area: area ?? null });
         if (file) {
           fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });

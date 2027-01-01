@@ -42,8 +42,9 @@ const soloInk = (page, numbers) => page.evaluate((only) => {
 /** The pictures of a board that everything here is read from. `lines` come from readText. With `twice` a piece in two scripts is also taken as somebody sees it who reads only one of them. */
 export async function inkPictures(page, board, detail, lines, twice = false) {
   const clip = { x: board.x, y: board.y, width: board.width, height: board.height, scale: 1 };
+  const beyond = !await page.shows(clip);
   const look = async (looks) => {
-    const take = async () => Buffer.from((await page.call('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: true, clip }, 60_000)).data, 'base64');
+    const take = async () => Buffer.from((await page.call('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: beyond, clip }, 60_000)).data, 'base64');
     const png = await takePicture(take, { width: board.width * detail, height: board.height * detail, kind: 'rough', looks });
     return { ...decodePng(png), png };
   };

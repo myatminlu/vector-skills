@@ -158,7 +158,12 @@ async function writePicture(page, board, form, base, { type, scale, clear, quali
   const [width, height] = [board.width * scale, board.height * scale].map(Math.round);
   if (width * height > LARGEST) throw new UserError(`${width} x ${height} is ${Math.round((width * height) / 1e6)} million pixels. Above ${LARGEST / 1e6} Chrome leaves parts blank. Use a PDF, or a lower --ppi or --scale.`);
   await page.setView({ scale });
-  const shot = (as) => page.screenshot({ clip: { x: board.x, y: board.y, width: board.width, height: board.height }, transparent: clear, looks: 4, ...as });
+  const notes = [];
+  const shot = async (as) => {
+    const taken = await page.screenshot({ clip: { x: board.x, y: board.y, width: board.width, height: board.height }, transparent: clear, ...BELIEVED, ...as });
+    if (!taken.sure && !taken.empty && !notes.length) notes.push(UNSURE);
+    return taken;
+  };
   const limit = form.max ?? Infinity;
   const png = seen ?? await shot();
   const small = width * height <= 24e6;
@@ -177,7 +182,7 @@ async function writePicture(page, board, form, base, { type, scale, clear, quali
   if (wanted === 'ico') {
     const sizes = [];
     for (const size of [16, 32, 48]) { await page.setView({ scale: size / board.width }); sizes.push(encodePng(withChannels(decodePng(await shot()), 4))); }
-    return { ...write('ico', encodeIco(sizes), '16, 32 and 48 px'), faults, bytes: fs.statSync(`${base}.ico`).size };
+    return { ...write('ico', encodeIco(sizes), '16, 32 and 48 px'), notes, faults, bytes: fs.statSync(`${base}.ico`).size };
   } else if (wanted === 'webp') {
     let bytes = await shot({ format: 'webp', quality: quality ?? 100 }); // 100 keeps every pixel
     let used = quality ?? 100;
@@ -201,7 +206,7 @@ async function writePicture(page, board, form, base, { type, scale, clear, quali
   }
   const back = readImage(result.file);
   if (back.width !== width || back.height !== height) throw new Error(`Asked for ${width}x${height}, got ${back.width}x${back.height}.`);
-  return { ...result, faults, width, height, bytes: fs.statSync(result.file).size };
+  return { ...result, notes, faults, width, height, bytes: fs.statSync(result.file).size };
 }
 
 /** Places of a board at four times the size people see them: { picture, box, words } for each. */
@@ -234,6 +239,16 @@ function differentShare(a, b) {
   for (let i = 0; i < a.width * a.height; i += 1) if ([0, 1, 2, 3].some((c) => Math.abs(value(a, i, c) - value(b, i, c)) > 60)) count += 1;
   return count / (a.width * a.height);
 }
+
+/** Do two pictures of one page look the same? Chrome may draw an edge a shade lighter the next time. What is no PNG, or a very large one, only tells its weight. */
+function sameLook(one, next) {
+  if (one.equals(next)) return true;
+  const read = [one, next].every((png) => png.readUInt32BE(0) === 0x89504e47 && png.readUInt32BE(16) * png.readUInt32BE(20) <= 24e6);
+  return read ? differentShare(decodePng(one), decodePng(next)) < 2e-5 : Math.abs(one.length - next.length) < one.length / 200;
+}
+// What goes out has to come twice: on a machine with too much to do a part of the first picture may not be drawn yet.
+const BELIEVED = { looks: 5, twice: sameLook };
+const UNSURE = 'Chrome drew it differently every time: something in it moves, or a part of it was not drawn yet. Look at the file closely, or run this again with less going on beside it.';
 
 /** The mark once more with its text as outlines, compared with the original. `picture` is the original as PNG. */
 async function outline(browser, page, picture, target) {
@@ -339,7 +354,8 @@ await runMain(async () => {
         // Without a ground of its own nobody knows what will lie behind it. A logo is always taken like that: in a white box it is useless.
         const picture = path.join(temp, `${name}.png`);
         await page.setView({ scale: detail });
-        await page.screenshot({ path: picture, clip: board, transparent: values.transparent || form.mark || kinds.includes('svg') || ['use', 'free'].includes(form.alpha), looks: 4 });
+        const taken = await page.screenshot({ path: picture, clip: board, transparent: values.transparent || form.mark || kinds.includes('svg') || ['use', 'free'].includes(form.alpha), ...BELIEVED });
+        if (!taken.sure && !taken.empty) say('warn', 0, UNSURE);
         const seen = decodePng(fs.readFileSync(picture));
         first ??= seen;
         const clear = seen.channels === 4; // Chrome writes no alpha when everything is covered

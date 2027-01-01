@@ -321,7 +321,7 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
     await sleep(1000);
     assert.match(await step(['look']), /in the bars +"Find a tool"/);
     write('fall', '');
-    for (let i = 0; i < 100 && JSON.parse(read('steps late/browser.json')).port; i += 1) await sleep(100);
+    for (let i = 0; i < 100 && !/"gone":.*\}$/.test(read('steps late/browser.json')); i += 1) await sleep(100);
     assert.match(await step(['look'], 2), /The browser that was open here has ended by itself: Error: planted at .*late\.mjs.*\n`node step\.mjs open <address>` opens a new one/);
     assert.match(await step(['look'], 2), /No browser is open here/);
   });

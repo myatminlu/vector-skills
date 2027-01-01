@@ -228,7 +228,7 @@ async function judgeRest(found, page, calm) {
     if (!still[i] || still[i].file === file || !clip.width || !clip.height) continue;
     const rest = await page.screenshot({ clip });
     await sleep(200);
-    if (!rest.equals(await page.screenshot({ clip }))) continue; // it goes on without end
+    if (!await standsStill(rest, await page.screenshot({ clip }))) continue; // it goes on without end
     const share = await difference(rest, await calm.screenshot({ clip: still[i].clip }));
     if (share > 0.0005) found.look.push(`At rest ${file} is not what ${still[i].file} shows, the still picture beside it: ${share < 0.01 ? 'less than 1' : Math.round(share * 100)} % of it is different. A logo comes to rest as the approved file. Often a part has a transform of its own, and transform-origin shifts it: put a <g> around it and move that.`);
   }
