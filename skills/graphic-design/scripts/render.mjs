@@ -54,7 +54,7 @@ import { fontList, format, inspect, isFlat, openArtwork, PX, svgSize, TABLE } fr
 import { launch, runMain, UserError } from './lib/browser.mjs';
 import { parseColor, toHex } from './lib/color.mjs';
 import { approvedWords, readRuns, reportWords } from './lib/copy-check.mjs';
-import { decodePng, encodeIco, encodeJpeg, encodePng, jpegBlocks, jpegUnder, readImage, withChannels } from './lib/image.mjs';
+import { decodePng, differentShare, encodeIco, encodeJpeg, encodePng, jpegBlocks, jpegUnder, readImage, sameLook, withChannels } from './lib/image.mjs';
 import { MM, openPdf, patchPdf, roundCut, walkPage } from './lib/pdf.mjs';
 import { CLOSE, closeSheet, overviewSheet, reviewSheet } from './lib/review.mjs';
 import { svgCopy } from './lib/svg-copy.mjs';
@@ -231,23 +231,9 @@ function reachOf(lines) {
   return inks.length ? [Math.floor(Math.min(...inks.map(({ y }) => y))), Math.ceil(Math.max(...inks.map(({ y, height }) => y + height)))] : null;
 }
 
-/** Share of the pixels that are clearly different in two pictures of the same size. Edges may be off by a shade. */
-function differentShare(a, b) {
-  if (a.width !== b.width || a.height !== b.height) return 1;
-  const value = ({ data, channels }, i, c) => { const see = channels === 4 ? data[i * 4 + 3] / 255 : 1; return c === 3 ? see * 255 : data[i * channels + c] * see; };
-  let count = 0;
-  for (let i = 0; i < a.width * a.height; i += 1) if ([0, 1, 2, 3].some((c) => Math.abs(value(a, i, c) - value(b, i, c)) > 60)) count += 1;
-  return count / (a.width * a.height);
-}
-
-/** Do two pictures of one page look the same? Chrome may draw an edge a shade lighter the next time. What is no PNG, or a very large one, only tells its weight. */
-function sameLook(one, next) {
-  if (one.equals(next)) return true;
-  const read = [one, next].every((png) => png.readUInt32BE(0) === 0x89504e47 && png.readUInt32BE(16) * png.readUInt32BE(20) <= 24e6);
-  return read ? differentShare(decodePng(one), decodePng(next)) < 2e-5 : Math.abs(one.length - next.length) < one.length / 200;
-}
-// What goes out has to come twice: on a machine with too much to do a part of the first picture may not be drawn yet.
-const BELIEVED = { looks: 5, twice: sameLook };
+// What goes out has to come twice. On a machine with too much to do a part of the first picture may not be drawn yet, and of 54
+// pictures on a busy Mac one had other edges on all its letters.
+const BELIEVED = { looks: 8, twice: sameLook };
 const UNSURE = 'Chrome drew it differently every time: something in it moves, or a part of it was not drawn yet. Look at the file closely, or run this again with less going on beside it.';
 
 /** The mark once more with its text as outlines, compared with the original. `picture` is the original as PNG. */
@@ -344,6 +330,7 @@ await runMain(async () => {
       const made = [];
       let first; // the picture of the first board, to compare a copy with
       let words_ = 0;
+      let doubted = false; // said once, not again for each file
       if (approved) words.push({ key: clean([jobs.length > 1 && stem, !form.mark && form.key].filter(Boolean).join('-') || stem), runs: await page.evaluate(readRuns) });
       for (const board of page.boards) {
         const result = await inspect(page, board, { detail, twice: review && !form.mark });
@@ -355,7 +342,7 @@ await runMain(async () => {
         const picture = path.join(temp, `${name}.png`);
         await page.setView({ scale: detail });
         const taken = await page.screenshot({ path: picture, clip: board, transparent: values.transparent || form.mark || kinds.includes('svg') || ['use', 'free'].includes(form.alpha), ...BELIEVED });
-        if (!taken.sure && !taken.empty) say('warn', 0, UNSURE);
+        if (!taken.sure && !taken.empty) { say('warn', 0, UNSURE); doubted = true; }
         const seen = decodePng(fs.readFileSync(picture));
         first ??= seen;
         const clear = seen.channels === 4; // Chrome writes no alpha when everything is covered
@@ -445,7 +432,7 @@ await runMain(async () => {
       for (const { file: name, about, bytes, faults: wrong, notes = [], width, height, print } of made) {
         wrong.forEach((text) => say('fault', 0, text));
         console.log(`  ${show(name)}  ${[width && `${width} x ${height}`, kb(bytes), about].filter(Boolean).join(', ')}`);
-        notes.forEach((text) => console.log(`    ${text}`));
+        notes.filter((text) => !doubted || text !== UNSURE).forEach((text) => console.log(`    ${text}`));
         if (print) console.log(`    not checked for the press yet: node preflight.mjs ${typed(name)} --print`);
       }
       await page.close();

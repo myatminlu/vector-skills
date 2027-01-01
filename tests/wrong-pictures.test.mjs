@@ -10,7 +10,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 
-import { decodePng } from '../skills/graphic-design/scripts/lib/image.mjs';
+import { decodePng, sameLook } from '../skills/graphic-design/scripts/lib/image.mjs';
 import { openScene } from '../skills/motion-design/scripts/lib/scene.mjs';
 import { findBrowser, launch, showsNothing, takePicture } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
 import { prepare, textContrast } from '../skills/ui-ux-audit/scripts/lib/measure.mjs';
@@ -48,28 +48,35 @@ async function both(look, env) {
 function apart(right, other) {
   const [a, b] = [right, other].map((bytes) => decodePng(bytes));
   if (a.width !== b.width || a.height !== b.height || a.channels !== b.channels) return { clearly: Infinity, words: `${b.width}x${b.height} with ${b.channels} channels` };
-  const off = { pixels: 0, clearly: 0, most: 0, left: a.width, top: a.height, right: 0, bottom: 0 };
+  const off = { pixels: 0, clearly: 0, most: 0, at: [0, 0], left: a.width, top: a.height, right: 0, bottom: 0 };
   for (let y = 0; y < a.height; y += 1) for (let x = 0; x < a.width; x += 1) {
     let most = 0;
     for (let c = 0, i = (y * a.width + x) * a.channels; c < a.channels; c += 1) most = Math.max(most, Math.abs(a.data[i + c] - b.data[i + c]));
     if (!most) continue;
-    Object.assign(off, { pixels: off.pixels + 1, clearly: off.clearly + (most > 60), most: Math.max(off.most, most), left: Math.min(off.left, x), top: Math.min(off.top, y), right: Math.max(off.right, x), bottom: y });
+    if (most > off.most) Object.assign(off, { most, at: [x, y] });
+    Object.assign(off, { pixels: off.pixels + 1, clearly: off.clearly + (most > 60), left: Math.min(off.left, x), top: Math.min(off.top, y), right: Math.max(off.right, x), bottom: y });
   }
-  return { ...off, words: `${off.pixels} pixels differ by up to ${off.most} of 255, ${off.clearly} of them clearly, from ${off.left},${off.top} to ${off.right},${off.bottom}` };
+  const colour = ({ width, channels, data }) => { const i = (off.at[1] * width + off.at[0]) * channels; return [...data.subarray(i, i + channels)].join(' '); };
+  return { ...off, words: `${off.pixels} pixels differ by up to ${off.most} of 255, ${off.clearly} of them clearly, from ${off.left},${off.top} to ${off.right},${off.bottom}; at ${off.at} it is ${colour(b)} and not ${colour(a)}` };
 }
 
-/** Two pictures side by side in letters, # where there is ink: the only way to see one from a machine that leaves nothing but its log. */
-function drawn(...pictures) {
-  const [across, down] = [40, 14];
-  const rows = pictures.map((bytes) => {
-    const { width, height, channels, data } = decodePng(bytes);
-    const ink = (c, r) => {
-      for (let y = Math.floor((r * height) / down); y < ((r + 1) * height) / down; y += 3) for (let x = Math.floor((c * width) / across); x < ((c + 1) * width) / across; x += 3) if (Math.abs(data[(y * width + x) * channels] - data[0]) > 60) return '#';
-      return '.';
-    };
-    return Array.from({ length: down }, (_, r) => Array.from({ length: across }, (__, c) => ink(c, r)).join(''));
+/**
+ * The right picture and the other one side by side in letters: the whole, # where there is ink, and then the 32 x 10 pixels around
+ * the place where they differ most, each from 0 for black to f for white. A machine far away leaves nothing of them but its log.
+ */
+function drawn(right, other) {
+  const pair = [right, other].map((bytes) => decodePng(bytes));
+  const beside = (across, down, letter) => Array.from({ length: down }, (_, r) => pair.map((one) => Array.from({ length: across }, (__, c) => letter(one, c, r)).join('')).join('   '));
+  const whole = beside(40, 14, ({ width, height, channels, data }, c, r) => {
+    for (let y = Math.floor((r * height) / 14); y < ((r + 1) * height) / 14; y += 3) for (let x = Math.floor((c * width) / 40); x < ((c + 1) * width) / 40; x += 3) if (Math.abs(data[(y * width + x) * channels] - data[0]) > 60) return '#';
+    return '.';
   });
-  return rows[0].map((row, i) => [row, ...rows.slice(1).map((other) => other[i])].join('   '));
+  const { at } = apart(right, other);
+  if (!at) return whole;
+  return [...whole, '', ...beside(32, 10, ({ width, height, channels, data }, c, r) => {
+    const [x, y] = [at[0] - 16 + c, at[1] - 5 + r];
+    return x < 0 || y < 0 || x >= width || y >= height ? ' ' : (data[(y * width + x) * channels] >> 4).toString(16);
+  })];
 }
 
 /** A PNG whose rows are all written in the same one of the five ways: as they are, or less what stands to the left, above, or both. */
@@ -138,15 +145,28 @@ test('an empty picture is taken again, and believed when it stays empty', async 
 test('a picture that goes out is believed when the next one shows it too', async () => {
   const size = { width: 390, height: 844, kind: 'jpeg' };
   const [nothing, half, whole, more] = [2740, 30_000, 40_000, 50_000].map((length) => Buffer.alloc(length));
-  for (const [given, taken, right, sure] of [
+  for (const [given, taken, right, sure, looks = 5] of [
+    [[nothing, more, nothing, whole, nothing], 5, more, false], [[nothing, more, nothing, whole, nothing, whole], 6, whole, true, 8], // so it was on a Mac: five looks are too few
     [[whole, whole], 2, whole, true], [[half, whole, whole], 3, whole, true], [[more, whole, whole], 3, whole, true], // what came twice, even when another one weighs more
     [[nothing, whole, nothing, whole], 4, whole, true], [[whole, half, whole, half, whole], 5, whole, false], [[nothing, half, nothing, nothing, whole], 5, whole, false],
     [[nothing, nothing, nothing, nothing, nothing], 5, nothing, false],
   ]) {
     let count = 0;
-    const picture = await takePicture(async () => { count += 1; return Buffer.from(given[count - 1]); }, { ...size, looks: 5, twice: (one, next) => one.equals(next) });
+    const picture = await takePicture(async () => { count += 1; return Buffer.from(given[count - 1]); }, { ...size, looks, twice: (one, next) => one.equals(next) });
     assert.deepEqual([count, picture.length, picture.sure, picture.empty], [taken, right.length, sure, right === nothing]);
   }
+});
+
+test('two pictures look the same when nobody can tell them apart', () => {
+  const plain = png(1, 60, 40, (x) => (x < 30 ? [26, 26, 26] : [255, 255, 255]));
+  const other = (pixel) => png(2, 60, 40, (x, y) => pixel(x, y) ?? (x < 30 ? [26, 26, 26] : [255, 255, 255]));
+  assert.ok(sameLook(plain, other(() => null)), 'the same, and written in another way');
+  assert.ok(sameLook(plain, other((x) => (x === 30 ? [254, 255, 255] : null))), 'an edge that is a shade darker');
+  assert.ok(!sameLook(plain, other((x) => (x === 30 ? [140, 140, 140] : null))), 'an edge that is drawn in another way');
+  assert.ok(!sameLook(plain, other((x, y) => (x === 50 && y === 20 ? [26, 26, 26] : null))), 'a dot');
+  assert.ok(!sameLook(plain, png(1, 60, 41, () => [255, 255, 255])), 'another size');
+  const jpeg = (length) => Buffer.concat([Buffer.from('ffd8ffe000104a464946000101000001', 'hex'), Buffer.alloc(40), Buffer.alloc(length)]);
+  assert.ok(sameLook(jpeg(40_000), jpeg(40_100)) && !sameLook(jpeg(40_000), jpeg(30_000)), 'others tell their weight');
 });
 
 const card = page('body{width:1080px;height:1350px}h1{margin:0;padding:140px 90px 0;font-size:110px}p{margin:0;padding:60px 90px;font-size:52px}', '<h1>Open on Sunday</h1><p>12 Example Street</p>');
@@ -154,11 +174,13 @@ const card = page('body{width:1080px;height:1350px}h1{margin:0;padding:140px 90p
 test('several browsers at once: whatever they hand out, the picture that is believed is the right one', { skip }, async (context) => {
   const file = write('many.html', card);
   const clip = { x: 0, y: 0, width: 1080, height: 1350 };
-  const came = new Map(); // for each way and scale every picture, and how often it came
-  const note = (way, picture) => {
+  const came = new Map(); // for each way and scale every picture, how often it came, and as which one of its page
+  const note = (way, picture, turn) => {
     const list = came.get(way) ?? came.set(way, new Map()).get(way);
     const name = picture.toString('base64');
-    list.set(name, { picture, times: (list.get(name)?.times ?? 0) + 1 });
+    const one = list.get(name) ?? list.set(name, { picture, times: 0, turns: new Set() }).get(name);
+    one.times += 1;
+    one.turns.add(turn);
     return picture;
   };
   const believed = [];
@@ -169,13 +191,14 @@ test('several browsers at once: whatever they hand out, the picture that is beli
       while (Date.now() < end) {
         const view = await browser.newPage({ width: 1080, height: 1350 });
         await view.goto(file, { settle: 0 });
+        let turn = 0;
         for (const scale of [1, 2, 1.5]) {
           await view.setView({ scale });
-          const take = async () => note(`scale ${scale}`, await view.screenshot({ clip, looks: 1 }));
-          believed.push({ scale, picture: await takePicture(take, { width: 1080 * scale, height: 1350 * scale, looks: 5, twice: (one, next) => one.equals(next) }) });
+          const take = async () => note(`scale ${scale}`, await view.screenshot({ clip, looks: 1 }), turn += 1);
+          believed.push({ scale, picture: await takePicture(take, { width: 1080 * scale, height: 1350 * scale, looks: 8, twice: sameLook }) });
           // The same as if the window did not show all of it: that is where the empty ones are thought to come from.
           const { data } = await view.call('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 }, captureBeyondViewport: true }, 60_000).catch(() => ({}));
-          if (data) note(`scale ${scale}, beyond the window`, Object.assign(Buffer.from(data, 'base64'), { empty: showsNothing(Buffer.from(data, 'base64'), { width: 1080 * scale, height: 1350 * scale }) }));
+          if (data) note(`scale ${scale}, beyond the window`, Object.assign(Buffer.from(data, 'base64'), { empty: showsNothing(Buffer.from(data, 'base64'), { width: 1080 * scale, height: 1350 * scale }) }), turn += 1);
         }
         await view.close();
       }
@@ -183,11 +206,15 @@ test('several browsers at once: whatever they hand out, the picture that is beli
   }));
   const right = new Map();
   for (const [way, list] of [...came].sort(([a], [b]) => a.localeCompare(b))) {
-    const [usual, ...others] = [...list.values()].sort((a, b) => b.times - a.times);
+    const [usual, ...rest] = [...list.values()].sort((a, b) => b.times - a.times);
     right.set(way, usual.picture);
-    context.diagnostic(`${way}: ${usual.times} times the same picture, ${others.length ? `and ${others.length} others` : 'and no other'}`);
-    for (const { picture, times } of others.slice(0, 6)) {
-      context.diagnostic(`  ${times} times ${picture.empty ? 'an empty one' : apart(usual.picture, picture).words}`);
+    const others = rest.map((one) => ({ ...one, ...(one.picture.empty ? { clearly: Infinity, words: 'an empty one' } : apart(usual.picture, one.picture)) }));
+    const alike = others.filter(({ clearly }) => !clearly);
+    const wrong = others.filter(({ clearly }) => clearly);
+    const shade = alike.length ? `, ${alike.reduce((sum, { times }) => sum + times, 0)} times one that nobody can tell from it (up to ${Math.max(...alike.map(({ pixels }) => pixels))} pixels, by up to ${Math.max(...alike.map(({ most }) => most))} of 255)` : '';
+    context.diagnostic(`${way}: ${usual.times} times the same picture${shade}${wrong.length ? ', and:' : ', and no other'}`);
+    for (const { picture, times, turns, words } of wrong.slice(0, 6)) {
+      context.diagnostic(`  ${times} times, as number ${[...turns].join(' and ')} of its page: ${words}`);
       if (!picture.empty) for (const row of drawn(usual.picture, picture)) context.diagnostic(`    ${row}`);
     }
   }
@@ -203,9 +230,10 @@ test('render.mjs hands over the right picture, whatever comes in between', { ski
     execFile(process.execPath, [path.join(root, 'skills/graphic-design/scripts/render.mjs'), 'card.html', '--size', '1080x1350', '--review', '--out', out, ...more], { cwd: tmp, encoding: 'utf8', timeout: 200_000, env: { ...process.env, ...env } },
       (error, stdout, stderr) => resolve({ code: error ? error.code : 0, said: stdout + stderr }));
   });
-  // Every second picture is empty, from the first or from the second on, every third one shows another part of the page, or
-  // every one is empty for which Chrome has to make the page larger than the window.
-  const wrong = { even: { WRONG: 'every:2' }, odd: { WRONG: Array.from({ length: 50 }, (_, i) => 2 * i + 1).join() }, moved: { WRONG: 'every:3', WRONG_BY: '0,200' }, beyond: { WRONG: 'beyond' } };
+  // Every second picture is empty, from the second or from the first on, or after three in a row. Every third one shows another
+  // part of the page. Every one is empty for which Chrome has to make the page larger than the window.
+  const odd = Array.from({ length: 50 }, (_, i) => 2 * i + 1);
+  const wrong = { even: { WRONG: 'every:2' }, odd: { WRONG: odd.join() }, late: { WRONG: [2, ...odd].join(), WRONG_OF: 'exact' }, moved: { WRONG: 'every:3', WRONG_BY: '0,200' }, beyond: { WRONG: 'beyond' } };
   for (const [name, ...more] of [['card-1080x1350.png'], ['card-2160x2700.png', '--scale', '2']]) {
     const runs = await Promise.all([render('good', {}, ...more), ...Object.entries(wrong).map(([out, env]) => render(out, { CHROME_PATH: program, REAL_CHROME: real, ...env }, ...more))]);
     for (const { code, said } of runs) { assert.equal(code, 0, said); assert.doesNotMatch(said, /differently every time/); }

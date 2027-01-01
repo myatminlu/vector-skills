@@ -3,10 +3,11 @@
 //   REAL_CHROME  the browser
 //   WRONG        which pictures: 1,4 are the first and the fourth, every:2 is every second one, beyond is every one of more than the window shows
 //   WRONG_BY     x,y: how far away from the right place such a picture is taken; 100000,0 (the default) gives an empty one
+//   WRONG_OF     exact: counts only pictures to hand over or to look at, not those made in a hurry to measure something
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 
-const { REAL_CHROME, WRONG, WRONG_BY = '100000,0' } = process.env;
+const { REAL_CHROME, WRONG, WRONG_BY = '100000,0', WRONG_OF } = process.env;
 const every = Number(WRONG.match(/^every:(\d+)$/)?.[1]);
 const numbers = every ? [] : WRONG.split(',').map(Number);
 const [right, down] = WRONG_BY.split(',').map(Number);
@@ -19,7 +20,7 @@ let rest = Buffer.alloc(0);
 
 function change({ method, params, sessionId }) {
   if (method === 'Emulation.setDeviceMetricsOverride') views.set(sessionId, params);
-  if (method !== 'Page.captureScreenshot') return false;
+  if (method !== 'Page.captureScreenshot' || (WRONG_OF === 'exact' && params.optimizeForSpeed)) return false;
   count += 1;
   if (WRONG === 'beyond' ? !params.captureBeyondViewport : every ? count % every : !numbers.includes(count)) return false;
   const { x, y, width, height, scale } = { x: 0, y: 0, scale: 1, ...views.get(sessionId), ...params.clip };

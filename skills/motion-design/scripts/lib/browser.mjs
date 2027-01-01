@@ -325,7 +325,7 @@ export async function takePicture(take, { looks = 2, twice, ...size }) {
   let image = null;
   let last = null;
   for (let i = 0; i < looks; i += 1) {
-    if (i) await sleep(100 * i);
+    if (i) await sleep(Math.min(100 * i, 300));
     const next = await take();
     if (!image || next.length > image.length) image = next; // the one with a word in it, never the emptier one
     if (showsNothing(next, size)) continue;
