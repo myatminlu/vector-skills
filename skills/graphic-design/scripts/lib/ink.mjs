@@ -3,6 +3,7 @@
  * compared pixel by pixel where the letters should be. So a letter under a sticker, white type on a white cloud and a
  * see-through layer that lies above the words are all found, whatever colour the style sheet gives.
  */
+import { takePicture } from './browser.mjs';
 import { contrast, over, parseColor } from './color.mjs';
 import { decodePng } from './image.mjs';
 
@@ -40,12 +41,14 @@ const soloInk = (page, numbers) => page.evaluate((only) => {
 
 /** The pictures of a board that everything here is read from. `lines` come from readText. With `twice` a piece in two scripts is also taken as somebody sees it who reads only one of them. */
 export async function inkPictures(page, board, detail, lines, twice = false) {
-  const look = async () => {
-    const { data } = await page.call('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: true, clip: { x: board.x, y: board.y, width: board.width, height: board.height, scale: 1 } }, 60_000);
-    const png = Buffer.from(data, 'base64');
+  const clip = { x: board.x, y: board.y, width: board.width, height: board.height, scale: 1 };
+  const beyond = !await page.shows(clip);
+  const look = async (looks) => {
+    const take = async () => Buffer.from((await page.call('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: beyond, clip }, 60_000)).data, 'base64');
+    const png = await takePicture(take, { width: board.width * detail, height: board.height * detail, kind: 'rough', looks });
     return { ...decodePng(png), png };
   };
-  const full = await look();
+  const full = await look(4);
   await toggleInk(page, true);
   const bare = await look();
   await toggleInk(page, false);
@@ -66,8 +69,11 @@ export async function inkPictures(page, board, detail, lines, twice = false) {
   }
   for (const group of groups) {
     await soloInk(page, [...new Set(group.map(({ solo }) => solo))]);
-    const solo = await look();
-    for (const line of group) line.alone = maskFrom({ solo, detail }, line);
+    // One line on an empty board is next to nothing. Only when no line is in the picture, something may be wrong with it.
+    const alone = (solo) => group.map((line) => maskFrom({ solo, detail }, line));
+    let masks = alone(await look(1));
+    if (!masks.some(Boolean)) masks = alone(await look(2));
+    group.forEach((line, i) => { line.alone = masks[i]; });
   }
   if (groups.length) await soloInk(page, null);
   return { full, bare, detail, readers };

@@ -5,8 +5,8 @@ everybody who builds can start on Monday without asking what was meant. `scripts
 `ux-audit/findings.json`: a page for the screen, a PDF to read, Markdown to copy from.
 
 Contents: 1 What becomes a finding · 2 Priority · 3 One paper or two · 4 Writing one · 5 Pictures · 6 Splitting the fix
-· 7 Page 1 · 8 Decisions · 9 A date to meet, and a rehearsal · 10 The other parts · 11 findings.json · 12 The look · 13
-Before you send it · 14 Changes beside the report · 15 Tickets · 16 Retest
+· 7 Page 1, and a page to be changed · 8 Decisions · 9 A date to meet, and a rehearsal · 10 The other parts · 11
+findings.json · 12 The look · 13 Before you send it · 14 Changes beside the report · 15 Tickets · 16 Retest
 
 ## 1. What becomes a finding
 
@@ -49,7 +49,8 @@ make it heavier. If everything is high, nothing is: compare the findings with ea
 
 ## 3. One paper or two
 
-Whoever decides and whoever builds ask different things. The owner of a shop asks what happens to the customers, how it
+What they will do on the day after decides what the report holds (`thinking.md` 1). Then: who reads it? Whoever decides
+and whoever builds ask different things. The owner of a shop asks what happens to the customers, how it
 will be afterwards, what there is to answer and when it can open. File names frighten them, and they stop reading. A
 developer asks where it is, how to see it, what to change and how to check it.
 
@@ -82,12 +83,15 @@ recommendation; an accepted alternative in brackets. Say what has to stay as it 
 - **Try each fix once, and the case beside it.** Change the style, the word or the size in the running page
   (`page-audit.mjs --eval` or `--swap`), or the code in a copy, and run the test. It counts as tried when the fault is
   gone and its neighbours still work: three quick presses, two windows, a refused card and then a good one, the other
-  way of paying, the other language, the other role. `cases` names those you ran.
-- **Never let a text promise more than the program knows.** "No money was taken" may stand only where the bank has said
-  so. Otherwise: "We do not know yet whether the payment went through. Please do not pay again", and a way to ask.
+  way of paying, the other language, the other role. A new target for a button is reached with the same kind of link,
+  and the whole page behind it is looked at. `cases` names those you ran.
+- **Never let a text promise more than the program knows, or more than their terms grant.** "No money was taken" may
+  stand only where the bank has said so. Otherwise: "We do not know yet whether the payment went through. Please do not
+  pay again", and a way to ask. "You keep this price" needs its end, if the terms name one.
 - Name a status code, a function, a file or a browser feature only if you have seen that it exists.
-- **The largest job** gets its steps in order, each with a sign that it is done. If it hangs on another company, write
-  down how to open without it, and try that way too.
+- **The largest job** gets its steps in order, each with a sign that it is done, and its smallest version: the least that
+  keeps the promise by the date, and what can follow later. If it hangs on another company, write down how to open
+  without it, and try that way too.
 
 **Risks:** what can go wrong while building it: rights, two people at once, old data, side effects of your own advice.
 
@@ -134,7 +138,7 @@ Give each team only what it has to do; a team without work is left out. Typical 
 If you know the code, name the file. If you do not, describe the behaviour and let the developer choose the way. For a
 solo developer or one agent one list is enough: put everything under one team name.
 
-## 7. Page 1
+## 7. Page 1, and a page to be changed
 
 Most people read only this page, and the chat message that comes with it. Both say the same.
 
@@ -146,13 +150,28 @@ Most people read only this page, and the chat message that comes with it. Both s
   of the findings behind it. Take every question, worry and date out of their message: "Will the stores take it?", "It
   feels a few years old", "Can we open on 1 March?". An answer nobody can give yet says what is missing for it. This is
   what they paid for; the findings are its proof.
-- **`worst`: at most six lines, in the words of the business,** each with the number of its finding: what would go wrong
-  on the first day. "The Burmese ticket for Saturday says Sunday. People come a day late."
+- **`worst`: at most six lines, in the words of the business,** each with the number of its finding: what goes wrong
+  today. "The Burmese ticket for Saturday says Sunday. People come a day late." With `fix` in each line the change
+  stands beside it, and page 1 is enough for somebody who only wants to say yes.
+- **Somebody has been harmed already?** Then `summary` says what to look up today, without a developer: "Compare the
+  payments of the last month with the orders. Whoever paid and has none is waiting for you."
 - **`order`: two to four steps**, each with a goal in the reader's words ("A guest never gets stuck") and the findings
   that belong to it. The table then shows each team its own numbers; `teams` adds a sentence for one of them ("start
   with 3: the others wait for it"). A finding depends only on the same or an earlier step. A screen that will be removed
   is not repaired first. Quick repairs in one place may go beside the big ones, not in front of them.
 - **`about`:** what was checked, as whom, on which widths and connections, when. Four or five lines.
+
+**They want to change a page?** Then a list of faults is half an answer. `pages` shows it as a whole, after page 1:
+
+- **`evidence`: the page of today beside the page after your repairs** (`"after": true`), its first screen on a phone
+  and on a computer. Make the second one from the real page: in a copy of the source, or in the running page with
+  `page-audit.mjs --name after --eval "…"`, which can move parts and write other words. It shows your repairs and
+  nothing else. A new look is a design, and belongs to `ui-ux-designer`.
+- **`parts`: the order of the parts afterwards,** each with its place today and with the reason why it stands there. The
+  reason is a question that people bring along: "How much is it? is what they ask first." A part that goes gets
+  `"gone": true` and says why.
+- **`texts`: every text that is replaced,** where it stands, what is there now, what shall be there, in the final words
+  and in every language of the page, so that it can be copied.
 
 ## 8. Decisions
 
@@ -178,6 +197,8 @@ script draws it and complains when a step begins too early or ends too late.
   numbers are from December 2026. Look them up on the day.
 - **Then the work,** in the order of `order`. Say who works how much ("two people, evenings"), and what stays in hand.
 - **It does not fit?** Then the title says so, with the earliest date that holds and with what could be left out.
+- **Not "all of it, or not at all".** Name the two or three findings without which it has to wait, the evening on which
+  that is looked at, and what they do by hand if one of the others is still open then.
 - **Money, seats or appointments go through it?** Then real people try it before it opens: `rehearsal`, with people who
   have never seen it, each on their own phone, and nobody helps them. Each step says what to do and what has to happen.
   The dangerous cases are among them: pressed twice, page closed while paying, cancelled, moved, a full house at the
@@ -188,7 +209,8 @@ script draws it and complains when a step begins too early or ends too late.
 - **`theme`:** above ten findings, group them as the business would: "Money", "The right day", "At the counter". The
   themes stand in the order of the harm they do, the heavy findings first in each.
 - **`rules`:** if four findings come from one missing decision, write the decision once at the top. Three at most.
-- **`works`:** concrete, with the place, and tried like everything else. It protects good parts.
+- **`works`:** concrete, with the place, and tried like everything else. It protects good parts. Say how far it was
+  tried ("a new size, on an account without a skipped week"), for nobody looks again at what stands here.
 - **`small`:** place, what stands there, what should stand there. One line each.
 - **`lastCheck`:** five to ten lines for the last hour before it goes live.
 - **`texts`:** the words you wrote in a language you did not grow up with, each with its meaning. Somebody who did reads
@@ -204,7 +226,8 @@ script draws it and complains when a step begins too early or ends too late.
 
 ## 11. findings.json
 
-`assets/findings.example.json` shows the fields, `assets/findings.two-papers.json` those of two papers.
+`assets/findings.example.json` shows the fields, `assets/findings.two-papers.json` those of two papers,
+`assets/findings.page.json` those of a page to be changed.
 `node <this skill>/scripts/report.mjs ux-audit/findings.json --check` checks the file in a moment: missing parts, vague
 words, pictures too tall to read, a critical finding that is not in the first step, a plan that does not add up. Words
 of the screen and names in the code both stand in backticks: the script sets a path, a command or a value in typewriter
@@ -214,7 +237,8 @@ letters and everything else in quotation marks. A name that could be both gets t
 |---|---|
 | `title`, `subtitle`, `summary`, `about` | `summary` is a text or a list of sentences, `about` a list of pairs |
 | `answers[]` | `question`, `answer` |
-| `worst[]` | texts, or `text` and `finding` |
+| `worst[]` | texts, or `text`, `finding` and `fix` |
+| `pages[]` | a page to be changed, as a whole: `title`, `text`, `evidence`, `parts` (`part`, `today` its place now, `why`, `gone`), `texts` (`where`, `now`, `fix`, `finding`) |
 | `worklist` | makes two papers: `title`, `subtitle`, `summary`, `use` (how to work with the list, line by line) |
 | `logo` | the picture of the brand for page 1, if there is one |
 | `language` | `en` or `my` have built-in words; `labels` changes them ("What has to be changed before you open"), or gives those of any other language (`--labels en` prints all) |
@@ -258,7 +282,8 @@ there either.
 
 `--pages` writes every page of the PDF into one picture. Look at it, then at three pages at full size:
 
-- Is page 1 enough for somebody who reads nothing else? Lay their message beside it: is every question answered?
+- Is page 1 enough for somebody who reads nothing else? Lay their message beside it: is every question answered? Can
+  they do tomorrow what they wrote to you for?
 - Read the paper for those who decide as if you ran that business. Whatever you would have to explain goes.
 - Do title, summary, table, plan, worklist and chat message name the same number of things, the same prices and dates?
 - Is the name, phone number or address of a real person still readable?

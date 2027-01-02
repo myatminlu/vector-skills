@@ -2,6 +2,23 @@
 
 All notable changes to `vector-skills` will be documented in this file.
 
+## [1.4.0] - 2027-01-01
+
+### Added
+- `ui-ux-audit` learns to think while it looks, instead of only holding rules against a page. Three whole audits with and without the skill had shown where it was weak: it did not start from what the client wants to do, it passed odd things by, it gave 127 rules the same weight, and its script said "nothing broke" while a menu had disappeared.
+  - `references/thinking.md`: three questions before the product is opened (what will they do on the day after they have read it, what do they need for that, what would they be sorry to learn only afterwards), one sentence before every press (what should come, and what should stay), one thing changed at a time until an odd thing can be switched on and off, and five directions for each finding (where else, whom has it hit already, together with the others, what does my repair touch, what would make it right as it is). A notebook keeps what is still open, and `report.mjs` names it.
+  - `scripts/step.mjs` goes through a website one press at a time. It presses nothing before it is told what should come and what should stay. Then it says what came, what is new, what is chosen or filled in there already, what has gone from the bars and the page, and whether the page is the same for people who open its address. The browser stays open between the calls, two folders are two people, and at the end it names what was seen and never pressed. On anything that is no test system it holds back what would save, order, pay or sign in.
+  - `scripts/rules.mjs` looks rules up. About ten are chosen for a product after it has been seen, instead of reading all of them.
+  - The report follows what they do next: for a page that is going to be changed it shows the page after the repairs beside the page of today, the new order of its parts and every text (`pages`, `assets/findings.page.json`).
+- Four evals for it: an odd thing that nobody can reproduce, a page that is rebuilt next week, a repair that broke its neighbour, a test in which every try was undone before the next.
+
+### Changed
+- `flow-walk.mjs` opens every page that a press led to once more by its address, and names what is missing on the one that people reach by the press: a menu, a search, a way to sign in.
+- From a comparison with the version before, on an invented website with 14 planted faults: nothing is tidied up between two tries, for no customer does that; "it works" says how far it was tried; a date to meet names the two or three findings without which it has to wait.
+
+### Fixed
+- On a machine with too much to do, Chrome now and then gives an empty picture (seen twice on a Mac of the test service). `render.mjs` of `graphic-design` had handed one over as the finished file and said that all was right, and the check of a prototype had found white words on white that were not there. To take a picture of more than the window shows, Chrome makes the page 1 x 1 px large for a moment, and that is probably what came out. The five design skills now go that way only for pictures that need it, and believe an empty one only when it stays empty. `render.mjs` hands over the very picture that it has checked, and only one that looks the same when it is taken again; when none does, it says so. A contrast that is too low is reported only when a second picture shows it. `tests/wrong-pictures.test.mjs` drives the scripts with a browser that gives wrong pictures on purpose.
+
 ## [1.3.1] - 2026-12-31
 
 ### Fixed

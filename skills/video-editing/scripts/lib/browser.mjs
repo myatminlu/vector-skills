@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import zlib from 'node:zlib';
 
 const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
@@ -252,7 +253,7 @@ export async function launch({ browser: explicit, headed = false, profile, args 
           let before = null;
           while (Date.now() - from < 12_000) {
             await sleep(250);
-            const now = await page.screenshot();
+            const now = await page.screenshot({ looks: 1 });
             if (before?.equals(now) && ready(now, Date.now() - from)) return now;
             before = now;
           }
@@ -278,6 +279,60 @@ export async function launch({ browser: explicit, headed = false, profile, args 
     },
   };
   return browser;
+}
+
+// ------------------------------------------------------------------------------------------------ pictures
+
+/** About how many bytes Chrome needs for a picture of one colour all over, by its size in pixels. rough = a PNG made for speed. */
+const BLANK = {
+  png: (width, height) => 90 + 0.0029 * width * height + 2.1 * height,
+  rough: (width, height) => 50 + 0.0142 * width * height + 4.5 * height,
+  jpeg: (width, height) => 760 + 0.0059 * width * height,
+  webp: (width, height) => 530 + 0.0018 * width * height,
+};
+
+/** Has every pixel of a PNG the same colour? Each row says in one of five ways how it differs from what stands left of it and above it. */
+function oneColour(png) {
+  const [width, size] = [png.readUInt32BE(16), { 0: 1, 2: 3, 4: 2, 6: 4 }[png[25]]]; // bytes for a pixel, of 8 bits each
+  if (!size || png[24] !== 8) return true; // not from Chrome: its weight has to do
+  const parts = [];
+  for (let at = 8; at < png.length; at += png.readUInt32BE(at) + 12) {
+    if (png.toString('latin1', at + 4, at + 8) === 'IDAT') parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+  }
+  const data = zlib.inflateSync(Buffer.concat(parts));
+  const length = 1 + width * size;
+  const colour = data.subarray(1, 1 + size);
+  const half = colour.map((value) => value - (value >> 1));
+  const same = Buffer.alloc(size);
+  const row = (way, first, rest) => Buffer.concat([Buffer.of(way), first, Buffer.alloc((width - 1) * size, rest)]);
+  const top = [row(0, colour, colour), row(1, colour, same), row(2, colour, colour), row(3, colour, half), row(4, colour, same)];
+  const below = [top[0], top[1], row(2, same, same), row(3, half, same), row(4, same, same)];
+  for (let at = 0; at < data.length; at += length) if (!(at ? below : top)[data[at]]?.equals(data.subarray(at, at + length))) return false;
+  return true;
+}
+
+/** Whether nothing is drawn in a picture from Chrome. JPEG and WebP only tell their weight, and a word on an empty page weighs little too. */
+export const showsNothing = (image, { width, height, kind = 'png' }) => image.length < 1.5 * BLANK[kind](width, height) && (/jpeg|webp/.test(kind) || oneColour(image));
+
+/**
+ * The picture from take(). A machine with too much to do hands out one now and then in which nothing is drawn yet: an empty
+ * flyer, or a button whose white word stands on white. It looks like the picture of a page that is empty, so an empty one
+ * is only believed after so many `looks`, 2 if nothing else is said. A file that goes out may lack only a part, and nobody
+ * sees that in time: with `twice`, which says whether two pictures look the same, one is believed when the next one shows it
+ * too. Of the result, `empty` says whether it stayed empty, `sure` whether it is one to believe.
+ */
+export async function takePicture(take, { looks = 2, twice, ...size }) {
+  let image = null;
+  let last = null;
+  for (let i = 0; i < looks; i += 1) {
+    if (i) await sleep(Math.min(100 * i, 300));
+    const next = await take();
+    if (!image || next.length > image.length) image = next; // the one with a word in it, never the emptier one
+    if (showsNothing(next, size)) continue;
+    if (!twice || (last && twice(last, next))) return Object.assign(next, { empty: false, sure: true });
+    last = next;
+  }
+  return Object.assign(image, { empty: !last, sure: false });
 }
 
 // ------------------------------------------------------------------------------------------------ page
@@ -500,12 +555,23 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
     type: (text) => call('Input.insertText', { text }),
 
     /**
+     * Does the window show all of this part of the page? To take a picture of more, Chrome makes the page 1 x 1 px large for a
+     * moment and then as large as it has to be, and with too much to do it may hand out that moment: a picture of one colour.
+     */
+    async shows({ x, y, width, height }) {
+      const { cssVisualViewport: at } = await call('Page.getLayoutMetrics').catch(() => ({})); // the page is just being replaced
+      return at?.scale === 1 && x >= at.pageX && y >= at.pageY && x + width <= at.pageX + at.clientWidth && y + height <= at.pageY + at.clientHeight;
+    },
+
+    /**
      * clip is in CSS px from the top left of the page. transparent keeps the page's own transparency.
      * rough is for measuring only: one pixel per CSS px, quick to make, not for people to look at.
+     * looks: after how many of them an empty picture is believed. 1 where it has to be empty, 4 where that would be a fault.
+     * twice: for a file that goes out, (one, next) => whether they look the same. See takePicture.
      * Returns the image; also writes it when path is given. Chrome cannot draw more than 16384 device px on a side,
      * so a longer full page is cut there (the result then has .cut = true). .area is what it shows, null for the window.
      */
-    async screenshot({ path: file, clip, fullPage = false, transparent = false, rough = false, format, quality } = {}) {
+    async screenshot({ path: file, clip, fullPage = false, transparent = false, rough = false, looks = 2, twice, format, quality } = {}) {
       const type = format ?? (/\.jpe?g$/i.test(file ?? '') ? 'jpeg' : /\.webp$/i.test(file ?? '') ? 'webp' : 'png');
       let area = clip;
       let cut = false;
@@ -515,21 +581,24 @@ function createPage({ send, listeners, sessionId, targetId, timeout, userAgent }
         cut = cssContentSize.height > longest;
         area = { x: 0, y: 0, width: Math.max(view.width, Math.min(cssContentSize.width, longest)), height: Math.min(Math.ceil(cssContentSize.height), longest) };
       }
+      const beyond = area && !await page.shows(area);
       if (transparent) await call('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
       try {
         const take = () => call('Page.captureScreenshot', {
           format: type, ...(type === 'png' ? {} : { quality: quality ?? 92 }), optimizeForSpeed: rough,
-          ...(area ? { clip: { ...area, scale: rough ? 1 / view.scale : 1 }, captureBeyondViewport: true } : {}),
+          ...(area ? { clip: { ...area, scale: rough ? 1 / view.scale : 1 }, captureBeyondViewport: beyond } : {}),
         }, 60_000);
-        let data;
         // A busy Mac has no picture for a moment, and so has a page that is just being replaced by the next one.
-        for (let tries = 1; !data; tries += 1) {
-          try { ({ data } = await take()); } catch (error) {
-            if (tries === 5 || !/Unable to capture|Not attached to an active page/.test(error.message)) throw error;
-            await sleep(200 * tries);
+        const patient = async () => {
+          for (let tries = 1; ; tries += 1) {
+            try { return Buffer.from((await take()).data, 'base64'); } catch (error) {
+              if (tries === 5 || !/Unable to capture|Not attached to an active page/.test(error.message)) throw error;
+              await sleep(200 * tries);
+            }
           }
-        }
-        const image = Buffer.from(data, 'base64');
+        };
+        const [{ width, height }, each] = [area ?? view, rough && area ? 1 : view.scale];
+        const image = await takePicture(patient, { width: width * each, height: height * each, kind: rough && type === 'png' ? 'rough' : type, looks, twice });
         Object.assign(image, { cut, area: area ?? null });
         if (file) {
           fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });

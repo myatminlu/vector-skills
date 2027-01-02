@@ -15,9 +15,12 @@
  *                                  Noto font of the script (Burmese, Thai, Khmer, Hindi, Arabic …); "none" embeds nothing.
  *                                  Own files: one for the text, one for the headings, each with its --font
  *
- * assets/findings.example.json shows the fields, assets/findings.two-papers.json those for two papers. A place in a
- * picture is [x, y, width, height], as parts of the picture (0 to 1) or in its pixels, or simply the words that stand
- * there, when page-audit.mjs took the picture: "crop" cuts, "mark" draws a numbered frame, "hide" paints over for good.
+ * assets/findings.example.json shows the fields, assets/findings.two-papers.json those for two papers, and
+ * assets/findings.page.json those for a page that is to be changed. A place in a picture is [x, y, width, height], as
+ * parts of the picture (0 to 1) or in its pixels, or simply the words that stand there, when page-audit.mjs took the
+ * picture: "crop" cuts, "mark" draws a numbered frame, "hide" paints over for good.
+ *
+ * It also reads notes.md beside the file, the notebook of the audit, and names every box that was never closed.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -121,7 +124,7 @@ function check(data, folder) {
   const strange = everyText({ ...data, findings: null, labels: null }).join(' ').match(OWN_RULE)?.[0];
   if (strange) warnings.push(`the reader does not know "${strange}". Write the rule as a sentence.`);
   // What stands on the screen of the product is quoted as it is, and so are its new texts.
-  const digits = everyText({ ...data, texts: null }).map((text) => text.replace(/`[^`]*`|“[^”]*”/g, '')).join('\n').match(/[^\s]*(?![0-9])\p{Nd}+[^\s]*/u)?.[0];
+  const digits = everyText({ ...data, texts: null, pages: list(data.pages).map((one) => ({ ...one, texts: null })) }).map((text) => text.replace(/`[^`]*`|“[^”]*”/g, '')).join('\n').match(/[^\s]*(?![0-9])\p{Nd}+[^\s]*/u)?.[0];
   if (digits && FONT_OF[data.language?.split('-')[0]]) warnings.push(`"${digits}": findings, pages and dates are numbered with 0 to 9, so write the numbers of the texts that way too. Two kinds of digits in one paper are hard to compare.`);
   const ids = new Set();
   const lookAt = (e, name, shape) => {
@@ -165,6 +168,16 @@ function check(data, folder) {
     else if (!d.advice) warnings.push(`decision ${d.id}: no "advice". Say which one you would take, and why.`);
     for (const e of list(d.evidence)) lookAt(e, `decision ${d.id}`, []);
   }
+  for (const [i, one] of list(data.pages).entries()) {
+    const name = `page ${i + 1}${one.title ? ` ("${one.title}")` : ''}`;
+    if (!list(one.evidence).length && !list(one.parts).length && !list(one.texts).length) errors.push(`${name}: needs "evidence", "parts" or "texts"`);
+    if (!list(one.parts).every((item) => item.part)) errors.push(`${name}: each of "parts" needs "part", and "today", its place today`);
+    if (!list(one.texts).every((item) => item.where && (item.now || item.fix))) errors.push(`${name}: each of "texts" needs "where", and "now" or "fix"`);
+    for (const e of list(one.evidence)) lookAt(e, name, []);
+    if (!list(one.evidence).some((e) => e.after)) warnings.push(`${name}: no picture of the page after the changes ("after": true). Whoever wants to change a page wants to see it first.`);
+    const unasked = list(one.parts).filter((item) => !item.why);
+    if (unasked.length) warnings.push(`${name}: no "why" for ${unasked.map((item) => `"${item.part}"`).join(', ')}. Why does it stand there?`);
+  }
   if (data.worklist) checkTwoPapers(data, { errors, warnings });
   for (const [i, item] of list(data.worst).entries()) if (!(typeof item === 'string' ? item : item.text)) errors.push(`worst ${i + 1}: needs "text", and "finding"`);
   if (list(data.worst).length > 6) warnings.push('"worst" has more than six lines. Nobody remembers more: join them, or leave the lighter ones to the list.');
@@ -199,7 +212,7 @@ function check(data, folder) {
   const late = findings.find((f, i) => findings.slice(i + 1).some((next) => (next.theme ?? '') === (f.theme ?? '') && PRIORITIES.indexOf(next.priority) < Math.min(2, PRIORITIES.indexOf(f.priority))));
   if (late) warnings.push(`finding ${late.id} (${late.priority}) stands before heavier ones. Sort them: critical, high, medium, low.`);
   const order = list(data.order);
-  const refs = [...order.flatMap((step) => list(step.findings)), ...list(data.decisions).flatMap((d) => list(d.findings)), ...list(data.worst).flatMap((item) => list(item.finding ?? item.findings)), ...list(data.rehearsal?.steps).flatMap((step) => list(step.finding ?? step.findings)), ...list(data.texts).flatMap((item) => list(item.finding))].map(String);
+  const refs = [...order.flatMap((step) => list(step.findings)), ...list(data.decisions).flatMap((d) => list(d.findings)), ...list(data.worst).flatMap((item) => list(item.finding ?? item.findings)), ...list(data.pages).flatMap((one) => list(one.texts).flatMap((item) => list(item.finding))), ...list(data.rehearsal?.steps).flatMap((step) => list(step.finding ?? step.findings)), ...list(data.texts).flatMap((item) => list(item.finding))].map(String);
   for (const id of refs) if (!ids.has(id)) errors.push(`"${id}" is referred to and does not exist`);
   if (order.length) {
     const placed = order.flatMap((step) => list(step.findings).map(String));
@@ -213,6 +226,19 @@ function check(data, folder) {
   return { errors, warnings };
 }
 
+/** What was begun in the notebook beside the findings and never finished. A box is closed with → and what came out. */
+function openBoxes(folder) {
+  const file = path.join(folder, 'notes.md');
+  if (!fs.existsSync(file)) return [];
+  const boxes = [...fs.readFileSync(file, 'utf8').matchAll(/^\s*[-*] \[([ xX])\] (.*(?:\r?\n(?![-*#]|\s*[-*] \[).*\S.*)*)/gm)].map(([, tick, text]) => ({ open: tick === ' ', said: /→|->/.test(text), name: `"${text.split(/\r?\n/)[0].replace(/^(.{56}).{5,}$/s, '$1…')}"` }));
+  const some = (list) => `${list.slice(0, 4).map(({ name }) => name).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more` : ''}`;
+  const [open, mute] = [boxes.filter((one) => one.open), boxes.filter((one) => !one.open && !one.said)];
+  return [
+    open.length && `notes.md: not finished: ${some(open)}. Follow it to its end and write → and what came out, or say under "notChecked" that it was left.`,
+    mute.length && `notes.md: ticked without → and what came out: ${some(mute)}.`,
+  ].filter(Boolean);
+}
+
 /** Two papers: those who decide get plain words and see how it will be; those who build get what the other answer would mean. */
 function checkTwoPapers(data, { errors, warnings }) {
   if (!data.worklist.title) errors.push('worklist: needs a "title" of its own, and a "summary" for those who build');
@@ -221,7 +247,7 @@ function checkTwoPapers(data, { errors, warnings }) {
   for (const f of owned) if (!f.after) errors.push(`finding ${f.id}: the report for those who decide needs "after": what people will meet once it is changed`);
   for (const d of list(data.decisions)) if (!d.otherwise) warnings.push(`decision ${d.id}: no "otherwise". Those who build have to know what to change if the answer is another one than your advice.`);
   const texts = {
-    title: data.title, summary: data.summary, answers: data.answers, worst: data.worst, works: data.works, rehearsal: data.rehearsal, plan: data.plan, about: data.about, notChecked: data.notChecked,
+    title: data.title, summary: data.summary, answers: data.answers, worst: data.worst, pages: list(data.pages).map((one) => [one.title, one.text, list(one.parts).map((item) => [item.part, item.why])]), works: data.works, rehearsal: data.rehearsal, plan: data.plan, about: data.about, notChecked: data.notChecked,
     ...Object.fromEntries(owned.flatMap((f) => [[`finding ${f.id}, "title"`, f.title], [`finding ${f.id}, "${f.today ? 'today' : 'now'}"`, f.today ?? f.now], [`finding ${f.id}, "after"`, f.after], [`finding ${f.id}, a caption`, list(f.evidence).map((e) => e.caption)], [`finding ${f.id}, "table"`, f.table]])),
     ...Object.fromEntries(data.findings.filter((f) => late.has(String(f.id))).flatMap((f) => [[`finding ${f.id}, "title"`, f.title], [`finding ${f.id}, "meanwhile"`, f.meanwhile]])),
     ...Object.fromEntries(list(data.decisions).map((d) => [`decision ${d.id}`, [d.question, d.today, d.options, d.advice]])),
@@ -234,7 +260,7 @@ function checkTwoPapers(data, { errors, warnings }) {
 /** Crop, cover and mark inside the browser, so that what is hidden is really gone from the file. */
 async function prepareEvidence(browser, data, out) {
   const target = path.join(out, 'evidence');
-  const named = [...data.findings.map((f) => [f.id, f.evidence]), ...list(data.decisions).map((d) => [d.id, d.evidence])].flatMap(([id, evidence]) => list(evidence).map((e, i) => Object.assign(e, { file: `evidence/${String(id).replace(/[^\w-]+/g, '-')}-${i + 1}.jpg` })));
+  const named = [...data.findings.map((f) => [f.id, f.evidence]), ...list(data.decisions).map((d) => [d.id, d.evidence]), ...list(data.pages).map((one, i) => [`page-${i + 1}`, one.evidence])].flatMap(([id, evidence]) => list(evidence).map((e, i) => Object.assign(e, { file: `evidence/${String(id).replace(/[^\w-]+/g, '-')}-${i + 1}.jpg` })));
   const sources = new Set(named.map((e) => e.source));
   for (const e of named) if (sources.has(path.join(out, e.file))) throw new UserError(`${e.file} would be written over, and it is the source of a picture. Keep your own pictures in another folder.`);
   // Pictures of an earlier report that no longer belong to it.
@@ -412,6 +438,7 @@ await runMain(async () => {
   const folder = path.dirname(path.resolve(file));
   const out = values.check ? folder : resultPath(values.out ?? folder);
   const { errors, warnings } = check(data, folder);
+  warnings.push(...openBoxes(folder));
   const strange = Object.keys(data.labels ?? {}).filter((key) => !(key in LABELS.en));
   if (strange.length) warnings.push(`labels that do not exist: ${strange.join(', ')}. --labels en prints all of them.`);
   const [language] = String(data.language ?? 'en').toLowerCase().split('-');

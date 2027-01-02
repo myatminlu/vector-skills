@@ -1,0 +1,117 @@
+{
+  "title": "The home page hides what it has: 40 tools, two prices, one address. Four changes bring them to the front",
+  "subtitle": "For the team that changes the page next week. 25 December 2026",
+  "language": "en",
+  "summary": [
+    "Whoever comes from the map learns nothing about tools, prices or the place on the first screen (1), and the button there leads into a form without a menu, where many turn back (2).",
+    "Begin with these two: they are words and one link. The list of tools and the form for borrowing work well, so nothing behind the home page has to change."
+  ],
+  "answers": [
+    { "question": "“Does it need a new design?”", "answer": "No. It needs other words and another order. The part after this page shows yours with these changes, in your own colours." },
+    { "question": "“Should the prices be at the very top?”", "answer": "Directly below the first screen (3). The first line names one price, and that is enough to stay." }
+  ],
+  "worst": [
+    { "finding": "1", "text": "The first screen does not say what this is, where it is, or what it costs.", "fix": "The first line says it: `Borrow a ladder for 3,000 Ks a day`." },
+    { "finding": "2", "text": "`Get started` opens the form for members, without the menu.", "fix": "`See the tools` opens the list, which everybody may read." },
+    { "finding": "3", "text": "The prices stand after two screens of praise.", "fix": "They stand directly below the first screen." },
+    { "finding": "4", "text": "How a tool is brought back is told nowhere. People telephone.", "fix": "Three sentences and the opening hours, below the prices." }
+  ],
+  "pages": [
+    {
+      "title": "The home page after the changes",
+      "text": "First comes what everybody asks: what is it, what does it cost, how does it work. What praises the library comes after that.",
+      "evidence": [
+        { "image": "shots/home-390-first-screen.png", "caption": "Nobody can see here that there are tools" },
+        { "image": "shots/home-1280-first-screen.png", "caption": "The same on a computer" },
+        { "image": "shots/after-390-first-screen.png", "caption": "What, how much and where, in two sentences", "after": true },
+        { "image": "shots/after-1280-first-screen.png", "caption": "The same on a computer", "after": true }
+      ],
+      "parts": [
+        { "part": "What it is, for how much, where", "today": 1, "why": "`What do you have?` is what most of the messages at the counter begin with" },
+        { "part": "Prices", "today": 4, "why": "The next question of everybody who stays" },
+        { "part": "How to borrow and bring back", "why": "People telephone about it. Nothing on the page tells them" },
+        { "part": "What others say", "today": 2, "why": "It helps those who hesitate once they know the price" },
+        { "part": "Partners", "today": 3, "gone": true, "why": "Its links lead away before anybody has seen a tool" }
+      ],
+      "texts": [
+        { "finding": "1", "where": "First line", "now": "`Unlock the power of sharing`", "fix": "`Borrow a ladder for 3,000 Ks a day`" },
+        { "finding": "1", "where": "Below it", "now": "`A community platform for everybody.`", "fix": "`40 tools at Hill Street. Open every day from 8 to 6.`" },
+        { "finding": "2", "where": "Button", "now": "`Get started`", "fix": "`See the tools`" },
+        { "finding": "4", "where": "New part below the prices", "fix": "`Choose a tool, fetch it with your identity card, bring it back clean. If it rains, call us: a day more is free.`" }
+      ]
+    }
+  ],
+  "about": [
+    ["Page", "https://library.example.com, as a guest who comes from the map"],
+    ["Checked", "390, 768 and 1280 px, keyboard, text at 200 %, slow line, on 25 December 2026"],
+    ["Tried", "changes 1 to 3 in a copy of the page, each pressed the way people reach it"]
+  ],
+  "teams": ["Words", "Front-end"],
+  "order": [
+    { "name": "The first screen tells what this is", "goal": "Whoever comes from the map stays.", "findings": ["1", "2"] },
+    { "name": "The questions in the order in which they come", "goal": "Nobody has to telephone.", "findings": ["3", "4"] }
+  ],
+  "works": [
+    { "title": "List of tools", "text": "Says for each tool whether it is free today. The new button leads there." }
+  ],
+  "findings": [
+    {
+      "id": "1",
+      "title": "The first screen does not say that tools can be borrowed here",
+      "where": "/",
+      "priority": "high",
+      "confidence": "seen",
+      "now": "`Unlock the power of sharing`, `A community platform for everybody.` and a picture of a hill. The word tool comes first after three screens.",
+      "why": "People come from the map with one question: do they have a ladder? The page looks like something else, so they go back to the map.",
+      "proof": "Read as somebody who needs a ladder today: of the five questions I had written down before, the first screen answers none.",
+      "evidence": [{ "image": "shots/home-390-first-screen.png", "caption": "The first screen on a phone", "mark": "Unlock the power of sharing" }],
+      "fix": { "Words": ["First line and the line below it: see the table of texts."], "Front-end": ["The picture gives way: at 390 px the button stands inside the first screen."] },
+      "accept": ["At 390 × 844 the first screen shows what can be borrowed, one price, the street and the button."],
+      "size": "S"
+    },
+    {
+      "id": "2",
+      "title": "`Get started` leads into a form without a menu, and the only way out is the browser's Back",
+      "where": "/, /join",
+      "priority": "high",
+      "confidence": "tried",
+      "now": ["Pressed `Get started`, expected the tools.", "The form for members opens. Menu, search and address are gone; the logo is no link."],
+      "why": "Most visitors want one tool for one day. They believe that they have to become a member first, and leave.",
+      "cause": "Every page under `/join` has a frame of its own. `Become a member` in the foot of the page leads there too.",
+      "proof": "Pressed at 390 and at 1280 px, signed out. From the menu `Tools` the list opens with everything around it.",
+      "evidence": [{ "image": "shots/join-390-first-screen.png", "caption": "After `Get started`: no menu, no way back" }],
+      "fix": { "Words": ["The button says `See the tools`."], "Front-end": ["It links to `/tools`. The pages under `/join` get the same head as all others."] },
+      "cases": ["`/tools` reached with this button, by its address and with Back: the menu is there each time.", "Signed in: the same."],
+      "accept": ["Signed out, press the button: the list of tools stands there, with menu and search.", "Open `/join` from the foot of the page: the menu is there."],
+      "size": "S"
+    },
+    {
+      "id": "3",
+      "title": "The prices stand below two screens of praise",
+      "where": "/",
+      "priority": "medium",
+      "confidence": "measured",
+      "now": "At 390 px the prices begin after 2,900 px. Quotations and partners stand before them.",
+      "why": "The price is the second question of everybody. Whoever has to look for it expects it to be high.",
+      "evidence": [{ "image": "shots/home-390-first-screen.png", "caption": "Below this screen come the quotations, not the prices" }],
+      "fix": { "Front-end": ["Move the part up, directly below the first screen. The part with the partners goes."] },
+      "accept": ["At 390 px the prices begin on the second screen."],
+      "size": "S"
+    },
+    {
+      "id": "4",
+      "title": "Nothing says how a tool is fetched and brought back",
+      "where": "/",
+      "priority": "medium",
+      "confidence": "read",
+      "now": "Neither the page nor the list of tools tells it. The rules are a file to download, four pages long.",
+      "why": "People telephone, and while the counter is closed they borrow somewhere else.",
+      "proof": "No page of the site has the words `bring back` or `return`.",
+      "fix": { "Words": ["The new part in the table of texts. The owner checks whether the sentence about rain is still true."] },
+      "accept": ["Somebody who has never been there can say what to bring along and until when a tool has to be back."],
+      "size": "S"
+    }
+  ],
+  "small": [{ "where": "Foot of the page", "text": "Opening hours of last year", "fix": "Every day from 8 to 6" }],
+  "notChecked": ["How many visitors leave on the first screen: there is no counter on the page."]
+}

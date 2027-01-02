@@ -2,7 +2,8 @@
 /**
  * Walks a task through a running website the way a person does: presses the words on the screen, fills in the fields, looks
  * where that leads. Then the same again with everything going wrong: pressed twice, a slow answer, a lost answer, a server
- * that refuses, no connection, the keyboard alone, the Back button.
+ * that refuses, no connection, the keyboard alone, the Back button. And every page that a press led to is held against the
+ * same page opened by its address: is it another one, is its menu missing?
  *
  * IT REALLY DOES WHAT THE STEPS SAY, SEVERAL TIMES. A flow that reserves a ladder reserves up to six of them, and what it
  * sends on the way there, a sign-in or an earlier form, goes out about a dozen times. It belongs on a test system with test data,
@@ -21,7 +22,7 @@
  *   too. A list takes its visible words, a date 2027-03-15. {n} in a text is a number that differs in every run.
  *
  * Options: --out <dir> (default ux-audit/flows) · --view phone | desktop | 768x1024 · --flow <words in its name> · --test <file.spec.ts>
- *          --no-trouble · --no-keyboard · --no-back      leave out what goes wrong, the keyboard, the Back button
+ *          --no-trouble · --no-keyboard · --no-back      leave out what goes wrong, the keyboard, Back and the addresses
  *          --api <text>       tries what is sent to addresses with this text too. Another port of the site and a sister of its
  *                             name (api.shop.example beside www.shop.example) belong to it without that
  *          --cookie <name=value> (may be repeated) · --lang <code> · --profile <dir> a browser profile that is signed in
@@ -41,115 +42,21 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { cookiesFor, launch, resultPath, runMain, sleep, UserError } from './lib/browser.mjs';
-import { compareWrites, difference, EXAMPLE, isId, isOwn, looksLikeTest, newVisitor, pathOf, readFlows, sameWrite, Stop } from './lib/flow.mjs';
+import { launch, resultPath, runMain, sleep, UserError } from './lib/browser.mjs';
+import { carry, compareWrites, difference, EXAMPLE, isId, isOwn, looksLikeTest, newVisitor, pathOf, readFlows, sameWrite, Stop, viewOf } from './lib/flow.mjs';
+import {
+  aroundOf, beside, capital, changedSince, complains, countsOf, FAILURE, forMachines, fresh, grown, lostFields, newsOf, once, otherLines, placeOf, plural, quote, rest, same, sameSight, saysLost, SIGN_IN, some, statesOf, two, without, wordsOf,
+} from './lib/looks.mjs';
 import { keepPlaces } from './lib/measure.mjs';
 import { drawSheets } from './lib/sheet.mjs';
 
-const VIEWS = { phone: { width: 390, height: 844, scale: 2, touch: true }, desktop: { width: 1280, height: 800, scale: 1, touch: false } };
 /**
  * Seconds of the keystroke-level model (Card, Moran and Newell): 1.35 to decide, 1.1 to point and 0.1 to press, 0.28 for a
  * key. On a phone people type about 36 words a minute, which is 0.33 for a character. A scroll is counted like a press.
  */
 const TIME = { decide: 1.35, press: 1.2, key: 0.28, touchKey: 0.33 };
 const WAITING = 1500; // ms after which a page must have shown that something was pressed
-/** Words of a refusal. They only help to tell a message from other new words. */
-const FAILURE = /\b(errors?|fail(ed|ure|s)?|invalid|incorrect|wrong|unable|can ?not|can['’]t|could ?n[o'’]t|did ?n[o'’]t|was ?n[o'’]t|sorry|try again|try later|expired|denied|offline|problem|required|missing|no (internet|network|connection)|already (taken|used|in use|exists|registered|reserved|booked)|too (short|long|many)|not (yet |been )*(found|valid|possible|allowed|available|saved|sent|stored|reserved|booked|paid|changed))\b|မအောင်မြင်|မှားယွင်း|မှားနေ|မမှန်|ကြိုးစား|ထပ်စမ်း|မရပါ|မရသေး|မရနိုင်|မတွေ့|လိုအပ်|ပြဿနာ|ပြတ်တောက်/i;
-/** Words that a program says to a program. */
-const FOR_MACHINES = [
-  /\b(failed to fetch|fetch failed|networkerror|network request failed|load failed|internal server error|axioserror|(type|reference|syntax)error|traceback|stack trace)\b/i,
-  /\b(status|error|http)( code)?\W{0,3}[45]\d\d\b|^\W*[45]\d\d\W*($|error|internal|bad |not found|server|service)/i,
-  /^\W*(network error|bad request|unauthori[sz]ed|forbidden|unprocessable (entity|content)|conflict|service unavailable|bad gateway|gateway time-?out)\W*$/i,
-  /unexpected (token|end of)|in JSON at|not valid JSON|cannot read propert|is not a function|\bis (null|not defined)\b|\bundefined\b|\[object |\bNaN\b/,
-  /\bE[A-Z]{4,}(REFUSED|RESET|FOUND|OUT)\b|\b(E|ERR|ERROR)_[A-Z_]{3,}|\b[A-Z]+_[A-Z_]*(ERROR|FAILED|FAILURE|INVALID|EXCEPTION|VIOLATION|REQUIRED|EXISTS|FOUND|DENIED|TIMEOUT|UNAUTHORIZED|FORBIDDEN)\b/,
-  /SQLSTATE|SQL syntax|duplicate (key|entry)|(foreign key|unique) constraint|\b\w+(Exception|Error)\b\s*:/,
-];
-const forMachines = (text) => FOR_MACHINES.some((words) => words.test(text));
-
 const slug = (text, spare) => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-$/, '') || spare;
-const quote = (text, most = 60) => `"${text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text}"`;
-const some = (words, most = 3) => `${words.slice(0, most).map((word) => quote(word)).join(', ')}${words.length > most ? ` and ${words.length - most} more` : ''}`;
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const two = (n) => String(n).padStart(2, '0');
-const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
-
-// ------------------------------------------------------------------------------------------------ two looks at a page
-
-/** A line that says that something is wrong: it is dressed as an error, or it is announced and speaks of one. */
-const complains = (line) => !line.control && (line.error || (line.alert && (FAILURE.test(line.text) || forMachines(line.text))));
-const same = (text) => text.toLowerCase();
-const wordsOf = (look) => new Set(look.lines.map(({ text }) => same(text)));
-/** How often each line stands there. With `plain` every number counts as the same. */
-const countsOf = (look, plain) => { const counts = new Map(); for (const { text } of look.lines) { const line = plain ? same(text).replace(/\d+/g, '0') : same(text); counts.set(line, (counts.get(line) ?? 0) + 1); } return counts; };
-/** Boxes that are ticked and buttons that stay pressed say something too. */
-const statesOf = (look) => [...look.fields.filter((field) => field.choice && field.on && field.shown).map(({ name }) => name), ...look.chosen];
-const without = (list, others) => { const known = new Set(others); return list.filter((item) => !known.has(item)); };
-/** Every text once, with all that is known of it: the same words may stand in the page and be announced in another place. */
-const once = (lines) => {
-  const met = new Map();
-  for (const line of lines) {
-    const had = met.get(same(line.text));
-    if (!had) { met.set(same(line.text), { ...line }); continue; }
-    for (const mark of ['alert', 'error', 'seen']) had[mark] ||= line[mark];
-    for (const mark of ['control', 'frame']) had[mark] &&= line[mark];
-  }
-  return [...met.values()];
-};
-/** Lines that stand in `after` and not in `before`. */
-const fresh = (before, after) => { const known = wordsOf(before); return once(after.lines.filter(({ text }) => !known.has(same(text)))); };
-/** Lines that stand in `after` more often than in `before`: one more row of a list says "Paid". */
-const grown = (before, after) => { const [had, has] = [countsOf(before), countsOf(after)]; return once(after.lines.filter(({ text }) => has.get(same(text)) > (had.get(same(text)) ?? 0))); };
-const placeOf = (url) => { try { return new URL(url).pathname; } catch { return url; } };
-/** Nothing that a person could read or see chosen is different. */
-const sameSight = (a, b) => a.url === b.url && a.dialog === b.dialog && Math.abs(a.y - b.y) < 4 && a.lines.length === b.lines.length && !fresh(a, b).length && !fresh(b, a).length && !without(statesOf(a), statesOf(b)).length && !without(statesOf(b), statesOf(a)).length;
-
-/** The control that was pressed and a little around it: its ring and its shade say nothing about what follows. */
-const aroundOf = (look) => look.pressed && [look.pressed.box[0] - 6, look.pressed.box[1] - 6, look.pressed.box[2] + 12, look.pressed.box[3] + 12];
-
-/** What a person had typed or chosen and no longer finds. A password that is asked for again is good manners. */
-function lostFields(before, after) {
-  const now = new Map(after.fields.map((field) => [field.key, field]));
-  return before.fields.filter((field) => field.kind !== 'password' && (field.choice ? field.on : field.value)).filter((field) => { const other = now.get(field.key); return other && (field.choice ? !other.on : !other.value); });
-}
-/** "Name" and "Phone" are empty, "Ladders" is no longer chosen */
-const saysLost = (fields) => {
-  const [typed, chosen] = [false, true].map((choice) => [...new Set(fields.filter((field) => !!field.choice === choice).map(({ name }) => name))]);
-  return [typed.length ? `${some(typed)} ${typed.length > 1 ? 'are' : 'is'} empty` : '', chosen.length ? `${some(chosen)} ${chosen.length > 1 ? 'are' : 'is'} no longer chosen` : ''].filter(Boolean).join(', ');
-};
-
-/** The lines that make two looks different, or null when they are few: a clock, a counter, one more message. */
-function otherLines(left, now) {
-  const [was, is] = [countsOf(left, true), countsOf(now, true)];
-  const [gone, come] = [[...was.keys()].filter((line) => !is.has(line)), [...is.keys()].filter((line) => !was.has(line))];
-  if (is.size < 3 && was.size > 5) return 'it is almost empty';
-  if (!((gone.length > 1 && gone.length > was.size * 0.15) || (come.length > 1 && come.length > is.size * 0.15))) return null;
-  const words = (keys, look) => once(look.lines.filter(({ text }) => keys.includes(same(text).replace(/\d+/g, '0')))).map(({ text }) => text);
-  return [gone.length ? `${plural(gone.length, 'line')} gone (${some(words(gone, left), 2)})` : '', come.length ? `${plural(come.length, 'other line')} there (${some(words(come, now), 2)})` : ''].filter(Boolean).join(', ');
-}
-
-const ASKS_FIRST = 'the browser asks whether the form shall be sent again, in the place of the page. The page was the answer to a form: let the server answer a form with a redirect (303) to a page of its own';
-
-/**
- * How a page differs from the page that was left: words for each thing that is not as it was, or an empty list. Words
- * that went `on` to the next address are used up: a search field may be empty again.
- */
-function changedSince(left, now, on = '') {
-  const taken = same(pathOf(on).replaceAll('+', ' '));
-  if (/^chrome-error:/.test(now.url)) return [ASKS_FIRST];
-  if (placeOf(left.url) !== placeOf(now.url)) return [`it leads to ${now.url === 'about:blank' ? 'an empty window' : pathOf(now.url)}, not to ${pathOf(left.url)}`];
-  const out = [];
-  const lost = lostFields(left, now).filter((field) => field.choice || !taken.includes(same(field.value)));
-  const other = left.fields.filter((field) => !field.choice && field.value && field.kind !== 'password').map((field) => [field, now.fields.find(({ key }) => key === field.key)]).filter(([field, there]) => there?.value && there.value !== field.value);
-  const unchosen = without(without(left.chosen, now.chosen), lost.map(({ name }) => name));
-  if (lost.length) out.push(saysLost(lost));
-  if (other.length) out.push(other.slice(0, 2).map(([field, there]) => `${quote(field.name)} says ${quote(there.value, 30)} and no longer ${quote(field.value, 30)}`).join(', '));
-  if (unchosen.length) out.push(`${some(unchosen)} ${unchosen.length > 1 ? 'are' : 'is'} no longer chosen`);
-  const lines = otherLines(left, now);
-  if (lines) out.push(lines);
-  // Less than one window is no way: a step of a form may begin at its top again.
-  if (left.y > left.height && Math.abs(left.y - now.y) > left.height / 2) out.push(`people were ${left.y} px down the page and are now at ${now.y ? `${now.y} px` : 'the top'}`);
-  return out;
-}
 
 // ------------------------------------------------------------------------------------------------ the first walk
 
@@ -199,15 +106,6 @@ async function make(visitor, move, press, settle = 0) {
   return met;
 }
 
-/** Looks again and again while a wheel turns, for at most six seconds. */
-async function rest(visitor, before) {
-  for (const end = Date.now() + 6000; ;) {
-    const look = await visitor.look();
-    if (Date.now() > end || !look.busy.some((one) => !one.startsWith('moving ') && !before.busy.includes(one))) return look;
-    await visitor.pause(200);
-  }
-}
-
 /** No word is new. Does the picture tell something, or does something come after a while? The ring of the focus is no answer, but a box that is dressed anew is. */
 async function staysQuiet(visitor, own, scale) {
   const skip = [own.after.pressed?.changed ? null : aroundOf(own.after), own.before.focus?.box].filter(Boolean);
@@ -246,14 +144,15 @@ async function keep(visitor, setup, folder, name) {
 /** What can be found, and how bad it is. The first group breaks the task or tells people something untrue. */
 const KINDS = {
   stops: 100, claim: 95, records: 90, forgotten: 88, lost: 85, silent: 80, stuck: 78, sees: 75, seesNot: 74, refused: 72, keyboard: 71,
-  twice: 64, slow: 60, back: 58, resend: 57, nothing: 56, unsaid: 55, message: 52, late: 51, answer: 50, script: 48, 'message-outside': 47, machine: 46, outside: 45, cut: 43, half: 40, way: 39, focus: 30,
+  twice: 64, frame: 63, slow: 60, address: 59, back: 58, resend: 57, nothing: 56, unsaid: 55, message: 52, late: 51, answer: 50, script: 48, 'message-outside': 47, machine: 46, outside: 45, cut: 43, half: 40, way: 39, focus: 30,
 };
 const BROKEN = 70;
 
 /**
  * The flow from its first step to its last, for real. When a press sends something that writes, the request is held back
  * before it leaves, and `onWrite(i, record)` may try the same press elsewhere while the server knows nothing of it yet.
- * `back` presses Back once at the very end, when the last step has sent something, and only looks at what comes.
+ * `back` looks at the last page once more by its address and presses Back at the very end, when the last step has sent
+ * something. The pages before it are looked at in a round of their own.
  */
 async function walk(browser, setup, flow, { onWrite, back } = {}) {
   const visitor = await newVisitor(browser, setup, { first: true });
@@ -363,6 +262,11 @@ async function walk(browser, setup, flow, { onWrite, back } = {}) {
     const final = record.at(-1);
     if (back && !result.broken && final.writes.length && final.picture && movesOn(final)) {
       const { step } = final.move;
+      if (hasAddress(final)) {
+        const { findings: found, ...page } = await byAddress({ visitor, setup, flow, own: final, step, name: `${two(step.n)}-${nameFor(step)}` });
+        result.opened = page;
+        findings.push(...found);
+      }
       await visitor.turn('back');
       const now = await visitor.look();
       result.then = {
@@ -381,9 +285,6 @@ async function walk(browser, setup, flow, { onWrite, back } = {}) {
 /** What was pressed, in words. */
 const nameIn = (own) => own.target?.name ?? own.typed[0]?.field ?? own.move.words ?? `the key ${own.move.key}`;
 const nameFor = (step) => { const press = step.moves.findLast((move) => move.kind === 'press') ?? step.moves.at(-1); return slug(press.words && typeof press.words === 'string' ? press.words : press.kind === 'open' ? pathOf(press.to) : press.kind === 'type' ? press.fields.at(-1)[0] : press.key ?? press.kind, press.kind); };
-/** The new words, those first that tell something: a message, then the text of the page, then its menu and its buttons. */
-const newsOf = (before, after) => fresh(before, after).map((line) => ({ ...line, weight: (complains(line) || line.alert ? 0 : 2) + (line.frame ? 2 : 0) + (line.control ? 1 : 0) })).sort((a, b) => a.weight - b.weight).map(({ text }) => text);
-
 /** What one move of the first walk shows: a message, something typed that is gone. Notes in own.quiet when no word tells anything. */
 function judgeMove({ visitor, own, at, step, memory: { typed, stored, left, resent }, say }) {
   const { move, before, after, writes, target } = own;
@@ -833,7 +734,6 @@ function oneOrTwo([first, second], own) {
   return { said: numbersOf(first.answer, second.answer) };
 }
 /** Two sessions of one person do no harm. */
-const SIGN_IN = /\/(sign-?in|log-?in|sessions?|auth|authenticate|authorize|token|oauth2?)(\/|$)/i;
 
 /** The write that leaves more often than it does with one press, or undefined. */
 const doubled = (left, own) => left.find((write) => left.filter((one) => sameWrite(one, write)).length > Math.max(1, own.writes.filter(({ key }) => key === write.key).length));
@@ -1152,14 +1052,50 @@ const leadsOn = ({ before, after }) => !!after && (placeOf(before.url) !== place
 /** The same, or only another heading: a thank-you in the place of the form. */
 const movesOn = (own) => !!own.after && (leadsOn(own) || own.before.heading !== own.after.heading);
 
-/** Goes the way of the first walk. After every step that leads on it presses Back, looks, and goes forward again. */
+/** Did a press lead to a page with an address of its own? What answers a form has none: opened by its address the form comes. */
+const hasAddress = ({ move, before, after, writes }) => ['press', 'key'].includes(move.kind) && !!after && /^http/.test(after.url) && placeOf(before.url) !== placeOf(after.url) && !writes.some(({ form, status }) => form && status === 200);
+const onlySignsIn = ({ writes }) => writes.every((write) => SIGN_IN.test(write.path));
+
+/**
+ * The page that a press led to, beside the same address opened in a window of its own: a bookmark, a link that somebody
+ * sent. It has to be the same page with the same way to everything else. Looks more than once, for either may be late.
+ */
+async function byAddress({ visitor, setup, flow, own, step, name }) {
+  const { again, here, there, lost, other } = await beside(visitor);
+  try {
+    const [address, pressed] = [pathOf(here.url), quote(nameIn(own))];
+    const pictures = async () => {
+      const file = `${flow.folder}/${name}-address.png`;
+      await again.page.screenshot({ path: path.join(setup.out, file) });
+      await keepPlaces(again.page, path.join(setup.out, file)).catch(() => {});
+      return [await keep(visitor, setup, flow.folder, `${name}-came`), file];
+    };
+    const out = { step: step.n, address, same: true, findings: [] };
+    // A page that thanks for an order may show itself only once.
+    if (other && !onlySignsIn(own)) return out;
+    if (other) {
+      out.findings.push({ kind: 'address', step: step.n, title: `${address} is another page when it is opened by its address`, detail: `After ${pressed} it is ${here.heading ? quote(here.heading) : 'a page without a heading'}. In a window of its own comes ${other}. The same meets people who reload, keep a bookmark or get the link sent.`, pictures: await pictures() });
+    } else if (lost.length) {
+      out.findings.push({ kind: 'frame', step: step.n, title: `after ${pressed} the page has no ${some(lost, 4)}`, detail: `Opened by its address, ${address} has ${lost.length > 1 ? 'them' : 'it'}. How do people go on from here who want something else: find, sign in, go back? Look where else the same press leads.`, pictures: await pictures() });
+    }
+    out.same = !out.findings.length;
+    return out;
+  } finally { await again.close(); }
+}
+
+/**
+ * Goes the way of the first walk. Every page that a press leads to is opened once more by its address, and after every step
+ * that leads on it presses Back, looks, and goes forward again.
+ */
 async function withBack(context) {
   const { browser, setup, flow, record, end, quiet = QUICK } = context;
   const moves = movesAgain(flow, record).slice(0, end);
   // A form that was sent may be empty or gone afterwards, and is not sent again for this.
   const leads = moves.map((move, i) => ['press', 'key'].includes(move.kind) && !record[i].writes.length && moves[i + 1]?.kind !== 'back' && leadsOn(record[i]));
-  const last = leads.lastIndexOf(true);
-  const out = { tried: [], findings: [], stopped: null };
+  // What was sent on the way to it is not sent again for this, except a sign-in. The page after the last thing that is sent was looked at in the first walk.
+  const pages = moves.map((move, i) => hasAddress(record[i]) && onlySignsIn(record[i]) && !(record[i].writes.length && i === moves.length - 1));
+  const last = Math.max(leads.lastIndexOf(true), pages.lastIndexOf(true));
+  const out = { tried: [], opened: [], findings: [], stopped: null };
   if (last < 0) return out;
   let visitor = await newVisitor(browser, setup, { quiet });
   let i = 0;
@@ -1175,6 +1111,11 @@ async function withBack(context) {
       await make(visitor, moves[i], async (target, go) => { if (leads[i]) { before = await visitor.look(); left = await keep(visitor, setup, flow.folder, `${name}-left`); } await visitor.act(go); });
       visitor.pace = quiet;
       if (moves[i].kind !== 'type') await arrived(visitor, record[i]);
+      if (pages[i]) {
+        const { findings, ...page } = await byAddress({ visitor, setup, flow, own: record[i], step, name });
+        out.opened.push(page);
+        out.findings.push(...findings);
+      }
       if (!leads[i]) continue;
       await visitor.turn('back');
       let now;
@@ -1347,7 +1288,7 @@ async function runFlow(browser, setup, flow, { trouble, keyboard, back }, tell) 
 // ------------------------------------------------------------------------------------------------ what is written
 
 /** What the end of a picture's name means. */
-const SHOWN = { left: 'before Back', 'then-back': 'Back at the end', back: 'after Back', before: 'before the press', twice: 'pressed twice', slow: `${WAITING / 1000} s without an answer`, lost: 'the answer is lost', 'lost-again': 'the answer lost, then pressed again', error: 'the server refuses', 'error-back': 'refused, then Back', 'error-reloaded': 'that page reloaded', offline: 'no connection', 'offline-back': 'no connection, then Back', 'offline-reloaded': 'that page reloaded' };
+const SHOWN = { came: 'after the press', address: 'opened by its address', left: 'before Back', 'then-back': 'Back at the end', back: 'after Back', before: 'before the press', twice: 'pressed twice', slow: `${WAITING / 1000} s without an answer`, lost: 'the answer is lost', 'lost-again': 'the answer lost, then pressed again', error: 'the server refuses', 'error-back': 'refused, then Back', 'error-reloaded': 'that page reloaded', offline: 'no connection', 'offline-back': 'no connection, then Back', 'offline-reloaded': 'that page reloaded' };
 const shownIn = (file) => Object.entries(SHOWN).filter(([end]) => file.endsWith(`-${end}.png`)).sort(([a], [b]) => b.length - a.length)[0]?.[1] ?? 'after the step';
 const cellOf = (text) => String(text).replaceAll('|', '\\|').replace(/\s+/g, ' ');
 const sumOf = ({ steps, presses, fields, characters, scrolls, seconds }) => `${plural(steps, 'step')}, ${plural(presses, 'press', 'presses')}, ${plural(fields, 'field')}, ${plural(characters, 'character')}, ${plural(scrolls, 'scroll')}, about ${seconds} s for somebody who knows the way`;
@@ -1370,7 +1311,7 @@ function kept(flow, view, { walked, findings, rows, untried, rounds: { keyboard,
     outside: steps.flatMap((step) => [...step.pressed.map(({ name, spot }) => ({ name, step: step.n, px: spot.out })), ...step.typed.map(({ field, out }) => ({ name: field, step: step.n, px: out }))]).filter(({ px }) => Math.abs(px) > 40),
     findings: findings.map(({ kind, broken: bad, step, also, part, title, detail, pictures }) => ({ kind, broken: bad, step, ...(also ? { also } : {}), ...(part ? { part } : {}), title, detail, pictures })),
     trouble: rows, untried, keyboard: keyboard ? { tabs: keyboard.tabs, tried: keyboard.tried, stopped: keyboard.stopped } : null,
-    back: back ? { tried: back.tried, stopped: back.stopped, left: [...new Set(record.filter((own) => own.writes.length && movesOn(own)).map(({ move }) => move.step.n))].filter((n) => n !== walked.then?.step), last: walked.then ?? null, own: record.flatMap(({ move }) => (move.kind === 'back' ? [move.step.n] : [])) } : null,
+    back: back ? { tried: back.tried, opened: [...(back.opened ?? []), ...(walked.opened ? [walked.opened] : [])], stopped: back.stopped, left: [...new Set(record.filter((own) => own.writes.length && movesOn(own)).map(({ move }) => move.step.n))].filter((n) => n !== walked.then?.step), last: walked.then ?? null, own: record.flatMap(({ move }) => (move.kind === 'back' ? [move.step.n] : [])) } : null,
     serviceWorker: walked.worker,
   };
 }
@@ -1421,7 +1362,7 @@ function writeReport(data) {
       out.push('', '### Keyboard', '', ...[reached].filter(Boolean), ...(list.length ? [...(reached ? [''] : []), ...list.map(line)] : []), ...(stopped ? ['', `Tried ${stopped.step ? `only up to step ${stopped.step}` : 'without a result'}: ${stopped.why}`] : []));
     }
     if (flow.back) {
-      const { tried, stopped, left, last, own: itself } = flow.back;
+      const { tried, opened = [], stopped, left, last, own: itself } = flow.back;
       const says = (now) => (now.address === 'form' ? 'the browser asks on Back whether an earlier form shall be sent again' : !now.address ? 'Back leads out of the task'
         : `Back leads to ${now.address}${now.heading ? `, ${quote(now.heading, 50)}` : ''}${now.kept ? '. What was typed still stands there' : ''}${now.again ? `${now.kept ? ', and' : '.'} ${quote(now.name, 40)} can be pressed again` : ''}`);
       const other = tried.filter(({ changed }) => changed.length).map(({ step }) => step);
@@ -1430,6 +1371,8 @@ function writeReport(data) {
         last ? `After step ${last.step}, which has sent something, ${says(last)} ([picture](${last.picture})).` : '',
         left?.length ? `Not pressed after step ${left.join(', ')}, because something had been sent there and the flow goes on: try by hand what Back shows.` : '', !tried.length && !left?.length && !itself?.length && !last ? 'No step leads to another page.' : '',
         stopped ? `Tried ${stopped.step ? `only up to step ${stopped.step}` : 'without a result'}: ${stopped.why}` : ''].filter(Boolean).join(' '));
+      const others = opened.filter((page) => !page.same).map(({ step }) => step);
+      if (opened.length) out.push('', `Opened once more by ${opened.length > 1 ? 'their' : 'its'} address, in a window of ${opened.length > 1 ? 'their' : 'its'} own: ${opened.map(({ step, address }) => `${address} (step ${step})`).join(', ')}. ${!others.length ? `${opened.length > 1 ? 'Each is' : 'It is'} the same page, with everything that its head and its bars offer.` : `Not the same after step ${others.join(', ')}: see above.`}`);
     }
     if (flow.serviceWorker) out.push('', 'The site has a service worker. It was left out of these walks, so what it does without a connection has to be tried by hand.');
   });
@@ -1538,35 +1481,6 @@ ${body.join('\n\n')}
 
 /** A quiet sheet: white paper, plain numbers, one red for what was found. */
 const SHEET = 'i{color:#a61b1b}';
-
-function viewOf(text) {
-  const [, width, height] = text.match(/^(\d{3,4})x(\d{3,4})$/) ?? [];
-  if (!VIEWS[text] && !width) throw new UserError(`--view takes phone, desktop or a size such as 768x1024, not "${text}".`);
-  const view = VIEWS[text] ?? { width: Number(width), height: Number(height), scale: width < 900 ? 2 : 1, touch: width < 900 };
-  return { ...view, label: `${VIEWS[text] ? `${text} ` : ''}${view.width} × ${view.height}`, short: VIEWS[text] ? text : `${width}x${height}` };
-}
-
-/** Cookies and storage of a profile that is signed in, for the windows of this run. Stops when the site keeps its session somewhere else. */
-async function carry(browser, setup, folder) {
-  const { origin } = new URL(setup.start);
-  const { cookies } = await browser.call('Storage.getCookies');
-  const page = await browser.newPage({ width: setup.view.width, height: setup.view.height, mobile: setup.view.touch, lang: setup.lang });
-  const signs = () => ({ path: location.pathname, words: document.body.innerText.replace(/\s+/g, ' ').trim().toLowerCase() });
-  let there;
-  try {
-    await page.goto(setup.start);
-    there = await page.evaluate(signs);
-    const [storage, short] = await page.evaluate(() => [Object.entries(localStorage), sessionStorage.length]);
-    setup.profile = { origin, storage, short, cookies: cookies.map(({ size, session, ...cookie }) => ({ ...cookie, ...(session ? { expires: undefined } : {}) })) };
-  } finally { await page.close(); }
-  const visitor = await newVisitor(browser, setup);
-  try {
-    await visitor.open(setup.start);
-    const here = await visitor.ask(signs);
-    const [a, b] = [there, here].map(({ words }) => new Set(words.split(' ')));
-    if (there.path !== here.path || [...a].filter((word) => b.has(word)).length < a.size * 0.7) throw new UserError(`The session of ${folder} does not live in the cookies and the local storage of ${origin}, so the fresh windows of this script are not signed in (they came to ${here.path}, the profile to ${there.path}). Let the flow begin with the steps that sign in.`);
-  } finally { await visitor.close(); }
-}
 
 await runMain(async () => {
   let parsed;

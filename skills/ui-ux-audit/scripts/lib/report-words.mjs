@@ -9,7 +9,7 @@ export const LABELS = {
     details: 'One by one', checklists: 'List for each team', decisions: 'To decide', affects: 'Findings', small: 'Small things: fix them when you are there', ideas: 'New ideas, not faults', leftOut: 'Said, but not a finding', later: 'Later', notChecked: 'Not checked', sources: 'Sources',
     asked: 'You asked', plan: 'Plan', task: 'What', who: 'Who', when: 'When', by: 'by', waiting: 'an open bar is time that others need', goal: 'the date to meet',
     question: 'Question', today: 'Today', choices: 'Choices', advice: 'My advice', answer: 'Your decision', youDecide: 'You decide',
-    worst: 'What goes wrong today', mend: 'What has to be changed', after: 'After the change', work: 'Work', page: 'Page', wait: 'What can wait', meanwhile: 'Until it is changed', checked: 'How this was checked',
+    worst: 'What goes wrong today', pages: 'The page after the changes', parts: 'New order of the parts', part: 'Part', reason: 'Reason', isNew: 'new', gone: 'Taken out', newTexts: 'Every text that changes', mend: 'What has to be changed', after: 'After the change', work: 'Work', page: 'Page', wait: 'What can wait', meanwhile: 'Until it is changed', checked: 'How this was checked',
     rehearsal: 'Rehearsal with real people', do: 'Do this', expect: 'This has to happen', good: 'Good',
     use: 'How to use this list', otherwise: 'If the decision is another one', follows: 'The orders below follow', another: 'For another answer', lastCheck: 'Last check before it goes live', texts: 'New texts: somebody who grew up with the language reads them first', text: 'Text', means: 'Meaning',
     said: 'said in the recording', added: 'found while checking', seen: 'seen', tried: 'tried', measured: 'measured', read: 'read in the source', inferred: 'inferred, not seen',
@@ -23,7 +23,7 @@ export const LABELS = {
     details: 'တွေ့ရှိချက် တစ်ခုချင်း', checklists: 'အဖွဲ့အလိုက် စာရင်း', decisions: 'ဆုံးဖြတ်ရန်', affects: 'ဆိုင်သော တွေ့ရှိချက်', small: 'အသေးအဖွဲများ (အနီးရှိ အလုပ်နှင့် တွဲပြင်ရန်)', ideas: 'အကြံအသစ်များ (အမှား မဟုတ်ပါ)', leftOut: 'ပြောခဲ့သော်လည်း တွေ့ရှိချက်ထဲ မထည့်သည်များ', later: 'နောက်မှ လုပ်နိုင်သည်များ', notChecked: 'မစစ်ရသေးသော အပိုင်း', sources: 'ကိုးကားချက်များ',
     asked: 'မေးထားသည်များ', plan: 'အချိန်ဇယား', task: 'အလုပ်', who: 'ဘယ်သူ', when: 'ရက်', by: 'နောက်ဆုံးရက်', waiting: 'အလယ်လွတ် အတန်းများသည် တခြားသူကို စောင့်ရမည့် အချိန်', goal: 'မီရမည့် ရက်',
     question: 'မေးခွန်း', today: 'ယခု', choices: 'ရွေးနိုင်သည်များ', advice: 'အကြံပြုချက်', answer: 'သင့် ဆုံးဖြတ်ချက်', youDecide: 'ဆုံးဖြတ်ပေးရန်',
-    worst: 'ယခု ဖြစ်နေသည်များ', mend: 'ပြင်ရမည့် အချက်များ', after: 'ပြင်ပြီးနောက်', work: 'အလုပ်', page: 'စာမျက်နှာ', wait: 'စောင့်နိုင်သည့် အချက်များ', meanwhile: 'မပြင်မီ ကာလ', checked: 'စစ်ဆေးပုံ',
+    worst: 'ယခု ဖြစ်နေသည်များ', pages: 'ပြင်ပြီးနောက် စာမျက်နှာ', parts: 'အပိုင်းများ၏ အစီအစဉ် အသစ်', part: 'အပိုင်း', reason: 'အကြောင်းပြချက်', isNew: 'အသစ်', gone: 'ဖြုတ်ရန်', newTexts: 'ပြောင်းရမည့် စာသား အားလုံး', mend: 'ပြင်ရမည့် အချက်များ', after: 'ပြင်ပြီးနောက်', work: 'အလုပ်', page: 'စာမျက်နှာ', wait: 'စောင့်နိုင်သည့် အချက်များ', meanwhile: 'မပြင်မီ ကာလ', checked: 'စစ်ဆေးပုံ',
     rehearsal: 'လူအစစ်များနှင့် စမ်းသပ်ခြင်း', do: 'လုပ်ရန်', expect: 'ဖြစ်ရမည့် ရလဒ်', good: 'ရပြီ',
     use: 'ဤစာရင်း အသုံးပြုပုံ', otherwise: 'တခြား ဆုံးဖြတ်ချက် ဆိုလျှင်', follows: 'ဤစာရင်း လိုက်နာထားသည့် အဖြေ', another: 'တခြားအဖြေ ဆိုလျှင် ပြင်ရန်', lastCheck: 'အသုံးမပြုမီ နောက်ဆုံး စစ်ရန်', texts: 'စာသားအသစ်များ (ထိုဘာသာစကား ပြောသူ အရင် ဖတ်ပေးရန်)', text: 'စာသား', means: 'အဓိပ္ပာယ်',
     said: 'recording ထဲတွင် ပြောခဲ့သည်', added: 'စစ်ရင်း ထပ်တွေ့သည်', seen: 'မျက်မြင်', tried: 'စမ်းကြည့်ပြီး', measured: 'တိုင်းတာပြီး', read: 'code ထဲတွင် ဖတ်၍ တွေ့သည်', inferred: 'ခန့်မှန်း',
@@ -35,9 +35,9 @@ export const LABELS = {
 
 /** The parts of each paper, in the order in which its reader needs them. The page and the Markdown both follow it. */
 export const PARTS = {
-  report: ['worst', 'order', 'decisions', 'plan', 'rules', 'works', 'all', 'details', 'small', 'rehearsal', 'lastCheck', 'texts', 'checklists', 'ideas', 'leftOut', 'later', 'notChecked', 'sources'],
-  owners: ['worst', 'works', 'decisions', 'plan', 'mend', 'details', 'wait', 'rehearsal', 'ideas', 'leftOut', 'later', 'checked', 'notChecked'],
-  worklist: ['use', 'order', 'otherwise', 'rules', 'details', 'small', 'works', 'lastCheck', 'texts', 'sources'],
+  report: ['worst', 'pages', 'order', 'decisions', 'plan', 'rules', 'works', 'all', 'details', 'small', 'rehearsal', 'lastCheck', 'texts', 'checklists', 'ideas', 'leftOut', 'later', 'notChecked', 'sources'],
+  owners: ['worst', 'pages', 'works', 'decisions', 'plan', 'mend', 'details', 'wait', 'rehearsal', 'ideas', 'leftOut', 'later', 'checked', 'notChecked'],
+  worklist: ['use', 'order', 'otherwise', 'rules', 'pages', 'details', 'small', 'works', 'lastCheck', 'texts', 'sources'],
 };
 
 export const list = (value) => (Array.isArray(value) ? value : value ? [value] : []);
@@ -50,6 +50,13 @@ export function byTheme(findings) {
   for (const f of findings) { const name = f.theme ?? ''; groups.set(name, [...groups.get(name) ?? [], f]); }
   return [...groups];
 }
+/** The parts of a page in their new order, at the end those that go: [new place, name, place today, reason]. */
+export function newOrder(parts, t) {
+  let place = 0;
+  return [...list(parts).filter((one) => !one.gone), ...list(parts).filter((one) => one.gone)].map((one) => (one.gone ? ['–', one.part, one.today ?? '', [t.gone, one.why].filter(Boolean).join(': ')] : [place += 1, one.part, one.today ?? t.isNew, one.why ?? '']));
+}
+/** The pictures of a page: first those of today, then those after the changes. */
+export const todayFirst = (evidence) => [...list(evidence).filter((e) => !e.after), ...list(evidence).filter((e) => e.after)];
 /** The decisions that a finding waits for. */
 export const waitsFor = (data, id) => list(data.decisions).filter((d) => list(d.findings).map(String).includes(String(id))).map((d) => d.id);
 

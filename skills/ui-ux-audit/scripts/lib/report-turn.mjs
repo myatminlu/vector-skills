@@ -36,6 +36,7 @@ export function turnPages(height) {
     if (section.matches('.details')) { add(section, details ? 0 : -40); details += 1; } else add(section, i === 0 ? 60 : 0);
     if (section.matches('.whole') && box(section).height < room) continue;
     for (const el of section.querySelectorAll(':scope > .row + .row, :scope > .figures + .row')) add(el, 60);
+    for (const el of section.querySelectorAll(':scope > * + h3')) add(el, 20);
     if (section.matches('.end')) for (const el of section.querySelectorAll('li + li')) add(el, 120);
     for (const table of section.querySelectorAll(':scope > table')) {
       const lines = [...table.querySelectorAll('tbody > tr')];

@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { UserError } from './browser.mjs';
+import { takePicture, UserError } from './browser.mjs';
 import { ffmpeg } from './media.mjs';
 
 const CLOCK = fs.readFileSync(new URL('./clock.js', import.meta.url), 'utf8');
@@ -177,7 +177,14 @@ export async function openScene(browser, url, view = {}) {
   page.scene = await page.evaluate(describe);
   /** Moves time on. look = false leaves out films, for frames nobody takes a picture of. */
   page.to = (times, ticks = 1, look = true) => page.evaluate(async (list, count, last) => { for (const [i, time] of list.entries()) await window.__clock.to(time, count, last && i === list.length - 1); }, [times].flat(), ticks, look);
-  page.shot = async (clip) => Buffer.from((await page.call('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }, 60_000)).data, 'base64');
+  const { scale: density, ...stage } = { width: 1280, height: 800, scale: 1, ...view };
+  let last = {}; // an empty frame among full ones would be a flash in the film
+  page.shot = async (clip) => {
+    const take = async () => Buffer.from((await page.call('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }, 60_000)).data, 'base64');
+    const { width, height } = clip ?? stage;
+    last = await takePicture(take, { width: width * density, height: height * density, kind: 'rough', looks: last.empty ? 2 : 4 });
+    return last;
+  };
   return page;
 }
 

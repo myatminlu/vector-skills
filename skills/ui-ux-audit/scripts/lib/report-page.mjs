@@ -4,7 +4,7 @@
  * see it, what to change, how to check it). report.mjs builds them, report-turn.mjs turns their pages.
  */
 
-import { byTheme, dateWords, dayWords, isCode, laterOnes, list, PARTS, PRIORITIES, quoted, spanWords, waitsFor } from './report-words.mjs';
+import { byTheme, dateWords, dayWords, isCode, laterOnes, list, newOrder, PARTS, PRIORITIES, quoted, spanWords, todayFirst, waitsFor } from './report-words.mjs';
 import { PAPER } from './report-turn.mjs';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -64,7 +64,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 .note{color:var(--soft);margin-top:.8rem}.stop{margin-top:1.1rem}.row+table,table+.figures{margin-top:.9rem}.box{display:inline-block;width:.8em;height:.8em;border:1px solid;vertical-align:-.05em}td.box-in{width:1%;text-align:end}th.box-in{text-align:end}
 .decide td p{margin-top:.3rem}.decide th,.decide td{padding-inline-end:1rem}.decide .yours{width:19%;border-inline-start:1px solid var(--line);padding-inline-start:.8rem;color:var(--soft)}.decide td.yours{height:4.6rem}.paper{display:none}
 article{border-top:1px solid var(--ink);padding-top:.9rem;margin-top:3rem;display:flow-root}article>*+*,.head+*{margin-top:.9rem}h2+article{margin-top:0}article table{margin:.1rem 0}ol+table{margin-top:.6rem}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.8rem;margin-inline-start:calc(var(--label) + var(--gap))}.two h4+*,.two .figures{margin-top:.25rem}.two p+.figures,.two ol+.figures{margin-top:.7rem}.two .figures{display:block;margin-inline-start:0}.two figure+figure{margin-top:.9rem}.two .today{color:var(--trouble)}.two p+p{margin-top:.4rem}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.8rem;margin-inline-start:calc(var(--label) + var(--gap))}.two :is(h3,h4)+*,.two .figures{margin-top:.25rem}.two.all{margin-inline-start:0}.row+.two{margin-top:1.1rem}section>h3{margin:2rem 0 .3rem}h2+h3{margin-top:0}.two p+.figures,.two ol+.figures{margin-top:.7rem}.two .figures{display:block;margin-inline-start:0}.two figure+figure{margin-top:.9rem}.two .today{color:var(--trouble)}.two p+p{margin-top:.4rem}
 .number{font-size:1.9rem;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums}.number+*{display:block;margin-top:.35rem;font-size:.9rem}.meta{color:var(--soft);margin-top:.3rem}.proof{margin-top:.5rem}
 .by{display:grid;grid-template-columns:6.5rem minmax(0,1fr);column-gap:1.2rem}.by+.by{margin-top:.7rem}.by>:first-child{color:var(--soft)}
 .figures{--high:24rem;display:flex;flex-wrap:wrap;gap:1.1rem 1.5rem;margin-inline-start:calc(var(--label) + var(--gap))}.figures.full{margin-inline-start:0}.figures:has(.tall){--high:32rem}
@@ -79,10 +79,10 @@ figure{margin:0;flex:calc(1/var(--shape)) 1 0;min-width:0;max-width:calc(min(var
  main{max-width:none;padding:0}a{text-decoration:none}td a{min-width:1.7em;padding:0}.refs a{min-width:0;padding:0}.refs a:not(:last-child)::after{content:var(--comma,",")}.no+td a{margin:0}section{margin-top:10mm}.end+.end{margin-top:4mm}article{margin-top:7mm;padding-top:.7rem}li+li{margin-top:.18rem}.by+.by{margin-top:.5rem}.row>:last-child{max-width:none}article>*+*,.head+*,.row+.row{margin-top:.62rem}
  .paper{display:table-cell;width:1%;text-align:end}.two{column-gap:7mm}.decide td.yours{height:17mm}
  .row.answers{margin-top:6mm}.facts{margin-top:7mm}.facts .row{margin:0}
- h1,h2,.head,thead,.group{break-after:avoid}h1,h2,.head,tr,figure,li,.row,.by,.side,.whole{break-inside:avoid}.row:has(.by+.by,li+li+li+li){break-inside:auto}thead{display:table-header-group}.turn{break-before:page;margin-top:0!important}.k[data-of]::before{content:attr(data-of) " · "}
+ h1,h2,.head,thead,.group,section>h3{break-after:avoid}section>h3{margin-top:7mm}h1,h2,.head,tr,figure,li,.row,.by,.side,.whole{break-inside:avoid}.row:has(.by+.by,li+li+li+li){break-inside:auto}thead{display:table-header-group}.turn{break-before:page;margin-top:0!important}.k[data-of]::before{content:attr(data-of) " · "}
  .done>li::before{top:calc((max(1.4,var(--text,0) - .05) - .78)*.5em)}
  .by{grid-template-columns:18mm minmax(0,1fr);column-gap:4mm}.figures{--high:62mm;gap:4mm 5mm}.figures:has(.tall){--high:84mm}.figures figure{min-width:min(44mm*var(--fit,1),100%)}.figures figure.tall{min-width:min(36mm*var(--fit,1),100%)}.side{width:calc(56mm*var(--fit,1));margin-inline-start:7mm}.side:has(.tall){width:calc(44mm*var(--fit,1))}
- .two .figures{--high:62mm}.two .figures:has(.tall){--high:78mm}.worklist .figures{--high:46mm}.worklist .figures:has(.tall){--high:66mm}}
+ .two .figures{--high:62mm}.two .figures:has(.tall){--high:78mm}.two.all .figures:has(.tall){--high:104mm}.worklist .figures{--high:46mm}.worklist .figures:has(.tall){--high:66mm}}
 `;
 
 /**
@@ -232,7 +232,23 @@ ${gallery(pictures.filter((e) => !beside.includes(e)))}
   const sources = list(data.sources).map((source) => (typeof source === 'string' ? source : `${source.title}: [${source.url.replace(/^https?:\/\/(www\.)?|\/$/g, '')}](${source.url})`));
 
   const write = {
-    worst: () => section(t.worst, list(data.worst).length && table(['', ''], data.worst.map((item) => [[links(list(item.finding ?? item.findings)), NO], inline(item.text ?? item)]), 'worst'), 'whole'),
+    worst: () => {
+      const mended = list(data.worst).some((item) => item.fix);
+      return section(t.worst, list(data.worst).length && table(mended ? [['', NO], t.today, t.fix] : ['', ''], data.worst.map((item) => [[links(list(item.finding ?? item.findings)), NO], inline(item.text ?? item), ...(mended ? [inline(item.fix ?? '')] : [])]), 'worst'), 'whole');
+    },
+    /** A page that they want to change, as a whole: today beside afterwards, the new order of its parts, every text that is replaced. */
+    pages: () => list(data.pages).map((one) => {
+      const pictures = todayFirst(one.evidence);
+      const side = (title, look, own) => `<div><h3${look}>${escape(title)}</h3><div class="figures">${figures(own)}</div></div>`;
+      const both = pictures.some((e) => e.after) && pictures.some((e) => !e.after);
+      const named = list(one.texts).some((item) => item.finding);
+      return section(one.title ?? t.pages, [
+        one.text && `<div class="row"><div></div><div>${block(one.text)}</div></div>`,
+        both ? `<div class="two all">${side(t.today, ' class="today"', pictures.filter((e) => !e.after))}${side(t.after, '', pictures.filter((e) => e.after))}</div>` : gallery(pictures),
+        list(one.parts).length && `<h3>${escape(t.parts)}</h3>${table([['', NO], t.part, t.today, t.reason], newOrder(one.parts, t).map(([place, ...cells]) => [[escape(place), NO], ...cells.map((value) => inline(String(value)))]))}`,
+        list(one.texts).length && `<h3>${escape(t.newTexts)}</h3>${table([...(named ? [['', NO]] : []), t.where, t.now, t.fix], one.texts.map((item) => [...(named ? [[links(list(item.finding)), NO]] : []), inline(item.where), inline(item.now ?? t.isNew), inline(item.fix ?? t.gone)]))}`,
+      ].filter(Boolean).join(''), 'whole');
+    }).join('\n'),
     use: () => section(t.use, list(paperTitle.use).length && `<div class="row"><div></div><ol>${paperTitle.use.map((item) => `<li>${inline(item)}</li>`).join('')}</ol></div>`, 'whole'),
     // One team needs no column of its own: then the numbers stand there.
     order: () => section(teams.length > 1 ? t.order : t.orderOne, list(data.order).length && table([['', NO], t.step, ...(teams.length > 1 ? teams : [t.affects])], data.order.map((step, i) => [[i + 1, NO], `<b>${stepName(step.name)}</b>${step.goal ? `<br>${inline(step.goal)}` : ''}`,

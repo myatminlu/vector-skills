@@ -1145,16 +1145,8 @@ const HIDE_TEXT = `*,*::before,*::after{color:transparent!important;-webkit-text
 /** How often a sheet or a row is scrolled on to measure what it hides. A list longer than this repeats itself. */
 const SCROLLS = 60;
 
-/**
- * Contrast of every text run against the pixels that are really behind it, so gradients, photos and translucent layers
- * count. `lens` is a second, empty page used to read the screenshot. What only stands in sight after somebody has scrolled
- * a sheet, a list or a row is scrolled there first; what nobody can scroll into sight gets no contrast.
- *
- * ratio = contrast with the typical (median) pixel; worst = with the least favourable tenth of the pixels.
- * A run whose ratio passes and whose worst fails sits on an uneven background: look at it.
- */
-export async function textContrast(page, lens) {
-  const runs = await measure(page, 'texts');
+/** What lies behind the texts of `wanted`, some of `runs`: a map from the run to { ratio, worst, text, background }. */
+async function groundsOf(page, lens, runs, wanted) {
   const look = () => page.evaluate(() => ({ bars: window.__measure.floating(), sight: window.__measure.sight(), view: { x: scrollX, y: scrollY, width: innerWidth, height: innerHeight } }));
   const meets = (r, bar) => r.x < bar.x + bar.width && r.x + r.width > bar.x && r.y < bar.y + bar.height && r.y + r.height > bar.y;
   const picture = async (options) => (await page.screenshot({ ...options, rough: true })).toString('base64');
@@ -1163,7 +1155,7 @@ export async function textContrast(page, lens) {
     const { rects, waits } = sight[index];
     const under = !run.floating && rects.some((r) => bars.some((bar) => meets(r, bar)));
     return { index, run, under, waits: waits && !under, rects: under ? rects : rects.filter(({ covered }) => !covered) };
-  });
+  }).filter(({ run }) => wanted.has(run));
   const pageWidth = await page.evaluate(() => Math.max(innerWidth, Math.min(document.scrollingElement.scrollWidth, 16384)));
   const pictures = []; // each with the px it shows from side to side, and the texts that are read in it
   await page.evaluate((css) => window.__measure.hideText(css), HIDE_TEXT);
@@ -1227,8 +1219,26 @@ export async function textContrast(page, lens) {
   }, image, width, list.map(({ run: { color, opacity }, rects }) => ({ color, opacity, rects })));
   const measured = new Map();
   for (const [image, width, list] of pictures) if (list.length) (await read(image, width, list)).forEach((result, i) => measured.set(list[i].run, result));
+  return measured;
+}
+
+/**
+ * Contrast of every text run against the pixels that are really behind it, so gradients, photos and translucent layers
+ * count. `lens` is a second, empty page used to read the screenshot. What only stands in sight after somebody has scrolled
+ * a sheet, a list or a row is scrolled there first; what nobody can scroll into sight gets no contrast.
+ *
+ * ratio = contrast with the typical (median) pixel; worst = with the least favourable tenth of the pixels.
+ * A run whose ratio passes and whose worst fails sits on an uneven background: look at it.
+ */
+export async function textContrast(page, lens) {
+  const runs = await measure(page, 'texts');
   // Without a letter or digit it is an icon (✕ ›): graphics need 3:1.
-  return runs.map((run) => ({ ...run, contrast: measured.get(run), need: run.large || !/[\p{L}\p{N}]/u.test(run.text) ? 3 : 4.5 }));
+  const needOf = (run) => (run.large || !/[\p{L}\p{N}]/u.test(run.text) ? 3 : 4.5);
+  const measured = await groundsOf(page, lens, runs, new Set(runs));
+  // What is too faint must be so in a second picture too: in the first one the ground may have been missing (see takePicture).
+  const faint = runs.filter((run) => measured.get(run)?.ratio < needOf(run));
+  if (faint.length) for (const [run, again] of await groundsOf(page, lens, runs, new Set(faint))) if (again?.ratio > measured.get(run).ratio) measured.set(run, again);
+  return runs.map((run) => ({ ...run, contrast: measured.get(run), need: needOf(run) }));
 }
 
 /** How many pixels of two pictures are different. */

@@ -1,5 +1,6 @@
 // flow-walk.mjs on a small site that exists twice: once with a fault in every step, once in Burmese with none.
-// Each run has to find exactly what was planted. What needs a browser is skipped on a machine that has none.
+// Each run has to find exactly what was planted. And step.mjs, which goes the same pages one press at a time.
+// What needs a browser is skipped on a machine that has none.
 import assert from 'node:assert/strict';
 import { execFile, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -7,22 +8,23 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { findBrowser } from '../skills/ui-ux-audit/scripts/lib/browser.mjs';
 import { compareWrites, isOwn, looksLikeTest, readFlows } from '../skills/ui-ux-audit/scripts/lib/flow.mjs';
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '../skills/ui-ux-audit/scripts/flow-walk.mjs');
+const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '../skills/ui-ux-audit/scripts');
 // Spaces and other scripts in a path are normal on the machines of the people who use this.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flow walk လမ်း '));
 after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
 const noBrowser = (() => { try { return findBrowser() ? false : 'no browser'; } catch { return 'no browser'; } })();
 
-async function run(args, expected = 0) {
+async function run(args, expected = 0, script = 'flow-walk.mjs', env = {}) {
   const { code, stdout, stderr } = await new Promise((resolve) => {
-    execFile(process.execPath, [script, ...args], { cwd: tmp, encoding: 'utf8', timeout: 400_000 }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
+    execFile(process.execPath, [path.join(scripts, script), ...args], { cwd: tmp, encoding: 'utf8', timeout: 400_000, env: { ...process.env, ...env } }, (error, out, err) => resolve({ code: error ? error.code : 0, stdout: out, stderr: err }));
   });
-  assert.equal(code, expected, `flow-walk.mjs ${args.join(' ')}\n${stdout}\n${stderr}`);
+  assert.equal(code, expected, `${script} ${args.join(' ')}\n${stdout}\n${stderr}`);
   assert.ok(!/\n\s+at .+:\d+:\d+/.test(stderr), `an expected problem must not print a stack trace\n${stderr}`);
   return stdout + stderr;
 }
@@ -144,6 +146,41 @@ function flowsOf(origin, side) {
   };
 }
 
+/**
+ * Three pages that a press leads to. In /bad each is another one for people who open its address: the head has gone after
+ * "Get started", the server does not know /prices, and who is signed in is known only to the window it happened in.
+ */
+async function openShop() {
+  const HEAD = '<header><button aria-label="Find a tool">⌕</button><a href="#">Basket 0</a><a href="login">Log in</a></header>';
+  const written = [];
+  const server = http.createServer((request, response) => {
+    const { pathname } = new URL(request.url, 'http://x');
+    const [, side, place = ''] = pathname.split('/');
+    const good = side === 'good';
+    const signedIn = /who=su/.test(request.headers.cookie ?? '');
+    const html = (body, status = 200) => { response.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }); response.end(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Tools</title>${body}</html>`); };
+    if (request.method !== 'GET') {
+      written.push(`${request.method} ${pathname}`);
+      response.writeHead(200, { 'content-type': 'application/json', ...(good ? { 'set-cookie': 'who=su; Path=/' } : {}) });
+      return response.end('{}');
+    }
+    if (place === '') return html(`${HEAD}<main><h1>Borrow a tool</h1><p><a id="start" href="/${side}/home">Get started</a></p><p><a id="prices" href="/${side}/prices">Prices</a></p></main>
+      <script>
+        const go = (id, words, bare) => { document.getElementById(id).onclick = (event) => { event.preventDefault(); history.pushState(null, '', event.target.href); if (bare) document.querySelector('header').remove(); document.querySelector('main').innerHTML = words; }; };
+        go('start', '<h1>All tools</h1><p>Ladder</p>', ${!good}); go('prices', '<h1>Prices</h1><p>One month 9,000</p>');
+        onpopstate = () => location.reload();
+      </script>`);
+    if (place === 'pay') return html(`${HEAD}<main><h1>Pay</h1><label><input type="radio" name="how" checked> Card</label><label><input type="radio" name="how" id="cash"> Cash</label><label>Town <input value="Yangon"></label><button onclick="document.querySelector('[name=how]').checked = true">Sum</button><label>စကားဝှက် <input type="password"></label><button onclick="fetch('http://pay.shop.example.com/now', { method: 'POST', body: '{}' })">Pay now</button></main>`);
+    if (place === 'home') return html(`${HEAD.replace('Basket 0', 'Basket 2')}<main><h1>All tools</h1><p>Ladder</p></main>`);
+    if (place === 'prices') return good ? html(`${HEAD}<main><h1>Prices</h1><p>One month 9,000</p></main>`) : html('<h1>Not found</h1>', 404);
+    if (place === 'login') return html(`<main><h1>Log in</h1><form><label>Phone <input name="phone"></label><button>Log in now</button></form></main>
+      <script>document.querySelector('form').onsubmit = async (event) => { event.preventDefault(); await fetch('/${side}/session', { method: 'POST', body: '{}' }); ${good ? "location.href = 'me';" : "sessionStorage.who = 'su'; location.href = 'me';"} };</script>`);
+    return html(`<main><h1>Please log in</h1></main><script>if (${signedIn} || sessionStorage.who) document.querySelector('main').innerHTML = '<h1>Your tools</h1><p>Ladder until Friday</p>';</script>`);
+  });
+  await new Promise((resolve) => { server.listen(0, resolve); });
+  return { written, origin: `http://localhost:${server.address().port}`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
 // ------------------------------------------------------------------------------------------------ the tests
 
 describe('flow-walk.mjs', { concurrency: 3 }, () => {
@@ -179,6 +216,114 @@ describe('flow-walk.mjs', { concurrency: 3 }, () => {
     assert.ok(compareWrites(one, { ...one, body: one.body.replace('0f8b', '77aa') }).same);
     assert.deepEqual(compareWrites({ ...one, body: '{"id":5,"on":true}' }, { ...one, body: '{"id":5,"on":false}' }), { same: false, record: true });
     assert.deepEqual(compareWrites({ ...one, path: '/orders/5' }, { ...one, path: '/orders/6' }), { same: false, record: false });
+  });
+
+  test('a page that a press leads to is held against the same page opened by its address', { skip: noBrowser }, async (context) => {
+    const site = await openShop();
+    context.after(site.close);
+    const flowsFor = (side) => ({ start: `${site.origin}/${side}/`, flows: [
+      { name: 'Begin', steps: [{ press: 'Get started', sees: 'All tools' }] },
+      { name: 'Prices', steps: [{ press: 'Prices', sees: 'One month' }] },
+      { name: 'My tools', steps: [{ open: `/${side}/login`, type: { Phone: '09 123 456' }, press: 'Log in now', sees: 'Your tools' }] },
+    ] });
+    const [bad, good] = await Promise.all(['bad', 'good'].map(async (side) => {
+      const said = await run([write(`shop ${side}.json`, flowsFor(side)), '--out', `shop ${side}`, '--no-trouble', '--no-keyboard']);
+      return { said, report: read(`shop ${side}/flows.md`), flows: JSON.parse(read(`shop ${side}/flows.json`)).flows };
+    }));
+    const found = ({ flows }) => flows.map(({ findings }) => findings.map(({ step, kind }) => `${step} ${kind}`).join(' '));
+    assert.deepEqual(found(bad), ['1 frame', '1 address', '1 address'], bad.report);
+    assert.match(bad.report, /after "Get started" the page has no "Find a tool", "Basket 2", "Log in"\.\*\*/);
+    assert.match(bad.report, /\/bad\/prices is another page when it is opened by its address\.\*\* After "Prices" it is "Prices"\. In a window of its own comes "Not found", answered 404\./);
+    assert.match(bad.report, /After "Log in now" it is "Your tools"\. In a window of its own comes "Please log in"\./);
+    assert.match(bad.report, /\[after the press\]\(1-begin\/01-get-started-came\.png\), \[opened by its address\]\(1-begin\/01-get-started-address\.png\)/);
+    assert.ok(fs.existsSync(path.join(tmp, 'shop bad/1-begin/01-get-started-address.png.boxes.json')));
+    // A basket that has filled meanwhile is the same button, and nobody is signed out by a second window.
+    assert.deepEqual(found(good), ['', '', ''], good.report);
+    assert.match(good.report, /Opened once more by its address, in a window of its own: \/good\/home \(step 1\)\. It is the same page/);
+    assert.match(good.report, /\/good\/me \(step 1\)\. It is the same page/);
+    for (const side of ['bad', 'good']) assert.equal(site.written.filter((one) => one === `POST /${side}/session`).length, Number((side === 'bad' ? bad : good).report.match(/POST \/\w+\/session \((\d+) times?\)/)[1]));
+  });
+
+  test('step.mjs asks first what should come, and says what came, what has gone and what was never pressed', { skip: noBrowser }, async (context) => {
+    const [shop, site] = await Promise.all([openShop(), openSite()]);
+    context.after(shop.close);
+    context.after(site.close);
+    const step = (out) => async (args, code = 0) => (await run([...args, '--out', out], code, 'step.mjs')).replace(/ {2,}/g, ' ');
+    const [customer, counter] = [step('steps customer'), step('steps counter')];
+    context.after(() => Promise.all([customer, counter].map((one) => one(['end']).catch(() => {}))));
+    assert.match(await customer(['press', 'Get started'], 2), /First say what should come, and what should stay: --expect/);
+    assert.match(await customer(['look'], 2), /No browser is open here/);
+    assert.match(await customer(['pres', 'Pay', '--expect', 'x'], 2), /There is no step "pres"\. There are open, press, type/);
+    assert.match(await customer(['press', 'Get', 'started', '--expect', 'x'], 2), /"press" takes 1 word or sentence, not 2/);
+
+    // Two people at the same time, each with a browser that stays open.
+    const ways = await Promise.allSettled([
+      (async () => {
+        const first = await customer(['open', `${shop.origin}/bad/`]);
+        assert.match(first, /in the bars "Find a tool", "Basket 0", "Log in"\n to press "Get started", "Prices"\n/);
+        const second = await customer(['press', 'Get started', '--expect', 'the list of tools', '--stays', 'Basket, my place']);
+        assert.match(second, /^02 press "Get started"\n expected the list of tools; stays: Basket, my place\n came \/bad\/home, "All tools"\n/);
+        assert.match(second, /gone from the bars: "Find a tool", "Basket 0", "Log in"\n/);
+        assert.match(second, /stays "Basket" stood there and does not any more · "my place" is no word of this page/);
+        assert.match(second, /by address it has "Find a tool", "Basket 2", "Log in", and here they are missing\n/);
+        assert.match(await customer(['back', '--expect', 'the first page']), /as you left yes\n[\s\S]*is it what you expected/);
+        assert.match(await customer(['press', 'Prices', '--expect', 'the prices']), /by address another page: "Not found", answered 404/);
+        assert.match(await customer(['go', '/bad/pay', '--expect', 'how I can pay']), /preset chosen: "Card" · filled in: "Yangon" in "Town"\n[\s\S]*Is the preset what this person came for\?/);
+        const cash = await customer(['press', 'Cash', '--expect', 'cash instead of the card']);
+        assert.match(cash, /new now chosen: "Cash" · no longer: "Card"\n[\s\S]*is it what you expected/);
+        assert.doesNotMatch(cash, /gone/);
+        assert.match(await customer(['press', 'Sum', '--expect', 'the sum, still in cash']), /new now chosen: "Card"\n gone no longer chosen: "Cash"\n[\s\S]*Something has gone/);
+        assert.match(await customer(['type', 'စကားဝှက်', 'open-sesame']), /type "စကားဝှက်" "…"\n typed "••••••••" in "စကားဝှက်"/);
+        assert.match(await customer(['press', 'Pay now', '--expect', 'paid']), /held back POST http:\/\/pay\.shop\.example\.com\/now\. That is no test system/);
+        assert.match(await customer(['press', 'Pay later', '--expect', 'a date'], 1), /stuck no control "Pay later" on "Pay", \/bad\/pay\. There is .*"Pay now"[\s\S]*Take the words that stand there/);
+        const last = await customer(['end']);
+        assert.match(last, /^10 steps, 4 pages\./);
+        assert.match(last, /never pressed in the bars: "Find a tool", "Basket 0", "Log in"/);
+        assert.doesNotMatch(last, /"(Get started|Prices|Pay now)"/);
+        assert.match(await customer(['look'], 2), /No browser is open here/);
+      })(),
+      (async () => {
+        await counter(['open', `${site.origin}/bad/note`, '--keep', '--view', 'desktop']);
+        assert.match(await counter(['type', 'Your note', 'Water the fern']), /typed "Water the fern" in "Your note"/);
+        assert.match(await counter(['press', 'Send', '--expect', 'thank you']), /came \/bad\/note, "Leave a note"\n held back POST \S+\/bad\/note\. --keep sends nothing/);
+        assert.deepEqual(site.db.written, []);
+        assert.match(await counter(['press', 'Send', '--expect', 'thank you', '--send']), /came \/bad\/note\/1, "Thank you"\n[\s\S]*sent POST \/bad\/note 303/);
+        assert.deepEqual(site.db.written, ['POST /bad/note']);
+        await counter(['go', '/bad/rules', '--expect', 'the rules']);
+        assert.match(await counter(['press', 'I agree', '--expect', 'noted'], 1), /"I agree" lies under "This site counts its visitors\."[\s\S]*Everybody else is stuck here too/);
+        assert.match(await counter(['press', 'Rules', '--expect', 'nothing']), /came nothing: no new word, no other address, nothing asked of the server/);
+        await counter(['go', '/bad', '--expect', 'the tools']);
+        assert.match(await counter(['press', 'Ladders', '--expect', 'only ladders']), /new now chosen: "Ladders"( · no longer: "[^"]+")?\n gone from the page: "Hand saw"\n/);
+        await counter(['press', 'Step ladder', '--expect', 'the ladder', '--stays', 'Ladders']);
+        assert.match(await counter(['back', '--expect', 'still only ladders']), /as you left no: "Ladders" is no longer chosen/);
+      })(),
+    ]);
+    for (const { reason } of ways) if (reason) throw reason;
+    const log = read('steps customer/steps.txt');
+    assert.equal(log.match(/^\d\d {2}\w+/gm).length, 10, log);
+    assert.doesNotMatch(log, /open-sesame/);
+    for (const name of ['02-before.png', '02.png', '02-address.png', '02.png.boxes.json', '01-page.png']) assert.ok(fs.existsSync(path.join(tmp, 'steps customer', name)), name);
+  });
+
+  test('the browser of step.mjs stays when the other side hangs up first, and when it ends by itself the next call says why', { skip: noBrowser }, async (context) => {
+    const shop = await openShop();
+    context.after(shop.close);
+    // It hears late that its words went out, as a busy Windows does it, and it falls as soon as there is a file named "fall".
+    write('late.mjs', `import fs from 'node:fs';
+      if (process.send) {
+        const send = process.send;
+        process.send = function (words, done) { return send.call(this, words, (error) => setTimeout(done, 300, error)); };
+        setInterval(() => { if (fs.existsSync('fall')) throw new Error('planted'); }, 50);
+      }`);
+    const step = (args, code) => run([...args, '--out', 'steps late'], code, 'step.mjs', { NODE_OPTIONS: '--import=./late.mjs' });
+    context.after(() => step(['end']).catch(() => {}));
+    await step(['open', `${shop.origin}/good/`]);
+    await sleep(1000);
+    assert.match(await step(['look']), /in the bars +"Find a tool"/);
+    write('fall', '');
+    for (let i = 0; i < 100 && !/"gone":.*\}$/.test(read('steps late/browser.json')); i += 1) await sleep(100);
+    assert.match(await step(['look'], 2), /The browser that was open here has ended by itself: Error: planted at .*late\.mjs.*\n`node step\.mjs open <address>` opens a new one/);
+    assert.match(await step(['look'], 2), /No browser is open here/);
   });
 
   for (const [side, expected] of [

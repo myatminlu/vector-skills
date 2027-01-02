@@ -40,6 +40,8 @@ no tick stands in the report under "not checked".
 ## 3. Web
 
 ```bash
+node <this skill>/scripts/step.mjs open http://localhost:3000/ --view phone
+node <this skill>/scripts/step.mjs press "Get started" --expect "the list of tools" --stays "Menu, Log in"
 node <this skill>/scripts/page-audit.mjs https://shop.example/ https://shop.example/basket
 node <this skill>/scripts/page-audit.mjs https://shop.example/ --name menu-open --eval "document.querySelector('[aria-controls=menu]').click()"
 node <this skill>/scripts/page-audit.mjs https://shop.example/ --name home-my --lang my --cookie lang=my
@@ -48,6 +50,12 @@ node <this skill>/scripts/failure-states.mjs https://shop.example/orders --api /
 node <this skill>/scripts/flow-walk.mjs flows.json
 ```
 
+- **`step.mjs` for the first walk,** before anything is measured. The browser stays open between the calls. Each press
+  wants to know first what should come and what should stay; then you read what came, what is new, what is chosen or
+  filled in there already, what has gone, and whether the page is the same for people who open its address, with a
+  picture from before and one from after. `look` shows the whole page, `end` names what you have seen and never pressed.
+  On a live product it holds back whatever would save, order, pay or sign in, and names it. Two people at once
+  (`--out ux-audit/counter`) are the customer and the counter.
 - **`page-audit.mjs` on every page you judge,** not on the first two. It opens each at 390, 768 and 1280 px and sets the
   text to 200 %. It looks for sideways scrolling at every width from 1440 down to 320, and on both sides of each width at
   which the styles change for what has no room there: cut away by a frame, sticking out of its box, a word torn in two.
@@ -60,8 +68,9 @@ node <this skill>/scripts/flow-walk.mjs flows.json
   "Show more" hides on purpose.
 - **Beside each picture** lies `<picture>.boxes.json`: where every text and control stands. So the report can mark and
   cover a place by its words.
-- **A state that only a walk reaches** (a full basket, a payment that is running): `flow-walk.mjs` takes a picture of
-  every step. For anything else write a small script in the project's folder, with the same browser:
+- **A state that only a walk reaches** (a full basket, a payment that is running): `step.mjs` and `flow-walk.mjs` take a
+  picture of every step. For what they cannot do (dragging, a clock that is moved on, an answer that is changed) write a
+  small script in the project's folder, with the same browser. Take a picture before and after every press there too:
 
 ```js
 import { launch, sleep } from '<this skill>/scripts/lib/browser.mjs';
@@ -92,9 +101,11 @@ await browser.close();
 - **`failure-states.mjs`** changes the answers of the server only inside its own browser: late, 500, offline, empty,
   very long. It cannot change data that the server writes into the HTML; there, use an account without data and one with
   too much. It is about loading; what happens when saving fails, `flow-walk.mjs` finds out.
-- **`flow-walk.mjs`** walks whole tasks and disturbs them (`tasks-and-heuristics.md`, 2). It really presses, sends and
-  books, several times: only on a test system, or on tasks that write nothing. With `--profile` or `--cookie` it begins
-  signed in. It does not look into frames, so a payment form from another company has to be tried by hand.
+- **`flow-walk.mjs`** walks whole tasks, disturbs them, and holds every page that a press led to against the same page
+  opened by its address (`tasks-and-heuristics.md`, 2). It really presses, sends and books, several times: only on a
+  test system, or on tasks that write nothing. With `--no-trouble --no-keyboard` it only walks and compares. With
+  `--profile` or `--cookie` it begins signed in. It does not look into frames, so a payment form from another company
+  has to be tried by hand.
 - **Long pages:** a full-page picture does not trigger what appears on scrolling. Judge such pages by scrolling with a
   real browser.
 - Session expiry, countdowns, "only 2 left": open the page twice in fresh sessions some seconds apart and compare. Fresh

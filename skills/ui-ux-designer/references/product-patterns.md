@@ -5,8 +5,8 @@ design for them and check them. This file is for every product; `work-tools.md` 
 all day (admin, dashboards, front desk, editors).
 
 - **Designing:** read the groups your flow touches before you draw, and use the checks as acceptance tests.
-- **Auditing:** walk the tasks first, then go through this list on the live product. Cite the number in the finding
-  (`P12`).
+- **Auditing:** walk the tasks first. Then choose about ten by their names (the audit skill has a script that prints
+  them), do what each asks on the live product, and write down what came out. A rule that was only read finds nothing.
 - **A rule is a default with a reason.** If the product has a better reason to do it another way, write that reason
   down.
 

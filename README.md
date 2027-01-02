@@ -55,7 +55,7 @@ Their scripts are plain Node (20 or newer) without npm packages and use the Chro
 - **Mobile skills (real production app case study):** Distilled from shipping a 39-screen Expo app (AI chat, subscriptions, two languages, phone + tablet) through 4 App Store rejections, 21 PRs, and 165 tagged prompts — moving store compliance, release builds, and verification harnesses into Day 0/1 rather than post-build retrofits.
 - **Weekly Expo SDK canary:** [`.github/workflows/expo-starter-canary.yml`](./.github/workflows/expo-starter-canary.yml) builds the starter on `latest` Expo SDK every week across `none`, `auth`, and `all` module matrices (typecheck, lint, unit tests, iOS + Android bundle export, and contract smoke test).
 - **Backend coverage benchmark (`nestjs-dev-guidelines`):** Evaluated statically against three production NestJS 10/11 microservices (covering BullMQ, webhooks, SSE streaming, file uploads, multi-tenancy, and mixed validation/logging conventions), scoring **94.4–94.9 / 100** feature readiness compared to **57.3–58.0 / 100** for generic baseline checklists.
-- **Deterministic evals & cross-OS CI:** **185 built-in evals** across all 15 skills plus [`.github/workflows/validate.yml`](./.github/workflows/validate.yml) running the validation and all script tests across Ubuntu, macOS, and Windows.
+- **Deterministic evals & cross-OS CI:** **189 built-in evals** across all 15 skills plus [`.github/workflows/validate.yml`](./.github/workflows/validate.yml) running the validation and all script tests across Ubuntu, macOS, and Windows.
 
 ### Does a skill help? The design and media skills, compared blind
 

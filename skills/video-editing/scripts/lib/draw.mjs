@@ -66,9 +66,10 @@ export async function drawPage(browser, { html, words = {}, width, height, frame
     if (unknown.length) throw new UserError(`${show(html)} has no place for the words "${unknown.join('", "')}". It has: ${named.names.join(', ') || 'none (add data-word="name" to an element)'}`);
     const count = Math.max(1, Math.min(frames, named.end ? Math.ceil(named.end * rate) + 1 : 1));
     fs.mkdirSync(folder, { recursive: true });
+    let last = {}; // an empty picture among full ones would be a flash in the film
     for (let k = 0; k < count; k += 1) {
       await page.evaluate((time) => { for (const move of window.moves) move.currentTime = time; }, (k / rate) * 1000);
-      await page.screenshot({ path: path.join(folder, `${String(k).padStart(5, '0')}.png`), transparent: true });
+      last = await page.screenshot({ path: path.join(folder, `${String(k).padStart(5, '0')}.png`), transparent: true, looks: last.empty ? 2 : 4 });
     }
     const strange = (await fontsUsed(page)).filter((font) => LAST_RESORT.test(font.family)).map((font) => `no font for the letters of "${font.sample}": set one with @font-face in the page, from a file beside it`);
     const placed = await page.evaluate(() => [...document.querySelectorAll('[data-word]')].filter((el) => el.checkVisibility()).map((el) => {

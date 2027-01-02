@@ -54,7 +54,7 @@ import { fontList, format, inspect, isFlat, openArtwork, PX, svgSize, TABLE } fr
 import { launch, runMain, UserError } from './lib/browser.mjs';
 import { parseColor, toHex } from './lib/color.mjs';
 import { approvedWords, readRuns, reportWords } from './lib/copy-check.mjs';
-import { decodePng, encodeIco, encodeJpeg, encodePng, jpegBlocks, jpegUnder, readImage, withChannels } from './lib/image.mjs';
+import { decodePng, differentShare, encodeIco, encodeJpeg, encodePng, jpegBlocks, jpegUnder, readImage, sameLook, withChannels } from './lib/image.mjs';
 import { MM, openPdf, patchPdf, roundCut, walkPage } from './lib/pdf.mjs';
 import { CLOSE, closeSheet, overviewSheet, reviewSheet } from './lib/review.mjs';
 import { svgCopy } from './lib/svg-copy.mjs';
@@ -150,17 +150,26 @@ function roundOff(picture) {
   return picture;
 }
 
-/** Takes the picture of one board and writes it in the lightest way that keeps it right. Returns notes and faults. */
-async function writePicture(page, board, form, base, { type, scale, clear, quality, ppi }) {
+/**
+ * Takes the picture of one board and writes it in the lightest way that keeps it right. Returns notes and faults. `seen` is
+ * the PNG that was checked, when the file is to be just like it: then that one is handed over, and no other.
+ */
+async function writePicture(page, board, form, base, { type, scale, clear, quality, ppi, seen, flat }) {
   const [width, height] = [board.width * scale, board.height * scale].map(Math.round);
   if (width * height > LARGEST) throw new UserError(`${width} x ${height} is ${Math.round((width * height) / 1e6)} million pixels. Above ${LARGEST / 1e6} Chrome leaves parts blank. Use a PDF, or a lower --ppi or --scale.`);
   await page.setView({ scale });
-  const shot = (as) => page.screenshot({ clip: { x: board.x, y: board.y, width: board.width, height: board.height }, transparent: clear, ...as });
+  const notes = [];
+  const shot = async (as) => {
+    const taken = await page.screenshot({ clip: { x: board.x, y: board.y, width: board.width, height: board.height }, transparent: clear, ...BELIEVED, ...as });
+    if (!taken.sure && !taken.empty && !notes.length) notes.push(UNSURE);
+    return taken;
+  };
   const limit = form.max ?? Infinity;
-  const png = await shot();
+  const png = seen ?? await shot();
   const small = width * height <= 24e6;
   const pixels = small ? form.round && !form.bleed && type === 'png' ? roundOff(withChannels(decodePng(png), 4)) : decodePng(png) : null;
   const faults = [];
+  if (!flat && pixels && isFlat(pixels)) faults.push('Chrome gave only empty pictures for this file. Run it again with less going on beside it.');
   if (form.alpha === 'use' && pixels && pixels.channels < 4) faults.push('Nothing in it is see-through, but this format needs an empty ground. Is there a background on html, body or the artwork?');
   if (['none', 'full'].includes(form.alpha) && pixels?.channels === 4) faults.push('It is see-through in places, which this format does not allow. Give it a ground.');
   const write = (ext, bytes, about = '') => { const file = `${base}.${ext}`; fs.writeFileSync(file, bytes); return { file, about }; };
@@ -173,7 +182,7 @@ async function writePicture(page, board, form, base, { type, scale, clear, quali
   if (wanted === 'ico') {
     const sizes = [];
     for (const size of [16, 32, 48]) { await page.setView({ scale: size / board.width }); sizes.push(encodePng(withChannels(decodePng(await shot()), 4))); }
-    return { ...write('ico', encodeIco(sizes), '16, 32 and 48 px'), faults, bytes: fs.statSync(`${base}.ico`).size };
+    return { ...write('ico', encodeIco(sizes), '16, 32 and 48 px'), notes, faults, bytes: fs.statSync(`${base}.ico`).size };
   } else if (wanted === 'webp') {
     let bytes = await shot({ format: 'webp', quality: quality ?? 100 }); // 100 keeps every pixel
     let used = quality ?? 100;
@@ -197,7 +206,7 @@ async function writePicture(page, board, form, base, { type, scale, clear, quali
   }
   const back = readImage(result.file);
   if (back.width !== width || back.height !== height) throw new Error(`Asked for ${width}x${height}, got ${back.width}x${back.height}.`);
-  return { ...result, faults, width, height, bytes: fs.statSync(result.file).size };
+  return { ...result, notes, faults, width, height, bytes: fs.statSync(result.file).size };
 }
 
 /** Places of a board at four times the size people see them: { picture, box, words } for each. */
@@ -222,14 +231,10 @@ function reachOf(lines) {
   return inks.length ? [Math.floor(Math.min(...inks.map(({ y }) => y))), Math.ceil(Math.max(...inks.map(({ y, height }) => y + height)))] : null;
 }
 
-/** Share of the pixels that are clearly different in two pictures of the same size. Edges may be off by a shade. */
-function differentShare(a, b) {
-  if (a.width !== b.width || a.height !== b.height) return 1;
-  const value = ({ data, channels }, i, c) => { const see = channels === 4 ? data[i * 4 + 3] / 255 : 1; return c === 3 ? see * 255 : data[i * channels + c] * see; };
-  let count = 0;
-  for (let i = 0; i < a.width * a.height; i += 1) if ([0, 1, 2, 3].some((c) => Math.abs(value(a, i, c) - value(b, i, c)) > 60)) count += 1;
-  return count / (a.width * a.height);
-}
+// What goes out has to come twice. On a machine with too much to do a part of the first picture may not be drawn yet, and of 54
+// pictures on a busy Mac one had other edges on all its letters.
+const BELIEVED = { looks: 8, twice: sameLook };
+const UNSURE = 'Chrome drew it differently every time: something in it moves, or a part of it was not drawn yet. Look at the file closely, or run this again with less going on beside it.';
 
 /** The mark once more with its text as outlines, compared with the original. `picture` is the original as PNG. */
 async function outline(browser, page, picture, target) {
@@ -325,6 +330,7 @@ await runMain(async () => {
       const made = [];
       let first; // the picture of the first board, to compare a copy with
       let words_ = 0;
+      let doubted = false; // said once, not again for each file
       if (approved) words.push({ key: clean([jobs.length > 1 && stem, !form.mark && form.key].filter(Boolean).join('-') || stem), runs: await page.evaluate(readRuns) });
       for (const board of page.boards) {
         const result = await inspect(page, board, { detail, twice: review && !form.mark });
@@ -335,11 +341,13 @@ await runMain(async () => {
         // Without a ground of its own nobody knows what will lie behind it. A logo is always taken like that: in a white box it is useless.
         const picture = path.join(temp, `${name}.png`);
         await page.setView({ scale: detail });
-        await page.screenshot({ path: picture, clip: board, transparent: values.transparent || form.mark || kinds.includes('svg') || ['use', 'free'].includes(form.alpha) });
+        const taken = await page.screenshot({ path: picture, clip: board, transparent: values.transparent || form.mark || kinds.includes('svg') || ['use', 'free'].includes(form.alpha), ...BELIEVED });
+        if (!taken.sure && !taken.empty) { say('warn', 0, UNSURE); doubted = true; }
         const seen = decodePng(fs.readFileSync(picture));
         first ??= seen;
         const clear = seen.channels === 4; // Chrome writes no alpha when everything is covered
-        if (isFlat(seen)) say('fault', 0, 'The picture is one flat colour. Is something missing?');
+        const flat = isFlat(seen);
+        if (flat) say('fault', 0, 'The picture is one flat colour. Is something missing?');
         else if (values.transparent && !clear) say('warn', 0, 'Nothing in it is see-through: html, body or the artwork has a background.');
         if (clear) result.faults = result.faults.filter(({ topic }) => !/contrast|hidden/.test(topic));
         // How large a mark will be used is not known, and mark-sheet.mjs judges it. Its letters must be right and all there.
@@ -379,7 +387,9 @@ await runMain(async () => {
           const zoom = scale ?? (paper ? (ppi ?? 300) / 96 : form.scale ?? 1);
           // The name tells the real size whenever the format does not.
           const size = kind !== 'ico' && (form.mark || scale) ? `-${Math.round(board.width * zoom)}x${Math.round(board.height * zoom)}` : '';
-          made.push(await writePicture(page, board, form, path.join(out, `${form.key === `${form.width}x${form.height}` && size ? clean([stem, board.name].filter(Boolean).join('-')) : name}${size}`), { type: kind, scale: zoom, clear: clear && kind !== 'jpg', quality, ppi: paper ? ppi ?? 300 : undefined }));
+          made.push(await writePicture(page, board, form, path.join(out, `${form.key === `${form.width}x${form.height}` && size ? clean([stem, board.name].filter(Boolean).join('-')) : name}${size}`), {
+            type: kind, scale: zoom, clear: clear && kind !== 'jpg', quality, ppi: paper ? ppi ?? 300 : undefined, flat, seen: zoom === detail && !(clear && kind === 'jpg') ? fs.readFileSync(picture) : null,
+          }));
         }
       }
       const base = path.join(out, clean([stem, form.mark ? '' : form.key].filter(Boolean).join('-')));
@@ -422,7 +432,7 @@ await runMain(async () => {
       for (const { file: name, about, bytes, faults: wrong, notes = [], width, height, print } of made) {
         wrong.forEach((text) => say('fault', 0, text));
         console.log(`  ${show(name)}  ${[width && `${width} x ${height}`, kb(bytes), about].filter(Boolean).join(', ')}`);
-        notes.forEach((text) => console.log(`    ${text}`));
+        notes.filter((text) => !doubted || text !== UNSURE).forEach((text) => console.log(`    ${text}`));
         if (print) console.log(`    not checked for the press yet: node preflight.mjs ${typed(name)} --print`);
       }
       await page.close();

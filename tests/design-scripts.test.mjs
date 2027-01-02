@@ -83,7 +83,7 @@ async function openGuide(browser, file, query = '', view = {}) {
   await page.goto(`${pathToFileURL(path.join(tmp, file))}${query}`, { settle: 400 });
   /** Runs in the page, with the root of the guide and the documents of its phones. */
   const look = (fn, ...args) => page.evaluate(`(${fn})(document.body.firstElementChild.shadowRoot, [...document.body.firstElementChild.shadowRoot.querySelectorAll('iframe')].map((frame) => frame.contentDocument)${args.map((arg) => `, ${JSON.stringify(arg)}`).join('')})`);
-  return {
+  const guide = {
     page, look,
     places: () => look((guide, phones) => phones.map((doc) => { const view = doc?.defaultView.prototype?.view; return view?.screen ? [view.screen, view.state, view.theme, view.lang].join(' ') : 'not there yet'; })),
     /** The steps of the open flow: ✓ is done, > is next. */
@@ -101,6 +101,9 @@ async function openGuide(browser, file, query = '', view = {}) {
     }, phone, selector),
     async tap(phone, selector) { const [left, top, right, bottom] = await this.box(phone, selector); await page.click((left + right) / 2, (top + bottom) / 2); },
   };
+  // The phones open by themselves, and on a busy machine later than the guide beside them.
+  await comes(async () => (await guide.places()).includes('not there yet'), false, 'a phone has not opened');
+  return guide;
 }
 
 /**
@@ -216,6 +219,58 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
     ]);
   });
 
+  test('rules.mjs names every rule once, gives the chosen ones in full, and puts each into the notebook as a box', async () => {
+    const rules = path.join(audit, 'scripts/rules.mjs');
+    const names = await run(rules, []);
+    const listed = [...names.matchAll(/^ {2}([PW]\d+) +(\S.*)$/gm)].map(([, id]) => id);
+    const written = ['product-patterns.md', 'work-tools.md'].flatMap((book) => [...fs.readFileSync(path.join(audit, 'references', book), 'utf8').matchAll(/^- \*\*([PW]\d+) · /gm)].map(([, id]) => id));
+    assert.deepEqual(listed, written, 'every rule of both books, in their order');
+    assert.equal(new Set(listed).size, listed.length);
+    assert.ok(names.length < 9000, 'the names alone are short enough to read them all');
+
+    const two = await run(rules, ['p2,W30']);
+    assert.match(two, /\*\*P2 · [^]*\*Check:\*[^]*\*\*W30 · [^]*- \[ \] P2 A personal page keeps the frame\. Do: signed out, click every menu entry\.\n- \[ \] W30 Money and history are never rewritten\. Do: …/);
+    assert.match(await run(rules, ['--find', 'PRICE']), / P71 [^]* W44 /, 'in both books, however it is written');
+    await run(rules, ['--find', 'quokka'], 1);
+    assert.match(await run(rules, ['P2', 'P999'], 2), /no rule P999\. There are P1 to P\d+ and W1 to W\d+/);
+    await run(rules, ['--notes', 'book/new.md'], 2);
+
+    await run(rules, ['P2', '--notes', 'book/new.md']); // there was none
+    assert.match(read('book/new.md'), /^# Notes\n\n## Leads\n\n## Rules\n\n- \[ \] P2 /);
+    // What stands in a notebook stays, also in one from Windows, and a rule that was done is not asked again.
+    write('book/notes.md', ['For: they change the page.', '', '## Leads', '- [ ] the menu is gone', '', '## Rules', '- [x] P2 A personal page keeps the frame → fine', '', '## Findings', '- [ ] 1 sideways', ''].join('\r\n'));
+    assert.match(await run(rules, ['P2', 'P14', '--notes', 'book/notes.md']), /\nP14 stands as open box in/);
+    assert.match(read('book/notes.md'), /^For: they change the page\.\r\n\r\n## Leads\r\n- \[ \] the menu is gone\r\n\r\n## Rules\r\n- \[x\] P2 A personal page keeps the frame → fine\r\n- \[ \] P14 [^\r\n]+\r\n\r\n## Findings\r\n- \[ \] 1 sideways\r\n$/);
+    const before = read('book/notes.md');
+    assert.match(await run(rules, ['P2', 'P14', '--notes', 'book/notes.md']), /stand in book[\\/]notes\.md already/);
+    assert.equal(read('book/notes.md'), before);
+  });
+
+  test('report.mjs --check asks for what a page to be changed needs, and names what the notebook left open', async () => {
+    const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.page.json'), 'utf8'));
+    for (const { evidence } of [...example.findings, ...example.pages]) for (const e of evidence ?? []) { delete e.mark; write(`change/${e.image}`, 'picture'); }
+    const check = async (name, change, expected, says, notes) => {
+      const data = structuredClone(example);
+      change(data);
+      write(`change/${name}/findings.json`, JSON.stringify(data).replaceAll('"shots/', '"../shots/'));
+      if (notes) write(`change/${name}/notes.md`, notes);
+      assert.match(await run(path.join(audit, 'scripts/report.mjs'), [`change/${name}/findings.json`, '--check'], expected), says, name);
+    };
+    await Promise.all([
+      check('example', () => {}, 0, /^(! finding 4: no evidence[^\n]*\n)?4 findings, complete\.\s*$/),
+      check('empty', (data) => { data.pages = [{ title: 'Home' }]; }, 1, /page 1 \("Home"\): needs "evidence", "parts" or "texts"/),
+      check('after', (data) => { for (const e of data.pages[0].evidence) delete e.after; }, 0, /page 1 .*no picture of the page after the changes/),
+      check('part', (data) => { delete data.pages[0].parts[1].part; }, 1, /each of "parts" needs "part"/),
+      check('why', (data) => { delete data.pages[0].parts[1].why; }, 0, /no "why" for "Prices"/),
+      check('where', (data) => { delete data.pages[0].texts[0].where; }, 1, /each of "texts" needs "where"/),
+      check('lost', (data) => { data.pages[0].texts[0].finding = '9'; }, 1, /"9" is referred to and does not exist/),
+      check('picture', (data) => { data.pages[0].evidence[0].image = 'shots/nowhere.png'; }, 1, /page 1 .*picture not found/),
+      check('open', () => {}, 0, /notes\.md: not finished: "the menu is gone", "P14 Back goes one step out"[^\n]*\n! notes\.md: ticked without → and what came out: "P2 done/s,
+        '## Leads\n- [ ] the menu is gone\n  after `Get started`\n- [x] the price has no comma\n      → everywhere, finding 3\n## Rules\n- [x] P2 done\n- [ ] P14 Back goes one step out\n- a line without a box\n'),
+      check('closed', () => {}, 0, /^(?![^]*notes\.md)/, '## Leads\n- [x] the menu is gone -> finding 2\n\nNo box here: [ ] or there - [ ].\n'),
+    ]);
+  });
+
   test('report.mjs builds a printed page, marks a place by its words and really covers another', { skip: needs.browser }, async () => {
     write('shop/pay.html', '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pay</title><style>body{margin:16px;font:16px/1.5 sans-serif}button{min-height:48px;padding:0 24px}</style><h1>Check and pay</h1><p>Su Su Hlaing</p><p>12,000 Ks for two evenings</p><button>Pay now</button>');
     await run(path.join(audit, 'scripts/page-audit.mjs'), ['shop/pay.html', '--name', 'pay', '--out', 'shop', '--widths', '390', '--no-focus']);
@@ -277,6 +332,44 @@ describe('scripts of the UI/UX skills', { concurrency: 4 }, () => {
       assert.equal(fs.readFileSync(path.join(tmp, `both/out/${name}.pdf`)).subarray(0, 5).toString(), '%PDF-');
       assert.match(await run(path.join(audit, 'scripts/page-audit.mjs'), [`both/out/${name}.html`, '--out', `both/own-${name}`, '--widths', '390,1280', '--no-focus']), new RegExp(`${name}: 0 signals to check`), `the ${name} passes its own audit`);
     }
+  });
+
+  test('report.mjs shows a page to be changed as a whole: today beside after, its new order, every text', { skip: needs.browser }, async () => {
+    write('home/index.html', '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Hill</title><style>body{margin:16px;font:16px/1.5 sans-serif}a{display:inline-block;padding:12px 0}main{min-height:1400px}</style><main><h1>Unlock the power of sharing</h1><p>A community platform for everybody.</p><a href="#join">Get started</a></main>');
+    const shoot = (name, ...rest) => run(path.join(audit, 'scripts/page-audit.mjs'), ['home/index.html', '--name', name, '--out', 'home', '--widths', '390,1280', '--no-focus', ...rest]);
+    await shoot('home');
+    await shoot('after', '--eval', 'document.querySelector("h1").textContent = "Borrow a ladder for 3,000 Ks a day"; document.querySelector("a").textContent = "See the tools"');
+    const example = JSON.parse(fs.readFileSync(path.join(audit, 'assets/findings.page.json'), 'utf8'));
+    for (const e of example.findings[1].evidence) e.image = 'shots/home-390-first-screen.png';
+    write('home/findings.json', JSON.stringify(example));
+    assert.doesNotMatch(await run(path.join(audit, 'scripts/report.mjs'), ['home/findings.json', '--out', 'home/out', '--font', 'none']), /page 1 /);
+    const md = read('home/out/report.md');
+    const browser = await launch();
+    try {
+      const page = await browser.newPage({ width: 1100, height: 900 });
+      await page.goto(path.join(tmp, 'home/out/report.html'));
+      const seen = await page.evaluate(() => {
+        const cells = (table) => [...table.rows].map((row) => [...row.cells].map((cell) => cell.innerText.trim().replaceAll('\u00a0', ' ')));
+        const under = (words) => cells([...document.querySelectorAll('h2, h3')].find((el) => el.innerText.trim() === words).parentElement.querySelectorAll('table')[words === 'Every text that changes' ? 1 : 0]);
+        const sides = [...document.querySelectorAll('.two.all > *')].map((side) => ({ name: side.querySelector('h3, h4').innerText.trim(), left: side.getBoundingClientRect().left, figures: [...side.querySelectorAll('figcaption')].map((el) => el.innerText.trim().replace(/\s+/g, ' ')) }));
+        return { headings: [...document.querySelectorAll('h2')].map((el) => el.innerText.trim()), worst: under('What goes wrong today'), order: under('New order of the parts'), texts: under('Every text that changes'), sides };
+      });
+      assert.equal(seen.headings.indexOf('The home page after the changes'), seen.headings.indexOf('What goes wrong today') + 1, 'right behind page 1');
+      assert.deepEqual(seen.worst[1], ['1', 'The first screen does not say what this is, where it is, or what it costs.', 'The first line says it: “Borrow a ladder for 3,000 Ks a day”.'], 'the change stands beside what goes wrong');
+      assert.deepEqual(seen.order.map((row) => row.slice(0, 3)), [['', 'Part', 'Today'], ['1', 'What it is, for how much, where', '1'], ['2', 'Prices', '4'], ['3', 'How to borrow and bring back', 'new'], ['4', 'What others say', '2'], ['–', 'Partners', '3']]);
+      assert.match(seen.order[5][3], /^Taken out: /);
+      assert.deepEqual(seen.texts[3], ['2', 'Button', '“Get started”', '“See the tools”']);
+      assert.equal(seen.texts[4][2], 'new', 'a text that is not there yet');
+      const [today, after] = seen.sides;
+      assert.deepEqual([today.name, after.name], ['Today', 'After the change']);
+      assert.ok(after.left > today.left + 200, 'side by side');
+      assert.deepEqual([today.figures, after.figures].map((list) => list.map((text) => text.match(/^Fig\. (\d+)/)[1])), [['1', '2'], ['3', '4']]);
+      // The numbers of the pictures are the same in both forms, and the first finding goes on counting.
+      assert.match(md, /## The home page after the changes[^]*Fig\. 1: Nobody can see[^]*Fig\. 4: The same on a computer[^]*\| – \| Partners \| 3 \| Taken out: [^]*\| Button \(2\) \| `Get started` \| `See the tools` \|[^]*Fig\. 5: The first screen on a phone/);
+    } finally {
+      await browser.close();
+    }
+    assert.match(await run(path.join(audit, 'scripts/page-audit.mjs'), ['home/out/report.html', '--out', 'home/own', '--widths', '390,1280', '--no-focus']), /report: 0 signals to check/, 'the report passes its own audit');
   });
 
   test('report.mjs writes dates, digits, commas and margins the way of the language', { skip: needs.browser }, async () => {
@@ -1802,8 +1895,8 @@ document.getElementById('own').innerHTML = '<img src="' + picture + '" alt="">' 
       await comes(() => guide.look((root, phones) => phones.map((doc) => doc.getElementById('q').value)), ['green', 'green']);
       await guide.press('A table');
       await comes(help, ['Show me where', 'Fill it in for me']);
-      await guide.press('Fill it in for me');
-      await comes(() => guide.look((root, phones) => phones.map((doc) => [doc.getElementById('people').value, doc.getElementById('photo').files[0]?.name])), [['4', 'table.jpg'], ['4', 'table.jpg']]);
+      await guide.press('Fill it in for me'); // at once: the phones of this flow may still be opening, and have no fields yet
+      await comes(() => guide.look((root, phones) => phones.map((doc) => [doc?.getElementById('people')?.value, doc?.getElementById('photo')?.files[0]?.name])), [['4', 'table.jpg'], ['4', 'table.jpg']]);
       await guide.tap(1, '[data-screen=table] .button');
       await comes(guide.places, ['done ready light en', 'done ready light en']);
       assert.deepEqual(guide.page.problems, []);

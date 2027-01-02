@@ -241,6 +241,22 @@ export function withChannels({ width, height, channels, data }, wanted, ground =
   return { width, height, channels: wanted, data: out };
 }
 
+/** Share of the pixels that are clearly different in two pictures of the same size. Edges may be off by a shade. */
+export function differentShare(a, b) {
+  if (a.width !== b.width || a.height !== b.height) return 1;
+  const value = ({ data, channels }, i, c) => { const see = channels === 4 ? data[i * 4 + 3] / 255 : 1; return c === 3 ? see * 255 : data[i * channels + c] * see; };
+  let count = 0;
+  for (let i = 0; i < a.width * a.height; i += 1) if ([0, 1, 2, 3].some((c) => Math.abs(value(a, i, c) - value(b, i, c)) > 60)) count += 1;
+  return count / (a.width * a.height);
+}
+
+/** Do two pictures of one page look the same? Chrome may draw an edge a shade lighter the next time. What is no PNG, or a very large one, only tells its weight. */
+export function sameLook(one, next) {
+  if (one.equals(next)) return true;
+  const read = [one, next].every((png) => png.readUInt32BE(0) === 0x89504e47 && png.readUInt32BE(16) * png.readUInt32BE(20) <= 24e6);
+  return read ? differentShare(decodePng(one), decodePng(next)) < 2e-5 : Math.abs(one.length - next.length) < one.length / 200;
+}
+
 /** RGB or RGBA pixels as a PNG that says it is sRGB and, with ppi, how large it prints. */
 export function encodePng({ width, height, channels, data }, { ppi } = {}) {
   const row = width * channels;
